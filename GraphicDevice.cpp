@@ -20,13 +20,9 @@ void GraphicDevice::CreateDevice(HWND hWnd)
     //from the API default. It is required for compatibility with DirectX2D.
     UINT deviceFlags = D3D11_CREATE_DEVICE_BGRA_SUPPORT;
 
-#if defined(DEBUG) || defined(_DEBUG)
-    deviceFlags |= D3D11_CREATE_DEVICE_DEBUG;
-#endif
-
-    //Create the Direct3D 11 API device object and a corresponding context.
-    Microsoft::WRL::ComPtr<ID3D11Device> device;
-    Microsoft::WRL::ComPtr<ID3D11DeviceContext> context;
+//#if defined(DEBUG) || defined(_DEBUG)
+//    deviceFlags |= D3D11_CREATE_DEVICE_DEBUG;
+//#endif
 
     HRESULT hr = D3D11CreateDevice(
         nullptr,
@@ -45,13 +41,15 @@ void GraphicDevice::CreateDevice(HWND hWnd)
     {
         //Handle device interface creation failure if it occcurs.
         //For example, reduce the feature level requirement, or fail over.
+        MessageBox(nullptr, L"D3D11CreateDevice failed", L"Error", MB_OK);
+        return;
     }
 
     DXGI_SWAP_CHAIN_DESC swap_chain_desc;
     ZeroMemory(&swap_chain_desc, sizeof(DXGI_SWAP_CHAIN_DESC));
     swap_chain_desc.Windowed = true; //Sets the initial state of full-screen mode.
     swap_chain_desc.BufferCount = 2;
-    swap_chain_desc.BufferDesc.Format = DXGI_FORMAT_B5G6R5_UNORM;
+    swap_chain_desc.BufferDesc.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
     swap_chain_desc.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
     swap_chain_desc.SampleDesc.Count = 1;
     swap_chain_desc.SampleDesc.Quality = 0;
@@ -78,4 +76,76 @@ void GraphicDevice::CreateDevice(HWND hWnd)
             &m_swap_chain
         );
     }
+    
+    Microsoft::WRL::ComPtr<ID3D11Texture2D> m_back_buffer;
+    hr = m_swap_chain->GetBuffer(
+        0,
+        __uuidof(ID3D11Texture2D),
+        (void**)&m_back_buffer
+        );
+
+    hr = m_device->CreateRenderTargetView(
+        m_back_buffer.Get(),
+        nullptr,
+        m_render_target.GetAddressOf()
+    );
+    D3D11_TEXTURE2D_DESC texture2D_desc;
+    m_back_buffer->GetDesc(&texture2D_desc);
+
+    CD3D11_TEXTURE2D_DESC depthStencilDesc(
+        DXGI_FORMAT_D24_UNORM_S8_UINT,
+        static_cast<UINT> (texture2D_desc.Width),
+        static_cast<UINT> (texture2D_desc.Height),
+        1,// This depth stencil view has only one texture.
+        1,// Use a single mipmap level.
+        D3D11_BIND_DEPTH_STENCIL
+    );
+
+    Microsoft::WRL::ComPtr<ID3D11Texture2D> m_depth_stencil;
+    m_device->CreateTexture2D(
+        &depthStencilDesc,
+        nullptr,
+        &m_depth_stencil
+    );
+
+    CD3D11_DEPTH_STENCIL_VIEW_DESC depthStencilViewDesc(D3D11_DSV_DIMENSION_TEXTURE2D);
+
+    m_device->CreateDepthStencilView(
+        m_depth_stencil.Get(),
+        &depthStencilViewDesc,
+        &m_depth_stencil_view
+    );
+
+    D3D11_VIEWPORT viewport;
+    ZeroMemory(&viewport, sizeof(D3D11_VIEWPORT));
+    viewport.Height = (float)texture2D_desc.Height;
+    viewport.Width = (float)texture2D_desc.Width;
+    viewport.MinDepth = 0;
+    viewport.MaxDepth = 1;
+
+    m_context->RSSetViewports(
+        1,
+        &viewport
+    );
+}
+
+void GraphicDevice::BeginFrame()
+{
+    m_context->OMSetRenderTargets(
+        1,
+        m_render_target.GetAddressOf(),
+        m_depth_stencil_view.Get());
+
+    float clearColor[4] = { 0.1f, 0.3f, 0.1f, 1.0f }; // dark gray
+    m_context->ClearRenderTargetView(
+        m_render_target.Get(), clearColor);
+
+    m_context->ClearDepthStencilView(
+        m_depth_stencil_view.Get(),
+        D3D11_CLEAR_DEPTH, 1.0f, 0);
+}
+
+void GraphicDevice::EndFrame()
+{
+    m_swap_chain->Present(1, 0);
 }
