@@ -1,9 +1,10 @@
 #include "GraphicDevice.h"
+#include "Window.h"
 
 #pragma comment(lib, "d3d11.lib")
 #pragma comment(lib, "d3dcompiler.lib")
 
-void GraphicDevice::CreateDevice()
+void GraphicDevice::CreateDevice(HWND hWnd)
 {
     D3D_FEATURE_LEVEL levels[] = {
     D3D_FEATURE_LEVEL_11_1,
@@ -44,5 +45,37 @@ void GraphicDevice::CreateDevice()
     {
         //Handle device interface creation failure if it occcurs.
         //For example, reduce the feature level requirement, or fail over.
+    }
+
+    DXGI_SWAP_CHAIN_DESC swap_chain_desc;
+    ZeroMemory(&swap_chain_desc, sizeof(DXGI_SWAP_CHAIN_DESC));
+    swap_chain_desc.Windowed = true; //Sets the initial state of full-screen mode.
+    swap_chain_desc.BufferCount = 2;
+    swap_chain_desc.BufferDesc.Format = DXGI_FORMAT_B5G6R5_UNORM;
+    swap_chain_desc.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
+    swap_chain_desc.SampleDesc.Count = 1;
+    swap_chain_desc.SampleDesc.Quality = 0;
+    swap_chain_desc.SwapEffect = DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL;
+    swap_chain_desc.OutputWindow = hWnd;
+
+    //Create the DXGI device object to use in other factories, such as Direct2D
+    Microsoft::WRL::ComPtr<IDXGIDevice3> m_dxgi_device; 
+    m_device.As(&m_dxgi_device);
+
+    //Create swap chain
+    Microsoft::WRL::ComPtr<IDXGIAdapter> adapter;
+    Microsoft::WRL::ComPtr<IDXGIFactory> factory;
+
+    hr = m_dxgi_device->GetAdapter(&adapter);
+
+    if (SUCCEEDED(hr))
+    {
+        adapter->GetParent(IID_PPV_ARGS(&factory));
+
+        hr = factory->CreateSwapChain(
+            m_dxgi_device.Get(),
+            &swap_chain_desc,
+            &m_swap_chain
+        );
     }
 }
