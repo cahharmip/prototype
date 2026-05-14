@@ -24,7 +24,19 @@ void GraphicDevice::CreateDevice(HWND hWnd)
 //    deviceFlags |= D3D11_CREATE_DEVICE_DEBUG;
 //#endif
 
-    HRESULT hr = D3D11CreateDevice(
+    //Create swap chain
+    DXGI_SWAP_CHAIN_DESC swap_chain_desc;
+    ZeroMemory(&swap_chain_desc, sizeof(DXGI_SWAP_CHAIN_DESC));
+    swap_chain_desc.Windowed = true; //Sets the initial state of full-screen mode.
+    swap_chain_desc.BufferCount = 2;
+    swap_chain_desc.BufferDesc.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
+    swap_chain_desc.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
+    swap_chain_desc.SampleDesc.Count = 1;
+    swap_chain_desc.SampleDesc.Quality = 0;
+    swap_chain_desc.SwapEffect = DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL;
+    swap_chain_desc.OutputWindow = hWnd;
+
+    HRESULT hr = D3D11CreateDeviceAndSwapChain(
         nullptr,
         D3D_DRIVER_TYPE_HARDWARE,
         0,
@@ -32,6 +44,8 @@ void GraphicDevice::CreateDevice(HWND hWnd)
         levels,
         ARRAYSIZE(levels),
         D3D11_SDK_VERSION,
+        &swap_chain_desc,
+        &m_swap_chain,
         &m_device,
         &m_featureLevel,
         &m_context
@@ -44,38 +58,6 @@ void GraphicDevice::CreateDevice(HWND hWnd)
         MessageBox(nullptr, L"D3D11CreateDevice failed", L"Error", MB_OK);
         return;
     }
-
-    DXGI_SWAP_CHAIN_DESC swap_chain_desc;
-    ZeroMemory(&swap_chain_desc, sizeof(DXGI_SWAP_CHAIN_DESC));
-    swap_chain_desc.Windowed = true; //Sets the initial state of full-screen mode.
-    swap_chain_desc.BufferCount = 2;
-    swap_chain_desc.BufferDesc.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
-    swap_chain_desc.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
-    swap_chain_desc.SampleDesc.Count = 1;
-    swap_chain_desc.SampleDesc.Quality = 0;
-    swap_chain_desc.SwapEffect = DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL;
-    swap_chain_desc.OutputWindow = hWnd;
-
-    //Create the DXGI device object to use in other factories, such as Direct2D
-    Microsoft::WRL::ComPtr<IDXGIDevice3> m_dxgi_device; 
-    m_device.As(&m_dxgi_device);
-
-    //Create swap chain
-    Microsoft::WRL::ComPtr<IDXGIAdapter> adapter;
-    Microsoft::WRL::ComPtr<IDXGIFactory> factory;
-
-    hr = m_dxgi_device->GetAdapter(&adapter);
-
-    if (SUCCEEDED(hr))
-    {
-        adapter->GetParent(IID_PPV_ARGS(&factory));
-
-        hr = factory->CreateSwapChain(
-            m_dxgi_device.Get(),
-            &swap_chain_desc,
-            &m_swap_chain
-        );
-    }
     
     Microsoft::WRL::ComPtr<ID3D11Texture2D> m_back_buffer;
     hr = m_swap_chain->GetBuffer(
@@ -83,15 +65,31 @@ void GraphicDevice::CreateDevice(HWND hWnd)
         __uuidof(ID3D11Texture2D),
         (void**)&m_back_buffer
         );
+    
+    if (FAILED(hr))
+    {
+        //Handle device interface creation failure if it occcurs.
+        //For example, reduce the feature level requirement, or fail over.
+        MessageBox(nullptr, L"ID3D11Texture2D failed", L"Error", MB_OK);
+        return;
+    }
 
     hr = m_device->CreateRenderTargetView(
         m_back_buffer.Get(),
         nullptr,
         m_render_target.GetAddressOf()
     );
+
+    if (FAILED(hr))
+    {
+        //Handle device interface creation failure if it occcurs.
+        //For example, reduce the feature level requirement, or fail over.
+        MessageBox(nullptr, L"Create RenderTargetView failed", L"Error", MB_OK);
+        return;
+    }
+
     D3D11_TEXTURE2D_DESC texture2D_desc;
     m_back_buffer->GetDesc(&texture2D_desc);
-
     CD3D11_TEXTURE2D_DESC depthStencilDesc(
         DXGI_FORMAT_D24_UNORM_S8_UINT,
         static_cast<UINT> (texture2D_desc.Width),
