@@ -134,7 +134,7 @@ void GraphicDevice::BeginFrame()
         m_render_target.GetAddressOf(),
         m_depth_stencil_view.Get());
 
-    float clearColor[4] = { 0.1f, 0.3f, 0.1f, 1.0f }; // dark gray
+    float clearColor[4] = { 0.1f, 0.3f, 0.1f, 1.0f }; // dark green
     m_context->ClearRenderTargetView(
         m_render_target.Get(), clearColor);
 

@@ -8,6 +8,8 @@ class GraphicDevice
 {
 public:
 	void CreateDevice(HWND hWnd);
+	Microsoft::WRL::ComPtr<ID3D11Device> GetDevice() const  { return m_device; }
+	Microsoft::WRL::ComPtr<ID3D11DeviceContext> GetContext() const { return m_context; }
 	void BeginFrame();
 	void EndFrame();
 private:
