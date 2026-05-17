@@ -2,6 +2,8 @@
 
 #include <string>
 #include <Windows.h>
+#include "GraphicDevice.h"
+#include "../Engine/Core/Renderer.h"
 
 class Window
 {
@@ -16,7 +18,7 @@ public:
     int    GetHeight()    const { return m_height; }
     bool   ShouldClose()  const { return m_shouldClose; }
 
-    void PollEvents();   // call every frame to keep window alive
+    void InputUpdate();   // call every frame to keep window alive
 
 private:
     static HINSTANCE s_hInstance;

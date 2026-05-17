@@ -1,15 +1,12 @@
 #pragma once
-#include <d3dcommon.h>
-#include <d3d11.h>
-#include <dxgi1_3.h>
-#include <wrl/client.h>
+#include "../pch.h"
 
 class GraphicDevice 
 {
 public:
 	void CreateDevice(HWND hWnd);
-	Microsoft::WRL::ComPtr<ID3D11Device> GetDevice() const  { return m_device; }
-	Microsoft::WRL::ComPtr<ID3D11DeviceContext> GetContext() const { return m_context; }
+	ID3D11Device* GetDevice() const  { return m_device.Get(); }
+	ID3D11DeviceContext* GetContext() const { return m_context.Get(); }
 	void BeginFrame();
 	void EndFrame();
 private:

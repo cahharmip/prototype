@@ -1,4 +1,3 @@
-#include <iostream>
 #include "Window.h"
 
 HINSTANCE Window::s_hInstance = nullptr;
@@ -80,11 +79,11 @@ void Window::Destroy()
     }
 }
 
-void Window::PollEvents()
+void Window::InputUpdate()
 {
     MSG msg = {};
     bool bGotMsg;
-    while (bGotMsg = PeekMessage(&msg, NULL, 0, 0, PM_REMOVE))
+    while (bGotMsg = PeekMessage(&msg, NULL, 0, 0, PM_REMOVE)) //only run when have message in it but run every frame without waiting for the message.
     {
         if (bGotMsg)
         {
@@ -97,11 +96,8 @@ void Window::PollEvents()
         }
         else
         {
-            //renderer->Update();
-            //renderer->Render();
-            //deviceResources->Present();
+            //update to inputmanager
         }
-
     }
 }
 
