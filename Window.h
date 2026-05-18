@@ -2,8 +2,6 @@
 
 #include <string>
 #include <Windows.h>
-#include "GraphicDevice.h"
-#include "../Engine/Core/Renderer.h"
 
 class Window
 {

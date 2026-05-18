@@ -4,7 +4,7 @@
 class GraphicDevice 
 {
 public:
-	void CreateDevice(HWND hWnd);
+	bool CreateDevice(HWND hWnd);
 	ID3D11Device* GetDevice() const  { return m_device.Get(); }
 	ID3D11DeviceContext* GetContext() const { return m_context.Get(); }
 	void BeginFrame();
@@ -15,5 +15,4 @@ private:
 	Microsoft::WRL::ComPtr<IDXGISwapChain> m_swap_chain;
 	Microsoft::WRL::ComPtr<ID3D11DepthStencilView> m_depth_stencil_view;
 	Microsoft::WRL::ComPtr<ID3D11RenderTargetView> m_render_target;
-	D3D_FEATURE_LEVEL m_featureLevel;
 };

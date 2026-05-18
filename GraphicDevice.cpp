@@ -1,7 +1,7 @@
 #include "../pch.h"
 #include "GraphicDevice.h"
 
-void GraphicDevice::CreateDevice(HWND hWnd)
+bool GraphicDevice::CreateDevice(HWND hWnd)
 {
     D3D_FEATURE_LEVEL levels[] = {
     D3D_FEATURE_LEVEL_11_1,
@@ -33,6 +33,7 @@ void GraphicDevice::CreateDevice(HWND hWnd)
     swap_chain_desc.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
     swap_chain_desc.OutputWindow = hWnd;
 
+    D3D_FEATURE_LEVEL m_featureLevel;
     HRESULT hr = D3D11CreateDeviceAndSwapChain(
         nullptr,
         D3D_DRIVER_TYPE_HARDWARE,
@@ -47,13 +48,10 @@ void GraphicDevice::CreateDevice(HWND hWnd)
         &m_featureLevel,
         &m_context
     );
-
     if (FAILED(hr))
     {
-        //Handle device interface creation failure if it occcurs.
-        //For example, reduce the feature level requirement, or fail over.
         MessageBox(nullptr, L"D3D11CreateDevice failed", L"Error", MB_OK);
-        return;
+        return false;
     }
     
     Microsoft::WRL::ComPtr<ID3D11Texture2D> m_back_buffer;
@@ -62,13 +60,10 @@ void GraphicDevice::CreateDevice(HWND hWnd)
         __uuidof(ID3D11Texture2D),
         (void**)&m_back_buffer
         );
-    
     if (FAILED(hr))
     {
-        //Handle device interface creation failure if it occcurs.
-        //For example, reduce the feature level requirement, or fail over.
         MessageBox(nullptr, L"ID3D11Texture2D failed", L"Error", MB_OK);
-        return;
+        return false;
     }
 
     hr = m_device->CreateRenderTargetView(
@@ -76,13 +71,10 @@ void GraphicDevice::CreateDevice(HWND hWnd)
         nullptr,
         m_render_target.GetAddressOf()
     );
-
     if (FAILED(hr))
     {
-        //Handle device interface creation failure if it occcurs.
-        //For example, reduce the feature level requirement, or fail over.
         MessageBox(nullptr, L"Create RenderTargetView failed", L"Error", MB_OK);
-        return;
+        return false;
     }
 
     D3D11_TEXTURE2D_DESC texture2D_desc;
@@ -97,19 +89,29 @@ void GraphicDevice::CreateDevice(HWND hWnd)
     );
 
     Microsoft::WRL::ComPtr<ID3D11Texture2D> m_depth_stencil;
-    m_device->CreateTexture2D(
+    hr = m_device->CreateTexture2D(
         &depthStencilDesc,
         nullptr,
         &m_depth_stencil
     );
+    if (FAILED(hr))
+    {
+        MessageBox(nullptr, L"CreateTexture2D failed", L"Error", MB_OK);
+        return false;
+    }
 
     CD3D11_DEPTH_STENCIL_VIEW_DESC depthStencilViewDesc(D3D11_DSV_DIMENSION_TEXTURE2D);
 
-    m_device->CreateDepthStencilView(
+    hr = m_device->CreateDepthStencilView(
         m_depth_stencil.Get(),
         &depthStencilViewDesc,
         &m_depth_stencil_view
     );
+    if (FAILED(hr))
+    {
+        MessageBox(nullptr, L"CreateDepthStencilView failed", L"Error", MB_OK);
+        return false;
+    }
 
     D3D11_VIEWPORT viewport;
     ZeroMemory(&viewport, sizeof(D3D11_VIEWPORT));

@@ -40,7 +40,7 @@ bool Window::Create(const std::wstring& title, int width, int height, int nCmdSh
         DWORD dwError = GetLastError();
         if (dwError != ERROR_CLASS_ALREADY_EXISTS)
         {
-            return HRESULT_FROM_WIN32(dwError);
+            return false;
         }
     }
 
@@ -62,7 +62,7 @@ bool Window::Create(const std::wstring& title, int width, int height, int nCmdSh
     if (!m_hwnd)
     {
         DWORD dwError = GetLastError();
-        return HRESULT_FROM_WIN32(dwError);
+        return false;
     }
 
     ShowWindow(m_hwnd, nCmdShow);
