@@ -1,4 +1,5 @@
 #include "Renderer.h"
+#include "Camera.h"
 
 void SetSimpleShader(HRESULT &hr, Microsoft::WRL::ComPtr<ID3D10Blob> &VS, Microsoft::WRL::ComPtr<ID3D10Blob> &PS)
 {
@@ -237,15 +238,15 @@ void Renderer::CreateCube(ID3D11DeviceContext* context)
 	//Create cube geometry
 	VERTEX cubeVertices[] =
 	{
-		{-0.5f,-0.5f,-0.5f, {1.0f, 0.0f, 0.0f, 1.0f}},
-		{-0.5f,-0.5f, 0.5f, {0.0f, 1.0f, 0.0f, 1.0f}},
-		{-0.5f, 0.5f,-0.5f, {0.0f, 0.0f, 1.0f, 1.0f}},
-		{-0.5f, 0.5f, 0.5f, {1.0f, 1.0f, 0.0f, 1.0f}},
+		{-0.5f,-0.5f,-0.5f, {0.0f, 0.0f, 0.0f, 1.0f}},
+		{-0.5f,-0.5f, 0.5f, {0.0f, 0.0f, 1.0f, 1.0f}},
+		{-0.5f, 0.5f,-0.5f, {0.0f, 1.0f, 0.0f, 1.0f}},
+		{-0.5f, 0.5f, 0.5f, {1.0f, 1.0f, 1.0f, 1.0f}},
 
 		{0.5f,-0.5f,-0.5f, {1.0f, 0.0f, 0.0f, 1.0f}},
-		{0.5f,-0.5f, 0.5f, {0.0f, 1.0f, 0.0f, 1.0f}},
-		{0.5f, 0.5f,-0.5f, {0.0f, 0.0f, 1.0f, 1.0f}},
-		{0.5f, 0.5f, 0.5f, {1.0f, 1.0f, 0.0f, 1.0f}},
+		{0.5f,-0.5f, 0.5f, {1.0f, 0.0f, 1.0f, 1.0f}},
+		{0.5f, 0.5f,-0.5f, {1.0f, 1.0f, 0.0f, 1.0f}},
+		{0.5f, 0.5f, 0.5f, {1.0f, 1.0f, 1.0f, 1.0f}},
 	};
 
 	D3D11_MAPPED_SUBRESOURCE ms;
@@ -263,22 +264,17 @@ void Renderer::CreateCube(ID3D11DeviceContext* context)
 	context->IASetIndexBuffer(m_pIBuffer.Get(), DXGI_FORMAT_R16_UINT, 0);
 }
 
-void Renderer::Update(ID3D11DeviceContext* context, UINT width, UINT height)
+void Renderer::Update(ID3D11DeviceContext* context, UINT width, UINT height, Camera& camera)
 {
 	ConstantBufferData cbData;
-
 	//World
 	DirectX::XMStoreFloat4x4(&cbData.world, DirectX::XMMatrixTranspose(DirectX::XMMatrixIdentity()));
 
 	//View
-	DirectX::XMVECTOR eye = DirectX::XMVectorSet(2.0f, 0.7f, 1.5f, 0.0f);
-	DirectX::XMVECTOR at = DirectX::XMVectorSet(0.0f, -0.1f, 0.0f, 0.0f);
-	DirectX::XMVECTOR up = DirectX::XMVectorSet(0.0f, 1.0f, 0.0f, 0.0f);
-	DirectX::XMStoreFloat4x4(&cbData.view, DirectX::XMMatrixTranspose(DirectX::XMMatrixLookAtRH(eye, at, up)));
+	DirectX::XMStoreFloat4x4(&cbData.view, camera.GetViewMatrix());
 
 	//Projection
-	float aspect = (float)width / (float)height;
-	DirectX::XMStoreFloat4x4(&cbData.projection, DirectX::XMMatrixTranspose(DirectX::XMMatrixPerspectiveFovRH(DirectX::XMConvertToRadians(70.0f), aspect, 0.01f, 100.0f)));
+	DirectX::XMStoreFloat4x4(&cbData.projection, camera.GetProjectionMatrix(width, height));
 
 	//Send to GPU
 	context->UpdateSubresource(m_pCBuffer.Get(), 0, nullptr, &cbData, 0, 0);
@@ -290,3 +286,4 @@ void Renderer::Draw(ID3D11DeviceContext* context)
 	//context->Draw(m_indicesCount, 0);
 	context->DrawIndexed(m_indicesCount, 0, 0);
 }
+
