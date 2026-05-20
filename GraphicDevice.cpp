@@ -14,14 +14,13 @@ bool GraphicDevice::CreateDevice(HWND hWnd)
     };
 
     // This flag adds support for surfaces with a color-channel ordering different
-    //from the API default. It is required for compatibility with DirectX2D.
     UINT deviceFlags = D3D11_CREATE_DEVICE_BGRA_SUPPORT;
 
 //#if defined(DEBUG) || defined(_DEBUG)
 //    deviceFlags |= D3D11_CREATE_DEVICE_DEBUG;
 //#endif
 
-    //Create swap chain
+    // swap chain description
     DXGI_SWAP_CHAIN_DESC swap_chain_desc;
     ZeroMemory(&swap_chain_desc, sizeof(DXGI_SWAP_CHAIN_DESC));
     swap_chain_desc.Windowed = true; //Sets the initial state of full-screen mode.
