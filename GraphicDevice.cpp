@@ -123,6 +123,7 @@ bool GraphicDevice::CreateDevice(HWND hWnd)
         1,
         &viewport
     );
+    return true;
 }
 
 void GraphicDevice::BeginFrame()
