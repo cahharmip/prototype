@@ -1,0 +1,37 @@
+#include "Transform.h"
+
+Transform::Transform()
+	:
+	m_position(0.0f, 0.0f, 0.0f),
+	m_rotation(0.0f, 0.0f, 0.0f),
+	m_scale(1.0f, 1.0f, 1.0f)
+{
+}
+
+void Transform::SetPosition(float x, float y, float z)
+{
+	m_position = { x, y, z }; 
+}
+
+void Transform::SetRotation(float x, float y, float z)
+{
+	m_rotation = { x, y, z };
+}
+
+void Transform::SetScale(float x, float y, float z)
+{
+	m_scale = { x, y, z };
+}
+
+DirectX::XMMATRIX Transform::GetWorldMatrix() const
+{
+	DirectX::XMMATRIX translation = DirectX::XMMatrixTranslation(m_position.x, m_position.y, m_position.z);
+	DirectX::XMMATRIX rotationQuantanion = DirectX::XMMatrixRotationRollPitchYaw(
+		DirectX::XMConvertToRadians(m_rotation.x),
+		DirectX::XMConvertToRadians(m_rotation.y),
+		DirectX::XMConvertToRadians(m_rotation.z)
+	);
+	DirectX::XMMATRIX scale = DirectX::XMMatrixScaling(m_scale.x, m_scale.y, m_scale.y);
+
+	return DirectX::XMMatrixTranspose(scale * rotationQuantanion * translation);
+}
