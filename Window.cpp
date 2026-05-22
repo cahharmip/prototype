@@ -1,4 +1,5 @@
 #include "Window.h"
+#include "../Engine/Core/InputManager.h"
 
 HINSTANCE Window::s_hInstance = nullptr;
 
@@ -94,11 +95,8 @@ void Window::InputUpdate()
             TranslateMessage(&msg);
             DispatchMessage(&msg);
         }
-        else
-        {
-            //update to inputmanager
-        }
     }
+    InputManager::Get().Update();
 }
 
 LRESULT CALLBACK Window::WndProc(HWND hwnd, UINT msg,
@@ -127,7 +125,18 @@ LRESULT CALLBACK Window::WndProc(HWND hwnd, UINT msg,
 
     case WM_KEYDOWN:
         if (wp == VK_ESCAPE)   // ESC closes window
+        {
             PostQuitMessage(0);
+        }
+        InputManager::Get().OnKeyDown(wp);
+        return 0;
+
+    case WM_KEYUP:
+        InputManager::Get().OnKeyUp(wp);
+        return 0;
+
+    case WM_MOUSEMOVE:
+        InputManager::Get().OnMouseMove(LOWORD(lp), HIWORD(lp));
         return 0;
     }
 

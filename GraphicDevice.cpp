@@ -16,16 +16,12 @@ bool GraphicDevice::CreateDevice(HWND hWnd)
     // This flag adds support for surfaces with a color-channel ordering different
     UINT deviceFlags = D3D11_CREATE_DEVICE_BGRA_SUPPORT;
 
-//#if defined(DEBUG) || defined(_DEBUG)
-//    deviceFlags |= D3D11_CREATE_DEVICE_DEBUG;
-//#endif
-
     // swap chain description
     DXGI_SWAP_CHAIN_DESC swap_chain_desc;
     ZeroMemory(&swap_chain_desc, sizeof(DXGI_SWAP_CHAIN_DESC));
     swap_chain_desc.Windowed = true; //Sets the initial state of full-screen mode.
     swap_chain_desc.BufferCount = 2;
-    swap_chain_desc.BufferDesc.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
+    swap_chain_desc.BufferDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
     swap_chain_desc.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
     swap_chain_desc.SampleDesc.Count = 1;
     swap_chain_desc.SampleDesc.Quality = 0;
@@ -42,10 +38,10 @@ bool GraphicDevice::CreateDevice(HWND hWnd)
         ARRAYSIZE(levels),
         D3D11_SDK_VERSION,
         &swap_chain_desc,
-        &m_swap_chain,
-        &m_device,
+        m_swap_chain.GetAddressOf(),
+        m_device.GetAddressOf(),
         &m_featureLevel,
-        &m_context
+        m_context.GetAddressOf()
     );
     if (FAILED(hr))
     {
@@ -53,20 +49,20 @@ bool GraphicDevice::CreateDevice(HWND hWnd)
         return false;
     }
     
-    Microsoft::WRL::ComPtr<ID3D11Texture2D> m_back_buffer;
+    Microsoft::WRL::ComPtr<ID3D11Texture2D> back_buffer;
     hr = m_swap_chain->GetBuffer(
         0,
         __uuidof(ID3D11Texture2D),
-        (void**)&m_back_buffer
+        (void**)&back_buffer
         );
     if (FAILED(hr))
     {
-        MessageBox(nullptr, L"ID3D11Texture2D failed", L"Error", MB_OK);
+        MessageBox(nullptr, L"Create back buffer failed", L"Error", MB_OK);
         return false;
     }
 
     hr = m_device->CreateRenderTargetView(
-        m_back_buffer.Get(),
+        back_buffer.Get(),
         nullptr,
         m_render_target.GetAddressOf()
     );
@@ -77,7 +73,7 @@ bool GraphicDevice::CreateDevice(HWND hWnd)
     }
 
     D3D11_TEXTURE2D_DESC texture2D_desc;
-    m_back_buffer->GetDesc(&texture2D_desc);
+    back_buffer->GetDesc(&texture2D_desc);
     CD3D11_TEXTURE2D_DESC depthStencilDesc(
         DXGI_FORMAT_D24_UNORM_S8_UINT,
         static_cast<UINT> (texture2D_desc.Width),
