@@ -23,6 +23,11 @@ void Transform::SetScale(float x, float y, float z)
 	m_scale = { x, y, z };
 }
 
+DirectX::XMFLOAT3 Transform::GetRotation() const
+{
+	return m_rotation;
+}
+
 DirectX::XMMATRIX Transform::GetWorldMatrix() const
 {
 	DirectX::XMMATRIX translation = DirectX::XMMatrixTranslation(m_position.x, m_position.y, m_position.z);

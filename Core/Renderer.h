@@ -3,13 +3,11 @@
 
 class Transform;
 
-class Camera;
-
 class Renderer 
 {
 public:
 	void SetupRenderPipeline(ID3D11Device* device, ID3D11DeviceContext* context);
-	void Update(ID3D11DeviceContext* context, UINT width, UINT height, Camera& camera, const Transform& transform);
+	void Update(ID3D11DeviceContext* context, DirectX::XMMATRIX world, DirectX::XMMATRIX view, DirectX::XMMATRIX projection);
 private:
 	Microsoft::WRL::ComPtr<ID3D11VertexShader> pVS = nullptr; //vertex shader
 	Microsoft::WRL::ComPtr<ID3D11PixelShader> pPS = nullptr; // pixel shader

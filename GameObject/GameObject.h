@@ -1,15 +1,40 @@
 #pragma once
+#include "../../pch.h"
 #include "../Component/Transform.h"
 #include "../Component/Mesh.h"
+#include <memory>
 
 class GameObject
 {
 public:
-	Transform transform;
-	Mesh mesh;
+	GameObject();
 
-	void LoadMesh(ID3D11Device* device);
-	void Init();
-	void Update(float deltatime);
+	template<typename T>
+	T* AddComponent()
+	{
+		auto component = std::make_unique<T>();
+		component->gameObject = this;
+		T* ptr = component.get();
+		m_components.push_back(std::move(component));
+		return ptr;
+	}
+
+	template<typename T>
+	T* GetComponent()
+	{
+		for (auto& component : m_components)
+		{
+			if (T* found = dynamic_cast<T*>(component.get()))
+			{
+				return found;
+			}
+		}
+		return nullptr;
+	}
+	virtual void Init(ID3D11Device* device);
+	virtual void Update(float deltatime);
+
+	Transform* transform = nullptr;
 private:
+	std::vector<std::unique_ptr<Component>> m_components;
 };

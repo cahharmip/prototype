@@ -5,29 +5,37 @@
 
 void Scene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Renderer& renderer)
 {
-	GameObject cube;
-	cube.transform.SetPosition(0.0f, 0.0f, 0.0f);
-	cube.transform.SetRotation(0.0f, -45.0f, 0.0f);
-	cube.LoadMesh(device); 
-	m_object_list.push_back(cube);
+	m_camera = m_cameraObject.AddComponent<CameraComponent>();
+	m_cameraObject.Init(device);
+	m_cube = std::make_unique<Cube>();
+	m_cube->Init(device);
+	m_object_list.push_back(std::move(m_cube));
 }
 
 void Scene::Update(ID3D11DeviceContext* context, UINT width, UINT height, Renderer& renderer)
 {
-	rotx += 1.0f;
-	for (GameObject& obj : m_object_list)
+	m_width = width;
+	m_height = height;
+	float deltatime_HARD = 0.016f;//HARDCODE DELTA NEED CHANGE LATER
+	m_cameraObject.Update(deltatime_HARD);
+	for (auto& obj : m_object_list)
 	{
-		obj.transform.SetRotation(rotx, -45.0f, 0.0f);
-		obj.Update(0.016f); //HARDCODE DELTA NEED CHANGE LATER
+		obj->Update(deltatime_HARD); 
 	}
-
-	renderer.Update(context, width, height, m_camera, m_object_list[0].transform);
 }
 
 void Scene::Draw(ID3D11DeviceContext* context, Renderer& renderer)
 {
-	for (GameObject& obj : m_object_list)
+	DirectX::XMMATRIX view = m_camera->GetViewMatrix();
+	DirectX::XMMATRIX projection = m_camera->GetProjectionMatrix(m_width, m_height);
+	for (auto& obj : m_object_list)
 	{
-		obj.mesh.Draw(context);
+		DirectX::XMMATRIX world = obj->transform->GetWorldMatrix();
+		renderer.Update(context, world, view, projection);
+		
+		if (Mesh* mesh = obj->GetComponent<Mesh>())
+		{
+			mesh->Draw(context);
+		}
 	}
 }

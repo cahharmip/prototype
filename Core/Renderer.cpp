@@ -150,17 +150,17 @@ void Renderer::SetupRenderPipeline(ID3D11Device* device, ID3D11DeviceContext* co
 	context->PSSetShader(pPS.Get(), 0, 0);
 }
 
-void Renderer::Update(ID3D11DeviceContext* context, UINT width, UINT height, Camera& camera, const Transform& transform)
+void Renderer::Update(ID3D11DeviceContext* context, DirectX::XMMATRIX world, DirectX::XMMATRIX view, DirectX::XMMATRIX projection)
 {
 	ConstantBufferData cbData = {};
 	//World
-	DirectX::XMStoreFloat4x4(&cbData.world, transform.GetWorldMatrix());
+	DirectX::XMStoreFloat4x4(&cbData.world, world);
 
 	//View
-	DirectX::XMStoreFloat4x4(&cbData.view, camera.GetViewMatrix());
+	DirectX::XMStoreFloat4x4(&cbData.view, view);
 
 	//Projection
-	DirectX::XMStoreFloat4x4(&cbData.projection, camera.GetProjectionMatrix(width, height));
+	DirectX::XMStoreFloat4x4(&cbData.projection, projection);
 
 	//Send to GPU
 	context->UpdateSubresource(m_pCBuffer.Get(), 0, nullptr, &cbData, 0, 0);
