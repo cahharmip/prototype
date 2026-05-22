@@ -22,7 +22,7 @@ bool Mesh::Load(ID3D11Device* device, const VERTEX* vertices, UINT vertexCount, 
 		return false;
 	}
 
-	// Create Index Buffer
+	// Create Index Buffer -> Canvas to identify how to draw the 3D object
 	CD3D11_BUFFER_DESC iDesc = {};
 	ZeroMemory(&iDesc, sizeof(CD3D11_BUFFER_DESC));
 	iDesc.Usage = D3D11_USAGE_DEFAULT;
@@ -55,8 +55,8 @@ void Mesh::Draw(ID3D11DeviceContext* context) const
 	UINT stride = sizeof(VERTEX);
 	UINT offset = 0;
 
-	context->IASetIndexBuffer(m_pIBuffer.Get(), DXGI_FORMAT_R32_UINT, 0);
 	context->IASetVertexBuffers(0, 1, m_pVBuffer.GetAddressOf(), &stride, &offset);
+	context->IASetIndexBuffer(m_pIBuffer.Get(), DXGI_FORMAT_R32_UINT, 0);
 	context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 	context->DrawIndexed(m_indexCount, 0, 0);
 }
