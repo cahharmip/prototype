@@ -68,11 +68,19 @@ bool Window::Create(const std::wstring& title, int width, int height, int nCmdSh
 
     ShowWindow(m_hwnd, nCmdShow);
     UpdateWindow(m_hwnd);
+    ShowCursor(FALSE);
+
+    RECT clipRect;
+    GetClientRect(m_hwnd, &clipRect);
+    MapWindowPoints(m_hwnd, nullptr, (POINT*)&clipRect, 2);
+    ClipCursor(&clipRect);
     return true;
 }
 
 void Window::Destroy()
 {
+    ClipCursor(nullptr);
+    ShowCursor(TRUE);
     if (m_hwnd)
     {
         DestroyWindow(m_hwnd);
@@ -84,6 +92,8 @@ void Window::InputUpdate()
 {
     MSG msg = {};
     bool bGotMsg;
+    InputManager::Get().Update();
+
     while (bGotMsg = PeekMessage(&msg, NULL, 0, 0, PM_REMOVE)) //only run when have message in it but run every frame without waiting for the message.
     {
         if (bGotMsg)
@@ -96,7 +106,6 @@ void Window::InputUpdate()
             DispatchMessage(&msg);
         }
     }
-    InputManager::Get().Update();
 }
 
 LRESULT CALLBACK Window::WndProc(HWND hwnd, UINT msg,
@@ -133,10 +142,6 @@ LRESULT CALLBACK Window::WndProc(HWND hwnd, UINT msg,
 
     case WM_KEYUP:
         InputManager::Get().OnKeyUp(wp);
-        return 0;
-
-    case WM_MOUSEMOVE:
-        InputManager::Get().OnMouseMove(LOWORD(lp), HIWORD(lp));
         return 0;
     }
 
