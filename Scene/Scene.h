@@ -2,8 +2,8 @@
 #include "../../pch.h"
 #include "../GameObject/GameObject.h"
 #include "../Game/GameObject/Cube.h"
+#include "../Game/Camera/MainCamera.h"
 #include "../Component/CameraComponent.h"
-#include "../Core/Camera.h"
 #include <memory>
 
 class Renderer;
@@ -16,10 +16,10 @@ public:
 	void Draw(ID3D11DeviceContext* context, Renderer& renderer);
 
 private:
-	GameObject m_cameraObject;
-	CameraComponent* m_camera = nullptr;
 	std::vector<std::unique_ptr<GameObject>> m_object_list;
 	std::unique_ptr<Cube> m_cube = nullptr;
+	std::unique_ptr<MainCamera> m_main_camera = nullptr;
+	CameraComponent* m_camera = nullptr;
 	UINT m_width = 0;
 	UINT m_height = 0;
 };

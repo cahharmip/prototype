@@ -12,6 +12,7 @@ public:
 	void SetScale(float x, float y, float z);
 
 	DirectX::XMFLOAT3 GetRotation() const;
+	DirectX::XMFLOAT3 GetPosition() const;
 	DirectX::XMMATRIX GetWorldMatrix() const;
 private:
 	DirectX::XMFLOAT3 m_position = { 0.0f, 0.0f, 0.0f };

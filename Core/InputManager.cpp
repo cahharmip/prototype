@@ -1,25 +1,30 @@
 #include "InputManager.h"
 
-void InputManager::Update()
+void InputManager::Init(HWND hwnd)
 {
-	// copy current -> prev
-	memcpy(m_prevKeys, m_keys, sizeof(m_keys));
-
-	m_mouseDeltaX = 0.0f;
-	m_mouseDeltaY = 0.0f;
+    m_hwnd = hwnd;
 }
 
-void InputManager::OnMouseMove(int x, int y)
+void InputManager::Update()
 {
-	if (m_mouseX == -1)
-	{
-		m_mouseX = x;
-		m_mouseY = y;
-		return;
-	}
+    memcpy(m_prevKeys, m_keys, sizeof(m_keys));
 
-	m_mouseDeltaX = (float)(x - m_mouseX);
-	m_mouseDeltaY = (float)(y - m_mouseY);
-	m_mouseX = x;
-	m_mouseY = y;
+    m_mouseDeltaX = 0.0f;
+    m_mouseDeltaY = 0.0f;
+
+    if (m_cursorLocked)
+    {
+        RECT rect;
+        GetClientRect(m_hwnd, &rect);
+        POINT center = { (rect.right - rect.left) / 2, (rect.bottom - rect.top) / 2 };
+        ClientToScreen(m_hwnd, &center);
+
+        POINT curPos;
+        GetCursorPos(&curPos);
+
+        m_mouseDeltaX = (float)(curPos.x - center.x);
+        m_mouseDeltaY = (float)(curPos.y - center.y);
+
+        SetCursorPos(center.x, center.y);
+    }
 }

@@ -23,6 +23,11 @@ void Transform::SetScale(float x, float y, float z)
 	m_scale = { x, y, z };
 }
 
+DirectX::XMFLOAT3 Transform::GetPosition() const
+{
+	return m_position;
+}
+
 DirectX::XMFLOAT3 Transform::GetRotation() const
 {
 	return m_rotation;

@@ -9,10 +9,9 @@ public:
 		static InputManager instance;
 		return instance;
 	}
-
+	void Init(HWND hwnd);
 	void OnKeyDown(WPARAM key) { m_keys[key] = true; }
 	void OnKeyUp(WPARAM key) { m_keys[key] = false; }
-	void OnMouseMove(int x, int y);
 
 	void Update();
 
@@ -21,15 +20,15 @@ public:
 
 	float GetMouseDeltaX() const { return m_mouseDeltaX; }
 	float GetMouseDeltaY() const { return m_mouseDeltaY; }
-
+	void SetCursorLocked(bool locked) { m_cursorLocked = locked; }
 private:
 	InputManager() = default;
 
 	bool m_keys[256] = {};
 	bool m_prevKeys[256] = {};
 
-	int m_mouseX = -1;
-	int m_mouseY = -1;
 	float m_mouseDeltaX = 0.0f;
 	float m_mouseDeltaY = 0.0f;
+	HWND m_hwnd = nullptr;
+	bool m_cursorLocked = false;
 };
