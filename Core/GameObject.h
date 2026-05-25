@@ -33,8 +33,11 @@ public:
 	}
 	virtual void Init(ID3D11Device* device);
 	virtual void Update(float deltatime);
+	std::wstring GetName() { return m_name; };
+	void SetName(std::wstring name) { m_name = name; };
 
 	Transform* transform = nullptr;
 private:
 	std::vector<std::unique_ptr<Component>> m_components;
+	std::wstring m_name;
 };

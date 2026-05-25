@@ -9,7 +9,12 @@ void Scene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Renderer& r
 	m_main_camera->Init(device);
 	m_cube = std::make_unique<Cube>();
 	m_cube->Init(device);
-	m_object_list.push_back(std::move(m_cube));
+	m_object_list.push_back(std::move(m_cube)); /*!! Beware get move not just store.!!*/
+	m_cube_2 = std::make_unique<Cube>();
+	m_cube_2->Init(device);
+	DirectX::XMFLOAT3 cube_2_pos = m_cube_2->transform->GetPosition();
+	m_cube_2->transform->SetPosition(cube_2_pos.x, cube_2_pos.y, cube_2_pos.z + 5.0f);
+	m_object_list.push_back(std::move(m_cube_2)); /*!! Beware get move not just store.!!*/
 	m_camera = m_main_camera->GetComponent<CameraComponent>();
 }
 

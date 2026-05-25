@@ -1,5 +1,5 @@
 #include "CameraComponent.h"
-#include "../GameObject/GameObject.h"
+#include "../Core/GameObject.h"
 #include "../Core/InputManager.h"
 
 void CameraComponent::Update(float deltatime)

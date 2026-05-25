@@ -84,8 +84,6 @@ void Renderer::SetupRenderPipeline(ID3D11Device* device, ID3D11DeviceContext* co
 	Microsoft::WRL::ComPtr<ID3D10Blob> VS;
 	Microsoft::WRL::ComPtr<ID3D10Blob> PS;
 
-	size_t destSize = 4096;
-
 	//SetSimpleShader(hr, VS, PS);
 	SetCubeShader(hr, VS, PS);
 
