@@ -15,4 +15,5 @@ private:
 	Microsoft::WRL::ComPtr<IDXGISwapChain> m_swap_chain;
 	Microsoft::WRL::ComPtr<ID3D11DepthStencilView> m_depth_stencil_view;
 	Microsoft::WRL::ComPtr<ID3D11RenderTargetView> m_render_target;
+	Microsoft::WRL::ComPtr<ID3D11BlendState> m_blendState;
 };

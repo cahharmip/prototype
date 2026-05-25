@@ -115,6 +115,18 @@ bool GraphicDevice::CreateDevice(HWND hWnd)
     viewport.MinDepth = 0;
     viewport.MaxDepth = 1;
 
+    // Create Blend state to show alpha
+    D3D11_BLEND_DESC blendDesc = {};
+    blendDesc.RenderTarget[0].BlendEnable = TRUE;
+    blendDesc.RenderTarget[0].SrcBlend = D3D11_BLEND_SRC_ALPHA;
+    blendDesc.RenderTarget[0].DestBlend = D3D11_BLEND_INV_SRC_ALPHA;
+    blendDesc.RenderTarget[0].BlendOp = D3D11_BLEND_OP_ADD;
+    blendDesc.RenderTarget[0].SrcBlendAlpha = D3D11_BLEND_ONE;
+    blendDesc.RenderTarget[0].DestBlendAlpha = D3D11_BLEND_ZERO;
+    blendDesc.RenderTarget[0].BlendOpAlpha = D3D11_BLEND_OP_ADD;
+    blendDesc.RenderTarget[0].RenderTargetWriteMask = D3D11_COLOR_WRITE_ENABLE_ALL;
+
+    m_device->CreateBlendState(&blendDesc, &m_blendState);
     m_context->RSSetViewports(
         1,
         &viewport
@@ -124,6 +136,7 @@ bool GraphicDevice::CreateDevice(HWND hWnd)
 
 void GraphicDevice::BeginFrame()
 {
+    m_context->OMSetBlendState(m_blendState.Get(), nullptr, 0xFFFFFFFF);
     m_context->OMSetRenderTargets(
         1,
         m_render_target.GetAddressOf(),
