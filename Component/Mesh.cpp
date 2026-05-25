@@ -1,5 +1,11 @@
 #include "Mesh.h"
 
+bool Mesh::LoadTexture(ID3D11Device* device, const std::wstring& filepath)
+{
+	m_texture = std::make_unique<Texture>();
+	return m_texture->Load(device, filepath);
+}
+
 void Mesh::SetGeometry(const VERTEX* vertices, UINT vertexCount, const UINT* indices, UINT indexCount)
 {
 	m_vertices.assign(vertices, vertices + vertexCount);
@@ -53,6 +59,13 @@ void Mesh::Init(ID3D11Device* device)
 
 void Mesh::Draw(ID3D11DeviceContext* context) const
 {
+	if (m_texture)
+		m_texture->Bind(context, 0);
+	else
+	{
+		ID3D11ShaderResourceView* nullSRV = nullptr;
+		context->PSSetShaderResources(0, 1, &nullSRV);
+	}
 	UINT stride = sizeof(VERTEX);
 	UINT offset = 0;
 

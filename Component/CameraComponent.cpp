@@ -22,7 +22,7 @@ DirectX::XMMATRIX CameraComponent::GetViewMatrix() const
 {
 	DirectX::XMFLOAT3 pos = gameObject->transform->GetPosition();
 	return DirectX::XMMatrixTranspose(
-		DirectX::XMMatrixLookAtLH(
+		DirectX::XMMatrixLookAtRH(
 			DirectX::XMLoadFloat3(&pos),
 			DirectX::XMLoadFloat3(&m_at),
 			DirectX::XMLoadFloat3(&m_up)
@@ -34,7 +34,7 @@ DirectX::XMMATRIX CameraComponent::GetProjectionMatrix(UINT width, UINT height) 
 {
 	float aspect = (float)width / (float)height;
 	return DirectX::XMMatrixTranspose(
-		DirectX::XMMatrixPerspectiveFovLH(
+		DirectX::XMMatrixPerspectiveFovRH(
 		DirectX::XMConvertToRadians(m_fovDegree),
 		aspect,
 		m_nearZ,

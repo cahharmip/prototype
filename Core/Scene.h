@@ -17,8 +17,8 @@ public:
 
 private:
 	std::vector<std::unique_ptr<GameObject>> m_object_list;
-	std::unique_ptr<Cube> m_cube = nullptr;
-	std::unique_ptr<Cube> m_cube_2 = nullptr;
+	std::unique_ptr<Cube> m_cube = nullptr; // manifest only - owned by m_object_list after init
+	std::unique_ptr<Cube> m_cube_2 = nullptr; // manifest only - owned by m_object_list after init
 	std::unique_ptr<MainCamera> m_main_camera = nullptr;
 	CameraComponent* m_camera = nullptr;
 	UINT m_width = 0;

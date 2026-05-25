@@ -8,7 +8,7 @@ public:
 	void Update(float deltatime) override;
 	DirectX::XMMATRIX GetViewMatrix() const;
 	DirectX::XMMATRIX GetProjectionMatrix(UINT width, UINT height) const;
-	float m_yaw = 0.0f;
+	float m_yaw = 230.0f;
 	float m_pitch = -31.0f;
 
 private:
