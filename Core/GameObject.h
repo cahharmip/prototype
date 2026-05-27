@@ -2,6 +2,7 @@
 #include "../../pch.h"
 #include "../Component/Transform.h"
 #include "../Component/Mesh.h"
+#include "../Component/LightComponent.h"
 #include <memory>
 
 class GameObject

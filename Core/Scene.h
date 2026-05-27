@@ -2,8 +2,10 @@
 #include "../../pch.h"
 #include "../Core/GameObject.h"
 #include "../../Game/GameObject/Cube.h"
+#include "../../Game/GameObject/DirectionalLight.h"
 #include "../../Game/Camera/MainCamera.h"
 #include "../Component/CameraComponent.h"
+#include "../Component/LightComponent.h"
 #include <memory>
 
 class Renderer;
@@ -20,7 +22,9 @@ private:
 	std::unique_ptr<Cube> m_cube = nullptr; // manifest only - owned by m_object_list after init
 	std::unique_ptr<Cube> m_cube_2 = nullptr; // manifest only - owned by m_object_list after init
 	std::unique_ptr<MainCamera> m_main_camera = nullptr;
-	CameraComponent* m_camera = nullptr;
+	std::unique_ptr<DirectionalLight> m_directional_light = nullptr;
+	CameraComponent* m_camera = nullptr; //cache camera
+	LightComponent* m_light = nullptr;
 	UINT m_width = 0;
 	UINT m_height = 0;
 };

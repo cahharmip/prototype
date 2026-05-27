@@ -131,6 +131,7 @@ void Renderer::SetupRenderPipeline(ID3D11Device* device, ID3D11DeviceContext* co
 		{"POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, 0, D3D11_INPUT_PER_VERTEX_DATA, 0},
 		{"TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA, 0},
 		{"COLOR", 0 , DXGI_FORMAT_R32G32B32A32_FLOAT, 0 , D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA, 0},
+		{"NORMAL", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA},
 	};
 
 	hr = device->CreateInputLayout(ied, ARRAYSIZE(ied), VS->GetBufferPointer(), VS->GetBufferSize(), &pLayout);
@@ -147,7 +148,7 @@ void Renderer::SetupRenderPipeline(ID3D11Device* device, ID3D11DeviceContext* co
 	context->PSSetShader(pPS.Get(), 0, 0);
 }
 
-void Renderer::Update(ID3D11DeviceContext* context, DirectX::XMMATRIX world, DirectX::XMMATRIX view, DirectX::XMMATRIX projection)
+void Renderer::Update(ID3D11DeviceContext* context, DirectX::XMMATRIX world, DirectX::XMMATRIX view, DirectX::XMMATRIX projection, DirectX::XMFLOAT3 lightDirection, DirectX::XMFLOAT4 lightColor, DirectX::XMFLOAT4 ambientColor)
 {
 	ConstantBufferData cbData = {};
 	//World
@@ -159,7 +160,14 @@ void Renderer::Update(ID3D11DeviceContext* context, DirectX::XMMATRIX world, Dir
 	//Projection
 	DirectX::XMStoreFloat4x4(&cbData.projection, projection);
 
+	//Setup Ligth to cbData
+	cbData.lightDir = lightDirection;
+	cbData.lightColor = lightColor;
+	cbData.ambientColor = ambientColor;
+	cbData.padding = 0.0f;
+
 	//Send to GPU
 	context->UpdateSubresource(m_pCBuffer.Get(), 0, nullptr, &cbData, 0, 0);
 	context->VSSetConstantBuffers(0, 1, m_pCBuffer.GetAddressOf());
+	context->PSSetConstantBuffers(0, 1, m_pCBuffer.GetAddressOf());
 }
