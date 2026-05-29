@@ -5,5 +5,5 @@
 class ModelLoader
 {
 public:
-	static bool Load(const std::string& filepath,std::vector<VERTEX>& outVertices,std::vector<UINT>& outIndices);
+	static bool Load(const std::string& filepath,std::vector<VERTEX>& outVertices,std::vector<UINT>& outIndices, bool flipWinding = false);
 };

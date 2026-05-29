@@ -31,7 +31,7 @@ void Scene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Renderer& r
 	//Model
 	m_model = std::make_unique<TestLoadModel>();
 	m_model->LoadTexture(device, L"Game/Assets/Model/texture-a.png");
-	m_model->Init(device, "Game/Assets/Model/character-a.obj");
+	m_model->Init(device, "Game/Assets/Model/character-a.obj", true);
 	m_object_list.push_back(std::move(m_model));
 
 	// Directinal ligth

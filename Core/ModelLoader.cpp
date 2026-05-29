@@ -5,17 +5,18 @@
 #include <assimp/postprocess.h>
 #pragma comment(lib, "assimp-vc143-mtd.lib")
 
-bool ModelLoader::Load(const std::string& filepath, std::vector<VERTEX>& outVertices, std::vector<UINT>& outIndices)
+bool ModelLoader::Load(const std::string& filepath, std::vector<VERTEX>& outVertices, std::vector<UINT>& outIndices, bool flipWinding)
 {
 	Assimp::Importer importer;
 
-	const aiScene* scene = importer.ReadFile(filepath,
-		aiProcess_Triangulate | //make all faces are triiangles
+	UINT flags = aiProcess_Triangulate | //make all faces are triiangles
 		aiProcess_FlipUVs |  // flip V- OBJ/FBX V=0 is bottom, DX V=0 is top
 		aiProcess_CalcTangentSpace | //useful for normal maps
-		aiProcess_GenNormals |
-		aiProcess_FlipWindingOrder// auto-generate normals if mesh has none
-	);
+		aiProcess_GenNormals;// auto-generate normals if mesh has none
+
+	if (flipWinding) { flags |= aiProcess_FlipWindingOrder; }
+
+	const aiScene* scene = importer.ReadFile(filepath,flags);
 
 	if (!scene || scene->mFlags & AI_SCENE_FLAGS_INCOMPLETE || !scene->mRootNode)
 	{
