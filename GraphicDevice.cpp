@@ -131,12 +131,13 @@ bool GraphicDevice::CreateDevice(HWND hWnd)
         1,
         &viewport
     );
+    m_context->OMSetBlendState(m_blendState.Get(), nullptr, 0xFFFFFFFF);
+
     return true;
 }
 
-void GraphicDevice::BeginFrame()
+void GraphicDevice::BeginFrame() //Clear previous scene view
 {
-    m_context->OMSetBlendState(m_blendState.Get(), nullptr, 0xFFFFFFFF);
     m_context->OMSetRenderTargets(
         1,
         m_render_target.GetAddressOf(),
