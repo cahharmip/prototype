@@ -4,6 +4,7 @@
 #include "../../Game/GameObject/Cube.h"
 #include "../../Game/GameObject/DirectionalLight.h"
 #include "../../Game/Camera/MainCamera.h"
+#include "../../Game/GameObject/TestLoadModel.h"
 #include "../Component/CameraComponent.h"
 #include "../Component/LightComponent.h"
 #include <memory>
@@ -23,8 +24,9 @@ private:
 	std::unique_ptr<Cube> m_cube_2 = nullptr; // manifest only - owned by m_object_list after init
 	std::unique_ptr<MainCamera> m_main_camera = nullptr;
 	std::unique_ptr<DirectionalLight> m_directional_light = nullptr;
+	std::unique_ptr<TestLoadModel> m_model = nullptr;
 	CameraComponent* m_camera = nullptr; //cache camera
-	LightComponent* m_light = nullptr;
+	LightComponent* m_light = nullptr; //cache light
 	UINT m_width = 0;
 	UINT m_height = 0;
 };

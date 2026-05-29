@@ -3,6 +3,14 @@
 void InputManager::Init(HWND hwnd)
 {
     m_hwnd = hwnd;
+    RECT rect;
+    GetClientRect(m_hwnd, &rect);
+    POINT center = { (rect.right - rect.left) / 2, (rect.bottom - rect.top) / 2 };
+    ClientToScreen(m_hwnd, &center);
+
+    POINT curPos;
+    GetCursorPos(&curPos);
+    SetCursorPos(center.x, center.y);
 }
 
 void InputManager::Update()
