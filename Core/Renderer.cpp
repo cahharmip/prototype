@@ -1,173 +1,74 @@
 #include "Renderer.h"
 #include "../Component/Transform.h"
 
-/*
-void SetSimpleShader(HRESULT &hr, Microsoft::WRL::ComPtr<ID3D10Blob> &VS, Microsoft::WRL::ComPtr<ID3D10Blob> &PS)
-{
-	//load and complie shader
-	hr = D3DCompileFromFile(
-		L"Shader/shaders.hlsl",
-		0,
-		0,
-		"VShader",
-		"vs_5_0",
-		0,
-		0,
-		&VS,
-		nullptr
-	);
-	if (FAILED(hr))
-	{
-		MessageBox(nullptr, L"Complie shaders vertex failed", L"Error", MB_OK);
-		return;
-	}
-
-	hr = D3DCompileFromFile(
-		L"Shader/shaders.hlsl",
-		0,
-		0,
-		"PShader",
-		"ps_5_0",
-		0,
-		0,
-		&PS,
-		nullptr
-	);
-	if (FAILED(hr))
-	{
-		MessageBox(nullptr, L"Complie shaders pixel failed", L"Error", MB_OK);
-		return;
-	}
-}*/
-
-void SetCubeShader(HRESULT& hr, Microsoft::WRL::ComPtr<ID3D10Blob>& VS, Microsoft::WRL::ComPtr<ID3D10Blob>& PS)
-{
-	//load and complie shader
-	hr = D3DCompileFromFile(
-		L"Shader/CubeVertexShader.hlsl",
-		0,
-		0,
-		"main",
-		"vs_5_0",
-		0,
-		0,
-		&VS,
-		nullptr
-	);
-	if (FAILED(hr))
-	{
-		MessageBox(nullptr, L"Complie cube shaders vertex failed", L"Error", MB_OK);
-		return;
-	}
-
-	hr = D3DCompileFromFile(
-		L"Shader/CubePixelShader.hlsl",
-		0,
-		0,
-		"main",
-		"ps_5_0",
-		0,
-		0,
-		&PS,
-		nullptr
-	);
-	if (FAILED(hr))
-	{
-		MessageBox(nullptr, L"Complie cube shaders pixel failed", L"Error", MB_OK);
-		return;
-	}
-}
-
 void Renderer::SetupRenderPipeline(ID3D11Device* device, ID3D11DeviceContext* context)
 {
 	HRESULT hr;
-	Microsoft::WRL::ComPtr<ID3D10Blob> VS;
-	Microsoft::WRL::ComPtr<ID3D10Blob> PS;
 
-	//SetSimpleShader(hr, VS, PS);
-	SetCubeShader(hr, VS, PS);
-
-	// encapsulate both shaders into shader objects
-	hr = device->CreateVertexShader(
-		VS->GetBufferPointer(),
-		VS->GetBufferSize(),
-		NULL,
-		&pVS
-	);
-	if (FAILED(hr))
-	{
-		MessageBox(nullptr, L"CreateVertexShader failed", L"Error", MB_OK);
-		return;
-	}
-
-	hr = device->CreatePixelShader(
-		PS->GetBufferPointer(),
-		PS->GetBufferSize(),
-		NULL,
-		&pPS
-	);
-	if (FAILED(hr))
-	{
-		MessageBox(nullptr, L"CreatePixelShader failed", L"Error", MB_OK);
-		return;
-	}
-
-	//create constant buffer
-	CD3D11_BUFFER_DESC cDesc = {};
-	ZeroMemory(&cDesc, sizeof(cDesc));
-	cDesc.Usage = D3D11_USAGE_DEFAULT;
-	cDesc.ByteWidth = sizeof(ConstantBufferData);
-	cDesc.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+	//create constant buffer - b0
+	CD3D11_BUFFER_DESC frameDesc = {};
+	ZeroMemory(&frameDesc, sizeof(frameDesc));
+	frameDesc.Usage = D3D11_USAGE_DEFAULT;
+	frameDesc.ByteWidth = sizeof(FrameBufferData);
+	frameDesc.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
 
 	hr = device->CreateBuffer(
-		&cDesc,
+		&frameDesc,
 		nullptr,
-		m_pCBuffer.GetAddressOf()
+		m_frameBuffer.GetAddressOf()
 	);
-	
-	//create input layout object
-	D3D11_INPUT_ELEMENT_DESC ied[] =
-	{
-		{"POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, 0, D3D11_INPUT_PER_VERTEX_DATA, 0},
-		{"TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA, 0},
-		{"COLOR", 0 , DXGI_FORMAT_R32G32B32A32_FLOAT, 0 , D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA, 0},
-		{"NORMAL", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA},
-	};
-
-	hr = device->CreateInputLayout(ied, ARRAYSIZE(ied), VS->GetBufferPointer(), VS->GetBufferSize(), &pLayout);
 	if (FAILED(hr))
 	{
-		MessageBox(nullptr, L"CreateInputLayout failed", L"Error", MB_OK);
-		return;
+		MessageBox(nullptr, L"CreateBuffer (b0) failed", L"Error", MB_OK);
 	}
 
-	//Convert vertex struct to make GPU understand using ID3D11InputLayout
-	context->IASetInputLayout(pLayout.Get());
-	//set the shader objects
-	context->VSSetShader(pVS.Get(), 0, 0);
-	context->PSSetShader(pPS.Get(), 0, 0);
+	//create constant buffer - b1
+	CD3D11_BUFFER_DESC objectDesc = {};
+	ZeroMemory(&objectDesc, sizeof(objectDesc));
+	objectDesc.Usage = D3D11_USAGE_DEFAULT;
+	objectDesc.ByteWidth = sizeof(ObjectBufferData);
+	objectDesc.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+
+	hr = device->CreateBuffer(
+		&objectDesc,
+		nullptr,
+		m_objectBuffer.GetAddressOf()
+	);
+	if (FAILED(hr))
+	{
+		MessageBox(nullptr, L"CreateBuffer (b1) failed", L"Error", MB_OK);
+	}
 }
 
-void Renderer::Update(ID3D11DeviceContext* context, DirectX::XMMATRIX world, DirectX::XMMATRIX view, DirectX::XMMATRIX projection, DirectX::XMFLOAT3 lightDirection, DirectX::XMFLOAT4 lightColor, DirectX::XMFLOAT4 ambientColor)
+void Renderer::UpdateFrame(ID3D11DeviceContext* context, DirectX::XMMATRIX view, DirectX::XMMATRIX projection, DirectX::XMFLOAT3 lightDirection, DirectX::XMFLOAT4 lightColor, DirectX::XMFLOAT4 ambientColor, DirectX::XMFLOAT3 cameraPos)
 {
-	ConstantBufferData cbData = {};
-	//World
-	DirectX::XMStoreFloat4x4(&cbData.world, world);
-
+	FrameBufferData frameData = {};
 	//View
-	DirectX::XMStoreFloat4x4(&cbData.view, view);
+	DirectX::XMStoreFloat4x4(&frameData.view, view);
 
 	//Projection
-	DirectX::XMStoreFloat4x4(&cbData.projection, projection);
+	DirectX::XMStoreFloat4x4(&frameData.projection, projection);
 
 	//Setup Ligth to cbData
-	cbData.lightDir = lightDirection;
-	cbData.lightColor = lightColor;
-	cbData.ambientColor = ambientColor;
-	cbData.padding = 0.0f;
+	frameData.lightDir = lightDirection;
+	frameData.lightColor = lightColor;
+	frameData.ambientColor = ambientColor;
+	frameData.cameraPos = cameraPos;
+	frameData.padding = 0.0f;
+	frameData.padding2 = 0.0f;
+
 
 	//Send to GPU
-	context->UpdateSubresource(m_pCBuffer.Get(), 0, nullptr, &cbData, 0, 0);
-	context->VSSetConstantBuffers(0, 1, m_pCBuffer.GetAddressOf());
-	context->PSSetConstantBuffers(0, 1, m_pCBuffer.GetAddressOf());
+	context->UpdateSubresource(m_frameBuffer.Get(), 0, nullptr, &frameData, 0, 0);
+	context->VSSetConstantBuffers(0, 1, m_frameBuffer.GetAddressOf());
+	context->PSSetConstantBuffers(0, 1, m_frameBuffer.GetAddressOf());
+}
+
+void Renderer::UpdateObject(ID3D11DeviceContext* context, DirectX::XMMATRIX world)
+{
+	ObjectBufferData data = {};
+	DirectX::XMStoreFloat4x4(&data.world, world);
+
+	context->UpdateSubresource(m_objectBuffer.Get(), 0, nullptr, &data, 0, 0);
+	context->VSSetConstantBuffers(1, 1, m_objectBuffer.GetAddressOf());
 }

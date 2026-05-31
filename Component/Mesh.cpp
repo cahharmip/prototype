@@ -55,22 +55,30 @@ void Mesh::Init(ID3D11Device* device)
 	{
 		MessageBox(nullptr, L"Create index Buffer failed", L"Error", MB_OK);
 	}
+
+	m_material = new Material();
 }
 
 void Mesh::Draw(ID3D11DeviceContext* context) const
 {
+	// bind shader pair + b2 (shininess) from material
+	if (m_material) m_material->Bind(context);
+	
+
 	if (m_texture)
+	{
 		m_texture->Bind(context, 0);
+	}
 	else
 	{
 		ID3D11ShaderResourceView* nullSRV = nullptr;
 		context->PSSetShaderResources(0, 1, &nullSRV);
 	}
+
 	UINT stride = sizeof(VERTEX);
 	UINT offset = 0;
-
 	context->IASetVertexBuffers(0, 1, m_pVBuffer.GetAddressOf(), &stride, &offset);
 	context->IASetIndexBuffer(m_pIBuffer.Get(), DXGI_FORMAT_R32_UINT, 0);
 	context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-	context->DrawIndexed(m_indices.size(), 0, 0);
+	context->DrawIndexed((UINT)m_indices.size(), 0, 0);
 }
