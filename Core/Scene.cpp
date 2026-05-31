@@ -10,6 +10,12 @@ void Scene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Renderer& r
 	m_main_camera->Init(device);
 	m_camera = m_main_camera->GetComponent<CameraComponent>();
 
+	//Model
+	m_model = std::make_unique<TestLoadModel>();
+	m_model->LoadTexture(device, L"Game/Assets/Model/texture-a.png");
+	m_model->Init(device, "Game/Assets/Model/character-a.obj", true);
+	m_object_list.push_back(std::move(m_model));
+
 	// Cube 1
 	m_cube = std::make_unique<Cube>();
 	m_cube->Init(device);
@@ -27,12 +33,6 @@ void Scene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Renderer& r
 	}
 	m_cube_2->Init(device);
 	m_object_list.push_back(std::move(m_cube_2)); /*!! Beware get move not just store.!!*/
-
-	//Model
-	m_model = std::make_unique<TestLoadModel>();
-	m_model->LoadTexture(device, L"Game/Assets/Model/texture-a.png");
-	m_model->Init(device, "Game/Assets/Model/character-a.obj", true);
-	m_object_list.push_back(std::move(m_model));
 
 	// Directinal ligth
 	m_directional_light = std::make_unique<DirectionalLight>();
