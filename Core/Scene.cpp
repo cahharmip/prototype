@@ -12,11 +12,7 @@ void Scene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Renderer& r
 
 	//Model
 	m_model = std::make_unique<TestLoadModel>();
-	m_model->LoadTexture(device, L"Game/Assets/Model/texture-a.png");
-	m_model->Init(device, "Game/Assets/Model/character-a.obj", true);
-	DirectX::XMFLOAT3 m_model_pos = m_model->transform->GetPosition();
-	m_model->GetComponent<Mesh>()->GetMaterial()->Create(device, L"Engine/Shader/DefaultVertexShader.hlsl", L"Engine/Shader/BlinnPhongPixelShader.hlsl");
-	m_model->GetComponent<Mesh>()->GetMaterial()->SetSpecularIntensity(0.1f);
+	m_model->Init(device);
 	m_object_list.push_back(std::move(m_model));
 
 	// Cube 1
@@ -30,8 +26,8 @@ void Scene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Renderer& r
 
 	// Cube 2
 	m_cube_2 = std::make_unique<Cube>();
-	m_cube_2->GetComponent<Mesh>()->LoadTexture(device, L"Game/Assets/Texture/sad-cat-good-job-meme.png");
 	m_cube_2->Init(device);
+	m_cube_2->GetComponent<Mesh>()->LoadTexture(device, L"Game/Assets/Texture/sad-cat-good-job-meme.png");
 	m_cube_2->GetComponent<Mesh>()->GetMaterial()->Create(device, L"Engine/Shader/DefaultVertexShader.hlsl", L"Engine/Shader/DefaultPixelShader.hlsl");
 	m_object_list.push_back(std::move(m_cube_2));
 

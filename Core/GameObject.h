@@ -32,10 +32,11 @@ public:
 		}
 		return nullptr;
 	}
-	virtual void Init(ID3D11Device* device);
-	virtual void Update(float deltatime);
 	std::wstring GetName() { return m_name; };
 	void SetName(std::wstring name) { m_name = name; };
+
+	virtual void Init(ID3D11Device* device);
+	virtual void Update(float deltatime);
 
 	Transform* transform = nullptr;
 private:

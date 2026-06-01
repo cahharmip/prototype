@@ -56,7 +56,7 @@ void Mesh::Init(ID3D11Device* device)
 		MessageBox(nullptr, L"Create index Buffer failed", L"Error", MB_OK);
 	}
 
-	m_material = new Material();
+	m_material = std::make_unique<Material>();
 }
 
 void Mesh::Draw(ID3D11DeviceContext* context) const
