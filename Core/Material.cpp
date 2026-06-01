@@ -115,6 +115,7 @@ void Material::Bind(ID3D11DeviceContext* context) const
 	// update and bind b2 (material data) PS only
 	MaterialBufferData matData = {};
 	matData.shininess = m_shininess;
+	matData.specularIntensity = m_specularIntensity;
 	context->UpdateSubresource(m_materialCBuffer.Get(), 0, nullptr, &matData, 0, 0);
 	context->PSSetConstantBuffers(2, 1, m_materialCBuffer.GetAddressOf());
 	return;

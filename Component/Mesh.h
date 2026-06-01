@@ -14,7 +14,7 @@ public:
 	void SetGeometry(const VERTEX* vertices, UINT vertexCount, const UINT* indices, UINT indexCount);
 	void Init(ID3D11Device* device);
 	void Draw(ID3D11DeviceContext* context) const;
-
+	~Mesh() { delete m_material; }
 private:
 	std::vector<VERTEX> m_vertices;
 	std::vector<UINT> m_indices;

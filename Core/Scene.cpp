@@ -14,7 +14,9 @@ void Scene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Renderer& r
 	m_model = std::make_unique<TestLoadModel>();
 	m_model->LoadTexture(device, L"Game/Assets/Model/texture-a.png");
 	m_model->Init(device, "Game/Assets/Model/character-a.obj", true);
-	m_model->GetComponent<Mesh>()->GetMaterial()->Create(device, L"Engine/Shader/DefaultVertexShader.hlsl", L"Engine/Shader/DefaultPixelShader.hlsl");
+	DirectX::XMFLOAT3 m_model_pos = m_model->transform->GetPosition();
+	m_model->GetComponent<Mesh>()->GetMaterial()->Create(device, L"Engine/Shader/DefaultVertexShader.hlsl", L"Engine/Shader/BlinnPhongPixelShader.hlsl");
+	m_model->GetComponent<Mesh>()->GetMaterial()->SetSpecularIntensity(0.1f);
 	m_object_list.push_back(std::move(m_model));
 
 	// Cube 1
@@ -23,7 +25,7 @@ void Scene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Renderer& r
 	DirectX::XMFLOAT3 cube_pos = m_cube->transform->GetPosition();
 	m_cube->transform->SetPosition(cube_pos.x, cube_pos.y, cube_pos.z + 5.0f);
 	m_cube->GetComponent<Mesh>()->GetMaterial()->Create(device, L"Engine/Shader/DefaultVertexShader.hlsl", L"Engine/Shader/BlinnPhongPixelShader.hlsl");
-	m_cube->GetComponent<Mesh>()->GetMaterial()->SetShininess(32.0f);
+	m_cube->GetComponent<Mesh>()->GetMaterial()->SetShininess(128.0f);
 	m_object_list.push_back(std::move(m_cube));
 
 	// Cube 2
@@ -31,7 +33,7 @@ void Scene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Renderer& r
 	m_cube_2->GetComponent<Mesh>()->LoadTexture(device, L"Game/Assets/Texture/sad-cat-good-job-meme.png");
 	m_cube_2->Init(device);
 	m_cube_2->GetComponent<Mesh>()->GetMaterial()->Create(device, L"Engine/Shader/DefaultVertexShader.hlsl", L"Engine/Shader/DefaultPixelShader.hlsl");
-	m_object_list.push_back(std::move(m_cube_2)); /*!! Beware get move not just store.!!*/
+	m_object_list.push_back(std::move(m_cube_2));
 
 	// Directinal ligth
 	m_directional_light = std::make_unique<DirectionalLight>();
