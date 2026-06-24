@@ -5,12 +5,34 @@
 bool Texture::Load(ID3D11Device* device, const std::wstring& filepath)
 {
 	std::string path(filepath.begin(), filepath.end());
-
 	int width, height, channels;
 	unsigned char* pixels = stbi_load(path.c_str(), &width, &height, &channels, 4);
 	if (!pixels) return false;
 
-	//create texture on GPU
+	bool status = UploadPixels(device, pixels, width, height);
+	stbi_image_free(pixels); // CPU copy already no Longer needed
+
+	return status;
+}
+
+bool Texture::LoadFromMemory(ID3D11Device* device, const unsigned char* data, int size)
+{
+	int width, height, channels;
+	unsigned char* pixels = stbi_load_from_memory(data, size, &width, &height, &channels, 4);
+	if (!pixels) return false;
+	bool status = UploadPixels(device, pixels, width, height);
+	stbi_image_free(pixels); // CPU copy already no Longer needed
+	return status;
+}
+
+void Texture::Bind(ID3D11DeviceContext* context, UINT slot) const
+{
+	context->PSSetShaderResources(slot, 1, m_srv.GetAddressOf());
+	context->PSSetSamplers(slot, 1, m_sampler.GetAddressOf());
+}
+
+bool Texture::UploadPixels(ID3D11Device* device, const unsigned char* pixels, int width, int height)
+{
 	D3D11_TEXTURE2D_DESC desc = {};
 	desc.Width = width;
 	desc.Height = height;
@@ -33,7 +55,6 @@ bool Texture::Load(ID3D11Device* device, const std::wstring& filepath)
 		MessageBox(nullptr, L"Create Texture 2D on GPU Failed", L"Error", MB_OK);
 		return false;
 	}
-	stbi_image_free(pixels); // CPU copy already no Longer needed
 
 	// create shader resource view
 	D3D11_SHADER_RESOURCE_VIEW_DESC srvDesc = {};
@@ -62,11 +83,5 @@ bool Texture::Load(ID3D11Device* device, const std::wstring& filepath)
 	}
 
 	return true;
-}
-
-void Texture::Bind(ID3D11DeviceContext* context, UINT slot) const
-{
-	context->PSSetShaderResources(slot, 1, m_srv.GetAddressOf());
-	context->PSSetSamplers(slot, 1, m_sampler.GetAddressOf());
 }
 

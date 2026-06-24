@@ -5,7 +5,7 @@
 #include <assimp/postprocess.h>
 #pragma comment(lib, "assimp-vc143-mtd.lib")
 
-bool ModelLoader::Load(const std::string& filepath, std::vector<VERTEX>& outVertices, std::vector<UINT>& outIndices, bool flipWinding)
+bool ModelLoader::Load(const std::string& filepath, std::vector<VERTEX>& outVertices, std::vector<UINT>& outIndices, bool flipWinding, std::vector<unsigned char>* outTextData)
 {
 	Assimp::Importer importer;
 
@@ -71,6 +71,23 @@ bool ModelLoader::Load(const std::string& filepath, std::vector<VERTEX>& outVert
 			for (UINT j = 0; j < face.mNumIndices; ++j)
 			{
 				outIndices.push_back(indexOffset + face.mIndices[j]);
+			}
+		}
+	}
+
+	if (outTextData && scene->mNumMeshes > 0 && scene->HasMaterials())
+	{
+		UINT matIndex = scene->mMeshes[0]->mMaterialIndex;
+		aiMaterial* mat = scene->mMaterials[matIndex];
+
+		aiString texPath;
+		if (mat->GetTexture(aiTextureType_DIFFUSE, 0, &texPath) == AI_SUCCESS)
+		{
+			const aiTexture* tex = scene->GetEmbeddedTexture(texPath.C_Str());
+			if (tex && tex->mHeight == 0) // mHeight == 0 -> compressed PNG/JPG
+			{
+				const unsigned char* bytes = reinterpret_cast<const unsigned char*>(tex->pcData);
+				outTextData->assign(bytes, bytes + tex->mWidth);
 			}
 		}
 	}

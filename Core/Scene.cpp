@@ -13,6 +13,7 @@ void Scene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Renderer& r
 	//Model
 	m_model = std::make_unique<TestLoadModel>();
 	m_model->Init(device);
+	m_model->transform->SetScale(0.01f, 0.01f, 0.01f);
 	m_object_list.push_back(std::move(m_model));
 
 	// Cube 1

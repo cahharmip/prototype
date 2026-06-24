@@ -6,6 +6,12 @@ bool Mesh::LoadTexture(ID3D11Device* device, const std::wstring& filepath)
 	return m_texture->Load(device, filepath);
 }
 
+bool Mesh::LoadTextureFromMemory(ID3D11Device* device, const unsigned char* data, int size)
+{
+	m_texture = std::make_unique<Texture>();
+	return m_texture->LoadFromMemory(device, data, size);
+}
+
 void Mesh::SetGeometry(const VERTEX* vertices, UINT vertexCount, const UINT* indices, UINT indexCount)
 {
 	m_vertices.assign(vertices, vertices + vertexCount);

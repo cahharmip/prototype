@@ -9,6 +9,7 @@ class Mesh : public Component
 {
 public:
 	bool LoadTexture(ID3D11Device* device, const std::wstring& filepath);
+	bool LoadTextureFromMemory(ID3D11Device* deice, const unsigned char* data, int size);
 	void SetMaterial();
 	Material* GetMaterial() { return m_material.get(); }
 	void SetGeometry(const VERTEX* vertices, UINT vertexCount, const UINT* indices, UINT indexCount);
