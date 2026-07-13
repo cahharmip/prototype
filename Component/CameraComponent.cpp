@@ -11,7 +11,7 @@ void CameraComponent::UpdateTarget()
 {
 	float yawRad = DirectX::XMConvertToRadians(m_yaw);
 	float pitchRad = DirectX::XMConvertToRadians(m_pitch);
-	DirectX::XMFLOAT3 pos = gameObject->transform->GetPosition();
+	DirectX::XMFLOAT3 pos = owner->transform->GetPosition();
 
 	m_at.x = pos.x + cosf(pitchRad) * sinf(yawRad);
 	m_at.y = pos.y + sinf(pitchRad);
@@ -20,7 +20,7 @@ void CameraComponent::UpdateTarget()
 
 DirectX::XMMATRIX CameraComponent::GetViewMatrix() const
 {
-	DirectX::XMFLOAT3 pos = gameObject->transform->GetPosition();
+	DirectX::XMFLOAT3 pos = owner->transform->GetPosition();
 	return DirectX::XMMatrixTranspose(
 		DirectX::XMMatrixLookAtRH(
 			DirectX::XMLoadFloat3(&pos),

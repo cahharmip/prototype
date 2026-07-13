@@ -13,9 +13,19 @@ void Transform::SetPosition(float x, float y, float z)
 	m_position = { x, y, z }; 
 }
 
+void Transform::SetPosition(DirectX::XMFLOAT3 pos)
+{
+	m_position = { pos.x, pos.y, pos.z };
+}
+
 void Transform::SetRotation(float x, float y, float z)
 {
 	m_rotation = { x, y, z };
+}
+
+void Transform::SetRotation(DirectX::XMFLOAT3 rot)
+{
+	m_rotation = { rot.x, rot.y, rot.z };
 }
 
 void Transform::SetScale(float x, float y, float z)

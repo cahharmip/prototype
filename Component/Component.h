@@ -9,5 +9,5 @@ public:
 	virtual void Update(float deltatime) {};
 	virtual ~Component() = default;
 
-	GameObject* gameObject = nullptr;
+	GameObject* owner = nullptr;
 };

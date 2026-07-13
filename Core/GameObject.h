@@ -14,7 +14,7 @@ public:
 	T* AddComponent()
 	{
 		auto component = std::make_unique<T>();
-		component->gameObject = this;
+		component->owner = this;
 		T* ptr = component.get();
 		m_components.push_back(std::move(component));
 		return ptr;

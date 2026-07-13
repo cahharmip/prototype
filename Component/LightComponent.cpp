@@ -3,7 +3,7 @@
 
 void LightComponent::Init(ID3D11Device* device)
 {
-    DirectX::XMFLOAT3 rot = gameObject->transform->GetRotation();
+    DirectX::XMFLOAT3 rot = owner->transform->GetRotation();
     float pitch = DirectX::XMConvertToRadians(rot.x);
     float yaw = DirectX::XMConvertToRadians(rot.y);
     m_direction = {

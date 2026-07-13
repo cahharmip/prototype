@@ -8,7 +8,9 @@ public:
 	Transform();
 
 	void SetPosition(float x, float y, float z);
+	void SetPosition(DirectX::XMFLOAT3 pos);
 	void SetRotation(float x, float y, float z); //euler degrees
+	void SetRotation(DirectX::XMFLOAT3 rot); //euler degrees
 	void SetScale(float x, float y, float z);
 
 	DirectX::XMFLOAT3 GetRotation() const;

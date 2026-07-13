@@ -12,7 +12,7 @@ float4 Lambert(float3 normal, float3 lightDir, float4 lightColor)
 {
     float3 n = normalize(normal);
     float3 l = normalize(-lightDir);
-    float diff = max(dot(n, l), 0.0f);
+    float diff = saturate(dot(n, l));
     return diff * lightColor;
 };
 
