@@ -51,7 +51,7 @@ DirectX::XMMATRIX Transform::GetWorldMatrix() const
 		DirectX::XMConvertToRadians(m_rotation.y),
 		DirectX::XMConvertToRadians(m_rotation.z)
 	);
-	DirectX::XMMATRIX scale = DirectX::XMMatrixScaling(m_scale.x, m_scale.y, m_scale.y);
+	DirectX::XMMATRIX scale = DirectX::XMMatrixScaling(m_scale.x, m_scale.y, m_scale.z);
 
 	return DirectX::XMMatrixTranspose(scale * rotationQuantanion * translation);
 }

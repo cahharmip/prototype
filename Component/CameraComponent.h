@@ -2,12 +2,21 @@
 #include "../../pch.h"
 #include "Component.h"
 
+enum class CameraMode
+{
+	Orthographic,
+	Perspective,
+
+	NUM_OF_MODE
+};
+
 class CameraComponent: public Component
 {
 public:
 	void Update(float deltatime) override;
 	DirectX::XMMATRIX GetViewMatrix() const;
 	DirectX::XMMATRIX GetProjectionMatrix(UINT width, UINT height) const;
+	void SetCameraMode(CameraMode newMode) { m_mode = newMode; }
 	float m_yaw = 0.0f;
 	float m_pitch = 0.0f;
 
@@ -18,5 +27,5 @@ private:
 	float m_nearZ = 0.01f;
 	float m_farZ = 100.0f;
 	void UpdateTarget();
-
+	CameraMode m_mode = CameraMode::Perspective;
 };

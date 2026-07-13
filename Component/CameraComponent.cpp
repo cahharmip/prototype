@@ -4,11 +4,6 @@
 
 void CameraComponent::Update(float deltatime)
 {
-	UpdateTarget();
-}
-
-void CameraComponent::UpdateTarget()
-{
 	float yawRad = DirectX::XMConvertToRadians(m_yaw);
 	float pitchRad = DirectX::XMConvertToRadians(m_pitch);
 	DirectX::XMFLOAT3 pos = owner->transform->GetPosition();
@@ -33,12 +28,36 @@ DirectX::XMMATRIX CameraComponent::GetViewMatrix() const
 DirectX::XMMATRIX CameraComponent::GetProjectionMatrix(UINT width, UINT height) const
 {
 	float aspect = (float)width / (float)height;
+
+	if (m_mode == CameraMode::Perspective)
+	{
+		return DirectX::XMMatrixTranspose(
+			DirectX::XMMatrixPerspectiveFovRH(
+				DirectX::XMConvertToRadians(m_fovDegree),
+				aspect,
+				m_nearZ,
+				m_farZ
+			)
+		);
+	}
+	else if (m_mode == CameraMode::Orthographic)
+	{
+		return DirectX::XMMatrixTranspose(
+			DirectX::XMMatrixOrthographicRH(
+				width,
+				height,
+				m_nearZ,
+				m_farZ
+			)
+		);
+	}
+
 	return DirectX::XMMatrixTranspose(
 		DirectX::XMMatrixPerspectiveFovRH(
-		DirectX::XMConvertToRadians(m_fovDegree),
-		aspect,
-		m_nearZ,
-		m_farZ
+			DirectX::XMConvertToRadians(m_fovDegree),
+			aspect,
+			m_nearZ,
+			m_farZ
 		)
 	);
 }

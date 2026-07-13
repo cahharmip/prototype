@@ -37,8 +37,8 @@ public:
 
 	virtual void Init(ID3D11Device* device);
 	virtual void Update(float deltatime);
-
 	Transform* transform = nullptr;
+	bool isDestroy = false;
 private:
 	std::vector<std::unique_ptr<Component>> m_components;
 	std::wstring m_name;
