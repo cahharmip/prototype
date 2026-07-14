@@ -44,8 +44,8 @@ DirectX::XMMATRIX CameraComponent::GetProjectionMatrix(UINT width, UINT height) 
 	{
 		return DirectX::XMMatrixTranspose(
 			DirectX::XMMatrixOrthographicRH(
-				width,
-				height,
+				(float)width,
+				(float)height,
 				m_nearZ,
 				m_farZ
 			)
