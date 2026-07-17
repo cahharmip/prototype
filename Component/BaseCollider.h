@@ -1,5 +1,6 @@
 #pragma once
 #include "Component.h"
+#include "../Core/HitboxDebugRenderer.h"
 
 enum class ColliderShape
 {
@@ -16,6 +17,7 @@ public:
 	bool IsEnabled() const { return enabled; }
 	ColliderShape GetShape() const { return m_shape; }
 	void SetShape(ColliderShape newShape) { m_shape = newShape; }
+	virtual void DrawDebug(HitboxDebugRenderer& debugRenderer) const = 0;
 protected:
 	DirectX::XMFLOAT3 m_center{};
 	bool enabled = true;

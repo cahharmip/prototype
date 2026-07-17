@@ -7,6 +7,11 @@ public:
 	~SphereCollider() override = default;
 	void Init(ID3D11Device* device) override;
 	void Update(float deltaTime) override;
+	float GetRadius() const { return m_radius; }
+	void SetRadius(float newRad) { m_radius = newRad; }
+	void SetOffset(DirectX::XMFLOAT3 newoOffset) { offset = newoOffset; }
+	void DrawDebug(HitboxDebugRenderer& debugRenderer) const override;
 private:
 	float m_radius = 1.0f;
+	DirectX::XMFLOAT3 offset{};
 };
