@@ -1,12 +1,15 @@
 #define STB_IMAGE_IMPLEMENTATION
+#define STBI_WINDOWS_UTF8
 #include "../Library/stb_image.h"
 #include "Texture.h"
 
 bool Texture::Load(ID3D11Device* device, const std::wstring& filepath)
 {
-	std::string path(filepath.begin(), filepath.end());
+	char path[1024];
+	stbi_convert_wchar_to_utf8(path, sizeof(path), filepath.c_str());
+
 	int width, height, channels;
-	unsigned char* pixels = stbi_load(path.c_str(), &width, &height, &channels, 4);
+	unsigned char* pixels = stbi_load(path, &width, &height, &channels, 4);
 	if (!pixels) return false;
 
 	bool status = UploadPixels(device, pixels, width, height);
