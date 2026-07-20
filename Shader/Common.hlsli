@@ -23,6 +23,8 @@ struct VS_INPUT
     float2 uv : TEXCOORD;
     float4 color : COLOR;
     float3 normal : NORMAL;
+    int4   bIdx : BONEINDICES;
+    float4 bWeight : BONEWEIGHTS;
 };
 
 struct VS_OUTPUT

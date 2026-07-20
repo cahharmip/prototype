@@ -1,15 +1,96 @@
 #include "Mesh.h"
+#include "../Core/ResourceManager.h"
 
-bool Mesh::LoadTexture(ID3D11Device* device, const std::wstring& filepath)
+bool Mesh::Load(std::string filename, std::string texturedirectory)
 {
-	m_texture = std::make_unique<Texture>();
-	return m_texture->Load(device, filepath);
-}
+	std::vector<SubMesh> subMeshs{};
+	std::vector< std::vector<AssimpVERTEX>> vertices{};
+	std::vector<std::vector<unsigned int>> indices{};
+	std::vector<AssimpMaterial> materials{};
+	std::vector<std::unique_ptr<Texture>> embededtextures{};
 
-bool Mesh::LoadTextureFromMemory(ID3D11Device* device, const unsigned char* data, int size)
-{
-	m_texture = std::make_unique<Texture>();
-	return m_texture->LoadFromMemory(device, data, size);
+	// assimpを使用してモデルデータを取得
+	ResourceManager::GetInstance().LoadModel(filename, texturedirectory);
+
+	subMeshs = ResourceManager::GetInstance().GetSubsets();	
+	vertices = ResourceManager::GetInstance().GetVertices();
+	indices = ResourceManager::GetInstance().GetIndices();	
+	materials = ResourceManager::GetInstance().GetMaterials();
+	m_texture = ResourceManager::GetInstance().GetDiffuseTextures();
+
+	for (const auto& mv : vertices)
+	{
+		for (auto& v : mv)
+		{
+			VERTEX vertex{};
+			vertex.position = { v.pos.x, v.pos.y, v.pos.z };
+			vertex.normal = { v.normal.x, v.normal.y, v.normal.z };
+			vertex.uv = { v.uv.x, v.uv.y };
+			vertex.color = { v.color.r, v.color.g, v.color.b, v.color.a };
+
+			for (int i = 0; i < 4; i++)
+			{
+				vertex.boneIndex[i] = 0;
+				vertex.boneWeight[i] = 0.0f;
+			}
+
+			for (int i = 0; i < v.boneCount; i++)
+			{
+				vertex.boneIndex[i] = v.boneIndex[i];
+				vertex.boneWeight[i] = v.boneWeight[i];
+			}
+
+			m_vertices.emplace_back(vertex);
+		}
+	}
+
+	// インデックスデータ作成
+	UINT base = 0;
+	for (size_t m = 0; m < indices.size(); m++) 
+	{
+		for (auto& index : indices[m])
+		{
+			m_indices.emplace_back(index + base);
+		}
+		base += (UINT)vertices[m].size(); 
+	}
+
+	// サブセットデータ作成
+	for (const auto& sub : subMeshs)
+	{
+		SubMesh subMesh{};
+		subMesh.vertexBase = sub.vertexBase;
+		subMesh.vertexNum = sub.vertexNum;
+		subMesh.indexBase = sub.indexBase;
+		subMesh.indexNum = sub.indexNum;
+		subMesh.mtrlname = sub.mtrlname;
+		subMesh.materialindex = sub.materialindex;					//	マテリアル配列のインデックス
+		m_subMeshs.emplace_back(subMesh);
+	}
+
+	// マテリアルデータ作成(表示のための)
+	for (const auto& m : materials)
+	{
+		AssimpMaterial material{};
+		material.ambient  = {m.ambient.r,  m.ambient.g,  m.ambient.b,   m.ambient.a};
+		material.diffuse  = {m.diffuse.r,  m.diffuse.g,  m.diffuse.b,   m.diffuse.a};
+		material.specular = {m.specular.r, m.specular.g, m.specular.b, m.specular.a};
+		material.emission = {m.emission.r, m.emission.g, m.emission.b, m.emission.a};
+		material.shininess = m.shininess;
+		if (m.diffusetexturename.empty())
+		{
+			material.textureEnable = false;
+			m_diffusetexturenames.emplace_back("");
+		}
+		else
+		{
+			material.textureEnable = true;
+			m_diffusetexturenames.emplace_back(m.diffusetexturename);
+		}
+
+		m_assimp_materials.emplace_back(material);
+	}
+	return true;
 }
 
 void Mesh::SetGeometry(const VERTEX* vertices, UINT vertexCount, const UINT* indices, UINT indexCount)
@@ -24,19 +105,19 @@ void Mesh::Init(ID3D11Device* device)
 	D3D11_BUFFER_DESC vbuffer_desc;
 	ZeroMemory(&vbuffer_desc, sizeof(vbuffer_desc));
 
-	vbuffer_desc.Usage = D3D11_USAGE_DEFAULT;  //write access: access by CPU and GPU
-	vbuffer_desc.ByteWidth = sizeof(VERTEX) * (UINT) m_vertices.size(); //size is the VERTEX struct * vertices.size()
-	vbuffer_desc.BindFlags = D3D11_BIND_VERTEX_BUFFER; //use as a vertex buffer
-	vbuffer_desc.CPUAccessFlags = 0; // allow CPU to write in buffer
+	vbuffer_desc.Usage = D3D11_USAGE_DEFAULT;
+	vbuffer_desc.ByteWidth = sizeof(VERTEX) * (UINT) m_vertices.size();
+	vbuffer_desc.BindFlags = D3D11_BIND_VERTEX_BUFFER;
+	vbuffer_desc.CPUAccessFlags = 0;
 
 	D3D11_SUBRESOURCE_DATA vData = {};
 	ZeroMemory(&vData, sizeof(D3D11_SUBRESOURCE_DATA));
 	vData.pSysMem = m_vertices.data();
 
-	HRESULT hr = device->CreateBuffer(&vbuffer_desc, &vData, m_pVBuffer.GetAddressOf()); // create the buffer for vertex
+	HRESULT hr = device->CreateBuffer(&vbuffer_desc, &vData, m_pVBuffer.GetAddressOf());
 	if (FAILED(hr))
 	{
-		MessageBox(nullptr, L"Create vertex Buffer failed", L"Error", MB_OK);
+		MessageBox(nullptr, L"Mesh: Create vertex Buffer failed", L"Error", MB_OK);
 	}
 
 	// Create Index Buffer -> Canvas to identify how to draw the 3D object
@@ -59,7 +140,7 @@ void Mesh::Init(ID3D11Device* device)
 	);
 	if (FAILED(hr))
 	{
-		MessageBox(nullptr, L"Create index Buffer failed", L"Error", MB_OK);
+		MessageBox(nullptr, L"Mesh: Create index Buffer failed", L"Error", MB_OK);
 	}
 
 	m_material = std::make_unique<Material>();
@@ -70,10 +151,12 @@ void Mesh::Draw(ID3D11DeviceContext* context) const
 	// bind shader pair + b2 (shininess) from material
 	if (m_material) m_material->Bind(context);
 	
-
-	if (m_texture)
+	if (m_texture.size() > 0)
 	{
-		m_texture->Bind(context, 0);
+		for (auto& tex : m_texture)
+		{
+			tex->Bind(context, 0);
+		}
 	}
 	else
 	{

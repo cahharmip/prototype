@@ -4,7 +4,7 @@
 enum LightType
 {
 	Directional = 0,
-	Ambient,
+	ambient,
 };
 
 class LightComponent : public Component

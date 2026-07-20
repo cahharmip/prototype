@@ -8,10 +8,11 @@
 class Mesh : public Component
 {
 public:
-	bool LoadTexture(ID3D11Device* device, const std::wstring& filepath);
-	bool LoadTextureFromMemory(ID3D11Device* deice, const unsigned char* data, int size);
-	void SetMaterial();
-	Material* GetMaterial() { return m_material.get(); }
+	Material& GetMaterial() {
+		return *m_material;
+	}
+
+	bool Load(std::string filename, std::string texturedirectory);
 	void SetGeometry(const VERTEX* vertices, UINT vertexCount, const UINT* indices, UINT indexCount);
 	void Init(ID3D11Device* device);
 	void Draw(ID3D11DeviceContext* context) const;
@@ -21,6 +22,9 @@ private:
 
 	Microsoft::WRL::ComPtr<ID3D11Buffer> m_pVBuffer;
 	Microsoft::WRL::ComPtr<ID3D11Buffer> m_pIBuffer;
-	std::unique_ptr<Texture> m_texture;
-	std::unique_ptr<Material> m_material = nullptr;
+	std::vector<std::unique_ptr<Texture>> m_texture;
+	std::vector<AssimpMaterial> m_assimp_materials;
+	std::unique_ptr<Material> m_material;
+	std::vector<SubMesh> m_subMeshs;
+	std::vector<std::string> m_diffusetexturenames;
 };

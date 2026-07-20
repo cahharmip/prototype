@@ -4,7 +4,7 @@
 class Texture
 {
 public:
-	bool Load(ID3D11Device* device, const std::wstring& filepath);
+	bool Load(ID3D11Device* device, const std::string& filepath);
 	bool LoadFromMemory(ID3D11Device* device, const unsigned char* data, int size);
 	void Bind(ID3D11DeviceContext* context, UINT slot = 0) const;
 private:
