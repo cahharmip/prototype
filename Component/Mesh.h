@@ -3,6 +3,7 @@
 #include "../../Types.h"
 #include "../Core/Texture.h"
 #include "../Core/Material.h"
+#include "MeshData.h"
 #include "Component.h"
 
 class Mesh : public Component
@@ -14,17 +15,16 @@ public:
 
 	bool Load(std::string filename, std::string texturedirectory);
 	void SetGeometry(const VERTEX* vertices, UINT vertexCount, const UINT* indices, UINT indexCount);
+	const MeshData* GetMeshData() const { return m_meshData; }
 	void Init(ID3D11Device* device);
-	void Draw(ID3D11DeviceContext* context) const;
+	void Draw(ID3D11DeviceContext* context);
 private:
-	std::vector<VERTEX> m_vertices;
-	std::vector<UINT> m_indices;
+	bool CreateBoneBuffer(ID3D11Device* device);
 
-	Microsoft::WRL::ComPtr<ID3D11Buffer> m_pVBuffer;
-	Microsoft::WRL::ComPtr<ID3D11Buffer> m_pIBuffer;
-	std::vector<std::unique_ptr<Texture>> m_texture;
-	std::vector<AssimpMaterial> m_assimp_materials;
+	Microsoft::WRL::ComPtr<ID3D11Buffer> m_pVBuffer{};
+	Microsoft::WRL::ComPtr<ID3D11Buffer> m_pIBuffer{};
+	Microsoft::WRL::ComPtr<ID3D11Buffer> m_BoneBuffer{};
+
 	std::unique_ptr<Material> m_material;
-	std::vector<SubMesh> m_subMeshs;
-	std::vector<std::string> m_diffusetexturenames;
+	MeshData* m_meshData;
 };

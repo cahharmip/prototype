@@ -17,6 +17,12 @@ cbuffer ObjectBuffer : register(b1)
     matrix world;
 };
 
+//b.
+cbuffer BoneBuffer : register(b3)
+{
+    matrix bones[128];
+}
+
 struct VS_INPUT
 {
     float3 position : POSITION;

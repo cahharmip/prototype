@@ -1,7 +1,18 @@
 #include "ResourceManager.h"
-#include <iostream>
 
 ResourceManager* ResourceManager::m_instance = nullptr;
+
+namespace Helper
+{
+	void DumpBoneTree(BoneNode* node, int depth = 0)
+	{
+		std::string indent(depth * 2, ' ');
+		Debug::Log(Debug::ToWideString(indent.c_str()) + Debug::ToWideString(node->nodeName.c_str()) + L" (parent: " + (node->m_parent ? Debug::ToWideString(node->m_parent->nodeName.c_str()) : L"none") + L")\n");
+
+		for (auto& child : node->m_children)
+			DumpBoneTree(child.get(), depth + 1);
+	}
+};
 
 void ResourceManager::Init(ID3D11Device* device)
 {
@@ -13,9 +24,20 @@ ResourceManager& ResourceManager::GetInstance()
 	return *m_instance;
 }
 
-bool ResourceManager::LoadModel(std::string filepath, std::string textureDirectory)
+MeshData* ResourceManager::LoadModel(std::string filepath, std::string textureDirectory, bool doCache)
 {
+	auto mesh = m_model_data_dictionary.find(filepath);
+	if ( mesh != m_model_data_dictionary.end())
+	{
+		return &mesh->second;
+	}
+
 	Assimp::Importer importer;
+	std::vector<std::vector<AssimpVERTEX>> aiVertices;
+	std::vector<std::vector<unsigned int>> aiIndices{};
+	std::vector<AssimpMaterial> aiMaterials{};
+	std::unordered_map<std::string, AssimpBONE> aiBoneDictionary{};
+	std::vector<std::vector<AssimpBONE>> aiBonesPerMeshes{};
 
 	UINT flags = aiProcess_Triangulate | //make all faces are triiangles
 		aiProcess_FlipUVs |  // flip V- OBJ/FBX V=0 is bottom, DX V=0 is top
@@ -24,54 +46,45 @@ bool ResourceManager::LoadModel(std::string filepath, std::string textureDirecto
 		aiProcess_PopulateArmatureData|
 		aiProcess_FlipWindingOrder|
 		aiProcess_LimitBoneWeights;
-	
 
 	const aiScene* scene = importer.ReadFile(filepath, flags);
 
 	if (!scene || scene->mFlags & AI_SCENE_FLAGS_INCOMPLETE || !scene->mRootNode)
 	{
 		MessageBox(nullptr, L"Assimp failed to load model", L"Error", MB_OK);
-		return false;
+		return {};
 	}
 
-	// 読み込み領域をクリア
-	g_vertices.clear();		
-	g_indices.clear();		
-	g_materials.clear();	
-	g_diffuseTextures.clear();
-	g_subMeshs.clear();
-	g_BoneDictionary.clear();
-	g_BonesPerMeshes.clear();
 
-	// マテリアル情報取得
-	GetMaterialData(scene, textureDirectory);
+	MeshData meshData{};
 
-	g_vertices.resize(scene->mNumMeshes);
+	aiVertices.clear();	
+	aiIndices.clear();	
+	aiMaterials.clear();
+	aiBoneDictionary.clear();
+	aiBonesPerMeshes.clear();
+
+	GetMaterialData(scene, textureDirectory, meshData.texture, aiMaterials);
+
+	aiVertices.resize(scene->mNumMeshes);
 
 	for (unsigned int m = 0; m < scene->mNumMeshes; m++)
 	{
 		aiMesh* mesh = scene->mMeshes[m];
 
-		// メッシュ名取得
 		std::string meshname = std::string(mesh->mName.C_Str());
 
-		//　頂点数分ループ
 		for (unsigned int vidx = 0; vidx < mesh->mNumVertices; vidx++)
 		{
-			// 頂点データ
 			AssimpVERTEX	v{};
 			v.meshname = meshname;		// メッシュ名セット
 
-			// 座標		
 			v.pos = mesh->mVertices[vidx];
 
-			// この頂点が使用しているマテリアルのインデックス番号（メッシュ内の）
-			// を使用してマテリアル名をセット
 			v.materialindex = mesh->mMaterialIndex;
 
-			v.mtrlname = g_materials[mesh->mMaterialIndex].mtrlname;
+			v.mtrlname = aiMaterials[mesh->mMaterialIndex].mtrlname;
 
-			// 法線あり？
 			if (mesh->HasNormals()) {
 				v.normal = mesh->mNormals[vidx];
 			}
@@ -80,7 +93,6 @@ bool ResourceManager::LoadModel(std::string filepath, std::string textureDirecto
 				v.normal = aiVector3D(0.0f, 0.0f, 0.0f);
 			}
 
-			// 頂点カラー？（０番目）
 			if (mesh->HasVertexColors(0)) {
 				v.color = mesh->mColors[0][vidx];
 			}
@@ -89,7 +101,6 @@ bool ResourceManager::LoadModel(std::string filepath, std::string textureDirecto
 				v.color = aiColor4D(1.0f, 1.0f, 1.0f, 1.0f);
 			}
 
-			// テクスチャあり？（０番目）
 			if (mesh->HasTextureCoords(0)) {
 				v.uv = mesh->mTextureCoords[0][vidx];
 			}
@@ -98,22 +109,17 @@ bool ResourceManager::LoadModel(std::string filepath, std::string textureDirecto
 				v.uv = aiVector3D(0.0f, 0.0f, 0.0f);
 			}
 
-			// 頂点データを追加
-			g_vertices[m].push_back(v);
+			aiVertices[m].push_back(v);
 		}
 	}
 
-	// メッシュ数文ループ
-	// インデックスデータ作成
-	g_indices.resize(scene->mNumMeshes);
+	aiIndices.resize(scene->mNumMeshes);
 	for (unsigned int m = 0; m < scene->mNumMeshes; m++)
 	{
 		aiMesh* mesh = scene->mMeshes[m];
 
-		// メッシュ名取得
 		std::string meshname = std::string(mesh->mName.C_Str());
 
-		// インデックス数分ループ
 		for (unsigned int fidx = 0; fidx < mesh->mNumFaces; fidx++)
 		{
 			aiFace face = mesh->mFaces[fidx];
@@ -121,167 +127,245 @@ bool ResourceManager::LoadModel(std::string filepath, std::string textureDirecto
 			//				assert(face.mNumIndices == 3);	// 三角形のみ対応   car000.x　対応
 			assert(face.mNumIndices <= 3);	// 三角形以下であればOK（縮退ポリゴン）
 
-			// インデックスデータを追加
 			for (unsigned int i = 0; i < face.mNumIndices; i++)
 			{
-				g_indices[m].push_back(face.mIndices[i]);
+				aiIndices[m].push_back(face.mIndices[i]);
 			}
 		}
 	}
 
-	// サブセット情報を生成
-	g_subMeshs.resize(scene->mNumMeshes);
-	for (unsigned int m = 0; m < g_subMeshs.size(); m++)
+	meshData.subMeshs.resize(scene->mNumMeshes);
+	for (unsigned int m = 0; m < meshData.subMeshs.size(); m++)
 	{
-		g_subMeshs[m].indexNum = static_cast<unsigned int>(g_indices[m].size());
-		g_subMeshs[m].vertexNum = static_cast<unsigned int>(g_vertices[m].size());
-		g_subMeshs[m].vertexBase = 0;
-		g_subMeshs[m].indexBase = 0;
-		g_subMeshs[m].meshname = g_vertices[m][0].meshname;
-		g_subMeshs[m].mtrlname = g_vertices[m][0].mtrlname;
-		g_subMeshs[m].materialindex = g_vertices[m][0].materialindex;
+		meshData.subMeshs[m].indexNum  = static_cast<unsigned int>(aiIndices[m].size());
+		meshData.subMeshs[m].vertexNum = static_cast<unsigned int>(aiVertices[m].size());
+		meshData.subMeshs[m].vertexBase = 0;
+		meshData.subMeshs[m].indexBase  = 0;
+		meshData.subMeshs[m].meshname   = aiVertices[m][0].meshname;
+		meshData.subMeshs[m].mtrlname   = aiVertices[m][0].mtrlname;
+		meshData.subMeshs[m].materialindex = aiVertices[m][0].materialindex;
 	}
 
-	// サブセット情報を相対的なものにする	
-	for (int m = 0; m < g_subMeshs.size(); m++)
+	for (int m = 0; m < meshData.subMeshs.size(); m++)
 	{
-		// 頂点バッファのベースを計算
-		g_subMeshs[m].vertexBase = 0;
+		meshData.subMeshs[m].vertexBase = 0;
 		for (int i = m - 1; i >= 0; i--) {
-			g_subMeshs[m].vertexBase += g_subMeshs[i].vertexNum;
+			meshData.subMeshs[m].vertexBase += meshData.subMeshs[i].vertexNum;
 		}
 
-		// インデックスバッファのベースを計算
-		g_subMeshs[m].indexBase = 0;
+		meshData.subMeshs[m].indexBase = 0;
 		for (int i = m - 1; i >= 0; i--) {
-			g_subMeshs[m].indexBase += g_subMeshs[i].indexNum;
+			meshData.subMeshs[m].indexBase += meshData.subMeshs[i].indexNum;
 		}
 	}
 
-	// ボーン情報取得	
-	GetBone(scene);
+	GetBone(scene, aiBoneDictionary, aiBonesPerMeshes, aiVertices, meshData.boneTree);
+
+	CreateMeshData(meshData, aiVertices, aiIndices, aiMaterials, aiBoneDictionary, aiBonesPerMeshes);
+
+	//Helper::DumpBoneTree(&g_BoneNodeTree);
+	if (doCache)
+	{
+		m_model_data_dictionary[filepath] = std::move(meshData);
+		return &m_model_data_dictionary[filepath];
+	}
+	else
+	{
+		m_temp_model_data = std::move(meshData);
+		return &m_temp_model_data;
+	}
+}
+
+bool ResourceManager::LoadAnimation(std::string filepath, std::string setName)
+{
+	if (m_animation_data_dictionary.find(setName) != m_animation_data_dictionary.end())
+	{
+		return true;
+	}
+
+	UINT flags = aiProcess_Triangulate | //make all faces are triiangles
+		aiProcess_FlipUVs |  // flip V- OBJ/FBX V=0 is bottom, DX V=0 is top
+		aiProcess_CalcTangentSpace | //useful for normal maps
+		aiProcess_GenNormals |// auto-generate normals if mesh has none
+		aiProcess_PopulateArmatureData |
+		aiProcess_FlipWindingOrder |
+		aiProcess_LimitBoneWeights;
+
+	const aiScene* scene = m_animationImporter.ReadFile(filepath, flags);
+	if (scene == nullptr)
+	{
+		std::wstring wstr(filepath.begin(), filepath.end());
+		MessageBox(nullptr, wstr.c_str(), L"ResourceManager: Animation not found", MB_OK);
+		return false;
+	}
+
+	AnimationData animData;
+	animData.CreateAnimationDataFromAssimpAnimation(scene);
+	m_animation_data_dictionary[setName] = animData;
 
 	return true;
 }
 
-std::vector<SubMesh> ResourceManager::GetSubsets()
+AnimationData ResourceManager::GetAnimationData(const char* name, int idx)
 {
-	return g_subMeshs;
+	return m_animation_data_dictionary[name];
 }
 
-std::vector<std::vector<AssimpVERTEX>> ResourceManager::GetVertices()
+void ResourceManager::CreateMeshData(MeshData& meshData, std::vector<std::vector<AssimpVERTEX>> aiVertices, std::vector<std::vector<unsigned int>> aiIndices, std::vector<AssimpMaterial> aiMaterials, std::unordered_map<std::string, AssimpBONE> aiBoneDictionary, std::vector<std::vector<AssimpBONE>> aiBonesPerMeshes)
 {
-	return g_vertices;
+	for (const auto& mv : aiVertices)
+	{
+		for (auto& v : mv)
+		{
+			VERTEX vertex{};
+			vertex.position = { v.pos.x, v.pos.y, v.pos.z };
+			vertex.normal = { v.normal.x, v.normal.y, v.normal.z };
+			vertex.uv = { v.uv.x, v.uv.y };
+			vertex.color = { v.color.r, v.color.g, v.color.b, v.color.a };
+
+			for (int i = 0; i < 4; i++)
+			{
+				vertex.boneIndex[i] = 0;
+				vertex.boneWeight[i] = 0.0f;
+			}
+
+			for (int i = 0; i < v.boneCount; i++)
+			{
+				vertex.boneIndex[i] = v.boneIndex[i];
+				vertex.boneWeight[i] = v.boneWeight[i];
+			}
+
+			meshData.vertices.emplace_back(vertex);
+		}
+	}
+
+	// インデックスデータ作成
+	UINT base = 0;
+	for (size_t m = 0; m < aiIndices.size(); m++)
+	{
+		for (auto& index : aiIndices[m])
+		{
+			meshData.indices.emplace_back(index + base);
+		}
+		base += (UINT)aiVertices[m].size();
+	}
+
+	for (const auto& m : aiMaterials) //TODO: Data didn't use yet.
+	{
+		Material material{};
+		material.ambient  = { m.ambient.r,  m.ambient.g,  m.ambient.b,   m.ambient.a };
+		material.diffuse  = { m.diffuse.r,  m.diffuse.g,  m.diffuse.b,   m.diffuse.a };
+		material.specular = { m.specular.r, m.specular.g, m.specular.b, m.specular.a };
+		material.emission = { m.emission.r, m.emission.g, m.emission.b, m.emission.a };
+		material.shininess = m.shininess;
+		if (m.diffusetexturename.empty())
+		{
+			material.textureEnable = false;
+			meshData.diffusetexturenames.emplace_back("");
+		}
+		else
+		{
+			material.textureEnable = true;
+			meshData.diffusetexturenames.emplace_back(m.diffusetexturename);
+		}
+
+		meshData.materials.emplace_back(material);
+	}
+
+	for (auto& asimpbone : aiBoneDictionary) {
+		Bone dxbone;
+
+		dxbone.meshname = asimpbone.second.meshname;
+		dxbone.armaturename = asimpbone.second.armaturename;
+		dxbone.bonename = asimpbone.second.bonename;
+		dxbone.idx = asimpbone.second.idx;
+
+		dxbone.offsetMatrix = ResourceManager::aiToXMFloat4x4(asimpbone.second.offsetMatrix);
+		dxbone.animationMatrix = ResourceManager::aiToXMFloat4x4(asimpbone.second.animationMatrix);
+		dxbone.matrix = ResourceManager::aiToXMFloat4x4(asimpbone.second.matrix);
+
+		dxbone.weights.clear();
+		for (auto& asimpweight : asimpbone.second.weights)
+		{
+			WEIGHT dxweight;
+			dxweight.bonename = asimpweight.bonename;
+			dxweight.meshname = asimpweight.meshname;
+			dxweight.vertexindex = asimpweight.vertexindex;
+			dxweight.weight = asimpweight.weight;
+			dxbone.weights.push_back(dxweight);
+		}
+
+		meshData.boneDictionary[asimpbone.first] = dxbone;
+	}
+
 }
 
-std::vector<std::vector<unsigned int>> ResourceManager::GetIndices()
+bool ResourceManager:: GetMaterialData(const aiScene* scene, std::string texturedirectory, std::vector<std::unique_ptr<Texture>>& diffuseTextures, std::vector<AssimpMaterial>& aiMaterials)
 {
-	return g_indices;
-}
+	diffuseTextures.resize(scene->mNumMaterials);
 
-std::vector<AssimpMaterial> ResourceManager::GetMaterials()
-{
-	return g_materials;
-}
-
-std::vector<std::unique_ptr<Texture>> ResourceManager::GetDiffuseTextures()
-{
-	return std::move(g_diffuseTextures);
-}
-
-std::unordered_map<std::string, AssimpBONE> ResourceManager::GetBoneDictionary()
-{
-	return g_BoneDictionary;
-}
-
-CTreeNode<std::string> ResourceManager::GetBoneNameTree()
-{
-	return std::move(g_AssimpNodeNameTree);
-}
-
-bool ResourceManager:: GetMaterialData(const aiScene* scene, std::string texturedirectory)
-{
-	// マテリアル数分テクスチャ格納エリアを用意する
-	g_diffuseTextures.resize(scene->mNumMaterials);
-
-	// マテリアル数文ループ
 	for (unsigned int m = 0; m < scene->mNumMaterials; m++)
 	{
 		aiMaterial* material = scene->mMaterials[m];
 
-		// マテリアル名取得
 		std::string mtrlname = std::string(material->GetName().C_Str());
-		std::cout << mtrlname << std::endl;
 
-		// マテリアル情報
 		aiColor4D ambient;
 		aiColor4D diffuse;
 		aiColor4D specular;
 		aiColor4D emission;
 		float shiness;
 
-		// アンビエント
 		if (AI_SUCCESS == aiGetMaterialColor(material, AI_MATKEY_COLOR_AMBIENT, &ambient)) {
 		}
 		else {
 			ambient = aiColor4D(0.0f, 0.0f, 0.0f, 0.0f);
 		}
 
-		// ディフューズ
 		if (AI_SUCCESS == aiGetMaterialColor(material, AI_MATKEY_COLOR_DIFFUSE, &diffuse)) {
 		}
 		else {
 			diffuse = aiColor4D(1.0f, 1.0f, 1.0f, 1.0f);
 		}
 
-		// スペキュラ
 		if (AI_SUCCESS == aiGetMaterialColor(material, AI_MATKEY_COLOR_SPECULAR, &specular)) {
 		}
 		else {
 			specular = aiColor4D(0.0f, 0.0f, 0.0f, 0.0f);
 		}
 
-		// エミッション
 		if (AI_SUCCESS == aiGetMaterialColor(material, AI_MATKEY_COLOR_EMISSIVE, &emission)) {
 		}
 		else {
 			emission = aiColor4D(0.0f, 0.0f, 0.0f, 0.0f);
 		}
 
-		// シャイネス
 		if (AI_SUCCESS == aiGetMaterialFloat(material, AI_MATKEY_SHININESS, &shiness)) {
 		}
 		else {
 			shiness = 0.0f;
 		}
 
-		// このマテリアルに紐づいているディフューズテクスチャ数分ループ
 		std::vector<std::string> texpaths{};
 
 		for (unsigned int t = 0; t < material->GetTextureCount(aiTextureType_DIFFUSE); t++)
 		{
 			aiString path{};
 
-			// t番目のテクスチャパス取得
 			if (AI_SUCCESS == material->Get(AI_MATKEY_TEXTURE(aiTextureType_DIFFUSE, t), path))
 			{
-				// テクスチャパス取得
 				std::string texpath = std::string(path.C_Str());
-				std::cout << texpath << std::endl;
 
 				texpaths.push_back(texpath);
-				// 内蔵テクスチャかどうかを判断する
 				if (auto tex = scene->GetEmbeddedTexture(path.C_Str())) 
 				{
 
 					std::unique_ptr<Texture> texture = std::make_unique<Texture>();
 
-					// 内蔵テクスチャの場合
 					bool sts = texture->LoadFromMemory(m_device, (unsigned char*)tex->pcData,tex->mWidth);	
 					if (sts) {
-						g_diffuseTextures[m] = std::move(texture);
+						diffuseTextures[m] = std::move(texture);
 					}
-					std::cout << "Embedded" << std::endl;
 
 				}
 				else 
@@ -291,16 +375,15 @@ bool ResourceManager:: GetMaterialData(const aiScene* scene, std::string texture
 
 					bool sts = texture->Load(m_device, texname.c_str());
 					if (sts) {
-						g_diffuseTextures[m] = std::move(texture);
+						diffuseTextures[m] = std::move(texture);
 					}
 
-					std::cout << "other Embedded" << std::endl;
 				}
 			}
 			else
 			{
 				std::unique_ptr<Texture> texture = std::make_unique<Texture>();
-				g_diffuseTextures[m] = std::move(texture);
+				diffuseTextures[m] = std::move(texture);
 			}
 		}
 
@@ -318,17 +401,17 @@ bool ResourceManager:: GetMaterialData(const aiScene* scene, std::string texture
 		else
 			mtrl.diffusetexturename = texpaths[0];
 
-		g_materials.push_back(mtrl);
+		aiMaterials.push_back(mtrl);
 	}
 	return true;
 }
 
-bool ResourceManager::GetBone(const aiScene* pScene)
+bool ResourceManager::GetBone(const aiScene* pScene, std::unordered_map<std::string, AssimpBONE>& aiBoneDictionary, std::vector<std::vector<AssimpBONE>>& aiBonesPerMeshes, std::vector<std::vector<AssimpVERTEX>>& aiVertices, BoneNode& boneNodeTree)
 {
-	CreateEmptyBoneDictionary(pScene->mRootNode);
+	CreateEmptyBoneDictionary(pScene->mRootNode, aiBoneDictionary);
 
 	unsigned int num = 0;
-	for (auto& data : g_BoneDictionary)
+	for (auto& data : aiBoneDictionary)
 	{
 		data.second.idx = num;
 		num++;
@@ -338,32 +421,32 @@ bool ResourceManager::GetBone(const aiScene* pScene)
 	{
 		aiMesh* mesh = pScene->mMeshes[m];
 
-		std::vector<AssimpBONE> BonesPerMesh = GetBonesPerMesh(mesh);
-		g_BonesPerMeshes.emplace_back(BonesPerMesh);
+		std::vector<AssimpBONE> BonesPerMesh = GetBonesPerMesh(mesh, aiBoneDictionary);
+
+		aiBonesPerMeshes.emplace_back(BonesPerMesh);
 	}
 
-	SetBoneDataToVertices();
+	SetBoneDataToVertices(aiVertices, aiBoneDictionary, aiBonesPerMeshes);
 
-	CreateNodeTree(pScene->mRootNode, &g_AssimpNodeNameTree);
+	CreateNodeTree(pScene->mRootNode, &boneNodeTree);
+
 	return true;
 }
 
-bool ResourceManager::CreateEmptyBoneDictionary(aiNode* node)
+bool ResourceManager::CreateEmptyBoneDictionary(aiNode* node, std::unordered_map<std::string, AssimpBONE>& aiBoneDictionary)
 {
 	AssimpBONE bone{};
 
-	g_BoneDictionary[node->mName.C_Str()] = bone;
-
-	std::cout << node->mName.C_Str() << std::endl;
+	aiBoneDictionary[node->mName.C_Str()] = bone;
 
 	for (unsigned int n = 0; n < node->mNumChildren; n++)
 	{
-		CreateEmptyBoneDictionary(node->mChildren[n]);
+		CreateEmptyBoneDictionary(node->mChildren[n], aiBoneDictionary);
 	}
 	return true;
 }
 
-std::vector<AssimpBONE> ResourceManager::GetBonesPerMesh(const aiMesh* mesh)
+std::vector<AssimpBONE> ResourceManager::GetBonesPerMesh(const aiMesh* mesh, std::unordered_map<std::string, AssimpBONE>& aiBoneDictionary)
 {
 	std::vector<AssimpBONE> bones;
 
@@ -376,11 +459,6 @@ std::vector<AssimpBONE> ResourceManager::GetBonesPerMesh(const aiMesh* mesh)
 		bone.meshname = std::string(mesh->mBones[bidx]->mNode->mName.C_Str());
 
 		bone.armaturename = std::string(mesh->mBones[bidx]->mArmature->mName.C_Str());
-
-		std::cout << bone.bonename
-			<< "(" << bone.meshname << ")"
-			<< "(" << bone.armaturename << ")"
-			<< std::endl;
 
 		bone.offsetMatrix = mesh->mBones[bidx]->mOffsetMatrix;
 
@@ -398,15 +476,15 @@ std::vector<AssimpBONE> ResourceManager::GetBonesPerMesh(const aiMesh* mesh)
 
 		bones.emplace_back(bone);
 
-		g_BoneDictionary[mesh->mBones[bidx]->mName.C_Str()].offsetMatrix = mesh->mBones[bidx]->mOffsetMatrix;
+		aiBoneDictionary[mesh->mBones[bidx]->mName.C_Str()].offsetMatrix = mesh->mBones[bidx]->mOffsetMatrix;
 	}
 
 	return bones;
 }
 
-void ResourceManager::SetBoneDataToVertices() {
+void ResourceManager::SetBoneDataToVertices(std::vector<std::vector<AssimpVERTEX>>& aiVertices, std::unordered_map<std::string, AssimpBONE>& aiBoneDictionary, std::vector<std::vector<AssimpBONE>>& aiBonesPerMeshes) {
 
-	for (auto& vtbl : g_vertices) {
+	for (auto& vtbl : aiVertices) {
 		for (auto& v : vtbl) {
 			v.boneCount = 0;
 			for (int b = 0; b < 4; b++) {
@@ -418,17 +496,17 @@ void ResourceManager::SetBoneDataToVertices() {
 	}
 
 	int subsetid = 0;
-	for (auto& bones : g_BonesPerMeshes) {
+	for (auto& bones : aiBonesPerMeshes) {
 
 		for (auto& bone : bones)
 		{
 			for (auto& w : bone.weights) {
-				int& idx = g_vertices[subsetid][w.vertexindex].boneCount;
+				int& idx = aiVertices[subsetid][w.vertexindex].boneCount;
 
 				if (idx >= 4) continue;
-				g_vertices[subsetid][w.vertexindex].boneName[idx] = w.bonename;	// ボーン名をセット
-				g_vertices[subsetid][w.vertexindex].boneWeight[idx] = w.weight;	// weight値をセット
-				g_vertices[subsetid][w.vertexindex].boneIndex[idx] = g_BoneDictionary[w.bonename].idx;
+				aiVertices[subsetid][w.vertexindex].boneName[idx] = w.bonename;
+				aiVertices[subsetid][w.vertexindex].boneWeight[idx] = w.weight;
+				aiVertices[subsetid][w.vertexindex].boneIndex[idx] = aiBoneDictionary[w.bonename].idx;
 
 				idx++;
 			}
@@ -437,13 +515,14 @@ void ResourceManager::SetBoneDataToVertices() {
 	}
 }
 
-void ResourceManager::CreateNodeTree(aiNode* node, CTreeNode<std::string>* ptree) {
+void ResourceManager::CreateNodeTree(aiNode* node, BoneNode* ptree) {
 
-	ptree->m_nodedata = std::string(node->mName.C_Str());
+	ptree->nodeName = std::string(node->mName.C_Str());
+	ptree->bindLocal = aiToXMFloat4x4(node->mTransformation);
 
 	for (unsigned int n = 0; n < node->mNumChildren; n++)
 	{
-		std::unique_ptr<CTreeNode<std::string>> pchild = std::make_unique<CTreeNode<std::string>>();
+		std::unique_ptr<BoneNode> pchild = std::make_unique<BoneNode>();
 		pchild->m_parent = ptree;
 		ptree->Addchild(std::move(pchild));
 		CreateNodeTree(node->mChildren[n], ptree->m_children[n].get());

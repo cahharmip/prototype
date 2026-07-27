@@ -6,21 +6,9 @@
 #include <assimp/postprocess.h>
 #include <string>
 #include "../../Types.h"
+#include "../Component/MeshData.h"
+#include "../Component/AnimationData.h"
 #pragma comment(lib, "assimp-vc143-mtd.lib")
-
-template <typename T>
-class CTreeNode
-{
-public:
-	T m_nodedata;
-	CTreeNode<T>* m_parent{};
-	std::vector<std::unique_ptr<CTreeNode<T>>> m_children;
-
-	void Addchild(std::unique_ptr<CTreeNode<T>> child) {
-
-		m_children.push_back(std::move(child));
-	}
-};
 
 class ResourceManager
 {
@@ -32,48 +20,42 @@ public:
 	static void Init(ID3D11Device* device);
 	static ResourceManager& GetInstance();
 
-	bool LoadModel(std::string filename, std::string textureDirectory);
+	MeshData* LoadModel(std::string filepath, std::string textureDirectory = "", bool doCache = true);
 
-	std::vector<SubMesh> GetSubsets();
+	bool LoadAnimation(std::string filepath, std::string setName);
 
-	std::vector<std::vector<AssimpVERTEX>> GetVertices();
+	static DirectX::XMFLOAT4X4 aiToXMFloat4x4(const aiMatrix4x4& from) 
+	{
+		return DirectX::XMFLOAT4X4(
+			from.a1, from.b1, from.c1, from.d1,
+			from.a2, from.b2, from.c2, from.d2,
+			from.a3, from.b3, from.c3, from.d3,
+			from.a4, from.b4, from.c4, from.d4
+		);
+	}
 
-	std::vector<std::vector<unsigned int>> GetIndices();
-
-	std::vector<AssimpMaterial> GetMaterials();
-
-	std::vector<std::unique_ptr<Texture>> GetDiffuseTextures();
-
-	std::unordered_map<std::string, AssimpBONE> GetBoneDictionary();
-
-	CTreeNode<std::string> GetBoneNameTree();
-
+	AnimationData GetAnimationData(const char* name, int idx);
 private:
 	static ResourceManager* m_instance;
 	ID3D11Device* m_device;
 
-	std::vector<std::vector<AssimpVERTEX>> g_vertices{};
+	std::unordered_map<std::string, MeshData> m_model_data_dictionary;
+	MeshData m_temp_model_data{};
+	std::unordered_map<std::string, AnimationData> m_animation_data_dictionary;
 
-	std::vector<std::vector<unsigned int>> g_indices{};
+	void CreateMeshData(MeshData& meshData, 
+		std::vector<std::vector<AssimpVERTEX>> aiVertices,
+		std::vector<std::vector<unsigned int>> aiIndices,
+		std::vector<AssimpMaterial> aiMaterials,
+		std::unordered_map<std::string, AssimpBONE> aiBoneDictionary,
+		std::vector<std::vector<AssimpBONE>> aiBonesPerMeshes);
 
-	std::vector<SubMesh> g_subMeshs{};
+	bool GetMaterialData(const aiScene* scene, std::string texturedirectory, std::vector<std::unique_ptr<Texture>>& diffuseTextures, std::vector<AssimpMaterial>& aiMaterials);
+	bool GetBone(const aiScene* pScene, std::unordered_map<std::string, AssimpBONE>& aiBoneDictionary, std::vector<std::vector<AssimpBONE>>& aiBonesPerMeshes, std::vector<std::vector<AssimpVERTEX>>& aiVertices, BoneNode& boneNodeTree);
+	bool CreateEmptyBoneDictionary(aiNode* node, std::unordered_map<std::string, AssimpBONE>& aiBoneDictionary);
+	std::vector<AssimpBONE> GetBonesPerMesh(const aiMesh* mesh, std::unordered_map<std::string, AssimpBONE>& aiBoneDictionary);
+	void SetBoneDataToVertices(std::vector<std::vector<AssimpVERTEX>>& aiVertices, std::unordered_map<std::string, AssimpBONE>& aiBoneDictionary, std::vector<std::vector<AssimpBONE>>& aiBonesPerMeshes);
+	void CreateNodeTree(aiNode* node, BoneNode* ptree);
 
-	std::vector<AssimpMaterial> g_materials{};
-
-	std::vector<std::unique_ptr<Texture>> g_diffuseTextures{};
-
-	std::unordered_map<std::string, AssimpBONE> g_BoneDictionary{};
-
-	std::vector<std::vector<AssimpBONE>> g_BonesPerMeshes{};
-
-	CTreeNode<std::string>	g_AssimpNodeNameTree;				// assimpノード名ツリー
-
-	bool GetMaterialData(const aiScene* pScene, std::string texturedirectory);
-
-	bool GetBone(const aiScene* pScene);
-
-	bool CreateEmptyBoneDictionary(aiNode* node);
-	std::vector<AssimpBONE> GetBonesPerMesh(const aiMesh* mesh);
-	void SetBoneDataToVertices();
-	void CreateNodeTree(aiNode* node, CTreeNode<std::string>* ptree);
+	Assimp::Importer m_animationImporter;
 };

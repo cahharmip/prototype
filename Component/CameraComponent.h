@@ -24,8 +24,8 @@ private:
 	DirectX::XMFLOAT3 m_at = { 0.0f, 0.0f, 1.0f };
 	DirectX::XMFLOAT3 m_up = { 0.0f, 1.0f, 0.0f };
 	float m_fovDegree = 70.0f;
-	float m_nearZ = 0.01f;
-	float m_farZ = 100.0f;
+	float m_nearZ = 0.0001f;
+	float m_farZ = 10000.0f;
 	void UpdateTarget();
 	CameraMode m_mode = CameraMode::Perspective;
 };

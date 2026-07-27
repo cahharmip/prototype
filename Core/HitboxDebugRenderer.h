@@ -8,6 +8,7 @@ public:
 	bool Init(ID3D11Device* device, const wchar_t* shaderDir);
 	void DrawSphere(DirectX::XMFLOAT3 center, float radius, DirectX::XMFLOAT4 color = { 0,1,0,1 });
 	void Flush(ID3D11DeviceContext* context);
+	void AddLine(DirectX::XMFLOAT3 a, DirectX::XMFLOAT3 b, DirectX::XMFLOAT4 col);
 private:
 	static const UINT MAX_VERTICES = 8192;
 	
@@ -18,7 +19,6 @@ private:
 	};
 
 	void AddCircle(DirectX::XMFLOAT3 center, DirectX::XMFLOAT3 axisX, DirectX::XMFLOAT3 axisY, float radius, DirectX::XMFLOAT4 col, int segments = 32);
-	void AddLine(DirectX::XMFLOAT3 a, DirectX::XMFLOAT3 b, DirectX::XMFLOAT4 col);
 
 	std::vector<LineVertex> m_lines;
 	Microsoft::WRL::ComPtr<ID3D11Buffer>   m_vertices_buffer;
