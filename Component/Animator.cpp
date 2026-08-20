@@ -20,8 +20,7 @@ void Animator::Update(float deltatime)
 {
 	if (IsOverrideUpdate) return;
 
-	AnimationData animation = m_currentAnimationData;
-	if (animation.frames.size() == 0) return;
+	if (m_currentAnimationData.frames.size() == 0) return;
 	for (int i = 0; i < MAX_BONES; i++)
 	{
 		DirectX::XMStoreFloat4x4(&m_animationBones.bones[i], DirectX::XMMatrixIdentity());
@@ -45,7 +44,7 @@ void Animator::ForceUpdateAnimation(AnimationData* animation, int frame)
 	}
 
 	auto& frameLocalPose = animation->frames;
-	TraverseBoneTree(&m_mesh->boneTree, DirectX::XMMatrixIdentity(), frameLocalPose[frame].localPose);
+	TraverseBoneTree(&m_mesh->boneTree, DirectX::XMMatrixIdentity(), frameLocalPose[frame % frameLocalPose.size()].localPose);
 }
 
 
