@@ -6,6 +6,7 @@ void TimelinePlaylist::Init(ID3D11Device* device)
 
 void TimelinePlaylist::Update(float deltatime)
 {
+	assert(m_current_timeline);
 	m_current_timeline->Update();
 }
 
