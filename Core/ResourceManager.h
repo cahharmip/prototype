@@ -34,7 +34,7 @@ public:
 		);
 	}
 
-	AnimationData GetAnimationData(const char* name, int idx);
+	AnimationData& GetAnimationData(const char* name, int idx);
 private:
 	static ResourceManager* m_instance;
 	ID3D11Device* m_device;

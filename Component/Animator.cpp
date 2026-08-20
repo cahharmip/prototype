@@ -5,16 +5,21 @@
 
 void Animator::Init(ID3D11Device* device)
 {
-
 }
 
-void Animator::SetCurrentAnimation(AnimationData currentAnimation)
+void Animator::SetCurrentAnimation(AnimationData& currentAnimation)
 {
-	m_currentAnimationData = currentAnimation;
+	if (m_currentAnimationData.animationName != currentAnimation.animationName)
+	{
+		m_current_frame = 0.0f;
+		m_currentAnimationData = currentAnimation;
+	}
 }
 
 void Animator::Update(float deltatime)
 {
+	if (IsOverrideUpdate) return;
+
 	AnimationData animation = m_currentAnimationData;
 	if (animation.frames.size() == 0) return;
 	for (int i = 0; i < MAX_BONES; i++)
@@ -22,10 +27,25 @@ void Animator::Update(float deltatime)
 		DirectX::XMStoreFloat4x4(&m_animationBones.bones[i], DirectX::XMMatrixIdentity());
 	}
 
-	m_current_frame++;
+	m_current_frame += playSpeed;
 
 	auto& frameLocalPose = m_currentAnimationData.frames;
 	TraverseBoneTree(&m_mesh->boneTree, DirectX::XMMatrixIdentity(), frameLocalPose[(int)m_current_frame % frameLocalPose.size()].localPose);
+}
+
+void Animator::ForceUpdateAnimation(AnimationData* animation, int frame)
+{
+	if (animation->frames.size() == 0)
+	{
+		return;
+	}
+	for (int i = 0; i < MAX_BONES; i++)
+	{
+		DirectX::XMStoreFloat4x4(&m_animationBones.bones[i], DirectX::XMMatrixIdentity());
+	}
+
+	auto& frameLocalPose = animation->frames;
+	TraverseBoneTree(&m_mesh->boneTree, DirectX::XMMatrixIdentity(), frameLocalPose[frame].localPose);
 }
 
 
@@ -40,6 +60,10 @@ static void DebugBone(const BoneNode* node, DirectX::XMMATRIX world, DirectX::XM
 	DirectX::XMStoreFloat3(&myPos, world.r[3]);
 	DirectX::XMStoreFloat3(&parentPos, boneParentWorld.r[3]);
 	if (node->nodeName != "RootNode") debugRenderer->AddLine(parentPos, myPos, /*color*/{ 1,1,0,1 });
+}
+
+void Animator::BlendUpdate(float deltatime) //TODO
+{
 }
 
 void Animator::TraverseBoneTree(const BoneNode* node, DirectX::XMMATRIX boneParentWorld, const std::unordered_map<std::string, DirectX::XMFLOAT4X4>& localPose)

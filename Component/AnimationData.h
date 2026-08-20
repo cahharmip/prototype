@@ -10,8 +10,8 @@ struct AnimationFrame
 class AnimationData
 {
 public:
+    std::string animationName;
     std::vector<AnimationFrame> frames;
     double duration = 0.0;
-
     void CreateAnimationDataFromAssimpAnimation(const aiScene* scene);
 };

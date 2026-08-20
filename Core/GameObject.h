@@ -34,7 +34,7 @@ public:
 	}
 	std::wstring GetName() { return m_name; };
 	void SetName(std::wstring name) { m_name = name; };
-
+	void SetParent(GameObject parent);
 	virtual void Init(ID3D11Device* device);
 	virtual void Update(float deltatime);
 	Transform* transform = nullptr;
@@ -42,4 +42,5 @@ public:
 private:
 	std::vector<std::unique_ptr<Component>> m_components;
 	std::wstring m_name;
+	GameObject* parent;
 };

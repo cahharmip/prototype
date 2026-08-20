@@ -201,14 +201,17 @@ bool ResourceManager::LoadAnimation(std::string filepath, std::string setName)
 
 	AnimationData animData;
 	animData.CreateAnimationDataFromAssimpAnimation(scene);
+	animData.animationName = setName;
 	m_animation_data_dictionary[setName] = animData;
 
 	return true;
 }
 
-AnimationData ResourceManager::GetAnimationData(const char* name, int idx)
+AnimationData& ResourceManager::GetAnimationData(const char* name, int idx)
 {
-	return m_animation_data_dictionary[name];
+	auto it = m_animation_data_dictionary.find(name);
+	assert(it != m_animation_data_dictionary.end());
+	return it->second;
 }
 
 void ResourceManager::CreateMeshData(MeshData& meshData, std::vector<std::vector<AssimpVERTEX>> aiVertices, std::vector<std::vector<unsigned int>> aiIndices, std::vector<AssimpMaterial> aiMaterials, std::unordered_map<std::string, AssimpBONE> aiBoneDictionary, std::vector<std::vector<AssimpBONE>> aiBonesPerMeshes)

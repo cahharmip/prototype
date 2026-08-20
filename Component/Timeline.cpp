@@ -1,0 +1,35 @@
+#include "Timeline.h"
+
+Timeline::Timeline(int duration)
+{
+	m_duration = duration;
+}
+
+void Timeline::Update()
+{
+	for (auto& track : m_frameData)
+	{
+		track->Update(m_current_frame);
+	}
+
+	m_current_frame += playSpeed;
+
+	if (m_current_frame >= m_duration)
+	{
+		m_current_frame = 0;
+		for (auto& track : m_frameData)
+		{
+			if (track->isStarted && !track->isFinised)
+			{
+				if(track->onEnd != nullptr) track->onEnd();
+			}
+			track->isStarted = false;
+			track->isFinised = false;
+		}
+	}
+}
+
+void Timeline::AddTrack(ITimelineTrack* track)
+{
+	m_frameData.push_back(std::move(track));
+}

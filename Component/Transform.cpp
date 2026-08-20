@@ -33,6 +33,11 @@ void Transform::SetScale(float x, float y, float z)
 	m_scale = { x, y, z };
 }
 
+void Transform::SetParent(GameObject* newParent)
+{
+	m_parent = newParent;
+}
+
 DirectX::XMFLOAT3 Transform::GetPosition() const
 {
 	return m_position;
@@ -45,6 +50,11 @@ DirectX::XMFLOAT3 Transform::GetRotation() const
 
 DirectX::XMMATRIX Transform::GetWorldMatrix() const
 {
+	if (m_parent != nullptr)
+	{
+
+	}
+
 	DirectX::XMMATRIX translation = DirectX::XMMatrixTranslation(m_position.x, m_position.y, m_position.z);
 	DirectX::XMMATRIX rotationQuantanion = DirectX::XMMatrixRotationRollPitchYaw(
 		DirectX::XMConvertToRadians(m_rotation.x),
