@@ -1,5 +1,4 @@
 #pragma once
-#pragma once
 #include "ITimelineTrack.h"
 #include "../../Types.h"
 
