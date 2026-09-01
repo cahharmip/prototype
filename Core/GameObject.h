@@ -1,8 +1,7 @@
 #pragma once
 #include "../../pch.h"
 #include "../Component/Transform.h"
-#include "../Component/Mesh.h"
-#include "../Component/LightComponent.h"
+#include "../Component/Component.h"
 #include <memory>
 
 class GameObject

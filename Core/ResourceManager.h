@@ -22,7 +22,7 @@ public:
 
 	MeshData* LoadModel(std::string filepath, std::string textureDirectory = "", bool doCache = true);
 
-	bool LoadAnimation(std::string filepath, std::string setName);
+	bool LoadAnimation(std::string filepath, std::string setName, std::string bindMeshFilepath);
 
 	static DirectX::XMFLOAT4X4 aiToXMFloat4x4(const aiMatrix4x4& from) 
 	{

@@ -124,7 +124,7 @@ MeshData* ResourceManager::LoadModel(std::string filepath, std::string textureDi
 		{
 			aiFace face = mesh->mFaces[fidx];
 
-			//				assert(face.mNumIndices == 3);	// 三角形のみ対応   car000.x　対応
+			//	assert(face.mNumIndices == 3);	// 三角形のみ対応   car000.x　対応
 			assert(face.mNumIndices <= 3);	// 三角形以下であればOK（縮退ポリゴン）
 
 			for (unsigned int i = 0; i < face.mNumIndices; i++)
@@ -176,7 +176,7 @@ MeshData* ResourceManager::LoadModel(std::string filepath, std::string textureDi
 	}
 }
 
-bool ResourceManager::LoadAnimation(std::string filepath, std::string setName)
+bool ResourceManager::LoadAnimation(std::string filepath, std::string setName, std::string bindMeshFilepath)
 {
 	if (m_animation_data_dictionary.find(setName) != m_animation_data_dictionary.end())
 	{
@@ -200,7 +200,15 @@ bool ResourceManager::LoadAnimation(std::string filepath, std::string setName)
 	}
 
 	AnimationData animData;
-	animData.CreateAnimationDataFromAssimpAnimation(scene);
+	auto it = m_model_data_dictionary.find(bindMeshFilepath);
+	if (it != m_model_data_dictionary.end())
+	{
+		animData.CreateAnimationDataFromAssimpAnimation(scene, &m_model_data_dictionary[bindMeshFilepath]);
+	}
+	else
+	{
+		animData.CreateAnimationDataFromAssimpAnimation(scene, nullptr);
+	}
 	animData.animationName = setName;
 	m_animation_data_dictionary[setName] = animData;
 

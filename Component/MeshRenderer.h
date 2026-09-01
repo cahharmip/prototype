@@ -6,7 +6,7 @@
 #include "MeshData.h"
 #include "Component.h"
 
-class Mesh : public Component
+class MeshRenderer : public Component
 {
 public:
 	Material& GetMaterial() {

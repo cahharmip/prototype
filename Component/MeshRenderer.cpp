@@ -1,21 +1,22 @@
-#include "Mesh.h"
+#include "MeshRenderer.h"
 #include "../Core/ResourceManager.h"
 #include "../Core/GameObject.h"
-#include "Animator.h"
+#include "Skeleton.h"
 
-bool Mesh::Load(std::string filename, std::string texturedirectory)
+bool MeshRenderer::Load(std::string filename, std::string texturedirectory)
 {
 	m_meshData = ResourceManager::GetInstance().LoadModel(filename, texturedirectory);
+	std::wstring wstr(filename.begin(), filename.end());
 	return true;
 }
 
-void Mesh::SetGeometry(const VERTEX* vertices, UINT vertexCount, const UINT* indices, UINT indexCount)
+void MeshRenderer::SetGeometry(const VERTEX* vertices, UINT vertexCount, const UINT* indices, UINT indexCount)
 {
 	//m_vertices.assign(vertices, vertices + vertexCount);
 	//m_indices.assign(indices, indices + indexCount);
 }
 
-void Mesh::Init(ID3D11Device* device)
+void MeshRenderer::Init(ID3D11Device* device)
 {
 	// Create Vertex Buffer -> Canvas for draw vertex
 	D3D11_BUFFER_DESC vbuffer_desc;
@@ -33,7 +34,7 @@ void Mesh::Init(ID3D11Device* device)
 	HRESULT hr = device->CreateBuffer(&vbuffer_desc, &vData, m_pVBuffer.GetAddressOf());
 	if (FAILED(hr))
 	{
-		MessageBox(nullptr, L"Mesh: Create vertex Buffer failed", L"Error", MB_OK);
+		MessageBox(nullptr, L"MeshRenderer: Create vertex Buffer failed", L"Error", MB_OK);
 	}
 
 	// Create Index Buffer -> Canvas to identify how to draw the 3D object
@@ -56,7 +57,7 @@ void Mesh::Init(ID3D11Device* device)
 	);
 	if (FAILED(hr))
 	{
-		MessageBox(nullptr, L"Mesh: Create index Buffer failed", L"Error", MB_OK);
+		MessageBox(nullptr, L"MeshRenderer: Create index Buffer failed", L"Error", MB_OK);
 	}
 
 	CreateBoneBuffer(device);
@@ -64,7 +65,7 @@ void Mesh::Init(ID3D11Device* device)
 	m_material = std::make_unique<Material>();
 }
 
-void Mesh::Draw(ID3D11DeviceContext* context)
+void MeshRenderer::Draw(ID3D11DeviceContext* context)
 {
 	static Microsoft::WRL::ComPtr<ID3D11RasterizerState> s_noCullState; //TODO: Bad design need a flag or something to make it activate or not.
 	if (!s_noCullState)
@@ -78,9 +79,9 @@ void Mesh::Draw(ID3D11DeviceContext* context)
 	}
 	context->RSSetState(s_noCullState.Get());
 
-	if (Animator* anim = owner->GetComponent<Animator>())
+	if (Skeleton* skeleton = owner->GetComponent<Skeleton>())
 	{
-		const auto& animBone = anim->GetAnimationBone();
+		const auto& animBone = skeleton->GetBoneConstantBufferData();
 
 		D3D11_MAPPED_SUBRESOURCE msr;
 
@@ -124,7 +125,7 @@ void Mesh::Draw(ID3D11DeviceContext* context)
 	context->DrawIndexed((UINT)m_meshData->indices.size(), 0, 0);
 }
 
-bool Mesh::CreateBoneBuffer(ID3D11Device* device)
+bool MeshRenderer::CreateBoneBuffer(ID3D11Device* device)
 {
 	D3D11_BUFFER_DESC bd;
 
