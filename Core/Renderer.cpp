@@ -67,7 +67,7 @@ void Renderer::UpdateFrame(ID3D11DeviceContext* context, DirectX::XMMATRIX view,
 void Renderer::UpdateObject(ID3D11DeviceContext* context, DirectX::XMMATRIX world)
 {
 	ObjectBufferData data = {};
-	DirectX::XMStoreFloat4x4(&data.world, world);
+	DirectX::XMStoreFloat4x4(&data.world, DirectX::XMMatrixTranspose(world));
 
 	context->UpdateSubresource(m_objectBuffer.Get(), 0, nullptr, &data, 0, 0);
 	context->VSSetConstantBuffers(1, 1, m_objectBuffer.GetAddressOf());

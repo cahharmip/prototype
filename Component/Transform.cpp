@@ -63,5 +63,5 @@ DirectX::XMMATRIX Transform::GetWorldMatrix() const
 	);
 	DirectX::XMMATRIX scale = DirectX::XMMatrixScaling(m_scale.x, m_scale.y, m_scale.z);
 
-	return DirectX::XMMatrixTranspose(scale * rotationQuantanion * translation);
+	return scale * rotationQuantanion * translation;
 }

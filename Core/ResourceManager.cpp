@@ -439,6 +439,7 @@ bool ResourceManager::GetBone(const aiScene* pScene, std::unordered_map<std::str
 
 	SetBoneDataToVertices(aiVertices, aiBoneDictionary, aiBonesPerMeshes);
 
+	Debug::Log(L"===============\n");
 	CreateNodeTree(pScene->mRootNode, &boneNodeTree);
 
 	return true;
@@ -530,7 +531,8 @@ void ResourceManager::CreateNodeTree(aiNode* node, BoneNode* ptree) {
 
 	ptree->nodeName = std::string(node->mName.C_Str());
 	ptree->bindLocal = aiToXMFloat4x4(node->mTransformation);
-
+	std::wstring wsrt(ptree->nodeName.begin(), ptree->nodeName.end());
+	Debug::Log(wsrt + L"\n");
 	for (unsigned int n = 0; n < node->mNumChildren; n++)
 	{
 		std::unique_ptr<BoneNode> pchild = std::make_unique<BoneNode>();

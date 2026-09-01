@@ -8,11 +8,18 @@ void SphereCollider::Init(ID3D11Device* device)
 
 void SphereCollider::Update(float deltaTime)
 {
-	m_center = owner->transform->GetPosition();
+	if (onUpdate != nullptr)
+	{
+		onUpdate();
+	}
+	else
+	{
+		m_center = owner->transform->GetPosition();
+	}
 }
 
 void SphereCollider::DrawDebug(HitboxDebugRenderer& debugRenderer) const
 {
-	auto pos = owner->transform->GetPosition();
+	auto pos = m_center;
 	debugRenderer.DrawSphere(pos, m_radius, {0, 1, 1, 0.7f});
 }
