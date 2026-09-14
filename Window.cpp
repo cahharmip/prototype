@@ -129,6 +129,14 @@ LRESULT CALLBACK Window::WndProc(HWND hwnd, UINT msg,
         PostQuitMessage(0);
         return 0;
 
+    case WM_LBUTTONDOWN:
+        InputManager::Get().OnMouseDown(InputManager::MOUSE_LEFT);
+        return 0;
+
+    case WM_LBUTTONUP:
+        InputManager::Get().OnMouseUp(InputManager::MOUSE_LEFT);
+        return 0;
+
     case WM_LBUTTONDBLCLK:
         return 0;
 
