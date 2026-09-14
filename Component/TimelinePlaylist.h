@@ -14,4 +14,5 @@ private:
 	void BlendTimeline(Timeline* fromTimeline, Timeline* toTimeline);
 	std::unordered_map<std::string, Timeline*> m_playlist;
 	Timeline* m_current_timeline;
+	bool m_skip_update = false;
 };

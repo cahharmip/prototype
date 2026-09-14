@@ -15,6 +15,10 @@ public:
 	const BoneConstantBufferData& GetBoneConstantBufferData() const { return m_boneCBData; };
 	void AddDebugRenderer(HitboxDebugRenderer* debugrenderer){ m_debugRenderer = debugrenderer;	}
 
+	// Extra per-bone local offset applied on top of whatever animation is currently playing (see ComputeWithLocalPoseAndOffset).
+	void SetBoneOffset(const std::string& boneName, const BoneTransform& offset);
+	void ClearBoneOffsets();
+
 private:
 	void ClearBoneWorldTransform();
 	void ClearBoneConstantBuffer();

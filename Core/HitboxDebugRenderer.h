@@ -7,6 +7,7 @@ class HitboxDebugRenderer
 public:
 	bool Init(ID3D11Device* device, const wchar_t* shaderDir);
 	void DrawSphere(DirectX::XMFLOAT3 center, float radius, DirectX::XMFLOAT4 color = { 0,1,0,1 });
+	void DrawCapsule(DirectX::XMFLOAT3 pointA, DirectX::XMFLOAT3 pointB, float radius, DirectX::XMFLOAT4 color = { 0,1,0,1 });
 	void Flush(ID3D11DeviceContext* context);
 	void AddLine(DirectX::XMFLOAT3 a, DirectX::XMFLOAT3 b, DirectX::XMFLOAT4 col);
 private:

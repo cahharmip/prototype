@@ -12,8 +12,10 @@ bool MeshRenderer::Load(std::string filename, std::string texturedirectory)
 
 void MeshRenderer::SetGeometry(const VERTEX* vertices, UINT vertexCount, const UINT* indices, UINT indexCount)
 {
-	//m_vertices.assign(vertices, vertices + vertexCount);
-	//m_indices.assign(indices, indices + indexCount);
+	m_ownedMeshData = std::make_unique<MeshData>();
+	m_ownedMeshData->vertices.assign(vertices, vertices + vertexCount);
+	m_ownedMeshData->indices.assign(indices, indices + indexCount);
+	m_meshData = m_ownedMeshData.get();
 }
 
 void MeshRenderer::Init(ID3D11Device* device)
@@ -79,6 +81,49 @@ void MeshRenderer::Draw(ID3D11DeviceContext* context)
 	}
 	context->RSSetState(s_noCullState.Get());
 
+	if (m_useAlphaBlend)
+	{
+		static Microsoft::WRL::ComPtr<ID3D11BlendState> s_alphaBlendState; //TODO: Bad design same as s_noCullState, should live somewhere shared.
+		if (!s_alphaBlendState)
+		{
+			D3D11_BLEND_DESC bd = {};
+			bd.RenderTarget[0].BlendEnable = TRUE;
+			bd.RenderTarget[0].SrcBlend = D3D11_BLEND_SRC_ALPHA;
+			bd.RenderTarget[0].DestBlend = D3D11_BLEND_INV_SRC_ALPHA;
+			bd.RenderTarget[0].BlendOp = D3D11_BLEND_OP_ADD;
+			bd.RenderTarget[0].SrcBlendAlpha = D3D11_BLEND_ONE;
+			bd.RenderTarget[0].DestBlendAlpha = D3D11_BLEND_ZERO;
+			bd.RenderTarget[0].BlendOpAlpha = D3D11_BLEND_OP_ADD;
+			bd.RenderTarget[0].RenderTargetWriteMask = D3D11_COLOR_WRITE_ENABLE_ALL;
+			ID3D11Device* device;
+			context->GetDevice(&device);
+			device->CreateBlendState(&bd, &s_alphaBlendState);
+		}
+		float blendFactor[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
+		context->OMSetBlendState(s_alphaBlendState.Get(), blendFactor, 0xffffffff);
+
+		// blended objects shouldn't write depth either, or an invisible/translucent
+		// surface can still occlude/z-fight things drawn near it (e.g. a transparent
+		// floor vs. the shadow blob sitting just above it).
+		static Microsoft::WRL::ComPtr<ID3D11DepthStencilState> s_noDepthWriteState;
+		if (!s_noDepthWriteState)
+		{
+			D3D11_DEPTH_STENCIL_DESC dsd = {};
+			dsd.DepthEnable = TRUE;
+			dsd.DepthWriteMask = D3D11_DEPTH_WRITE_MASK_ZERO;
+			dsd.DepthFunc = D3D11_COMPARISON_LESS_EQUAL;
+			ID3D11Device* device;
+			context->GetDevice(&device);
+			device->CreateDepthStencilState(&dsd, &s_noDepthWriteState);
+		}
+		context->OMSetDepthStencilState(s_noDepthWriteState.Get(), 0);
+	}
+	else
+	{
+		context->OMSetBlendState(nullptr, nullptr, 0xffffffff);
+		context->OMSetDepthStencilState(nullptr, 0);
+	}
+
 	if (Skeleton* skeleton = owner->GetComponent<Skeleton>())
 	{
 		const auto& animBone = skeleton->GetBoneConstantBufferData();
@@ -95,7 +140,7 @@ void MeshRenderer::Draw(ID3D11DeviceContext* context)
 			auto* dst = reinterpret_cast<DirectX::XMFLOAT4X4*>(msr.pData);
 			for (int i = 0; i < MAX_BONES; ++i)
 				XMStoreFloat4x4(&dst[i], XMMatrixTranspose(XMLoadFloat4x4(&animBone.bones[i])));
-			context->Unmap(m_BoneBuffer.Get(), 0);   // © once, after the loop
+			context->Unmap(m_BoneBuffer.Get(), 0); 
 		}
 
 		context->VSSetConstantBuffers(3, 1, m_BoneBuffer.GetAddressOf());

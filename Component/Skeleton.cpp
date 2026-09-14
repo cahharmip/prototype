@@ -21,6 +21,18 @@ DirectX::XMMATRIX Skeleton::GetBoneWorldTransform(std::string name)
 	return DirectX::XMLoadFloat4x4(&it->second) * owner->transform->GetWorldMatrix();
 }
 
+void Skeleton::SetBoneOffset(const std::string& boneName, const BoneTransform& offset)
+{
+	m_boneOffset[boneName] = offset;
+	isSetOffset = true;
+}
+
+void Skeleton::ClearBoneOffsets()
+{
+	m_boneOffset.clear();
+	isSetOffset = false;
+}
+
 void Skeleton::ComputePose(const std::unordered_map<std::string, BoneTransform>& localPose, const std::unordered_map<std::string, BoneTransform>& bakePose)
 {
 	ClearBoneWorldTransform();

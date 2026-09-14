@@ -16,6 +16,7 @@ public:
 	bool Load(std::string filename, std::string texturedirectory);
 	void SetGeometry(const VERTEX* vertices, UINT vertexCount, const UINT* indices, UINT indexCount);
 	const MeshData* GetMeshData() const { return m_meshData; }
+	void SetAlphaBlend(bool enable) { m_useAlphaBlend = enable; }
 	void Init(ID3D11Device* device);
 	void Draw(ID3D11DeviceContext* context);
 private:
@@ -26,5 +27,7 @@ private:
 	Microsoft::WRL::ComPtr<ID3D11Buffer> m_BoneBuffer{};
 
 	std::unique_ptr<Material> m_material;
+	std::unique_ptr<MeshData> m_ownedMeshData;
 	MeshData* m_meshData;
+	bool m_useAlphaBlend = false;
 };

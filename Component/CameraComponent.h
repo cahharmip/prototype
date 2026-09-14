@@ -17,6 +17,7 @@ public:
 	DirectX::XMMATRIX GetViewMatrix() const;
 	DirectX::XMMATRIX GetProjectionMatrix(UINT width, UINT height) const;
 	void SetCameraMode(CameraMode newMode) { m_mode = newMode; }
+	void SetLookAt(DirectX::XMFLOAT3 target) { m_at = target; } // overrides the yaw/pitch-derived look target computed in Update()
 	float m_yaw = 0.0f;
 	float m_pitch = 0.0f;
 

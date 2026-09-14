@@ -56,6 +56,46 @@ void HitboxDebugRenderer::DrawSphere(XMFLOAT3 center, float radius, XMFLOAT4 col
 	AddCircle(center, Y, Z, radius, color);
 }
 
+void HitboxDebugRenderer::DrawCapsule(XMFLOAT3 pointA, XMFLOAT3 pointB, float radius, XMFLOAT4 color)
+{
+	XMVECTOR A = XMLoadFloat3(&pointA);
+	XMVECTOR B = XMLoadFloat3(&pointB);
+	XMVECTOR axis = XMVectorSubtract(B, A);
+	if (XMVectorGetX(XMVector3LengthSq(axis)) < 1e-8f)
+	{
+		DrawSphere(pointA, radius, color);
+		return;
+	}
+	axis = XMVector3Normalize(axis);
+
+	XMVECTOR worldUp = fabsf(XMVectorGetX(XMVector3Dot(axis, XMVectorSet(0, 1, 0, 0)))) < 0.99f
+		? XMVectorSet(0, 1, 0, 0) : XMVectorSet(1, 0, 0, 0);
+	XMVECTOR perp1 = XMVector3Normalize(XMVector3Cross(axis, worldUp));
+	XMVECTOR perp2 = XMVector3Cross(axis, perp1);
+
+	XMFLOAT3 axisF, perp1F, perp2F;
+	XMStoreFloat3(&axisF, axis);
+	XMStoreFloat3(&perp1F, perp1);
+	XMStoreFloat3(&perp2F, perp2);
+
+	// collar ring at each end + a circle hinting at each rounded cap
+	AddCircle(pointA, perp1F, perp2F, radius, color);
+	AddCircle(pointB, perp1F, perp2F, radius, color);
+	AddCircle(pointA, axisF, perp1F, radius, color);
+	AddCircle(pointB, axisF, perp1F, radius, color);
+
+	// four straight sides connecting the two caps
+	for (int i = 0; i < 4; ++i)
+	{
+		float a = XM_PIDIV2 * i;
+		XMVECTOR offset = XMVectorAdd(XMVectorScale(perp1, radius * cosf(a)), XMVectorScale(perp2, radius * sinf(a)));
+		XMFLOAT3 sideA, sideB;
+		XMStoreFloat3(&sideA, XMVectorAdd(A, offset));
+		XMStoreFloat3(&sideB, XMVectorAdd(B, offset));
+		AddLine(sideA, sideB, color);
+	}
+}
+
 void HitboxDebugRenderer::Flush(ID3D11DeviceContext* context)
 {
 	if (m_lines.empty()) return;
