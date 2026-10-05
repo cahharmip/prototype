@@ -33,28 +33,8 @@ void Skeleton::ClearBoneOffsets()
 	isSetOffset = false;
 }
 
-void Skeleton::DoSkipComputePose(int frame)
-{
-	m_isSkipComputePose = true;
-	m_skipTimer = 0;
-	m_skipDuration = frame;
-}
-
 void Skeleton::ComputePose(const std::unordered_map<std::string, BoneTransform>& localPose, const std::unordered_map<std::string, BoneTransform>& bakePose)
 {
-	if (m_isSkipComputePose)
-	{
-		if (m_skipTimer >= m_skipDuration)
-		{
-			m_isSkipComputePose = false;
-		}
-		else
-		{
-			m_skipTimer++;
-			return;
-		}
-	}
-
 	ClearBoneWorldTransform();
 	ClearBoneConstantBuffer();
 

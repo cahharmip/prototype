@@ -9,5 +9,6 @@ public:
 	EventTimelineTrack(int startFrame, int EndFrame, onStartFunc newOnStart, onEndFunc newOnEnd);
 	~EventTimelineTrack() override = default;
 	void Update(int frame) override;
+	void Reset() override;
 private:
 };

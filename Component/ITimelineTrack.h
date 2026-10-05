@@ -17,12 +17,14 @@ public:
 			isStarted = true;
 		}
 
-		if (isStarted && frame >= endFrame)
+		if (isStarted && frame >= endFrame && !isFinised)
 		{
 			if (onEnd != nullptr) onEnd();
 			isFinised = true;
 		}
 	};
+
+	virtual void Reset() {};
 
 	onStartFunc onStart = nullptr;
 	onEndFunc onEnd = nullptr;

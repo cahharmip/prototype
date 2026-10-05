@@ -5,12 +5,14 @@ Timeline::Timeline(int duration)
 	m_duration = duration;
 }
 
-void Timeline::Update()
+void Timeline::Update(bool advance_update)
 {
+
 	for (auto& track : m_frameData)
 	{
 		track->Update(m_current_frame);
 	}
+	if (!advance_update) return;
 
 	m_current_frame += playSpeed;
 
@@ -32,4 +34,27 @@ void Timeline::Update()
 void Timeline::AddTrack(ITimelineTrack* track)
 {
 	m_frameData.push_back(std::move(track));
+}
+
+void Timeline::OnChangeTimeline()
+{
+	for (auto& track : m_frameData)
+	{
+		if (track->isStarted && !track->isFinised)
+		{
+			if (track->onEnd != nullptr) track->onEnd();
+		}
+		track->isStarted = false;
+		track->isFinised = false;
+		track->Reset();
+	}
+}
+
+void Timeline::Reset()
+{
+	for (auto& track : m_frameData)
+	{
+		track->Reset();
+	}
+	m_current_frame = 0;
 }

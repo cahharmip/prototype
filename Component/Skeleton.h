@@ -19,7 +19,6 @@ public:
 	void SetBoneOffset(const std::string& boneName, const BoneTransform& offset);
 	void ClearBoneOffsets();
 
-	void DoSkipComputePose(int frame);
 private:
 	void ClearBoneWorldTransform();
 	void ClearBoneConstantBuffer();
@@ -28,13 +27,10 @@ private:
 	void WriteBoneResult(const std::string& nodeName, DirectX::XMMATRIX modelSpace);
 
 
-	const MeshData* m_meshData;
+	const MeshData* m_meshData = nullptr;
 	BoneConstantBufferData m_boneCBData{}; //Send to GPU
 	std::unordered_map<std::string, BoneTransform> m_boneOffset;
 	bool isSetOffset = false;
-	bool m_isSkipComputePose = false;
-	int m_skipTimer = 0;
-	int m_skipDuration = 0;
 	std::unordered_map<std::string, DirectX::XMFLOAT4X4> m_boneModelTransform;
 	HitboxDebugRenderer* m_debugRenderer = nullptr;
 };

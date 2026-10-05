@@ -9,8 +9,10 @@ public:
 	Timeline(int duration);
 	virtual ~Timeline() = default;
 
-	void Update();
+	void Update(bool advanceUpdate = true);
 	void AddTrack(ITimelineTrack* track);
+	void OnChangeTimeline();
+	void Reset();
 	int playSpeed = 1;
 protected:
 	std::vector<ITimelineTrack*> m_frameData;

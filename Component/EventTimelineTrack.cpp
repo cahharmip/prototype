@@ -12,3 +12,7 @@ void EventTimelineTrack::Update(int frame)
 {
 	ITimelineTrack::Update(frame);
 }
+
+void EventTimelineTrack::Reset()
+{
+}
