@@ -75,6 +75,30 @@ namespace
 	}
 }
 
+bool CollisionResolver::ResolveCollision(BaseCollider* col1, BaseCollider* col2)
+{
+	if (col1 != nullptr && col2 != nullptr && col1->IsEnabled() && col2->IsEnabled())
+	{
+		if (col1->GetShape() == ColliderShape::Sphere && col2->GetShape() == ColliderShape::Sphere)
+		{
+			return ResolveSphereAndSphereCollision(dynamic_cast<SphereCollider*>(col1), dynamic_cast<SphereCollider*>(col2));
+		}
+		if (col1->GetShape() == ColliderShape::Sphere && col2->GetShape() == ColliderShape::Capsule)
+		{
+			return ResolveSphereAndCapsuleCollision(dynamic_cast<SphereCollider*>(col1), dynamic_cast<CapsuleCollider*>(col2));
+		}
+		if (col1->GetShape() == ColliderShape::Capsule && col2->GetShape() == ColliderShape::Sphere)
+		{
+			return ResolveSphereAndCapsuleCollision(dynamic_cast<SphereCollider*>(col2), dynamic_cast<CapsuleCollider*>(col1));
+		}
+		if (col1->GetShape() == ColliderShape::Capsule && col2->GetShape() == ColliderShape::Capsule)
+		{
+			return ResolveCapsuleAndCapsuleCollision(dynamic_cast<CapsuleCollider*>(col1), dynamic_cast<CapsuleCollider*>(col2));
+		}
+	}
+	return false;
+}
+
 bool CollisionResolver::ResolveCollision(GameObject* obj1, GameObject* obj2)
 {
 	BaseCollider* col1 = obj1->GetComponent<BaseCollider>();

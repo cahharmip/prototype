@@ -4,7 +4,6 @@ AnimationTimelineTrack::AnimationTimelineTrack(AnimationData* data, Animator* an
 {
 	m_animation = data;
 	m_animator = animator;
-	m_animator->IsOverrideUpdate = true;
 }
 
 void AnimationTimelineTrack::Update(int frame)

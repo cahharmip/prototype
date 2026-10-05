@@ -32,6 +32,22 @@ public:
 	}
 
 	template <typename T>
+	std::vector<T*> GetComponents()
+	{
+		std::vector<T*> componentList{};
+		for (auto& obj : m_objects)
+		{
+			auto component = obj->GetComponent<T>();
+			if (component != nullptr)
+			{
+				componentList.push_back(component);
+			}
+		}
+
+		return componentList;
+	}
+
+	template <typename T>
 	std::vector<T*> GetGameObjects()
 	{
 		std::vector<T*> result;

@@ -1,6 +1,11 @@
 #include "SphereCollider.h"
 #include "../Core/GameObject.h"
 
+SphereCollider::SphereCollider()
+{
+	m_shape = ColliderShape::Sphere;
+}
+
 void SphereCollider::Init(ID3D11Device* device)
 {
 	m_center = owner->transform->GetPosition();
@@ -9,9 +14,12 @@ void SphereCollider::Init(ID3D11Device* device)
 void SphereCollider::Update(float deltaTime)
 {
 	if (!enabled) return;
-	if (onUpdate != nullptr)
+	if (onUpdate.size() > 0)
 	{
-		onUpdate();
+		for (auto& onUpdateFunc : onUpdate)
+		{
+			onUpdateFunc(deltaTime);
+		}
 	}
 	else
 	{

@@ -1,18 +1,25 @@
 #include "CapsuleCollider.h"
 #include "../Core/GameObject.h"
 
-void CapsuleCollider::Init(ID3D11Device* device)
+CapsuleCollider::CapsuleCollider()
 {
 	m_shape = ColliderShape::Capsule;
+}
+
+void CapsuleCollider::Init(ID3D11Device* device)
+{
 	SetCenter(owner->transform->GetWorldMatrix());
 }
 
 void CapsuleCollider::Update(float deltaTime)
 {
 	if (!enabled) return;
-	if (onUpdate != nullptr)
+	if (onUpdate.size() > 0)
 	{
-		onUpdate();
+		for (auto& onUpdateFunc : onUpdate)
+		{
+			onUpdateFunc(deltaTime);
+		}
 	}
 	else
 	{

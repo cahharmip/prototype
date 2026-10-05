@@ -4,6 +4,7 @@
 class CapsuleCollider : public BaseCollider
 {
 public:
+	CapsuleCollider();
 	~CapsuleCollider() override = default;
 	void Init(ID3D11Device* device) override;
 	void Update(float deltaTime) override;

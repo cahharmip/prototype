@@ -16,7 +16,6 @@ public:
 	void SetCurrentAnimation(AnimationData& currentAnimation);
 	void AddDebugRenderer(HitboxDebugRenderer* debugrenderer);
 	void SetPlaySpeed(float newPlaySpeed) { playSpeed = newPlaySpeed; };
-	bool IsOverrideUpdate = false;
 private:
 	void BlendUpdate(float deltatime);//TODO
 

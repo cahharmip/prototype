@@ -19,7 +19,6 @@ void Animator::SetCurrentAnimation(AnimationData& currentAnimation)
 
 void Animator::Update(float deltatime)
 {
-	if (IsOverrideUpdate) return;
 
 	if (m_currentAnimationData.frames.size() == 0) return;
 
