@@ -16,6 +16,7 @@ void InputManager::Init(HWND hwnd)
 void InputManager::Update()
 {
     memcpy(m_prevKeys, m_keys, sizeof(m_keys));
+    memcpy(m_prevMouseButtons, m_mouseButtons, sizeof(m_mouseButtons));
 
     m_mouseDeltaX = 0.0f;
     m_mouseDeltaY = 0.0f;

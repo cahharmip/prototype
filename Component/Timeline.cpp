@@ -12,12 +12,19 @@ void Timeline::Update(bool advance_update)
 	{
 		track->Update(m_current_frame);
 	}
-	if (!advance_update) return;
+	if (!advance_update || m_isFinished) return;
 
 	m_current_frame += playSpeed;
 
 	if (m_current_frame >= m_duration)
 	{
+		if (!isLooping)
+		{
+			m_current_frame = m_duration - 1;
+			m_isFinished = true;
+			return;
+		}
+
 		m_current_frame = 0;
 		for (auto& track : m_frameData)
 		{
@@ -57,4 +64,5 @@ void Timeline::Reset()
 		track->Reset();
 	}
 	m_current_frame = 0;
+	m_isFinished = false;
 }

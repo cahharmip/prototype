@@ -30,6 +30,7 @@ public:
 	bool IsKeyPressed(int key) const { return m_keys[key] && !m_prevKeys[key]; }
 
 	bool IsMouseDown(MOUSEINPUT mouseInput) const { return m_mouseButtons[mouseInput]; }
+	bool IsMousePressed(MOUSEINPUT mouseInput) const { return m_mouseButtons[mouseInput] && !m_prevMouseButtons[mouseInput]; }
 
 	float GetMouseDeltaX() const { return m_mouseDeltaX; }
 	float GetMouseDeltaY() const { return m_mouseDeltaY; }
@@ -41,6 +42,7 @@ private:
 	bool m_prevKeys[256] = {};
 
 	bool m_mouseButtons[8] = {};
+	bool m_prevMouseButtons[8] = {};
 
 	float m_mouseDeltaX = 0.0f;
 	float m_mouseDeltaY = 0.0f;

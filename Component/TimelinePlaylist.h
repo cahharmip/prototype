@@ -11,6 +11,8 @@ public:
 	void Play(std::string timelineName);
 	void AddTimeline(Timeline* timeline, std::string name);
 	void Freeze(int frame);
+
+	bool IsCurrentFinished() const { return m_current_timeline != nullptr && m_current_timeline->IsFinished(); }
 private:
 	void BlendTimeline(Timeline* fromTimeline, Timeline* toTimeline);
 	std::unordered_map<std::string, Timeline*> m_playlist;

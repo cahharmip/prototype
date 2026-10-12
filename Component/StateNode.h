@@ -34,7 +34,7 @@ public:
 	void Update(float deltaTime) { if (onUpdate) onUpdate(deltaTime); }
 	void Exit() { if (onExit) onExit(); }
 
-	std::wstring GetName() { return m_name; }
+	const std::wstring& GetName() const { return m_name; }
 	const std::vector<Transition>& GetTransitions() const { return m_transition_list; }
 private:
 	std::wstring m_name;
