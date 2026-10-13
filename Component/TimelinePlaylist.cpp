@@ -37,18 +37,23 @@ void TimelinePlaylist::Freeze(int frame)
 	m_isFreezing = true;
 }
 
-void TimelinePlaylist::Play(std::string timelineName)
+void TimelinePlaylist::Play(std::string timelineName,bool restartIfAlreadyPlaying)
 {
 	auto it = m_playlist.find(timelineName);
 	if (it == m_playlist.end())
 	{
-		Debug::Log(L"No animation! name: ");
+		std::wstring wstr(timelineName.begin(), timelineName.end());
+		Debug::Log(L"No animation! name: " + wstr);
 		return;
 	}
 
 	Timeline* timeline = it->second;
 
-	if (timeline == m_current_timeline) return;
+	if (timeline == m_current_timeline)
+	{
+		if (restartIfAlreadyPlaying) m_current_timeline->Reset();
+		return;
+	}
 
 	if (m_current_timeline != nullptr)
 	{
