@@ -10,42 +10,39 @@ void Animator::Init(ID3D11Device* device)
 
 void Animator::SetCurrentAnimation(AnimationData& currentAnimation)
 {
-	if (m_currentAnimationData.animationName != currentAnimation.animationName)
+	if (m_currentAnimation != &currentAnimation)
 	{
-		m_current_frame = 0.0f;
-		m_currentAnimationData = currentAnimation;
+		m_current_time = 0.0f;
+		m_currentAnimation = &currentAnimation;
 	}
 }
 
 void Animator::Update(float deltatime)
 {
 
-	if (m_currentAnimationData.frames.size() == 0) return;
+	if (m_currentAnimation == nullptr || m_currentAnimation->IsEmpty()) return;
 
 
-	m_current_frame += playSpeed;
-
-	auto& frameLocalPose = m_currentAnimationData.frames;
-
-	auto* skeleton = owner->GetComponent<Skeleton>();
-	if (skeleton != nullptr)
-	{
-		skeleton->ComputePose(frameLocalPose[(int)m_current_frame % frameLocalPose.size()].localPose, frameLocalPose[(int)m_current_frame % frameLocalPose.size()].modelSpacePose);
-	}
+	m_current_time += deltatime * playSpeed;
+	m_currentAnimation->SamplePose(m_current_time, m_pose);
+	ApplyPose(m_pose);
 }
 
 void Animator::ForceUpdateAnimation(AnimationData* animation, int frame)
 {
-	if (animation->frames.size() == 0)
+	if (animation == nullptr || animation->IsEmpty())
 	{
 		return;
 	}
 
-	auto& frameLocalPose = animation->frames;
+	ApplyPose(animation->GetBakedFrame(frame));
+}
 
+void Animator::ApplyPose(const AnimationFrame& pose)
+{
 	auto* skeleton = owner->GetComponent<Skeleton>();
 	if (skeleton != nullptr)
 	{
-		skeleton->ComputePose(frameLocalPose[frame % frameLocalPose.size()].localPose, frameLocalPose[frame % frameLocalPose.size()].modelSpacePose);
+		skeleton->ComputePose(pose.localPose, pose.modelSpacePose);
 	}
 }

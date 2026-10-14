@@ -1,44 +1,136 @@
 #include "AnimationData.h"
+#include <algorithm>
+#include <cmath>
+
+namespace
+{
+    //Index of the last key whose time is <= t
+    template <class TKey>
+    size_t FindKey(const std::vector<TKey>& keys, double t)
+    {
+        size_t i = 0;
+        while (i + 1 < keys.size() && keys[i + 1].time <= t)
+        {
+            ++i;
+        }
+        return i;
+    }
+
+    template <class TKey>
+    float KeyAlpha(const std::vector<TKey>& keys, size_t i, double t)
+    {
+        double span = keys[i + 1].time - keys[i].time;
+        if (span <= 0.0) return 0.0f;
+        return (float)std::clamp((t - keys[i].time) / span, 0.0, 1.0);
+    }
+
+    DirectX::XMFLOAT3 SampleVector(const std::vector<VectorKey>& keys, double t)
+    {
+        size_t i = FindKey(keys, t);
+        if (i + 1 >= keys.size()) return keys[i].value;
+        DirectX::XMVECTOR a = DirectX::XMLoadFloat3(&keys[i].value);
+        DirectX::XMVECTOR b = DirectX::XMLoadFloat3(&keys[i + 1].value);
+        DirectX::XMFLOAT3 out;
+        DirectX::XMStoreFloat3(&out, DirectX::XMVectorLerp(a, b, KeyAlpha(keys, i, t)));
+        return out;
+    }
+
+    DirectX::XMFLOAT4 SampleQuat(const std::vector<QuatKey>& keys, double t)
+    {
+        size_t i = FindKey(keys, t);
+        if (i + 1 >= keys.size()) return keys[i].value;
+        DirectX::XMVECTOR a = DirectX::XMLoadFloat4(&keys[i].value);
+        DirectX::XMVECTOR b = DirectX::XMLoadFloat4(&keys[i + 1].value);
+        DirectX::XMFLOAT4 out;
+        DirectX::XMStoreFloat4(&out, DirectX::XMQuaternionSlerp(a, b, KeyAlpha(keys, i, t)));
+    }
+
+}
 
 void AnimationData::CreateAnimationDataFromAssimpAnimation(const aiScene* scene, const MeshData* meshData)
 {
-	auto m_currentAnimation = scene->mAnimations[0];
-    duration = m_currentAnimation->mDuration;
-    for (int frame = 0; frame < duration; frame++)
+	const aiAnimation* anim = scene->mAnimations[0];
+    m_meshData = meshData;
+
+    double ticksPerSecond = anim->mTicksPerSecond > 0.0 ? anim->mTicksPerSecond : 30.0; //TODO: Fix Magic number
+    durationSeconds = anim->mDuration / ticksPerSecond;
+    duration = (std::max)(1.0, std::round(durationSeconds * TimestepConfig::kUpdatePerSecond));
+
+    m_channels.clear();
+    m_channels.reserve(anim->mNumChannels);
+    for (unsigned int c = 0; c < anim->mNumChannels; c++)
     {
-        AnimationFrame thisFrame{};
-        for (unsigned int c = 0; c < m_currentAnimation->mNumChannels; c++)
+        const aiNodeAnim* ch = anim->mChannels[c];
+        BoneChannel channel;
+        channel.boneName = ch->mNodeName.C_Str();
+
+        for (unsigned int k = 0; k < ch->mNumPositionKeys; k++)
         {
-            const aiNodeAnim* ch = m_currentAnimation->mChannels[c];
-
-            const aiQuaternion& q = ch->mRotationKeys[frame % ch->mNumRotationKeys].mValue;
-            const aiVector3D& p = ch->mPositionKeys[frame % ch->mNumPositionKeys].mValue;
-            const aiVector3D& s = ch->mScalingKeys[frame % ch->mNumScalingKeys].mValue;
-
-            DirectX::XMMATRIX scale = DirectX::XMMatrixScaling(s.x, s.y, s.z);
-            DirectX::XMMATRIX rot = DirectX::XMMatrixRotationQuaternion(DirectX::XMVectorSet(q.x, q.y, q.z, q.w));
-            DirectX::XMMATRIX trans = DirectX::XMMatrixTranslation(p.x, p.y, p.z);
-
-            BoneTransform boneSRT{};
-            boneSRT.scale = { s.x, s.y, s.z };
-            boneSRT.rotation = { q.x, q.y, q.z, q.w };
-            boneSRT.position = { p.x, p.y, p.z };
-
-            thisFrame.localPose[ch->mNodeName.C_Str()] = boneSRT;
+            const aiVectorKey& key = ch->mPositionKeys[k];
+            channel.positions.push_back({ key.mTime / ticksPerSecond, {key.mValue.x, key.mValue.y, key.mValue.z}});
         }
+
+        for (unsigned int k = 0; k < ch->mNumRotationKeys; k++)
+        {
+            const aiQuatKey& key = ch->mRotationKeys[k];
+            channel.rotations.push_back({ key.mTime / ticksPerSecond, {key.mValue.x, key.mValue.y, key.mValue.z, key.mValue.w } });
+        }
+
+        for (unsigned int k = 0; k < ch->mNumScalingKeys; k++)
+        {
+            const aiVectorKey& key = ch->mScalingKeys[k];
+            channel.scales.push_back({ key.mTime / ticksPerSecond, {key.mValue.x, key.mValue.y, key.mValue.z} });
+        }
+        m_channels.push_back(std::move(channel));
+    }
+    
+    int frameCount = (int)duration;
+    m_bakedFrames.clear();
+    m_bakedFrames.resize(frameCount);
+    for (int frame = 0; frame < frameCount; frame++)
+    {
+        SamplePose(frame * TimestepConfig::kSecondsPerUpdate, m_bakedFrames[frame]);
+    }
+
+    Debug::Log(L"AnimationData: " + std::to_wstring(durationSeconds) + L" s @ " + std::to_wstring(ticksPerSecond) + L" tps -> " + std::to_wstring((int)duration) + L" timeline frames\n");
+}
+
+const AnimationFrame& AnimationData::GetBakedFrame(int frame) const
+{
+    int count = (int)m_bakedFrames.size();
+    int index = frame % count;
+    if (index < 0) index += count;
+    return m_bakedFrames[index];
+}
+
+void AnimationData::SamplePose(double seconds, AnimationFrame& outPose) const
+{
+    double t = durationSeconds > 0.0 ? std::fmod(seconds, durationSeconds) : 0.0;
+    if (t < 0.0) t += durationSeconds;
+
+    outPose.localPose.clear();
+    outPose.modelSpacePose.clear();
+
+    for (const BoneChannel& ch : m_channels)
+    {
+        BoneTransform bone{};
+        bone.position = ch.positions.empty() ? DirectX::XMFLOAT3{ 0.0f, 0.0f, 0.0f } : SampleVector(ch.positions, t);
+        bone.rotation = ch.rotations.empty() ? DirectX::XMFLOAT4{ 0.0f, 0.0f, 0.0f, 1.0f } : SampleQuat(ch.rotations, t);
+        bone.scale    = ch.scales.empty() ? DirectX::XMFLOAT3{ 1.0f, 1.0f, 1.0f } : SampleVector(ch.scales, t);
+        outPose.localPose[ch.boneName] = bone;
+    }
+
+    if (m_meshData != nullptr)
+    {
         BoneTransform root{};
         root.position = { 0.0f, 0.0f, 0.0f };
         root.rotation = { 0.0f, 0.0f, 0.0f, 1.0f };
         root.scale = { 1.0f, 1.0f, 1.0f };
-        if (meshData != nullptr)
-        {
-            ComputeModelSpace(thisFrame, &meshData->boneTree, root, thisFrame.localPose);
-        }
-        frames.push_back(thisFrame);
+        ComputeModelSpace(outPose, &m_meshData->boneTree, root, outPose.localPose);
     }
 }
 
-void AnimationData::ComputeModelSpace(AnimationFrame& frame, const BoneNode* node, BoneTransform parent, const std::unordered_map<std::string, BoneTransform>& localPose)
+void AnimationData::ComputeModelSpace(AnimationFrame& frame, const BoneNode* node, BoneTransform parent, const std::unordered_map<std::string, BoneTransform>& localPose) const
 {
     BoneTransform local{};
     auto it = localPose.find(node->nodeName);

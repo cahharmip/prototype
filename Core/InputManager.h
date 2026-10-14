@@ -25,6 +25,7 @@ public:
 	void OnMouseUp(MOUSEINPUT mouseInput) { m_mouseButtons[mouseInput] = false; }
 
 	void Update();
+	void EndTick(); // after each game update: "pressed" edges and mouse movement are used up
 
 	bool IsKeyDown(int key) const { return m_keys[key]; }
 	bool IsKeyPressed(int key) const { return m_keys[key] && !m_prevKeys[key]; }

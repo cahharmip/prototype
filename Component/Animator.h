@@ -18,9 +18,11 @@ public:
 	void SetPlaySpeed(float newPlaySpeed) { playSpeed = newPlaySpeed; };
 private:
 	void BlendUpdate(float deltatime);//TODO
+	void ApplyPose(const AnimationFrame& pose);
 
-	AnimationData m_currentAnimationData;
+	const AnimationData* m_currentAnimation = nullptr;
+	AnimationFrame m_pose;
 	
-	float m_current_frame = 0.0f;
+	double m_current_time = 0.0;
 	float playSpeed = 1.0f;
 };

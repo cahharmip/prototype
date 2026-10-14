@@ -15,12 +15,6 @@ void InputManager::Init(HWND hwnd)
 
 void InputManager::Update()
 {
-    memcpy(m_prevKeys, m_keys, sizeof(m_keys));
-    memcpy(m_prevMouseButtons, m_mouseButtons, sizeof(m_mouseButtons));
-
-    m_mouseDeltaX = 0.0f;
-    m_mouseDeltaY = 0.0f;
-
     if (m_cursorLocked)
     {
         RECT rect;
@@ -31,9 +25,18 @@ void InputManager::Update()
         POINT curPos;
         GetCursorPos(&curPos);
 
-        m_mouseDeltaX = (float)(curPos.x - center.x);
-        m_mouseDeltaY = (float)(curPos.y - center.y);
+        m_mouseDeltaX += (float)(curPos.x - center.x);
+        m_mouseDeltaY += (float)(curPos.y - center.y);
 
         SetCursorPos(center.x, center.y);
     }
+}
+
+void InputManager::EndTick()
+{
+    memcpy(m_prevKeys, m_keys, sizeof(m_keys));
+    memcpy(m_prevMouseButtons, m_mouseButtons, sizeof(m_mouseButtons));
+
+    m_mouseDeltaX = 0.0f;
+    m_mouseDeltaY = 0.0f;
 }
