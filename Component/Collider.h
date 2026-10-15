@@ -25,16 +25,16 @@ public:
 	SphereCollider* AddSphereCollider(std::string name, DirectX::XMMATRIX center, float radius, DirectX::XMFLOAT3 offset = {}, bool enabled = true);
 	CapsuleCollider* AddCapsuleCollider(std::string name, DirectX::XMMATRIX center, float radius, float halfHeight, DirectX::XMFLOAT3 localAxis, DirectX::XMFLOAT3 offset = {}, bool enabled = true);
 
-	using OnProcessHitResult = std::function<HitResult(std::vector<HitInfo>)>;
-	void SetOnProcessHitResult(OnProcessHitResult processor) { onProcessHitResult = processor; }
+	using OnProcessHitInfo = std::function<HitResult(std::vector<HitInfo>)>;
+	void SetOnProcessHitInfo(OnProcessHitInfo processor) { onProcessHitInfo = processor; }
 	void RegisterHitInfo(HitInfo info) { m_hit_info.push_back(info); }
-	HitResult ProcessHitResult();
+	HitResult ProcessHitInfo();
 
 	const std::vector<std::unique_ptr<BaseCollider>>& GetAllCollider();
 	ContactTracker<Collider>& GetContactTracker() { return m_contact_tracker; }
 	bool IsHitNow() { return m_hit_info.size() > 0; }
 private:
-	OnProcessHitResult onProcessHitResult = nullptr;
+	OnProcessHitInfo onProcessHitInfo = nullptr;
 	std::vector<HitInfo> m_hit_info;
 	std::vector<std::unique_ptr<BaseCollider>> m_collider_list;
 	ContactTracker<Collider> m_contact_tracker;

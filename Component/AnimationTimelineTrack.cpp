@@ -1,4 +1,5 @@
 #include "AnimationTimelineTrack.h"
+#include <algorithm>
 
 AnimationTimelineTrack::AnimationTimelineTrack(AnimationData* data, Animator* animator)
 {
@@ -9,5 +10,5 @@ AnimationTimelineTrack::AnimationTimelineTrack(AnimationData* data, Animator* an
 void AnimationTimelineTrack::Update(int frame)
 {
 	ITimelineTrack::Update(frame);
-	m_animator->ForceUpdateAnimation(m_animation, frame);
+	m_animator->ForceUpdateAnimation(m_animation, (std::min)(frame, endFrame));
 }

@@ -3,6 +3,15 @@
 
 class BaseCollider;
 class Collider;
+class GameObject;
+
+enum class HitType
+{
+	None,
+	Normal,
+	Absorbed,
+	Counter
+};
 
 struct HitInfo
 {
@@ -14,8 +23,7 @@ struct HitInfo
 
 struct HitResult
 {
-	Collider* owner;
-	Collider* collide;
-	DirectX::XMFLOAT3 contactPoint;
-	DirectX::XMFLOAT3 direction;
+	GameObject* attacker;
+	GameObject* victim;
+	HitType type = HitType::None;
 };

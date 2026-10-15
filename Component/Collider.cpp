@@ -56,17 +56,17 @@ CapsuleCollider* Collider::AddCapsuleCollider(std::string name, DirectX::XMMATRI
 	return capsuleRaw;
 }
 
-HitResult Collider::ProcessHitResult()
+HitResult Collider::ProcessHitInfo()
 {
 	if (m_hit_info.size() == 0) return {};
 
-	if (onProcessHitResult == nullptr)
+	if (onProcessHitInfo == nullptr)
 	{
 		m_hit_info.clear();
 		return {};
 	}
 
-	auto result = onProcessHitResult(m_hit_info);
+	auto result = onProcessHitInfo(m_hit_info);
 	m_hit_info.clear();
 	return result;
 }
