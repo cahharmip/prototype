@@ -11,5 +11,6 @@ PS_OUTPUT main(PS_INPUT input)
     float4 finalLight = ambientColor + diffuse;
     
     output.RGBColor = baseColor * finalLight;
+    output.RGBColor.rgb = ApplySaturation(output.RGBColor.rgb);
     return output;
 };

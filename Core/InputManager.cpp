@@ -40,3 +40,26 @@ void InputManager::EndTick()
     m_mouseDeltaX = 0.0f;
     m_mouseDeltaY = 0.0f;
 }
+
+void InputManager::ApplyCursorState()
+{
+    if (m_hwnd == nullptr) return;
+
+    if (m_cursorLocked != m_cursorHidden)
+    {
+        ShowCursor(m_cursorHidden ? false : true);
+        m_cursorHidden = m_cursorLocked;
+    }
+
+    if (m_cursorLocked)
+    {
+        RECT clipRect;
+        GetClientRect(m_hwnd, &clipRect);
+        MapWindowPoints(m_hwnd, nullptr, (POINT*)&clipRect, 2);
+        ClipCursor(&clipRect);
+    }
+    else
+    {
+        ClipCursor(nullptr);
+    }
+}

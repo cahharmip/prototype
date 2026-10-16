@@ -55,7 +55,7 @@ void Renderer::UpdateFrame(ID3D11DeviceContext* context, DirectX::XMMATRIX view,
 	frameData.ambientColor = ambientColor;
 	frameData.cameraPos = cameraPos;
 	frameData.padding = 0.0f;
-	frameData.padding2 = 0.0f;
+	frameData.saturation = m_saturation;
 
 
 	//Send to GPU

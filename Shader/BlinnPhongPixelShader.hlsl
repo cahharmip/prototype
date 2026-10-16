@@ -10,5 +10,6 @@ PS_OUTPUT main(PS_INPUT input)
     float4 specular = BlinnPhong(input.normal, lightDirection, input.worldPos, cameraPos, lightColor, shininess, specularIntensity);
     
     output.RGBColor = saturate(baseColor * (ambientColor + diffuse) + specular);
+    output.RGBColor.rgb = ApplySaturation(output.RGBColor.rgb);
     return output;
 };

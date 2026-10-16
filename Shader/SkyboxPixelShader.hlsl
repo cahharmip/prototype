@@ -1,3 +1,5 @@
+#include "FrameBuffer.hlsli"
+
 TextureCube skyTex : register(t0);
 SamplerState skySamp : register(s0);
 
@@ -9,5 +11,7 @@ struct SKYBOX_PS_INPUT
 
 float4 main(SKYBOX_PS_INPUT input) : SV_Target
 {
-    return skyTex.Sample(skySamp, normalize(input.direction));
+    float4 color = skyTex.Sample(skySamp, normalize(input.direction));
+    color.rgb = ApplySaturation(color.rgb);
+    return color;
 };

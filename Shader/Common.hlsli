@@ -1,15 +1,5 @@
-//bo
-cbuffer FrameBuffer : register(b0)
-{
-    matrix view;
-    matrix projection;
-    float3 lightDirection;
-    float padding;
-    float4 lightColor;
-    float4 ambientColor;
-    float3 cameraPos;
-    float padding2;
-};
+//bo (with ApplySaturation) live in their own file, so the skybox can include it
+#include "FrameBuffer.hlsli"
 
 //b1
 cbuffer ObjectBuffer : register(b1)

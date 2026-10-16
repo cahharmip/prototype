@@ -48,5 +48,7 @@ private:
 	float m_mouseDeltaX = 0.0f;
 	float m_mouseDeltaY = 0.0f;
 	HWND m_hwnd = nullptr;
+	bool m_cursorHidden = false;
 	bool m_cursorLocked = false;
+	void ApplyCursorState();
 };
