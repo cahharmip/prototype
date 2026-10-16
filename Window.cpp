@@ -1,5 +1,8 @@
 #include "Window.h"
 #include "../Engine/Core/InputManager.h"
+#include "../Engine/Library/imgui/imgui.h"
+
+extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
 
 HINSTANCE Window::s_hInstance = nullptr;
 
@@ -122,6 +125,11 @@ LRESULT CALLBACK Window::WndProc(HWND hwnd, UINT msg,
     // retrieve it on every other message
     auto self = reinterpret_cast<Window*>(
         GetWindowLongPtr(hwnd, GWLP_USERDATA));
+
+    if (ImGui::GetCurrentContext() != nullptr)
+    {
+        if (ImGui_ImplWin32_WndProcHandler(hwnd, msg, wp, lp)) return true;
+    }
 
     switch (msg)
     {
