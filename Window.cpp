@@ -71,19 +71,13 @@ bool Window::Create(const std::wstring& title, int width, int height, int nCmdSh
 
     ShowWindow(m_hwnd, nCmdShow);
     UpdateWindow(m_hwnd);
-    ShowCursor(FALSE);
 
-    RECT clipRect;
-    GetClientRect(m_hwnd, &clipRect);
-    MapWindowPoints(m_hwnd, nullptr, (POINT*)&clipRect, 2);
-    ClipCursor(&clipRect);
     return true;
 }
 
 void Window::Destroy()
 {
-    ClipCursor(nullptr);
-    ShowCursor(TRUE);
+    InputManager::Get().SetCursorLocked(false);
     if (m_hwnd)
     {
         DestroyWindow(m_hwnd);
