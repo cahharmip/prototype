@@ -19,6 +19,11 @@ public:
 
 	void Update(int frame) override
 	{
+		UpdateAt((float)frame);
+	}
+
+	void UpdateAt(float frame) override
+	{
 		if (frame >= startFrame && frame < endFrame)
 		{
 			float length = (float)(endFrame - startFrame);

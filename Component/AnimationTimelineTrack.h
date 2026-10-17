@@ -11,7 +11,7 @@ public:
 	AnimationTimelineTrack(AnimationData* data, Animator* animator);
 	~AnimationTimelineTrack() override = default;
 
-	void Update(int frame) override;
+	void UpdateAt(float frame) override;
 private:
 	AnimationData* m_animation;
 	Animator* m_animator;

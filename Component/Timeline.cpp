@@ -1,4 +1,5 @@
 #include "Timeline.h"
+#include "../Core/GameTime.h"
 
 Timeline::Timeline(int duration)
 {
@@ -10,22 +11,22 @@ void Timeline::Update(bool advance_update)
 
 	for (auto& track : m_frameData)
 	{
-		track->Update(m_current_frame);
+		track->UpdateAt(m_current_frame);
 	}
 	if (!advance_update || m_isFinished) return;
 
-	m_current_frame += playSpeed;
+	m_current_frame += playSpeed * GameTime::GetTimeScale();
 
 	if (m_current_frame >= m_duration)
 	{
 		if (!isLooping)
 		{
-			m_current_frame = m_duration - 1;
+			m_current_frame = (float)(m_duration - 1);
 			m_isFinished = true;
 			return;
 		}
 
-		m_current_frame = 0;
+		m_current_frame -= (float)m_duration;
 		for (auto& track : m_frameData)
 		{
 			if (track->isStarted && !track->isFinised)
@@ -63,6 +64,6 @@ void Timeline::Reset()
 	{
 		track->Reset();
 	}
-	m_current_frame = 0;
+	m_current_frame = 0.0f;
 	m_isFinished = false;
 }

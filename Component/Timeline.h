@@ -16,11 +16,11 @@ public:
 
 	bool IsFinished() const { return m_isFinished; }
 
-	int playSpeed = 1;
+	float playSpeed = 1.0f; //frames per tick at normal speed
 	bool isLooping = true;
 protected:
 	std::vector<ITimelineTrack*> m_frameData;
-	int m_current_frame = 0;
+	float m_current_frame = 0.0f; // fractional in slow motion
 	int m_duration = 0;
 	bool m_isFinished = false;
 };

@@ -28,14 +28,22 @@ void Animator::Update(float deltatime)
 	ApplyPose(m_pose);
 }
 
-void Animator::ForceUpdateAnimation(AnimationData* animation, int frame)
+void Animator::ForceUpdateAnimation(AnimationData* animation, float frame)
 {
 	if (animation == nullptr || animation->IsEmpty())
 	{
 		return;
 	}
 
-	ApplyPose(animation->GetBakedFrame(frame));
+	float whole = std::floor(frame); //?: why floor but still float?
+	if (frame - whole < 0.0001f) //why this magic number should we use epsilon instead?
+	{
+		ApplyPose(animation->GetBakedFrame((int)whole));
+		return;
+	}
+
+	animation->SamplePose(frame * TimestepConfig::kSecondsPerUpdate, m_pose);
+	ApplyPose(m_pose);
 }
 
 void Animator::ApplyPose(const AnimationFrame& pose)

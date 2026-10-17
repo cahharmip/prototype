@@ -24,6 +24,9 @@ public:
 		}
 	};
 
+	//Timelines calls this every tick with the exact frame. In slow motion lerp between them instead.
+	virtual void UpdateAt(float frame) { Update((int)frame); }
+
 	virtual void Reset() {};
 
 	onStartFunc onStart = nullptr;

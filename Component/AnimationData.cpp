@@ -43,6 +43,7 @@ namespace
         DirectX::XMVECTOR b = DirectX::XMLoadFloat4(&keys[i + 1].value);
         DirectX::XMFLOAT4 out;
         DirectX::XMStoreFloat4(&out, DirectX::XMQuaternionSlerp(a, b, KeyAlpha(keys, i, t)));
+        return out;
     }
 
 }

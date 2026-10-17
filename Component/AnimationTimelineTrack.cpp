@@ -7,8 +7,8 @@ AnimationTimelineTrack::AnimationTimelineTrack(AnimationData* data, Animator* an
 	m_animator = animator;
 }
 
-void AnimationTimelineTrack::Update(int frame)
+void AnimationTimelineTrack::UpdateAt(float frame)
 {
-	ITimelineTrack::Update(frame);
-	m_animator->ForceUpdateAnimation(m_animation, (std::min)(frame, endFrame));
+	ITimelineTrack::Update((int)frame);
+	m_animator->ForceUpdateAnimation(m_animation, (std::min)(frame, (float)endFrame));
 }

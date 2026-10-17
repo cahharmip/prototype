@@ -12,7 +12,7 @@ public:
 	~Animator() override = default;
 	void Init(ID3D11Device* device) override;
 	void Update(float deltatime) override;
-	void ForceUpdateAnimation(AnimationData* animation, int frame);
+	void ForceUpdateAnimation(AnimationData* animation, float frame);
 	void SetCurrentAnimation(AnimationData& currentAnimation);
 	void AddDebugRenderer(HitboxDebugRenderer* debugrenderer);
 	void SetPlaySpeed(float newPlaySpeed) { playSpeed = newPlaySpeed; };
