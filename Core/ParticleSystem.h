@@ -8,11 +8,11 @@ struct SparkBurst
 {
 	DirectX::XMFLOAT3 position{};               // where the hit happened
 	DirectX::XMFLOAT3 direction{ 0, 1, 0 };     // main direction the sparks fly (attacker -> victim, tilted up)
-	int count = 40;
-	float spread = 0.9f;                        // 0 = a thin jet along direction, 1+ = almost every direction
-	float speedMin = 6.0f, speedMax = 14.0f;    // world units per second
+	int count = 10;
+	float spread = 0.4f;                        // 0 = a thin jet along direction, 1+ = almost every direction
+	float speedMin = 2.0f, speedMax = 7.0f;    // world units per second
 	float lifeMin = 0.25f, lifeMax = 0.5f;      // seconds of GAME time
-	float length = 0.35f;                       // streak length at full speed
+	float length = 4.0f;                       // streak length at full speed
 	float width = 0.03f;
 	DirectX::XMFLOAT4 color{ 1.0f, 0.85f, 0.4f, 1.0f }; // TUNE: yellow-white (swap for the purple theme later)
 };
