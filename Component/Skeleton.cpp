@@ -33,6 +33,12 @@ void Skeleton::ClearBoneOffsets()
 	isSetOffset = false;
 }
 
+void Skeleton::RemoveBoneOffset(const std::string& boneName)
+{
+	m_boneOffset.erase(boneName);
+	isSetOffset = !m_boneOffset.empty();
+}
+
 void Skeleton::ComputePose(const std::unordered_map<std::string, BoneTransform>& localPose, const std::unordered_map<std::string, BoneTransform>& bakePose)
 {
 	ClearBoneWorldTransform();
@@ -65,19 +71,19 @@ void Skeleton::ComputeWithLocalPoseAndOffset(const BoneNode* node, DirectX::XMMA
 		auto offsetIt = m_boneOffset.find(nodeName);
 		if (offsetIt != m_boneOffset.end())
 		{
-			DirectX::XMVECTOR localScale     = DirectX::XMLoadFloat3(&localIt->second.scale);
-			DirectX::XMVECTOR localRotation  = DirectX::XMLoadFloat4(&localIt->second.rotation);
-			DirectX::XMVECTOR localPosition  = DirectX::XMLoadFloat3(&localIt->second.position);
-			DirectX::XMVECTOR offsetScale    = DirectX::XMLoadFloat3(&offsetIt->second.scale);
+			DirectX::XMVECTOR localScale = DirectX::XMLoadFloat3(&localIt->second.scale);
+			DirectX::XMVECTOR localRotation = DirectX::XMLoadFloat4(&localIt->second.rotation);
+			DirectX::XMVECTOR localPosition = DirectX::XMLoadFloat3(&localIt->second.position);
+			DirectX::XMVECTOR offsetScale = DirectX::XMLoadFloat3(&offsetIt->second.scale);
 			DirectX::XMVECTOR offsetRotation = DirectX::XMLoadFloat4(&offsetIt->second.rotation);
 			DirectX::XMVECTOR offsetPosition = DirectX::XMLoadFloat3(&offsetIt->second.position);
 
-			DirectX::XMVECTOR finalScale    = DirectX::XMVectorMultiply(localScale, offsetScale);
+			DirectX::XMVECTOR finalScale = DirectX::XMVectorMultiply(localScale, offsetScale);
 			DirectX::XMVECTOR finalRotation = DirectX::XMQuaternionMultiply(localRotation, offsetRotation);
 			DirectX::XMVECTOR finalPosition = DirectX::XMVectorAdd(localPosition, offsetPosition);
 
 			DirectX::XMMATRIX scaleM = DirectX::XMMatrixScalingFromVector(finalScale);
-			DirectX::XMMATRIX rotM   = DirectX::XMMatrixRotationQuaternion(finalRotation);
+			DirectX::XMMATRIX rotM = DirectX::XMMatrixRotationQuaternion(finalRotation);
 			DirectX::XMMATRIX transM = DirectX::XMMatrixTranslationFromVector(finalPosition);
 
 			local = scaleM * rotM * transM;
@@ -131,7 +137,7 @@ void Skeleton::ComputeWithBakedPose(const std::unordered_map<std::string, BoneTr
 		DirectX::XMMATRIX modelPosition = DirectX::XMMatrixTranslation(bone.second.position.x, bone.second.position.y, bone.second.position.z);
 
 		DirectX::XMMATRIX modelTransform = modelScale * modelRotation * modelPosition;
-		
+
 		DirectX::XMMATRIX modelSpace = modelTransform;
 
 		WriteBoneResult(bone.first, modelSpace);
