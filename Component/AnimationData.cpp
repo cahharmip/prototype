@@ -131,6 +131,49 @@ void AnimationData::SamplePose(double seconds, AnimationFrame& outPose) const
     }
 }
 
+const AnimationFrame& AnimationData::SampleFrame(float frame, AnimationFrame& scratch) const
+{
+    float whole = std::floor(frame);
+    if (frame - whole < FLT_EPSILON) return GetBakedFrame((int)whole); // same shortcut as Animator::ForceUpdateAnimation
+    SamplePose(frame * TimestepConfig::kSecondsPerUpdate, scratch);
+    return scratch;
+}
+
+void AnimationData::BlendPose(const AnimationFrame& a, const AnimationFrame& b, float weight, AnimationFrame& out)
+{
+    out.localPose.clear();
+    out.modelSpacePose.clear();
+    for (const auto& poseA : a.localPose)
+    {
+        auto& ta = poseA.second;
+        std::string bone = poseA.first;
+        auto poseB = b.localPose.find(bone);
+        if (poseB == b.localPose.end()) { out.localPose[poseA.first] = poseA.second; continue; }
+        const BoneTransform& tb = poseB->second;
+        BoneTransform t{};
+        DirectX::XMStoreFloat3(&t.position, DirectX::XMVectorLerp(DirectX::XMLoadFloat3(&ta.position), DirectX::XMLoadFloat3(&tb.position), weight));
+        DirectX::XMStoreFloat4(&t.rotation, DirectX::XMQuaternionNormalize(DirectX::XMQuaternionSlerp(DirectX::XMLoadFloat4(&ta.rotation), DirectX::XMLoadFloat4(&tb.rotation), weight)));
+        DirectX::XMStoreFloat3(&t.scale, DirectX::XMVectorLerp(DirectX::XMLoadFloat3(&ta.scale), DirectX::XMLoadFloat3(&tb.scale), weight));
+        out.localPose[bone] = t;
+    }
+
+    for (const auto& poseB : b.localPose)
+    {
+        if (a.localPose.find(poseB.first) == a.localPose.end()) out.localPose[poseB.first] = poseB.second;
+    }
+}
+
+void AnimationData::ComputeModelSpacePose(AnimationFrame& frame) const
+{
+    frame.modelSpacePose.clear();
+    if (m_meshData == nullptr) return;
+    BoneTransform root{};
+    root.position = { 0.0f, 0.0f, 0.0f };
+    root.rotation = { 0.0f, 0.0f, 0.0f, 1.0f };
+    root.scale = { 1.0f, 1.0f, 1.0f };
+    ComputeModelSpace(frame, &m_meshData->boneTree, root, frame.localPose);
+}
+
 void AnimationData::ComputeModelSpace(AnimationFrame& frame, const BoneNode* node, BoneTransform parent, const std::unordered_map<std::string, BoneTransform>& localPose) const
 {
     BoneTransform local{};

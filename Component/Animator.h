@@ -16,9 +16,9 @@ public:
 	void SetCurrentAnimation(AnimationData& currentAnimation);
 	void AddDebugRenderer(HitboxDebugRenderer* debugrenderer);
 	void SetPlaySpeed(float newPlaySpeed) { playSpeed = newPlaySpeed; };
+	void ApplyPose(const AnimationFrame& pose);
 private:
 	void BlendUpdate(float deltatime);//TODO
-	void ApplyPose(const AnimationFrame& pose);
 
 	const AnimationData* m_currentAnimation = nullptr;
 	AnimationFrame m_pose;

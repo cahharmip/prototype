@@ -43,6 +43,12 @@ public:
 
     void SamplePose(double seconds, AnimationFrame& outPose) const;
 
+    const AnimationFrame& SampleFrame(float frame, AnimationFrame& scratch) const;
+
+    static void BlendPose(const AnimationFrame& a, const AnimationFrame& b, float weight, AnimationFrame& out);
+    
+    void ComputeModelSpacePose(AnimationFrame& frame) const;
+
     bool IsEmpty() const { return m_bakedFrames.empty(); }
 
 private:

@@ -215,7 +215,7 @@ bool ResourceManager::LoadAnimation(std::string filepath, std::string setName, s
 	return true;
 }
 
-AnimationData& ResourceManager::GetAnimationData(const char* name, int idx)
+AnimationData& ResourceManager::GetAnimationData(const char* name)
 {
 	auto it = m_animation_data_dictionary.find(name);
 	assert(it != m_animation_data_dictionary.end());
