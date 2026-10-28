@@ -96,6 +96,24 @@ void AnimationData::CreateAnimationDataFromAssimpAnimation(const aiScene* scene,
     Debug::Log(L"AnimationData: " + std::to_wstring(durationSeconds) + L" s @ " + std::to_wstring(ticksPerSecond) + L" tps -> " + std::to_wstring((int)duration) + L" timeline frames\n");
 }
 
+void AnimationData::CreateFromChannels(std::vector<BoneChannel> channels, double clipSeconds, const MeshData* meshData)
+{
+    m_meshData = meshData;
+    m_channels = std::move(channels);
+    durationSeconds = clipSeconds;
+    duration = (std::max)(1.0, std::round(durationSeconds * TimestepConfig::kUpdatePerSecond));
+
+    int frameCount = (int)duration;
+    m_bakedFrames.clear();
+    m_bakedFrames.resize(frameCount);
+    for (int frame = 0; frame < frameCount; frame++)
+    {
+        SamplePose(frame * TimestepConfig::kSecondsPerUpdate, m_bakedFrames[frame]);
+    }
+
+    Debug::Log(L"AnimationData: " + std::to_wstring(durationSeconds) + L" s -> " + std::to_wstring((int)duration) + L" timeline frames\n");
+}
+
 const AnimationFrame& AnimationData::GetBakedFrame(int frame) const
 {
     int count = (int)m_bakedFrames.size();

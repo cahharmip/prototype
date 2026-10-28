@@ -39,6 +39,8 @@ public:
     double durationSeconds = 0.0; // real length of the clip
 
     void CreateAnimationDataFromAssimpAnimation(const aiScene* scene, const MeshData* meshData = nullptr);
+    // Same result as the Assimp path, from keys that are already in memory (.anim files from the animation editor)
+    void CreateFromChannels(std::vector<BoneChannel> channels, double clipSeconds, const MeshData* meshData = nullptr);
     const AnimationFrame& GetBakedFrame(int frame) const;
 
     void SamplePose(double seconds, AnimationFrame& outPose) const;
