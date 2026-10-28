@@ -1,4 +1,4 @@
-#include "ResourceManager.h"
+ï»¿#include "ResourceManager.h"
 
 ResourceManager* ResourceManager::m_instance = nullptr;
 
@@ -77,7 +77,7 @@ MeshData* ResourceManager::LoadModel(std::string filepath, std::string textureDi
 		for (unsigned int vidx = 0; vidx < mesh->mNumVertices; vidx++)
 		{
 			AssimpVERTEX	v{};
-			v.meshname = meshname;		// ƒƒbƒVƒ…–¼ƒZƒbƒg
+			v.meshname = meshname;		// ãƒ¡ãƒƒã‚·ãƒ¥åã‚»ãƒƒãƒˆ
 
 			v.pos = mesh->mVertices[vidx];
 
@@ -124,8 +124,8 @@ MeshData* ResourceManager::LoadModel(std::string filepath, std::string textureDi
 		{
 			aiFace face = mesh->mFaces[fidx];
 
-			//	assert(face.mNumIndices == 3);	// OŠpŒ`‚Ì‚İ‘Î‰   car000.x@‘Î‰
-			assert(face.mNumIndices <= 3);	// OŠpŒ`ˆÈ‰º‚Å‚ ‚ê‚ÎOKik‘Şƒ|ƒŠƒSƒ“j
+			//	assert(face.mNumIndices == 3);	// ä¸‰è§’å½¢ã®ã¿å¯¾å¿œ   car000.xã€€å¯¾å¿œ
+			assert(face.mNumIndices <= 3);	// ä¸‰è§’å½¢ä»¥ä¸‹ã§ã‚ã‚Œã°OKï¼ˆç¸®é€€ãƒãƒªã‚´ãƒ³ï¼‰
 
 			for (unsigned int i = 0; i < face.mNumIndices; i++)
 			{
@@ -250,7 +250,7 @@ void ResourceManager::CreateMeshData(MeshData& meshData, std::vector<std::vector
 		}
 	}
 
-	// ƒCƒ“ƒfƒbƒNƒXƒf[ƒ^ì¬
+	// ã‚¤ãƒ³ãƒ‡ãƒƒã‚¯ã‚¹ãƒ‡ãƒ¼ã‚¿ä½œæˆ
 	UINT base = 0;
 	for (size_t m = 0; m < aiIndices.size(); m++)
 	{
