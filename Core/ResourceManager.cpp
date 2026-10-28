@@ -1,4 +1,5 @@
 ﻿#include "ResourceManager.h"
+#include "AssetCache.h"
 
 ResourceManager* ResourceManager::m_instance = nullptr;
 
@@ -180,6 +181,26 @@ bool ResourceManager::LoadAnimation(std::string filepath, std::string setName, s
 {
 	if (m_animation_data_dictionary.find(setName) != m_animation_data_dictionary.end())
 	{
+		return true;
+	}
+
+	const MeshData* bindMesh = nullptr;
+	auto bindIt = m_model_data_dictionary.find(bindMeshFilepath);
+	if (bindIt != m_model_data_dictionary.end()) bindMesh = &bindIt->second;
+
+	// An authored clip from the animation editor (Game/Assets/Model/Animations/Edited/*.anim): no FBX at all
+	const std::string animExt = ".anim";
+	if (filepath.size() > animExt.size() && filepath.compare(filepath.size() - animExt.size(), animExt.size(), animExt) == 0)
+	{
+		AnimationData authored;
+		if (!AssetCache::ReadAnimationFile(filepath, authored, bindMesh))
+		{
+			std::wstring wstr(filepath.begin(), filepath.end());
+			MessageBox(nullptr, wstr.c_str(), L"ResourceManager: .anim file missing or broken", MB_OK);
+			return false;
+		}
+		authored.animationName = setName;
+		m_animation_data_dictionary[setName] = std::move(authored);
 		return true;
 	}
 
