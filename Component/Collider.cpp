@@ -25,7 +25,7 @@ SphereCollider* Collider::AddSphereCollider(std::string name, DirectX::XMMATRIX 
 	m_collider_list.push_back(std::move(col));
 	sphereCol->GetContactTracker().AddOnHit(
 		[this, sphereCol](BaseCollider* hitCol) {
-			HitInfo info(sphereCol, hitCol, { 0, 0, 0 }, { 0, 0, 0 }); //TODO: make the hit position and direction info
+			HitInfo info(sphereCol, hitCol, { 0, 0, 0 }, { 0, 0, 0 });
 			RegisterHitInfo(info);
 		}
 	);

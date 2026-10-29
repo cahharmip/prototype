@@ -11,6 +11,7 @@ public:
 	float GetRadius() const { return m_radius; }
 	void SetRadius(float newRad) { m_radius = newRad; }
 	void SetCenterOffset(DirectX::XMFLOAT3 newoOffset) { offset = newoOffset; }
+	DirectX::XMFLOAT3 GetCenterOffset() const { return offset; }
 	void DrawDebug(HitboxDebugRenderer& debugRenderer) const override;
 private:
 	float m_radius = 1.0f;

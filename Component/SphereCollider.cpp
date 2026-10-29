@@ -9,9 +9,6 @@ SphereCollider::SphereCollider()
 void SphereCollider::Init(ID3D11Device* device)
 {
 	m_center = owner->transform->GetPosition();
-	m_center.x = m_center.x + offset.x;
-	m_center.y = m_center.y + offset.y;
-	m_center.z = m_center.z + offset.z;
 }
 
 void SphereCollider::Update(float deltaTime)
@@ -27,9 +24,6 @@ void SphereCollider::Update(float deltaTime)
 	else
 	{
 		m_center = owner->transform->GetPosition();
-		m_center.x = m_center.x + offset.x;
-		m_center.y = m_center.y + offset.y;
-		m_center.z = m_center.z + offset.z;
 	}
 }
 
