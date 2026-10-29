@@ -28,6 +28,6 @@ private:
 
 	std::unique_ptr<Material> m_material;
 	std::unique_ptr<MeshData> m_ownedMeshData;
-	MeshData* m_meshData;
+	MeshData* m_meshData = nullptr;
 	bool m_useAlphaBlend = false;
 };
