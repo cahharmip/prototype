@@ -10,7 +10,8 @@ enum class HitType
 	None,
 	Normal,
 	Absorbed,
-	Counter
+	Counter,
+	PerfectDodge
 };
 
 struct HitInfo
