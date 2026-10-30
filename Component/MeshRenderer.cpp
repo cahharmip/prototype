@@ -149,25 +149,36 @@ void MeshRenderer::Draw(ID3D11DeviceContext* context)
 	// bind shader pair + b2 (shininess) from material
 	if (m_material) m_material->Bind(context);
 	
-	if (m_meshData->texture.size() > 0)
-	{
-		for (auto& tex : m_meshData->texture)
-		{
-			tex->Bind(context, 0);
-		}
-	}
-	else
-	{
-		ID3D11ShaderResourceView* nullSRV = nullptr;
-		context->PSSetShaderResources(0, 1, &nullSRV);
-	}
-
 	UINT stride = sizeof(VERTEX);
 	UINT offset = 0;
 	context->IASetVertexBuffers(0, 1, m_pVBuffer.GetAddressOf(), &stride, &offset);
 	context->IASetIndexBuffer(m_pIBuffer.Get(), DXGI_FORMAT_R32_UINT, 0);
 	context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-	context->DrawIndexed((UINT)m_meshData->indices.size(), 0, 0);
+
+	ID3D11ShaderResourceView* nullSRV = nullptr;
+
+	// SetGeometry meshes (floor, ...) have no submeshes: one draw, no texture
+	if (m_meshData->subMeshs.empty())
+	{
+		context->PSSetShaderResources(0, 1, &nullSRV);
+		context->DrawIndexed((UINT)m_meshData->indices.size(), 0, 0);
+		return;
+	}
+
+	// One draw per submesh with ITS material's texture. (Before: every texture was bound to slot 0 in a row,
+	// so the last one was used for the whole model, and an empty slot crashed.)
+	// An empty slot binds nothing: SampleBaseColor then falls back to the vertex color.
+	for (const SubMesh& sub : m_meshData->subMeshs)
+	{
+		const Texture* tex = nullptr;
+		if (sub.materialindex >= 0 && sub.materialindex < (int)m_meshData->texture.size()) tex = m_meshData->texture[sub.materialindex].get();
+
+		if (tex != nullptr) tex->Bind(context, 0);
+		else context->PSSetShaderResources(0, 1, &nullSRV);
+
+		// the merged index buffer already holds global vertex indices (CreateMeshData adds the base), so baseVertex = 0
+		context->DrawIndexed(sub.indexNum, sub.indexBase, 0);
+	}
 }
 
 bool MeshRenderer::CreateBoneBuffer(ID3D11Device* device)

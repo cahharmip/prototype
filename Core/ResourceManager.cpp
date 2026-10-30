@@ -1,4 +1,4 @@
-ï»¿#include "ResourceManager.h"
+#include "ResourceManager.h"
 #include "AssetCache.h"
 
 ResourceManager* ResourceManager::m_instance = nullptr;
@@ -31,6 +31,32 @@ MeshData* ResourceManager::LoadModel(std::string filepath, std::string textureDi
 	if ( mesh != m_model_data_dictionary.end())
 	{
 		return &mesh->second;
+	}
+
+	// A converted static model (asset_pipeline_playground: convert_arena.bat): no Assimp, the file is read straight
+	// into MeshData; only the textures are made here. (Always kept in the dictionary.)
+	const std::string modelExt = ".model";
+	if (filepath.size() > modelExt.size() && filepath.compare(filepath.size() - modelExt.size(), modelExt.size(), modelExt) == 0)
+	{
+		MeshData converted{};
+		std::vector<std::vector<unsigned char>> textureBytes;
+		if (!AssetCache::ReadModelFile(filepath, converted, textureBytes))
+		{
+			std::wstring wstr(filepath.begin(), filepath.end());
+			MessageBox(nullptr, wstr.c_str(), L"ResourceManager: .model file missing or broken", MB_OK);
+			return nullptr;
+		}
+
+		converted.texture.resize(textureBytes.size()); // one slot per material, empty = nullptr (Draw binds nothing)
+		for (size_t m = 0; m < textureBytes.size(); ++m)
+		{
+			if (textureBytes[m].empty()) continue;
+			std::unique_ptr<Texture> texture = std::make_unique<Texture>();
+			if (texture->LoadFromMemory(m_device, textureBytes[m].data(), (int)textureBytes[m].size())) converted.texture[m] = std::move(texture);
+		}
+
+		m_model_data_dictionary[filepath] = std::move(converted);
+		return &m_model_data_dictionary[filepath];
 	}
 
 	Assimp::Importer importer;
@@ -78,7 +104,7 @@ MeshData* ResourceManager::LoadModel(std::string filepath, std::string textureDi
 		for (unsigned int vidx = 0; vidx < mesh->mNumVertices; vidx++)
 		{
 			AssimpVERTEX	v{};
-			v.meshname = meshname;		// ãƒ¡ãƒƒã‚·ãƒ¥åã‚»ãƒƒãƒˆ
+			v.meshname = meshname;		// ƒƒbƒVƒ…–¼ƒZƒbƒg
 
 			v.pos = mesh->mVertices[vidx];
 
@@ -125,8 +151,8 @@ MeshData* ResourceManager::LoadModel(std::string filepath, std::string textureDi
 		{
 			aiFace face = mesh->mFaces[fidx];
 
-			//	assert(face.mNumIndices == 3);	// ä¸‰è§’å½¢ã®ã¿å¯¾å¿œ   car000.xã€€å¯¾å¿œ
-			assert(face.mNumIndices <= 3);	// ä¸‰è§’å½¢ä»¥ä¸‹ã§ã‚ã‚Œã°OKï¼ˆç¸®é€€ãƒãƒªã‚´ãƒ³ï¼‰
+			//	assert(face.mNumIndices == 3);	// OŠpŒ`‚Ì‚İ‘Î‰   car000.x@‘Î‰
+			assert(face.mNumIndices <= 3);	// OŠpŒ`ˆÈ‰º‚Å‚ ‚ê‚ÎOKik‘Şƒ|ƒŠƒSƒ“j
 
 			for (unsigned int i = 0; i < face.mNumIndices; i++)
 			{
@@ -271,7 +297,7 @@ void ResourceManager::CreateMeshData(MeshData& meshData, std::vector<std::vector
 		}
 	}
 
-	// ã‚¤ãƒ³ãƒ‡ãƒƒã‚¯ã‚¹ãƒ‡ãƒ¼ã‚¿ä½œæˆ
+	// ƒCƒ“ƒfƒbƒNƒXƒf[ƒ^ì¬
 	UINT base = 0;
 	for (size_t m = 0; m < aiIndices.size(); m++)
 	{
