@@ -73,11 +73,17 @@
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
     <IncludePath>C:\game_dev_library\assimp\5.2.5\include;$(VC_IncludePath);$(WindowsSDK_IncludePath);C:\game_dev_library\JoltPhysics\include;$(ProjectDir)..\ThirdParty\DirectXTK\include</IncludePath>
     <LibraryPath>C:\game_dev_library\assimp\5.2.5\lib;$(VC_LibraryPath_x64);$(WindowsSDK_LibraryPath_x64);C:\game_dev_library\JoltPhysics\lib\Debug;$(ProjectDir)..\ThirdParty\DirectXTK\lib\x64\Debug</LibraryPath>
+    <!-- F5 runs from the repo root, so relative paths (Game/Assets, Engine/Shader) resolve; was only in the ignored .user file -->
+    <LocalDebuggerWorkingDirectory>$(ProjectDir)..\</LocalDebuggerWorkingDirectory>
+    <DebuggerFlavor>WindowsLocalDebugger</DebuggerFlavor>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
     <IncludePath>C:\game_dev_library\assimp\5.2.5\include;$(VC_IncludePath);$(WindowsSDK_IncludePath);C:\game_dev_library\JoltPhysics\include;$(ProjectDir)..\ThirdParty\DirectXTK\include</IncludePath>
     <LibraryPath>C:\game_dev_library\assimp\5.2.5\lib;$(VC_LibraryPath_x64);$(WindowsSDK_LibraryPath_x64);C:\game_dev_library\JoltPhysics\lib\Release;$(ProjectDir)..\ThirdParty\DirectXTK\lib\x64\Release</LibraryPath>
     <LinkIncremental>false</LinkIncremental>
+    <!-- F5 runs from the repo root, so relative paths (Game/Assets, Engine/Shader) resolve; was only in the ignored .user file -->
+    <LocalDebuggerWorkingDirectory>$(ProjectDir)..\</LocalDebuggerWorkingDirectory>
+    <DebuggerFlavor>WindowsLocalDebugger</DebuggerFlavor>
   </PropertyGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
     <ClCompile>

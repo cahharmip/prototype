@@ -3,6 +3,5 @@
     <Platform Name="x64" />
     <Platform Name="x86" />
   </Configurations>
-  <Project Path="DirectXGameEngine.vcxproj" Id="313e18d7-fff8-4157-ae65-95d5cdf8987a" />
   <Project Path="DirectXGameEnginePlayground/DirectXGameEnginePlayground.vcxproj" Id="a0a3b48c-9ffa-41a9-9211-daf546971c81" />
 </Solution>
