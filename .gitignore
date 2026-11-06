@@ -427,5 +427,5 @@ FodyWeavers.xsd
 *.msix
 *.msm
 *.msp
-!ThirdParty/DirectXTK/lib/x64/[Dd]ebug/
-!ThirdParty/DirectXTK/lib/x64/[Rr]elease/
+!Engine/ThirdParty/DirectXTK/lib/x64/[Dd]ebug/
+!Engine/ThirdParty/DirectXTK/lib/x64/[Rr]elease/

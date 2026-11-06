@@ -5,7 +5,7 @@
 #include <assimp/scene.h>
 #include <assimp/postprocess.h>
 #include <string>
-#include "../../Types.h"
+#include "../Types.h"
 #include "../Component/MeshData.h"
 #include "../Component/AnimationData.h"
 #pragma comment(lib, "assimp-vc143-mtd.lib")

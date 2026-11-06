@@ -1,7 +1,7 @@
 #include "ImGuiLayer.h"
-#include "../../Engine/Library/imgui/imgui.h"
-#include "../../Engine/Library/imgui/imgui_impl_win32.h"
-#include "../../Engine/Library/imgui/imgui_impl_dx11.h"
+#include "../Library/imgui/imgui.h"
+#include "../Library/imgui/imgui_impl_win32.h"
+#include "../Library/imgui/imgui_impl_dx11.h"
 
 bool ImGuiLayer::Init(HWND hwnd, ID3D11Device* device, ID3D11DeviceContext* context)
 {

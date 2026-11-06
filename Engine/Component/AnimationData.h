@@ -1,6 +1,6 @@
 #pragma once
-#include "../../pch.h"
-#include "../../Types.h"
+#include "../pch.h"
+#include "../Types.h"
 #include "MeshData.h"
 #include "../Core/TimestepConfig.h"
 #include <assimp/scene.h>

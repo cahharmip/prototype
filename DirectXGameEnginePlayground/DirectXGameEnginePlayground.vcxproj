@@ -71,15 +71,15 @@
   </ImportGroup>
   <PropertyGroup Label="UserMacros" />
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
-    <IncludePath>C:\game_dev_library\assimp\5.2.5\include;$(VC_IncludePath);$(WindowsSDK_IncludePath);C:\game_dev_library\JoltPhysics\include;$(ProjectDir)..\ThirdParty\DirectXTK\include</IncludePath>
-    <LibraryPath>C:\game_dev_library\assimp\5.2.5\lib;$(VC_LibraryPath_x64);$(WindowsSDK_LibraryPath_x64);C:\game_dev_library\JoltPhysics\lib\Debug;$(ProjectDir)..\ThirdParty\DirectXTK\lib\x64\Debug</LibraryPath>
+    <IncludePath>C:\game_dev_library\assimp\5.2.5\include;$(VC_IncludePath);$(WindowsSDK_IncludePath);C:\game_dev_library\JoltPhysics\include;$(ProjectDir)..\Engine\ThirdParty\DirectXTK\include</IncludePath>
+    <LibraryPath>C:\game_dev_library\assimp\5.2.5\lib;$(VC_LibraryPath_x64);$(WindowsSDK_LibraryPath_x64);C:\game_dev_library\JoltPhysics\lib\Debug;$(ProjectDir)..\Engine\ThirdParty\DirectXTK\lib\x64\Debug</LibraryPath>
     <!-- F5 runs from the repo root, so relative paths (Game/Assets, Engine/Shader) resolve; was only in the ignored .user file -->
     <LocalDebuggerWorkingDirectory>$(ProjectDir)..\</LocalDebuggerWorkingDirectory>
     <DebuggerFlavor>WindowsLocalDebugger</DebuggerFlavor>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
-    <IncludePath>C:\game_dev_library\assimp\5.2.5\include;$(VC_IncludePath);$(WindowsSDK_IncludePath);C:\game_dev_library\JoltPhysics\include;$(ProjectDir)..\ThirdParty\DirectXTK\include</IncludePath>
-    <LibraryPath>C:\game_dev_library\assimp\5.2.5\lib;$(VC_LibraryPath_x64);$(WindowsSDK_LibraryPath_x64);C:\game_dev_library\JoltPhysics\lib\Release;$(ProjectDir)..\ThirdParty\DirectXTK\lib\x64\Release</LibraryPath>
+    <IncludePath>C:\game_dev_library\assimp\5.2.5\include;$(VC_IncludePath);$(WindowsSDK_IncludePath);C:\game_dev_library\JoltPhysics\include;$(ProjectDir)..\Engine\ThirdParty\DirectXTK\include</IncludePath>
+    <LibraryPath>C:\game_dev_library\assimp\5.2.5\lib;$(VC_LibraryPath_x64);$(WindowsSDK_LibraryPath_x64);C:\game_dev_library\JoltPhysics\lib\Release;$(ProjectDir)..\Engine\ThirdParty\DirectXTK\lib\x64\Release</LibraryPath>
     <LinkIncremental>false</LinkIncremental>
     <!-- F5 runs from the repo root, so relative paths (Game/Assets, Engine/Shader) resolve; was only in the ignored .user file -->
     <LocalDebuggerWorkingDirectory>$(ProjectDir)..\</LocalDebuggerWorkingDirectory>
@@ -230,9 +230,9 @@
     <ClCompile Include="..\Game\Timeline\PlayerIdleTimeline.cpp" />
     <ClCompile Include="..\Game\Timeline\PlayerNormalAttack.cpp" />
     <ClCompile Include="..\Game\Timeline\PlayerRunTimeline.cpp" />
-    <ClCompile Include="..\main.cpp" />
-    <ClCompile Include="..\Platform\GraphicDevice.cpp" />
-    <ClCompile Include="..\Platform\Window.cpp" />
+    <ClCompile Include="..\Engine\Platform\Main.cpp" />
+    <ClCompile Include="..\Engine\Platform\GraphicDevice.cpp" />
+    <ClCompile Include="..\Engine\Platform\Window.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\Engine\Component\AnimationData.h" />
@@ -321,10 +321,10 @@
     <ClInclude Include="..\Game\Timeline\PlayerIdleTimeline.h" />
     <ClInclude Include="..\Game\Timeline\PlayerNormalAttack.h" />
     <ClInclude Include="..\Game\Timeline\PlayerRunTimeline.h" />
-    <ClInclude Include="..\pch.h" />
-    <ClInclude Include="..\Platform\GraphicDevice.h" />
-    <ClInclude Include="..\Platform\Window.h" />
-    <ClInclude Include="..\Types.h" />
+    <ClInclude Include="..\Engine\pch.h" />
+    <ClInclude Include="..\Engine\Platform\GraphicDevice.h" />
+    <ClInclude Include="..\Engine\Platform\Window.h" />
+    <ClInclude Include="..\Engine\Types.h" />
   </ItemGroup>
   <ItemGroup>
     <FxCompile Include="..\Engine\Shader\BlinnPhongPixelShader.hlsl">

@@ -1,5 +1,5 @@
 #pragma once
-#include "../../pch.h"
+#include "../pch.h"
 #include <Audio.h> // DirectXTK for Audio (XAudio2): DirectX::AudioEngine / SoundEffect / SoundEffectInstance
 
 // Sound for the whole game. A static class, ported from the GP11 shooting game's AudioEngine.

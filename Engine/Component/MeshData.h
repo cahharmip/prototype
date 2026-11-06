@@ -1,6 +1,6 @@
 #pragma once
-#include "../../pch.h"
-#include "../../Types.h"
+#include "../pch.h"
+#include "../Types.h"
 #include "../Core/Material.h"
 #include "../Core/Texture.h"
 

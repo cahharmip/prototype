@@ -1,14 +1,14 @@
 #include <chrono>
 #include <thread>
-#include "Platform/Window.h"
-#include "Platform/GraphicDevice.h"
-#include "Engine/Core/IGame.h"
-#include "Engine/Core/Renderer.h"
-#include "Engine/Core/InputManager.h"
-#include "Engine/Core/ResourceManager.h"
-#include "Engine/Core/TimestepConfig.h"
-#include "Engine/Core/ImGuiLayer.h"
-#include "Engine/Core/Sound.h"
+#include "Window.h"
+#include "GraphicDevice.h"
+#include "../Core/IGame.h"
+#include "../Core/Renderer.h"
+#include "../Core/InputManager.h"
+#include "../Core/ResourceManager.h"
+#include "../Core/TimestepConfig.h"
+#include "../Core/ImGuiLayer.h"
+#include "../Core/Sound.h"
 
 int WINAPI wWinMain(
     _In_     HINSTANCE hInstance,

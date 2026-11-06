@@ -1,5 +1,5 @@
 #pragma once
-#include "../../pch.h"
+#include "../pch.h"
 #include "Component.h"
 
 class Transform : public Component

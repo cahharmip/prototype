@@ -1,6 +1,6 @@
 #include "Window.h"
-#include "../Engine/Core/InputManager.h"
-#include "../Engine/Library/imgui/imgui.h"
+#include "../Core/InputManager.h"
+#include "../Library/imgui/imgui.h"
 
 extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
 

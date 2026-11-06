@@ -1,6 +1,6 @@
 #pragma once
 #include "ITimelineTrack.h"
-#include "../../Types.h"
+#include "../Types.h"
 
 class EventTimelineTrack : public ITimelineTrack
 {

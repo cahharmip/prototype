@@ -2,7 +2,7 @@
 #include "ITimelineTrack.h"
 #include "AnimationData.h"
 #include "Animator.h"
-#include "../../Types.h"
+#include "../Types.h"
 
 class AnimationTimelineTrack : public ITimelineTrack
 {

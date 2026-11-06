@@ -1,5 +1,5 @@
 #pragma once
-#include "../../pch.h"
+#include "../pch.h"
 #include "../Component/Transform.h"
 #include "../Component/Component.h"
 #include <memory>
