@@ -1,0 +1,376 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <!-- generated from the folders (scratch/mr_project_badass.py); a new file just shows at the project root until it gets a line here -->
+  <ItemGroup>
+    <Filter Include="Component">
+      <UniqueIdentifier>{01b17378-dacd-5796-a1e5-2bc5e94f4edf}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Core">
+      <UniqueIdentifier>{50b62e83-8b8a-5833-9f8f-998acffcdac0}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Core\Physics">
+      <UniqueIdentifier>{8a04f047-4124-597b-a335-f2b75103295c}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Library">
+      <UniqueIdentifier>{ea0d2d46-20ae-57ef-a1db-7e702029bf7b}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Library\imgui">
+      <UniqueIdentifier>{bde47717-fcda-5080-bda1-b66b6e1ecd8b}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Platform">
+      <UniqueIdentifier>{6a092e74-81d4-5f87-a0d6-926cea32d5d7}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Shader">
+      <UniqueIdentifier>{0cbda4d1-034c-5b6e-ade9-3a5417cb9f95}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="Component\AnimationData.cpp">
+      <Filter>Component</Filter>
+    </ClCompile>
+    <ClInclude Include="Component\AnimationData.h">
+      <Filter>Component</Filter>
+    </ClInclude>
+    <ClCompile Include="Component\AnimationTimelineTrack.cpp">
+      <Filter>Component</Filter>
+    </ClCompile>
+    <ClInclude Include="Component\AnimationTimelineTrack.h">
+      <Filter>Component</Filter>
+    </ClInclude>
+    <ClCompile Include="Component\Animator.cpp">
+      <Filter>Component</Filter>
+    </ClCompile>
+    <ClInclude Include="Component\Animator.h">
+      <Filter>Component</Filter>
+    </ClInclude>
+    <ClCompile Include="Component\BaseCollider.cpp">
+      <Filter>Component</Filter>
+    </ClCompile>
+    <ClInclude Include="Component\BaseCollider.h">
+      <Filter>Component</Filter>
+    </ClInclude>
+    <ClCompile Include="Component\CameraComponent.cpp">
+      <Filter>Component</Filter>
+    </ClCompile>
+    <ClInclude Include="Component\CameraComponent.h">
+      <Filter>Component</Filter>
+    </ClInclude>
+    <ClCompile Include="Component\CapsuleCollider.cpp">
+      <Filter>Component</Filter>
+    </ClCompile>
+    <ClInclude Include="Component\CapsuleCollider.h">
+      <Filter>Component</Filter>
+    </ClInclude>
+    <ClCompile Include="Component\Collider.cpp">
+      <Filter>Component</Filter>
+    </ClCompile>
+    <ClInclude Include="Component\Collider.h">
+      <Filter>Component</Filter>
+    </ClInclude>
+    <ClCompile Include="Component\Component.cpp">
+      <Filter>Component</Filter>
+    </ClCompile>
+    <ClInclude Include="Component\Component.h">
+      <Filter>Component</Filter>
+    </ClInclude>
+    <ClInclude Include="Component\ContactTracker.h">
+      <Filter>Component</Filter>
+    </ClInclude>
+    <ClCompile Include="Component\EventTimelineTrack.cpp">
+      <Filter>Component</Filter>
+    </ClCompile>
+    <ClInclude Include="Component\EventTimelineTrack.h">
+      <Filter>Component</Filter>
+    </ClInclude>
+    <ClInclude Include="Component\Header.h">
+      <Filter>Component</Filter>
+    </ClInclude>
+    <ClInclude Include="Component\HitData.h">
+      <Filter>Component</Filter>
+    </ClInclude>
+    <ClInclude Include="Component\ITimelineTrack.h">
+      <Filter>Component</Filter>
+    </ClInclude>
+    <ClInclude Include="Component\InterpolationTimelineTrack.h">
+      <Filter>Component</Filter>
+    </ClInclude>
+    <ClCompile Include="Component\LightComponent.cpp">
+      <Filter>Component</Filter>
+    </ClCompile>
+    <ClInclude Include="Component\LightComponent.h">
+      <Filter>Component</Filter>
+    </ClInclude>
+    <ClCompile Include="Component\MeshData.cpp">
+      <Filter>Component</Filter>
+    </ClCompile>
+    <ClInclude Include="Component\MeshData.h">
+      <Filter>Component</Filter>
+    </ClInclude>
+    <ClCompile Include="Component\MeshRenderer.cpp">
+      <Filter>Component</Filter>
+    </ClCompile>
+    <ClInclude Include="Component\MeshRenderer.h">
+      <Filter>Component</Filter>
+    </ClInclude>
+    <ClCompile Include="Component\Skeleton.cpp">
+      <Filter>Component</Filter>
+    </ClCompile>
+    <ClInclude Include="Component\Skeleton.h">
+      <Filter>Component</Filter>
+    </ClInclude>
+    <ClCompile Include="Component\SphereCollider.cpp">
+      <Filter>Component</Filter>
+    </ClCompile>
+    <ClInclude Include="Component\SphereCollider.h">
+      <Filter>Component</Filter>
+    </ClInclude>
+    <ClInclude Include="Component\StateMachine.h">
+      <Filter>Component</Filter>
+    </ClInclude>
+    <ClInclude Include="Component\StateNode.h">
+      <Filter>Component</Filter>
+    </ClInclude>
+    <ClInclude Include="Component\StateTimelineTrack.h">
+      <Filter>Component</Filter>
+    </ClInclude>
+    <ClCompile Include="Component\Timeline.cpp">
+      <Filter>Component</Filter>
+    </ClCompile>
+    <ClInclude Include="Component\Timeline.h">
+      <Filter>Component</Filter>
+    </ClInclude>
+    <ClCompile Include="Component\TimelinePlaylist.cpp">
+      <Filter>Component</Filter>
+    </ClCompile>
+    <ClInclude Include="Component\TimelinePlaylist.h">
+      <Filter>Component</Filter>
+    </ClInclude>
+    <ClCompile Include="Component\Transform.cpp">
+      <Filter>Component</Filter>
+    </ClCompile>
+    <ClInclude Include="Component\Transform.h">
+      <Filter>Component</Filter>
+    </ClInclude>
+    <ClCompile Include="Core\AssetCache.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClInclude Include="Core\AssetCache.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="Core\BaseScene.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClCompile Include="Core\CollisionResolver.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClInclude Include="Core\CollisionResolver.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClCompile Include="Core\GameObject.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClInclude Include="Core\GameObject.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="Core\GameTime.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClCompile Include="Core\HitboxDebugRenderer.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClInclude Include="Core\HitboxDebugRenderer.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="Core\IGame.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="Core\IScene.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClCompile Include="Core\ImGuiLayer.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClInclude Include="Core\ImGuiLayer.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClCompile Include="Core\InputManager.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClInclude Include="Core\InputManager.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClCompile Include="Core\Material.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClInclude Include="Core\Material.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClCompile Include="Core\ModelLoader.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClInclude Include="Core\ModelLoader.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClCompile Include="Core\ParticleSystem.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClInclude Include="Core\ParticleSystem.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClCompile Include="Core\Perlin1D.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClInclude Include="Core\Perlin1D.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="Core\Physics\PhysicsLayer.h">
+      <Filter>Core\Physics</Filter>
+    </ClInclude>
+    <ClCompile Include="Core\Renderer.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClInclude Include="Core\Renderer.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClCompile Include="Core\ResourceManager.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClInclude Include="Core\ResourceManager.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClCompile Include="Core\SceneManager.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClInclude Include="Core\SceneManager.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClCompile Include="Core\Skybox.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClInclude Include="Core\Skybox.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClCompile Include="Core\Sound.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClInclude Include="Core\Sound.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClCompile Include="Core\Texture.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClInclude Include="Core\Texture.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClCompile Include="Core\TextureCube.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClInclude Include="Core\TextureCube.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="Core\TimestepConfig.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="Library\imgui\imconfig.h">
+      <Filter>Library\imgui</Filter>
+    </ClInclude>
+    <ClCompile Include="Library\imgui\imgui.cpp">
+      <Filter>Library\imgui</Filter>
+    </ClCompile>
+    <ClInclude Include="Library\imgui\imgui.h">
+      <Filter>Library\imgui</Filter>
+    </ClInclude>
+    <ClCompile Include="Library\imgui\imgui_draw.cpp">
+      <Filter>Library\imgui</Filter>
+    </ClCompile>
+    <ClCompile Include="Library\imgui\imgui_impl_dx11.cpp">
+      <Filter>Library\imgui</Filter>
+    </ClCompile>
+    <ClInclude Include="Library\imgui\imgui_impl_dx11.h">
+      <Filter>Library\imgui</Filter>
+    </ClInclude>
+    <ClCompile Include="Library\imgui\imgui_impl_win32.cpp">
+      <Filter>Library\imgui</Filter>
+    </ClCompile>
+    <ClInclude Include="Library\imgui\imgui_impl_win32.h">
+      <Filter>Library\imgui</Filter>
+    </ClInclude>
+    <ClInclude Include="Library\imgui\imgui_internal.h">
+      <Filter>Library\imgui</Filter>
+    </ClInclude>
+    <ClCompile Include="Library\imgui\imgui_tables.cpp">
+      <Filter>Library\imgui</Filter>
+    </ClCompile>
+    <ClCompile Include="Library\imgui\imgui_widgets.cpp">
+      <Filter>Library\imgui</Filter>
+    </ClCompile>
+    <ClInclude Include="Library\imgui\imstb_rectpack.h">
+      <Filter>Library\imgui</Filter>
+    </ClInclude>
+    <ClInclude Include="Library\imgui\imstb_textedit.h">
+      <Filter>Library\imgui</Filter>
+    </ClInclude>
+    <ClInclude Include="Library\imgui\imstb_truetype.h">
+      <Filter>Library\imgui</Filter>
+    </ClInclude>
+    <ClInclude Include="Library\stb_image.h">
+      <Filter>Library</Filter>
+    </ClInclude>
+    <ClCompile Include="Platform\GraphicDevice.cpp">
+      <Filter>Platform</Filter>
+    </ClCompile>
+    <ClInclude Include="Platform\GraphicDevice.h">
+      <Filter>Platform</Filter>
+    </ClInclude>
+    <ClCompile Include="Platform\Main.cpp">
+      <Filter>Platform</Filter>
+    </ClCompile>
+    <ClCompile Include="Platform\Window.cpp">
+      <Filter>Platform</Filter>
+    </ClCompile>
+    <ClInclude Include="Platform\Window.h">
+      <Filter>Platform</Filter>
+    </ClInclude>
+    <FxCompile Include="Shader\BlinnPhongPixelShader.hlsl">
+      <Filter>Shader</Filter>
+    </FxCompile>
+    <None Include="Shader\Common.hlsli">
+      <Filter>Shader</Filter>
+    </None>
+    <FxCompile Include="Shader\DebugPS.hlsl">
+      <Filter>Shader</Filter>
+    </FxCompile>
+    <FxCompile Include="Shader\DebugVS.hlsl">
+      <Filter>Shader</Filter>
+    </FxCompile>
+    <FxCompile Include="Shader\DefaultPixelShader.hlsl">
+      <Filter>Shader</Filter>
+    </FxCompile>
+    <FxCompile Include="Shader\DefaultVertexShader.hlsl">
+      <Filter>Shader</Filter>
+    </FxCompile>
+    <None Include="Shader\FrameBuffer.hlsli">
+      <Filter>Shader</Filter>
+    </None>
+    <None Include="Shader\Lighting.hlsli">
+      <Filter>Shader</Filter>
+    </None>
+    <FxCompile Include="Shader\ParticlePS.hlsl">
+      <Filter>Shader</Filter>
+    </FxCompile>
+    <FxCompile Include="Shader\ParticleVS.hlsl">
+      <Filter>Shader</Filter>
+    </FxCompile>
+    <FxCompile Include="Shader\SkinnedVertexShader.hlsl">
+      <Filter>Shader</Filter>
+    </FxCompile>
+    <FxCompile Include="Shader\SkyboxPixelShader.hlsl">
+      <Filter>Shader</Filter>
+    </FxCompile>
+    <FxCompile Include="Shader\UnlitPixelShader.hlsl">
+      <Filter>Shader</Filter>
+    </FxCompile>
+    <ClInclude Include="Types.h" />
+    <ClInclude Include="pch.h" />
+  </ItemGroup>
+</Project>

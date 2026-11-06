@@ -1,7 +1,7 @@
 <Solution>
   <Configurations>
     <Platform Name="x64" />
-    <Platform Name="x86" />
   </Configurations>
-  <Project Path="DirectXGameEnginePlayground/DirectXGameEnginePlayground.vcxproj" Id="a0a3b48c-9ffa-41a9-9211-daf546971c81" />
+  <Project Path="ProjectBadass.vcxproj" Id="a0a3b48c-9ffa-41a9-9211-daf546971c81" />
+  <Project Path="Engine/dx11-engine.vcxproj" Id="5ccce79b-6395-4fab-bae0-0b9bc484ac35" />
 </Solution>

@@ -1,0 +1,178 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <VCProjectVersion>18.0</VCProjectVersion>
+    <Keyword>Win32Proj</Keyword>
+    <ProjectGuid>{a0a3b48c-9ffa-41a9-9211-daf546971c81}</ProjectGuid>
+    <RootNamespace>ProjectBadass</RootNamespace>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <UseDebugLibraries>true</UseDebugLibraries>
+    <PlatformToolset>v145</PlatformToolset>
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <UseDebugLibraries>false</UseDebugLibraries>
+    <PlatformToolset>v145</PlatformToolset>
+    <WholeProgramOptimization>true</WholeProgramOptimization>
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <ImportGroup Label="ExtensionSettings">
+  </ImportGroup>
+  <ImportGroup Label="Shared">
+  </ImportGroup>
+  <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+  </ImportGroup>
+  <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+  </ImportGroup>
+  <PropertyGroup Label="UserMacros" />
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
+    <IncludePath>C:\game_dev_library\assimp\5.2.5\include;$(VC_IncludePath);$(WindowsSDK_IncludePath);C:\game_dev_library\JoltPhysics\include;$(ProjectDir)Engine\ThirdParty\DirectXTK\include</IncludePath>
+    <LibraryPath>C:\game_dev_library\assimp\5.2.5\lib;$(VC_LibraryPath_x64);$(WindowsSDK_LibraryPath_x64);C:\game_dev_library\JoltPhysics\lib\Debug;$(ProjectDir)Engine\ThirdParty\DirectXTK\lib\x64\Debug</LibraryPath>
+    <!-- F5 runs from the repo root (= this project's folder), so relative paths (Game/Assets, Engine/Shader) resolve -->
+    <LocalDebuggerWorkingDirectory>$(ProjectDir)</LocalDebuggerWorkingDirectory>
+    <DebuggerFlavor>WindowsLocalDebugger</DebuggerFlavor>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <IncludePath>C:\game_dev_library\assimp\5.2.5\include;$(VC_IncludePath);$(WindowsSDK_IncludePath);C:\game_dev_library\JoltPhysics\include;$(ProjectDir)Engine\ThirdParty\DirectXTK\include</IncludePath>
+    <LibraryPath>C:\game_dev_library\assimp\5.2.5\lib;$(VC_LibraryPath_x64);$(WindowsSDK_LibraryPath_x64);C:\game_dev_library\JoltPhysics\lib\Release;$(ProjectDir)Engine\ThirdParty\DirectXTK\lib\x64\Release</LibraryPath>
+    <LinkIncremental>false</LinkIncremental>
+    <!-- F5 runs from the repo root (= this project's folder), so relative paths (Game/Assets, Engine/Shader) resolve -->
+    <LocalDebuggerWorkingDirectory>$(ProjectDir)</LocalDebuggerWorkingDirectory>
+    <DebuggerFlavor>WindowsLocalDebugger</DebuggerFlavor>
+  </PropertyGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
+    <ClCompile>
+      <WarningLevel>Level3</WarningLevel>
+      <SDLCheck>true</SDLCheck>
+      <PreprocessorDefinitions>_DEBUG;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <ConformanceMode>true</ConformanceMode>
+      <LanguageStandard>stdcpp20</LanguageStandard>
+      <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
+      <RuntimeLibrary>MultiThreadedDebug</RuntimeLibrary>
+    </ClCompile>
+    <Link>
+      <SubSystem>Windows</SubSystem>
+      <!-- wWinMain lives in dx11-engine.lib (Engine/Platform/Main.cpp), not in this project's own .obj files, so the linker
+           cannot guess the Unicode entry by itself and would look for the ANSI WinMain -->
+      <EntryPointSymbol>wWinMainCRTStartup</EntryPointSymbol>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+      <AdditionalOptions>/ignore:4099 %(AdditionalOptions)</AdditionalOptions>
+    </Link>
+    <PostBuildEvent>
+      <Command>xcopy /y /d "C:\game_dev_library\assimp\5.2.5\bin\assimp-vc143-mtd.dll" "$(OutDir)\"</Command>
+    </PostBuildEvent>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <ClCompile>
+      <WarningLevel>Level3</WarningLevel>
+      <FunctionLevelLinking>true</FunctionLevelLinking>
+      <IntrinsicFunctions>true</IntrinsicFunctions>
+      <SDLCheck>true</SDLCheck>
+      <PreprocessorDefinitions>NDEBUG;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <ConformanceMode>true</ConformanceMode>
+      <LanguageStandard>stdcpp20</LanguageStandard>
+      <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
+      <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
+    </ClCompile>
+    <Link>
+      <SubSystem>Windows</SubSystem>
+      <!-- wWinMain lives in dx11-engine.lib (Engine/Platform/Main.cpp), not in this project's own .obj files, so the linker
+           cannot guess the Unicode entry by itself and would look for the ANSI WinMain -->
+      <EntryPointSymbol>wWinMainCRTStartup</EntryPointSymbol>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+    </Link>
+    <PostBuildEvent>
+      <Command>xcopy /y /d "C:\game_dev_library\assimp\5.2.5\bin\assimp-vc143-mtd.dll" "$(OutDir)\"</Command>
+    </PostBuildEvent>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClCompile Include="Game\Camera\MainCamera.cpp" />
+    <ClCompile Include="Game\Game.cpp" />
+    <ClCompile Include="Game\GameObject\Arena.cpp" />
+    <ClCompile Include="Game\GameObject\BlobShadow.cpp" />
+    <ClCompile Include="Game\GameObject\Cube.cpp" />
+    <ClCompile Include="Game\GameObject\DirectionalLight.cpp" />
+    <ClCompile Include="Game\GameObject\Enemy.cpp" />
+    <ClCompile Include="Game\GameObject\Floor.cpp" />
+    <ClCompile Include="Game\GameObject\Player.cpp" />
+    <ClCompile Include="Game\GameObject\TestLoadModel.cpp" />
+    <ClCompile Include="Game\Scene\CombatResolver.cpp" />
+    <ClCompile Include="Game\Scene\DemoScene.cpp" />
+    <ClCompile Include="Game\Scene\ScenarioResolver.cpp" />
+    <ClCompile Include="Game\Scene\TitleScene.cpp" />
+    <ClCompile Include="Game\Timeline\EnemyAttackBasic.cpp" />
+    <ClCompile Include="Game\Timeline\EnemyAttackPattern1.cpp" />
+    <ClCompile Include="Game\Timeline\EnemyAttackPattern2.cpp" />
+    <ClCompile Include="Game\Timeline\EnemyAttackPattern3.cpp" />
+    <ClCompile Include="Game\Timeline\EnemyAttackTimeline.cpp" />
+    <ClCompile Include="Game\Timeline\EnemyCounterHurtTimeline.cpp" />
+    <ClCompile Include="Game\Timeline\EnemyHurtTimeline.cpp" />
+    <ClCompile Include="Game\Timeline\EnemyIdleTimeline.cpp" />
+    <ClCompile Include="Game\Timeline\OneShotTimeline.cpp" />
+    <ClCompile Include="Game\Timeline\PlayerCounterTimeline.cpp" />
+    <ClCompile Include="Game\Timeline\PlayerDodge.cpp" />
+    <ClCompile Include="Game\Timeline\PlayerHurtTimeline.cpp" />
+    <ClCompile Include="Game\Timeline\PlayerIdleTimeline.cpp" />
+    <ClCompile Include="Game\Timeline\PlayerNormalAttack.cpp" />
+    <ClCompile Include="Game\Timeline\PlayerRunTimeline.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="Game\Camera\MainCamera.h" />
+    <ClInclude Include="Game\Game.h" />
+    <ClInclude Include="Game\GameObject\Arena.h" />
+    <ClInclude Include="Game\GameObject\BlobShadow.h" />
+    <ClInclude Include="Game\GameObject\Cube.h" />
+    <ClInclude Include="Game\GameObject\DirectionalLight.h" />
+    <ClInclude Include="Game\GameObject\Enemy.h" />
+    <ClInclude Include="Game\GameObject\Floor.h" />
+    <ClInclude Include="Game\GameObject\IAttacker.h" />
+    <ClInclude Include="Game\GameObject\Player.h" />
+    <ClInclude Include="Game\GameObject\TestLoadModel.h" />
+    <ClInclude Include="Game\Scene\CombatResolver.h" />
+    <ClInclude Include="Game\Scene\DemoScene.h" />
+    <ClInclude Include="Game\Scene\ScenarioResolver.h" />
+    <ClInclude Include="Game\Scene\TitleScene.h" />
+    <ClInclude Include="Game\Timeline\EnemyAttackBasic.h" />
+    <ClInclude Include="Game\Timeline\EnemyAttackPattern1.h" />
+    <ClInclude Include="Game\Timeline\EnemyAttackPattern2.h" />
+    <ClInclude Include="Game\Timeline\EnemyAttackPattern3.h" />
+    <ClInclude Include="Game\Timeline\EnemyAttackTimeline.h" />
+    <ClInclude Include="Game\Timeline\EnemyCounterHurtTimeline.h" />
+    <ClInclude Include="Game\Timeline\EnemyHurtTimeline.h" />
+    <ClInclude Include="Game\Timeline\EnemyIdleTimeline.h" />
+    <ClInclude Include="Game\Timeline\OneShotTimeline.h" />
+    <ClInclude Include="Game\Timeline\PlayerCounterTimeline.h" />
+    <ClInclude Include="Game\Timeline\PlayerDodge.h" />
+    <ClInclude Include="Game\Timeline\PlayerHurtTimeline.h" />
+    <ClInclude Include="Game\Timeline\PlayerIdleTimeline.h" />
+    <ClInclude Include="Game\Timeline\PlayerNormalAttack.h" />
+    <ClInclude Include="Game\Timeline\PlayerRunTimeline.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- the engine is built as a static lib and linked in (its #pragma comment(lib) lines bring assimp, d3d11, xaudio2 ...) -->
+    <ProjectReference Include="Engine\dx11-engine.vcxproj">
+      <Project>{5ccce79b-6395-4fab-bae0-0b9bc484ac35}</Project>
+    </ProjectReference>
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <ImportGroup Label="ExtensionTargets">
+  </ImportGroup>
+</Project>

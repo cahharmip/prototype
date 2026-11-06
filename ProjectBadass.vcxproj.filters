@@ -1,0 +1,216 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="Source Files">
+      <UniqueIdentifier>{4FC737F1-C7A5-4376-A066-2A32D752A2FF}</UniqueIdentifier>
+      <Extensions>cpp;c;cc;cxx;c++;cppm;ixx;def;odl;idl;hpj;bat;asm;asmx</Extensions>
+    </Filter>
+    <Filter Include="Header Files">
+      <UniqueIdentifier>{93995380-89BD-4b04-88EB-625FBE52EBFB}</UniqueIdentifier>
+      <Extensions>h;hh;hpp;hxx;h++;hm;inl;inc;ipp;xsd</Extensions>
+    </Filter>
+    <Filter Include="Resource Files">
+      <UniqueIdentifier>{67DA6AB6-F800-4c08-8B7A-83BB121AAD01}</UniqueIdentifier>
+      <Extensions>rc;ico;cur;bmp;dlg;rc2;rct;bin;rgs;gif;jpg;jpeg;jpe;resx;tiff;tif;png;wav;mfcribbon-ms</Extensions>
+    </Filter>
+    <Filter Include="Source Files\Game">
+      <UniqueIdentifier>{842cbd00-a88d-4423-8caa-e77575a69eb5}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source Files\Game\GameObject">
+      <UniqueIdentifier>{7f6f0909-932c-4d51-b70f-7aded13ce9b6}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source Files\Game\Camera">
+      <UniqueIdentifier>{b172ff54-52b9-4f78-b312-8c15bf298377}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source Files\Game\Scene">
+      <UniqueIdentifier>{812f3ab2-b1f1-44a2-9974-e38c73dec5fb}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source Files\Platform">
+      <UniqueIdentifier>{06bdb2a7-6cb7-42b0-990c-223b723a4515}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source Files\Game\Timeline">
+      <UniqueIdentifier>{0a23e2cb-d782-4b89-b4fc-0468119121a1}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="Game\Game.cpp">
+      <Filter>Source Files\Game</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\GameObject\Cube.cpp">
+      <Filter>Source Files\Game\GameObject</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\GameObject\DirectionalLight.cpp">
+      <Filter>Source Files\Game\GameObject</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\GameObject\TestLoadModel.cpp">
+      <Filter>Source Files\Game\GameObject</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Camera\MainCamera.cpp">
+      <Filter>Source Files\Game\Camera</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Scene\DemoScene.cpp">
+      <Filter>Source Files\Game\Scene</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Scene\TitleScene.cpp">
+      <Filter>Source Files\Game\Scene</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\GameObject\Player.cpp">
+      <Filter>Source Files\Game\GameObject</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\GameObject\Enemy.cpp">
+      <Filter>Source Files\Game\GameObject</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Timeline\PlayerIdleTimeline.cpp">
+      <Filter>Source Files\Game\Timeline</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Timeline\PlayerRunTimeline.cpp">
+      <Filter>Source Files\Game\Timeline</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\GameObject\BlobShadow.cpp">
+      <Filter>Source Files\Game\GameObject</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\GameObject\Floor.cpp">
+      <Filter>Source Files\Game\GameObject</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Timeline\EnemyIdleTimeline.cpp">
+      <Filter>Source Files\Game\Timeline</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Timeline\PlayerHurtTimeline.cpp">
+      <Filter>Source Files\Game\Timeline</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Timeline\EnemyHurtTimeline.cpp">
+      <Filter>Source Files\Game\Timeline</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Timeline\EnemyAttackTimeline.cpp">
+      <Filter>Source Files\Game\Timeline</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Timeline\PlayerCounterTimeline.cpp">
+      <Filter>Source Files\Game\Timeline</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Timeline\EnemyCounterHurtTimeline.cpp">
+      <Filter>Source Files\Game\Timeline</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Scene\CombatResolver.cpp">
+      <Filter>Source Files\Game\Scene</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Timeline\OneShotTimeline.cpp">
+      <Filter>Source Files\Game\Timeline</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Scene\ScenarioResolver.cpp">
+      <Filter>Source Files\Game\Scene</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Timeline\EnemyAttackBasic.cpp">
+      <Filter>Source Files\Game\Timeline</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Timeline\EnemyAttackPattern1.cpp">
+      <Filter>Source Files\Game\Timeline</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Timeline\EnemyAttackPattern2.cpp">
+      <Filter>Source Files\Game\Timeline</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Timeline\EnemyAttackPattern3.cpp">
+      <Filter>Source Files\Game\Timeline</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Timeline\PlayerNormalAttack.cpp">
+      <Filter>Source Files\Game\Timeline</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Timeline\PlayerDodge.cpp">
+      <Filter>Source Files\Game\Timeline</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\GameObject\Arena.cpp">
+      <Filter>Source Files\Game\GameObject</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="Game\Game.h">
+      <Filter>Source Files\Game</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\GameObject\Cube.h">
+      <Filter>Source Files\Game\GameObject</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\GameObject\DirectionalLight.h">
+      <Filter>Source Files\Game\GameObject</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\GameObject\TestLoadModel.h">
+      <Filter>Source Files\Game\GameObject</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Camera\MainCamera.h">
+      <Filter>Source Files\Game\Camera</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Scene\DemoScene.h">
+      <Filter>Source Files\Game\Scene</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Scene\TitleScene.h">
+      <Filter>Source Files\Game\Scene</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\GameObject\Player.h">
+      <Filter>Source Files\Game\GameObject</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\GameObject\Enemy.h">
+      <Filter>Source Files\Game\GameObject</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Timeline\PlayerIdleTimeline.h">
+      <Filter>Source Files\Game\Timeline</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Timeline\PlayerRunTimeline.h">
+      <Filter>Source Files\Game\Timeline</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\GameObject\BlobShadow.h">
+      <Filter>Source Files\Game\GameObject</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\GameObject\Floor.h">
+      <Filter>Source Files\Game\GameObject</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Timeline\EnemyIdleTimeline.h">
+      <Filter>Source Files\Game\Timeline</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Timeline\PlayerHurtTimeline.h">
+      <Filter>Source Files\Game\Timeline</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\GameObject\IAttacker.h">
+      <Filter>Source Files\Game\GameObject</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Timeline\EnemyHurtTimeline.h">
+      <Filter>Source Files\Game\Timeline</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Timeline\EnemyAttackTimeline.h">
+      <Filter>Source Files\Game\Timeline</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Timeline\PlayerCounterTimeline.h">
+      <Filter>Source Files\Game\Timeline</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Timeline\EnemyCounterHurtTimeline.h">
+      <Filter>Source Files\Game\Timeline</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Scene\ScenarioResolver.h">
+      <Filter>Source Files\Game\Scene</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Scene\CombatResolver.h">
+      <Filter>Source Files\Game\Scene</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Timeline\OneShotTimeline.h">
+      <Filter>Source Files\Game\Timeline</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Timeline\EnemyAttackBasic.h">
+      <Filter>Source Files\Game\Timeline</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Timeline\EnemyAttackPattern1.h">
+      <Filter>Source Files\Game\Timeline</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Timeline\EnemyAttackPattern2.h">
+      <Filter>Source Files\Game\Timeline</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Timeline\EnemyAttackPattern3.h">
+      <Filter>Source Files\Game\Timeline</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Timeline\PlayerNormalAttack.h">
+      <Filter>Source Files\Game\Timeline</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Timeline\PlayerDodge.h">
+      <Filter>Source Files\Game\Timeline</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\GameObject\Arena.h">
+      <Filter>Source Files\Game\GameObject</Filter>
+    </ClInclude>
+  </ItemGroup>
+</Project>
