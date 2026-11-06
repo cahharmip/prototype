@@ -4,6 +4,11 @@
 
 void CameraComponent::Update(float deltatime)
 {
+	InputManager& input = InputManager::Get();
+
+	if (input.IsKeyPressed('V')) { input.SetCursorLocked(false); }
+	if (input.IsKeyPressed('C')) { input.SetCursorLocked(true); }
+
 	float yawRad = DirectX::XMConvertToRadians(m_yaw);
 	float pitchRad = DirectX::XMConvertToRadians(m_pitch);
 	DirectX::XMFLOAT3 pos = owner->transform->GetPosition();
