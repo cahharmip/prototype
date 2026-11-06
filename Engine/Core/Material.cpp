@@ -1,0 +1,124 @@
+#include "Material.h"
+
+Material::Material()
+{
+
+}
+
+bool Material::Create(ID3D11Device* device, LPCWSTR vsFilename, LPCWSTR psFilename)
+{
+	HRESULT hr;
+	Microsoft::WRL::ComPtr<ID3D10Blob> VS;
+	Microsoft::WRL::ComPtr<ID3D10Blob> PS;
+
+	//load and complie shader
+	hr = D3DCompileFromFile(
+		vsFilename,
+		nullptr,
+		D3D_COMPILE_STANDARD_FILE_INCLUDE,
+		"main",
+		"vs_5_0",
+		0,
+		0,
+		&VS,
+		nullptr
+	);
+	if (FAILED(hr))
+	{
+		MessageBox(nullptr, L"Material: Complie vertex shaders  failed", L"Error", MB_OK);
+		return false;
+	}
+
+	hr = D3DCompileFromFile(
+		psFilename,
+		nullptr,
+		D3D_COMPILE_STANDARD_FILE_INCLUDE,
+		"main",
+		"ps_5_0",
+		0,
+		0,
+		&PS,
+		nullptr
+	);
+	if (FAILED(hr))
+	{
+		MessageBox(nullptr, L"Material: Complie pixel shaders failed", L"Error", MB_OK);
+		return false;
+	}
+
+	// encapsulate both shaders into shader objects
+	hr = device->CreateVertexShader(
+		VS->GetBufferPointer(),
+		VS->GetBufferSize(),
+		NULL,
+		&m_VS
+	);
+	if (FAILED(hr))
+	{
+		MessageBox(nullptr, L"Material: CreateVertexShader failed", L"Error", MB_OK);
+		return false;
+	}
+
+	hr = device->CreatePixelShader(
+		PS->GetBufferPointer(),
+		PS->GetBufferSize(),
+		NULL,
+		&m_PS
+	);
+	if (FAILED(hr))
+	{
+		MessageBox(nullptr, L"Material: CreatePixelShader failed", L"Error", MB_OK);
+		return false;
+	}
+
+	//create input layout object ***It should up to the shader*** right now hard code
+	D3D11_INPUT_ELEMENT_DESC ied[] =
+	{
+		{"POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, 0, D3D11_INPUT_PER_VERTEX_DATA, 0},
+		{"TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA, 0},
+		{"COLOR", 0 , DXGI_FORMAT_R32G32B32A32_FLOAT, 0 , D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA, 0},
+		{"NORMAL", 0 , DXGI_FORMAT_R32G32B32_FLOAT, 0 , D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA, 0},
+		{"BONEINDICES", 0, DXGI_FORMAT_R32G32B32A32_SINT, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA, 0},
+		{"BONEWEIGHTS", 0, DXGI_FORMAT_R32G32B32A32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA},
+	};
+
+	hr = device->CreateInputLayout(ied, ARRAYSIZE(ied), VS->GetBufferPointer(), VS->GetBufferSize(), &m_Layout);
+	if (FAILED(hr))
+	{
+		MessageBox(nullptr, L"Material: CreateInputLayout failed", L"Error", MB_OK);
+		return false;
+	}
+
+	//
+	CD3D11_BUFFER_DESC matDesc = {};
+	ZeroMemory(&matDesc, sizeof(matDesc));
+	matDesc.Usage = D3D11_USAGE_DEFAULT;
+	matDesc.ByteWidth = sizeof(MaterialBufferData);
+	matDesc.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+
+	hr = device->CreateBuffer(&matDesc, nullptr, &m_materialCBuffer);
+	if (FAILED(hr))
+	{
+		MessageBox(nullptr, L"Material: CreateBuffer (b2) failed", L"Error", MB_OK);
+		return false;
+	}
+
+
+	return true;
+}
+
+void Material::Bind(ID3D11DeviceContext* context) const
+{
+	// bind shader pair + input layout
+	context->IASetInputLayout(m_Layout.Get());
+	context->VSSetShader(m_VS.Get(), nullptr, 0);
+	context->PSSetShader(m_PS.Get(), nullptr, 0);
+
+	// update and bind b2 (material data) PS only
+	MaterialBufferData matData = {};
+	matData.shininess = shininess;
+	matData.specularIntensity = m_specularIntensity;
+	context->UpdateSubresource(m_materialCBuffer.Get(), 0, nullptr, &matData, 0, 0);
+	context->PSSetConstantBuffers(2, 1, m_materialCBuffer.GetAddressOf());
+	return;
+}

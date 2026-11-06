@@ -1,0 +1,65 @@
+#include "InputManager.h"
+
+void InputManager::Init(HWND hwnd)
+{
+    m_hwnd = hwnd;
+    RECT rect;
+    GetClientRect(m_hwnd, &rect);
+    POINT center = { (rect.right - rect.left) / 2, (rect.bottom - rect.top) / 2 };
+    ClientToScreen(m_hwnd, &center);
+
+    POINT curPos;
+    GetCursorPos(&curPos);
+    SetCursorPos(center.x, center.y);
+}
+
+void InputManager::Update()
+{
+    if (m_cursorLocked)
+    {
+        RECT rect;
+        GetClientRect(m_hwnd, &rect);
+        POINT center = { (rect.right - rect.left) / 2, (rect.bottom - rect.top) / 2 };
+        ClientToScreen(m_hwnd, &center);
+
+        POINT curPos;
+        GetCursorPos(&curPos);
+
+        m_mouseDeltaX += (float)(curPos.x - center.x);
+        m_mouseDeltaY += (float)(curPos.y - center.y);
+
+        SetCursorPos(center.x, center.y);
+    }
+}
+
+void InputManager::EndTick()
+{
+    memcpy(m_prevKeys, m_keys, sizeof(m_keys));
+    memcpy(m_prevMouseButtons, m_mouseButtons, sizeof(m_mouseButtons));
+
+    m_mouseDeltaX = 0.0f;
+    m_mouseDeltaY = 0.0f;
+}
+
+void InputManager::ApplyCursorState()
+{
+    if (m_hwnd == nullptr) return;
+
+    if (m_cursorLocked != m_cursorHidden)
+    {
+        ShowCursor(m_cursorHidden ? false : true);
+        m_cursorHidden = m_cursorLocked;
+    }
+
+    if (m_cursorLocked)
+    {
+        RECT clipRect;
+        GetClientRect(m_hwnd, &clipRect);
+        MapWindowPoints(m_hwnd, nullptr, (POINT*)&clipRect, 2);
+        ClipCursor(&clipRect);
+    }
+    else
+    {
+        ClipCursor(nullptr);
+    }
+}
