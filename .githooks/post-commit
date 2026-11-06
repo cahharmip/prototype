@@ -1,0 +1,3 @@
+#!/bin/sh
+# after every commit (command line or VS): send Engine/ to dx11-engine if this commit touched it
+exec sh .githooks/push-engine.sh HEAD~1

@@ -1,0 +1,3 @@
+#!/bin/sh
+# after a merge (e.g. merging an MR branch; a merge does not run post-commit): same check against the commit before the merge
+exec sh .githooks/push-engine.sh ORIG_HEAD

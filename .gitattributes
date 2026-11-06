@@ -1,0 +1,2 @@
+# hook scripts run in sh: CRLF would break them (autocrlf turns LF into CRLF on checkout)
+.githooks/* text eol=lf
