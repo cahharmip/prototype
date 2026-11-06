@@ -1,0 +1,40 @@
+#include "Arena.h"
+#include "../../Engine/Library/imgui/imgui.h"
+
+void Arena::Init(ID3D11Device* device)
+{
+	m_mesh = AddComponent<MeshRenderer>();
+
+	// The converted file, not the FBX: Assimp + baking the ~800 pieces took 13 s, the .model reads in ~0.05 s.
+	// Made by asset_pipeline_playground/convert_arena.bat (it also packs the textures in): run it again if the FBX changes.
+	if (!m_mesh->Load("Game/Assets/Model/arena_model.model", ""))
+	{
+		MessageBox(nullptr, L"Arena: Model Load failed", L"Error", MB_OK);
+	}
+
+	GameObject::Init(device);
+
+	m_mesh->GetMaterial().Create(device, L"Engine/Shader/DefaultVertexShader.hlsl", L"Engine/Shader/BlinnPhongPixelShader.hlsl");
+	m_mesh->GetMaterial().SetSpecularIntensity(0.0f);
+
+	transform->SetScale(m_scale, m_scale, m_scale);
+	transform->SetPosition(0.0f, m_height, 0.0f);
+	transform->SetRotation(0.0f, m_yaw, 0.0f);
+
+	SetName(L"Arena");
+}
+
+void Arena::DrawTuningUI()
+{
+	bool changed = false;
+	changed |= ImGui::SliderFloat("Arena scale", &m_scale, 0.001f, 0.02f, "%.4f");
+	changed |= ImGui::SliderFloat("Arena height", &m_height, -10.0f, 10.0f);
+	changed |= ImGui::SliderFloat("Arena yaw", &m_yaw, -180.0f, 180.0f);
+	if (changed)
+	{
+		transform->SetScale(m_scale, m_scale, m_scale);
+		transform->SetPosition(0.0f, m_height, 0.0f);
+		transform->SetRotation(0.0f, m_yaw, 0.0f);
+	}
+	ImGui::Text("(paste the values you like back into Arena.h)");
+}

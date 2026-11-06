@@ -1,0 +1,411 @@
+#include "DemoScene.h"
+#include "../../Engine/Core/Renderer.h"
+#include "../../Engine/Component/BaseCollider.h"
+#include "../../Engine/Core/ResourceManager.h"
+#include "../../Engine/Core/CollisionResolver.h"
+#include "../../Engine/Core/SceneManager.h"
+#include "../../Engine/Core/InputManager.h"
+#include "../../Engine/Core/ImGuiLayer.h"
+#include "../../Engine/Library/imgui/imgui.h"
+#include "../../Engine/Core/GameTime.h"
+#include <random>
+#include <algorithm>
+#include <cmath>
+
+void DemoScene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Renderer* renderer, UINT width, UINT height)
+{
+	m_width = width;
+	m_height = height;
+	m_device = device;
+	m_context = context;
+	m_renderer = renderer;
+	//DebugRenderer
+	m_HitboxDebugRenderer.Init(device, L"Engine/Shader/");
+	//Particle System
+	m_particles.Init(device, L"Engine/Shader/");
+	// Main camera
+	m_main_camera = std::make_unique<MainCamera>();
+	m_main_camera->Init(device);
+	m_camera = m_main_camera->GetComponent<CameraComponent>();
+
+	m_skybox = std::make_unique<Skybox>();
+	std::string skyFaces[6] = {
+		"Game/Assets/Texture/sky_17_2k/sky_17_cubemap_2k/px.png",
+		"Game/Assets/Texture/sky_17_2k/sky_17_cubemap_2k/nx.png",
+		"Game/Assets/Texture/sky_17_2k/sky_17_cubemap_2k/py.png",
+		"Game/Assets/Texture/sky_17_2k/sky_17_cubemap_2k/ny.png",
+		"Game/Assets/Texture/sky_17_2k/sky_17_cubemap_2k/pz.png",
+		"Game/Assets/Texture/sky_17_2k/sky_17_cubemap_2k/nz.png",
+	};
+	if (!m_skybox->Init(device, skyFaces))
+	{
+		MessageBox(nullptr, L"Skybox: failed to load cubemap faces", L"Error", MB_OK);
+	}
+
+	// opaque arena BEFORE the alpha-blended floor + blob shadow: blended things must draw over what is already there
+	m_arena = std::make_unique<Arena>();
+	m_arena->Init(device);
+	m_arenaPtr = m_arena.get();
+	m_objects.push_back(std::move(m_arena));
+
+	m_floor = std::make_unique<Floor>();
+	m_floor->Init(device);
+	m_objects.push_back(std::move(m_floor));
+
+	//std::random_device rd;
+	//std::mt19937 gen(rd());
+	//int testloadbalance_player_amount = 1; //200 is the limit that make frame rate drop noticable.
+	//std::uniform_int_distribution<int> distr(0, testloadbalance_player_amount);
+
+	Player* playerPtr = nullptr;
+	m_player = std::make_unique<Player>();
+	m_player->Init(device);
+	m_player->transform->SetPosition(0.0f, 0.0f, 0.0f);
+	m_player->transform->SetScale(0.01f, 0.01f, 0.01f);
+	m_player->SetCamera(m_camera);
+	playerPtr = m_player.get();
+	m_objects.push_back(std::move(m_player));
+
+	m_enemy = std::make_unique<Enemy>();
+	m_enemy->Init(device);
+	m_enemy->transform->SetScale(0.02f, 0.02f, 0.02f);
+	m_enemy->transform->SetPosition(5.0f, 0.0f, 5.0f);
+	Enemy* enemyPtr = m_enemy.get();
+	m_objects.push_back(std::move(m_enemy));
+
+	m_main_camera->SetTargets(playerPtr, enemyPtr);
+	m_main_camera->SetLockSource([playerPtr] { return playerPtr->IsLockedOn(); });
+	playerPtr->SetLockTarget(enemyPtr);
+	enemyPtr->SetTarget(playerPtr);
+	enemyPtr->SetParticles(&m_particles);
+
+	m_scenarioResolver.SetCamera(m_main_camera.get());
+	m_scenarioResolver.SetParticle(&m_particles);
+	m_scenarioResolver.Reset();
+
+	m_playerPtr = playerPtr;
+	m_enemyPtr = enemyPtr;
+	m_flow = Flow::Playing;
+	m_flowTime = 0.0f;
+	m_pendingScene.clear();
+
+	m_blobShadow = std::make_unique<BlobShadow>();
+	m_blobShadow->Init(device);
+	m_blobShadow->SetTarget(playerPtr);
+	m_objects.push_back(std::move(m_blobShadow)); // pushed last so alpha-blended shadow draws over the opaque floor/player
+
+	// Directinal light
+	m_directional_light = std::make_unique<DirectionalLight>();
+	m_directional_light->Init(device);
+	m_light = m_directional_light->GetComponent<LightComponent>();
+
+}
+
+void DemoScene::Update(uint64_t deltaTime)
+{
+	float dT_f = deltaTime / 1000000.0f;
+	float gameDt = dT_f * GameTime::GetTimeScale();
+	UpdateObjects(gameDt);
+	m_main_camera->Update(dT_f); // must run after UpdateObjects so it orbits the player's position for THIS frame, not last frame's
+
+	//check combat 
+	std::vector<Collider*> allCollider = GetComponents<Collider>();
+
+	if (allCollider.size() != 0)
+	{
+		for (int i = 0; i < allCollider.size() - 1; ++i)
+		{
+			for (int j = i + 1; j < allCollider.size(); ++j)
+			{
+				auto& colGroup1 = allCollider[i]->GetAllCollider();
+				auto& colGroup2 = allCollider[j]->GetAllCollider();
+				for (int x = 0; x < colGroup1.size(); ++x)
+				{
+					BaseCollider* col1 = colGroup1[x].get();
+					for (int y = 0; y < colGroup2.size(); ++y)
+					{
+						BaseCollider* col2 = colGroup2[y].get();
+						if (CollisionResolver::ResolveCollision(col1, col2))
+						{
+							col1->GetContactTracker().OnCollide(col2);
+							col2->GetContactTracker().OnCollide(col1);
+						}
+					}
+				}
+			}
+		}
+
+		for (auto& collider : allCollider)
+		{
+			for (auto& subcollider : collider->GetAllCollider())
+			{
+				subcollider->GetContactTracker().UpdateCollideInfo();
+			}
+		}
+
+		std::vector<HitResult> result{};
+		for (auto& collider : allCollider)
+		{
+			if (!collider->IsHitNow()) continue;
+
+			result.push_back(collider->ProcessHitInfo());
+		}
+
+		m_scenarioResolver.Resolve(result);
+	}
+
+	m_scenarioResolver.Update(dT_f);
+	m_particles.Update(gameDt);
+
+	if (InputManager::Get().IsKeyPressed(VK_F1)) ImGuiLayer::Get().ToggleDebug();
+	UpdateFlow(dT_f);
+
+	if (!m_pendingScene.empty())
+	{
+		SceneManager::GetInstance().SetScene(m_pendingScene);
+		return;
+	}
+}
+
+void DemoScene::UpdateFlow(float deltaTime) //TODO: Change it into coroutine/sequencer later
+{
+	m_flowTime += deltaTime;
+
+	switch (m_flow)
+	{
+	case Flow::Playing:
+		if (m_playerPtr->IsDead())
+		{
+			ChangeFlow(Flow::PlayerDown);
+			m_enemyPtr->SetTarget(nullptr);
+		}
+		else if (m_enemyPtr->IsDead())
+		{
+			ChangeFlow(Flow::Victory);
+			m_main_camera->FocusOn(m_enemyPtr);
+		}
+		break;
+	case Flow::PlayerDown:
+		if (m_flowTime >= m_playerDownSeconds)
+		{
+			ChangeFlow(Flow::Continue);
+			m_continueCount = m_continueSeconds;
+		}
+		break;
+	case Flow::Continue:
+		m_continueCount -= deltaTime;
+		if (InputManager::Get().IsKeyPressed('R'))
+		{
+			m_pendingScene = "DemoScene";
+		}
+		else if (m_continueCount <= 0.0f)
+		{
+			m_pendingScene = "TitleScene";
+		}
+		break;
+	case Flow::Victory:
+		if (m_flowTime >= m_victoryHoldSeconds) ChangeFlow(Flow::FadeToTitle);
+		break;
+	case Flow::FadeToTitle:
+		if (m_flowTime >= m_fadeSeconds) m_pendingScene = "TitleScene";
+		break;
+	default:
+		break;
+	}
+}
+
+void DemoScene::Draw(uint64_t deltaTime)
+{
+	DirectX::XMMATRIX view = m_camera->GetViewMatrix();
+	DirectX::XMMATRIX projection = m_camera->GetProjectionMatrix(m_width, m_height);
+	DirectX::XMFLOAT3 camPos = m_main_camera->transform->GetPosition();
+
+	float drain = std::clamp(GetPlayerDownProgress() / m_drainEnd, 0.0f, 1.0f);
+	m_renderer->SetSaturation(1.0f - drain);
+
+	// upload b0 once
+	m_renderer->UpdateFrame(m_context, view, projection, m_light->GetDirection(), m_light->GetColor(), m_light->GetAmbient(), camPos);
+
+	if (m_skybox)
+	{
+		DirectX::XMMATRIX skyboxWorld = DirectX::XMMatrixScaling(500.0f, 500.0f, 500.0f) *
+			DirectX::XMMatrixTranslation(camPos.x, camPos.y, camPos.z); // follows camera position only, never rotates
+		m_renderer->UpdateObject(m_context, skyboxWorld);
+		m_skybox->Draw(m_context);
+	}
+
+	for (std::unique_ptr<GameObject>& obj : m_objects)
+	{
+		m_renderer->UpdateObject(m_context, obj->transform->GetWorldMatrix()); //upload b1 per object
+
+		if (MeshRenderer* mesh = obj->GetComponent<MeshRenderer>())
+		{
+			mesh->Draw(m_context);
+		}
+
+		GameObject* o = obj.get();
+		bool isPlayer = o == m_playerPtr;
+		bool isEnemy = o == m_enemyPtr;
+		bool drawBoxes = m_showHitboxes && ((isPlayer && m_showPlayerBoxes) || (isEnemy && m_showEnemyBoxes) || (!isPlayer && !isEnemy));
+
+		if (drawBoxes)
+		{
+			if (BaseCollider* col = obj->GetComponent<BaseCollider>())
+			{
+				col->DrawDebug(m_HitboxDebugRenderer);
+			}
+
+			if (Collider* col = obj->GetComponent<Collider>())
+			{
+				for (auto& subcol : col->GetAllCollider())
+				{
+					subcol->DrawDebug(m_HitboxDebugRenderer);
+				}
+			}
+		}
+	}
+
+	m_particles.Draw(m_context, camPos);
+	m_HitboxDebugRenderer.Flush(m_context);
+
+	DrawHud();
+	DrawDebugUI();
+}
+
+void DemoScene::DrawHud()
+{
+	ImDrawList* dl = ImGui::GetForegroundDrawList();
+	ImFont* font = ImGuiLayer::Get().GetHudFont() != nullptr ? ImGuiLayer::Get().GetHudFont() : ImGui::GetFont();
+	const float W = (float)m_width;
+	const float H = (float)m_height;
+
+	auto centeredText = [&](const char* text, float size, float centerY, ImU32 color)
+		{
+			ImVec2 ts = font->CalcTextSizeA(size, FLT_MAX, 0.0f, text);
+			dl->AddText(font, size, ImVec2((W - ts.x) * 0.5f, centerY - ts.y * 0.5f), color, text);
+		};
+	auto bar = [&](float x, float y, float w, float h, float ratio, ImU32 fill)
+		{
+			dl->AddRectFilled(ImVec2(x - 2, y - 2), ImVec2(x + w + 2, y + h + 2), IM_COL32(10, 8, 12, 200)); // frame
+			dl->AddRectFilled(ImVec2(x, y), ImVec2(x + w * std::clamp(ratio, 0.0f, 1.0f), y + h), fill);
+		};
+
+	// HP bars (hidden on the black screens). TUNE: colors and layout.
+	if (m_flow == Flow::Playing || m_flow == Flow::Victory || m_flow == Flow::PlayerDown)
+	{
+		bar(W * 0.2f, 40.0f, W * 0.6f, 14.0f, m_enemyPtr->GetHpRatio(), IM_COL32(170, 30, 40, 255));  // enemy: wide, top
+		//bar(W * 0.2f, 60.0f, W * 0.6f, 5.0f, m_enemyPtr->GetStaggerRatio(), IM_COL32(235, 175, 50, 255)); // enemy stagger: full = Hurt
+		bar(40.0f, H - 60.0f, W * 0.3f, 12.0f, m_playerPtr->GetHpRatio(), IM_COL32(150, 90, 220, 255)); // player: bottom-left
+	}
+
+	switch (m_flow)
+	{
+	case Flow::PlayerDown:
+	{
+		float t = GetPlayerDownProgress();
+		float closed;
+		if (t < m_lidsHalfEnd)
+		{
+			float k = t / m_lidsHalfEnd;
+			closed = m_lidsHalfOpen * (1.0f - (1.0f - k) * (1.0f - k));
+		}
+		else if (t < m_lidsHoldEnd)
+		{
+			closed = m_lidsHalfOpen;
+		}
+		else
+		{
+			float k = (t - m_lidsHoldEnd) / (1.0f - m_lidsHoldEnd);
+			closed = m_lidsHalfOpen + (1.0f - m_lidsHalfOpen) * (k * k);
+		}
+		float lid = (H * 0.5f) * closed;
+		const float soft = 60.0f; // soft edge so the lid doesn't look like a hard rectangle
+		ImU32 black = IM_COL32(0, 0, 0, 255);
+		ImU32 clear = IM_COL32(0, 0, 0, 0);
+
+		dl->AddRectFilled(ImVec2(0, 0), ImVec2(W, lid), black);                                          // top lid
+		dl->AddRectFilledMultiColor(ImVec2(0, lid), ImVec2(W, lid + soft), black, black, clear, clear);  // its soft edge
+		dl->AddRectFilled(ImVec2(0, H - lid), ImVec2(W, H), black);                                      // bottom lid
+		dl->AddRectFilledMultiColor(ImVec2(0, H - lid - soft), ImVec2(W, H - lid), clear, clear, black, black);
+		break;
+	}
+	case Flow::Continue:
+	{
+		dl->AddRectFilled(ImVec2(0, 0), ImVec2(W, H), IM_COL32(0, 0, 0, 255));
+		int seconds = (std::max)(0, (int)std::ceil(m_continueCount));
+		std::string number = std::to_string(seconds);
+		centeredText("CONTINUE?", 40.0f, H * 0.5f - 110.0f, IM_COL32(220, 210, 230, 255));
+		centeredText(number.c_str(), 128.0f, H * 0.5f, IM_COL32(255, 255, 255, 255));
+		centeredText("R : RETRY", 32.0f, H * 0.5f + 110.0f, IM_COL32(180, 170, 190, 255));
+		break;
+	}
+	case Flow::Victory:
+	{
+		float a = std::clamp(m_flowTime / 0.5f, 0.0f, 1.0f); // fade the text in over 0.5 s
+		centeredText("VICTORY", 112.0f, H * 0.4f, IM_COL32(240, 220, 160, (int)(255 * a)));
+		break;
+	}
+	case Flow::FadeToTitle:
+	{
+		float a = std::clamp(m_flowTime / m_fadeSeconds, 0.0f, 1.0f);
+		centeredText("VICTORY", 112.0f, H * 0.4f, IM_COL32(240, 220, 160, 255));
+		dl->AddRectFilled(ImVec2(0, 0), ImVec2(W, H), IM_COL32(0, 0, 0, (int)(255 * a)));
+		break;
+	}
+	default:
+		break;
+	}
+}
+
+void DemoScene::DrawDebugUI()
+{
+	if (!ImGuiLayer::Get().IsDebugVisible()) return;
+
+	// F1. Tuning while playing (V unlocks the mouse cursor so the sliders can be dragged).
+	ImGui::SetNextWindowPos(ImVec2(10, 10), ImGuiCond_FirstUseEver);
+	if (ImGui::Begin("Tuning (F1)"))
+	{
+		m_scenarioResolver.DrawTuningUI();
+	}
+	if (ImGui::CollapsingHeader("Camera")) m_main_camera->DrawTuningUI();
+	if (ImGui::CollapsingHeader("Enemy") && m_enemyPtr != nullptr) m_enemyPtr->DrawTuningUI();
+	if (ImGui::CollapsingHeader("Arena") && m_arenaPtr != nullptr) m_arenaPtr->DrawTuningUI();
+
+	if (ImGui::CollapsingHeader("Debug draw"))
+	{
+		ImGui::Checkbox("Show hitboxes", &m_showHitboxes);
+		ImGui::BeginDisabled(!m_showHitboxes);
+		ImGui::Checkbox("Player", &m_showPlayerBoxes);
+		ImGui::SameLine();
+		ImGui::Checkbox("Enemy", &m_showEnemyBoxes);
+		ImGui::EndDisabled();
+	}
+
+	ImGui::End();
+}
+
+float DemoScene::GetPlayerDownProgress() const
+{
+	if (m_flow == Flow::PlayerDown) return std::clamp(m_flowTime / m_playerDownSeconds, 0.0f, 1.0f);
+	if (m_flow == Flow::Continue) return 1.0f; // stays gray behind the CONTINUE screen
+	return 0.0f;
+}
+
+void DemoScene::Dispose()
+{
+	// Everything Init creates must go, so SetScene("DemoScene") (restart) starts clean, without duplicates.
+	m_objects.clear();
+	m_main_camera.reset();
+	m_directional_light.reset();
+	m_skybox.reset();
+	m_light = nullptr;
+	m_camera = nullptr;
+	m_playerPtr = nullptr;
+	m_enemyPtr = nullptr;
+	m_arenaPtr = nullptr;
+	m_scenarioResolver.SetCamera(nullptr);
+	m_scenarioResolver.SetParticle(nullptr);
+	m_particles.Clear();
+	m_scenarioResolver.Reset();
+	m_renderer->SetSaturation(1.0f);
+}

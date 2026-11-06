@@ -1,0 +1,769 @@
+#include "Enemy.h"
+#include "../Timeline/EnemyIdleTimeline.h"
+#include "../Timeline/EnemyHurtTimeline.h"
+#include "../Timeline/EnemyAttackTimeline.h"
+#include "../Timeline/EnemyCounterHurtTimeline.h"
+#include "../Timeline/OneShotTimeline.h"
+#include "../Timeline/EnemyAttackBasic.h"
+#include "../Timeline/EnemyAttackPattern1.h"
+#include "../Timeline/EnemyAttackPattern2.h"
+#include "../Timeline/EnemyAttackPattern3.h"
+#include "IAttacker.h"
+#include "../../Engine/Library/imgui/imgui.h"
+#include "../../Engine/Core/ParticleSystem.h"
+
+namespace
+{
+	// after a roar: timeline names for the Attacking state; same order as the "Next attack" list in DrawTuningUI (after "cycle")
+	const char* kAttackNames[] = { "attack", "attack_pattern1", "attack_pattern2", "attack_pattern3" };
+	constexpr int kAttackCount = (int)std::size(kAttackNames);
+	// after a run-in: the fastest one (hook L + R, first hit at frame 20, 98 frames in all). Never in the cycle.
+	const char* kRunInAttack = "attack_basic";
+}
+
+Enemy::Enemy()
+{
+	m_mesh = AddComponent<MeshRenderer>();
+	m_collider = AddComponent<Collider>();
+	m_skeleton = AddComponent<Skeleton>();
+	m_animator = AddComponent<Animator>();
+	m_stateMachine = AddComponent<StateMachine<State>>();
+	m_timeline_playlist = AddComponent<TimelinePlaylist>();
+	SetName(L"Enemy");
+}
+
+void Enemy::Init(ID3D11Device* device)
+{
+	LoadAssets();
+	transform->SetRotation(0.0f, 180.0f, 0.0f);
+	transform->SetPosition(3.0f, 0.0f, 5.0f);
+	GameObject::Init(device);
+
+	SetupMaterial(device);
+	SetupCollider();
+	SetupAnimation();
+	SetupStateMachine();
+}
+
+void Enemy::Update(float deltaTime)
+{
+	GameObject::Update(deltaTime);
+	UpdateAttackIds();          // after the timeline switched the hitboxes this frame, before DemoScene checks the hits
+	UpdateHeadTwist(deltaTime); // after the timeline ran this frame (it sets m_trackedThisFrame); the pose uses it next frame
+	UpdateFlinch(deltaTime);
+	m_characterStatus.isHurt = false;
+}
+
+void Enemy::DrawTuningUI()
+{
+	ImGui::SliderFloat("Strike reach", &m_strikeReach, 0.5f, 6.0f);
+	ImGui::SliderFloat("Strike yaw offset", &m_strikeYawOffset, -90.0f, 90.0f);
+	ImGui::SliderFloat("Head twist share", &m_headTwistShare, -1.5f, 1.5f); // 1 = face fully on target; flip sign if it turns the wrong way
+	ImGui::SliderFloat("Head return deg/s", &m_headReturnDegPerSec, 30.0f, 1000.0f);
+	ImGui::SliderFloat3("Neck twist axis", &m_headTwistAxis.x, -1.0f, 1.0f);
+	ImGui::SliderFloat("Warp gain", &m_warpGain, 0.0f, 1.0f);
+	ImGui::SliderFloat("Warp max step", &m_warpMaxStep, 0.0f, 0.5f);
+	ImGui::SliderFloat("Track deg/frame", &m_trackDegPerFrame, 0.0f, 20.0f);
+	ImGui::SliderFloat("Attack range", &m_attackRange, 1.0f, 10.0f);
+	ImGui::SeparatorText("Attacks");
+	const char* attackItems[] = { "cycle", "swipe", "pattern 1 (punch, hook, thrust)", "pattern 2 (punch, hook, swipe)", "pattern 3 (sequence + slam)" }; // after a roar; a run-in is always the hooks
+	int forced = m_forcedAttack + 1; // list index 0 = cycle
+	if (ImGui::Combo("Next attack", &forced, attackItems, IM_ARRAYSIZE(attackItems))) m_forcedAttack = forced - 1;
+	ImGui::SliderFloat("Combo reach", &m_comboReach, 0.5f, 5.0f);
+	if (ImGui::SliderFloat("Slam radius", &m_slamRadius, 0.2f, 3.0f)) m_slamHitbox->SetRadius(m_slamRadius);
+	ImGui::SliderInt("Slam ring points", &m_slamRingPoints, 4, 48);
+	if (ImGui::Button("Test slam ring"))
+	{
+		// roughly where the slam lands: in front of the enemy at the combo reach
+		DirectX::XMFLOAT3 pos = transform->GetPosition();
+		float yawRad = DirectX::XMConvertToRadians(transform->GetRotation().y);
+		EmitSlamRing({ pos.x + sinf(yawRad) * m_comboReach, pos.y, pos.z + cosf(yawRad) * m_comboReach });
+	}
+
+	ImGui::SeparatorText("Between attacks");
+	ImGui::SliderFloat("Attack cooldown (strafe s)", &m_attackCooldownTime, 0.0f, 5.0f);
+	ImGui::SliderFloat("Run speed", &m_runSpeed, 0.5f, 12.0f);
+	ImGui::SliderFloat("Run-in distance", &m_runInDistance, 0.5f, 5.0f);
+	ImGui::SliderFloat("Strafe speed", &m_strafeSpeed, 0.0f, 5.0f);
+	ImGui::Checkbox("Flip strafe direction", &m_flipStrafe);
+
+	ImGui::SeparatorText("Stagger");
+	ImGui::Text("Points %d / %d", m_staggerPoints, m_staggerThreshold);
+	ImGui::SliderInt("Stagger threshold", &m_staggerThreshold, 1, 40);
+	ImGui::SliderFloat("Flinch seconds", &m_flinchSeconds, 0.05f, 1.0f);
+	ImGui::SliderFloat("Flinch peak deg", &m_flinchPeakAngleDeg, -60.0f, 60.0f);
+	ImGui::SliderFloat("Hurt peak deg", &m_hurtPeakAngleDeg, -90.0f, 90.0f);
+	ImGui::SliderFloat("Countered peak deg", &m_counteredPeakAngleDeg, -90.0f, 90.0f);
+	ImGui::SliderFloat3("Bend axis (bone local)", &m_hurtBendAxis.x, -1.0f, 1.0f);
+	if (ImGui::Button("Test flinch")) StartFlinch();
+
+	if (ImGui::TreeNode("Hurtboxes"))
+	{
+		for (size_t i = 0; i < m_hurtboxDefs.size() && i < m_hurtboxes.size(); ++i)
+		{
+			HurtboxDef& def = m_hurtboxDefs[i];
+			ImGui::PushID((int)i);
+			if (ImGui::TreeNode(def.bone.c_str()))
+			{
+				bool changed = false;
+				changed |= ImGui::SliderFloat("Radius", &def.radius, 0.05f, 2.0f);
+				changed |= ImGui::SliderFloat("Half height", &def.halfHeight, 0.0f, 2.0f);
+				changed |= ImGui::SliderFloat3("Offset (bone local)", &def.offset.x, -100.0f, 100.0f);
+				changed |= ImGui::SliderFloat3("Axis (bone local)", &def.axis.x, -1.0f, 1.0f);
+				if (changed)
+				{
+					m_hurtboxes[i]->SetRadius(def.radius);
+					m_hurtboxes[i]->SetHalfHeight(def.halfHeight);
+					m_hurtboxes[i]->SetCenterOffset(def.offset);
+					m_hurtboxes[i]->SetLocalAxis(def.axis);
+				}
+				ImGui::TreePop();
+			}
+			ImGui::PopID();
+		}
+		// Copies the table in C++ form to the clipboard, ready to paste back into SetupCollider()
+		if (ImGui::Button("Copy hurtbox values"))
+		{
+			std::string table;
+			for (const HurtboxDef& def : m_hurtboxDefs)
+			{
+				char line[256];
+				sprintf_s(line, "\t\t{ \"%s\", %.2ff, %.2ff, { %.2ff, %.2ff, %.2ff }, { %.1ff, %.1ff, %.1ff } },\n",
+					def.bone.c_str(), def.radius, def.halfHeight, def.axis.x, def.axis.y, def.axis.z, def.offset.x, def.offset.y, def.offset.z);
+				table += line;
+			}
+			ImGui::SetClipboardText(table.c_str());
+		}
+		ImGui::TreePop();
+	}
+}
+
+void Enemy::LoadAssets()
+{
+	std::string modelPath = "Game/Assets/Model/monster_model.model";
+	if (!m_mesh->Load(modelPath, ""))
+	{
+		MessageBox(nullptr, L"MeshRenderer: Model Load failed", L"Error", MB_OK);
+	}
+
+	std::string animpath[] = {
+		"Game/Assets/Model/Animations/monster_roar_animation.anim",
+		"Game/Assets/Model/Animations/monster_hurt_animation.anim",
+		"Game/Assets/Model/Animations/monster_attack_swipe_animation.anim",
+		"Game/Assets/Model/Animations/monster_death_animation.anim",
+		"Game/Assets/Model/Animations/monster_attack_quick_punch_animation.anim",
+		"Game/Assets/Model/Animations/monster_thrust_right.anim",
+		"Game/Assets/Model/Animations/monster_attack_sequence_animation.anim",
+		"Game/Assets/Model/Animations/monster_hook_left_animation_edit.anim",
+		"Game/Assets/Model/Animations/monster_hook_right_animation_edit.anim",
+		"Game/Assets/Model/Animations/monster_run_animation.anim",
+		"Game/Assets/Model/Animations/monster_strafing_left.anim",
+		"Game/Assets/Model/Animations/monster_strafing_right.anim"
+	};
+
+	// the names your generated timelines ask GetAnimationData() for
+	std::string animname[] = { "roar", "monster_hurt", "monster_swipe", "monster_death",
+		"monster_attack_quick_punch_animation", "monster_thrust_right", "monster_attack_sequence_animation",
+		"monster_hook_left_animation_edit", "monster_hook_right_animation_edit",
+		"monster_run", "monster_strafe_left", "monster_strafe_right" };
+
+	for (int i = 0; i < std::size(animpath); ++i)
+	{
+		if (!ResourceManager::GetInstance().LoadAnimation(animpath[i], animname[i], modelPath))
+		{
+			MessageBox(nullptr, L"Animation: Animation Load failed", L"Error", MB_OK);
+		}
+	}
+}
+
+void Enemy::SetupMaterial(ID3D11Device* device)
+{
+	m_mesh->GetMaterial().Create(device, L"Engine/Shader/SkinnedVertexShader.hlsl", L"Engine/Shader/BlinnPhongPixelShader.hlsl");
+	m_mesh->GetMaterial().SetSpecularIntensity(0.01f);
+}
+
+void Enemy::SetupCollider()
+{
+	m_collider->SetOnProcessHitInfo(
+		[this](std::vector<HitInfo> hitinfo)
+		{
+			if (IsDead()) return HitResult{};
+
+			GameObject* hitBy = nullptr;
+			bool hitbyCounterMove = false;
+
+			for (auto& info : hitinfo)
+			{
+				if (IsAttackCollider(info.owner))
+				{
+					continue;
+				}
+
+				const GameObject* other = info.collide->owner;
+				IAttacker* otherAttacker = dynamic_cast<IAttacker*>(info.collide->owner);
+				bool otherIsAttack = otherAttacker != nullptr && otherAttacker->IsAttackCollider(info.collide);
+				if (!otherIsAttack) continue;
+
+				uint32_t attackId = otherAttacker->GetAttackId();
+				auto it = m_lastHitAttackId.find(other);
+				if (it != m_lastHitAttackId.end() && it->second == attackId)
+				{
+					Debug::Log(L"Enemy : same attack " + std::to_wstring(attackId) + L", ignored\n");
+					continue;
+				}
+
+				m_lastHitAttackId[other] = attackId;
+				hitBy = info.collide->owner;
+				hitbyCounterMove = otherAttacker->IsCounterAttack();
+				Debug::Log(L"Enemy: hit by attack " + std::to_wstring(attackId) + L"\n");
+			}
+
+			HitResult result{};
+
+			if (hitBy == nullptr) return result;
+
+			result.attacker = hitBy;
+			result.victim = this;
+
+			if (hitbyCounterMove && m_stateMachine->GetCurrentState() == State::Attacking)
+			{
+				result.type = HitType::Counter;
+				m_characterStatus.isCountered = true;
+				TakeDamage(m_counterMultiplier);
+				Debug::Log(L"Enemy : Counter! damage x" + std::to_wstring(m_counterMultiplier) + L"\n");
+				return result;
+			}
+			result.type = HitType::Normal;
+			TakeDamage(1);
+
+			// Stagger gauge: only a FULL gauge sends it to Hurt (even out of an attack: that's the reward).
+			// Below that, the hit is a spine flinch and whatever it was doing goes on.
+			State current = m_stateMachine->GetCurrentState();
+			if (current == State::Hurt || current == State::Countered) return result; // already reacting: damage only
+
+			++m_staggerPoints;
+			if (m_staggerPoints >= m_staggerThreshold)
+			{
+				m_staggerPoints = 0;
+				m_characterStatus.isHurt = true;
+				Debug::Log(L"Enemy : staggered\n");
+			}
+			else
+			{
+				StartFlinch();
+			}
+
+			return result;
+		}
+	);
+	// Hurtboxes: one capsule per body part, each following its bone. Sizes are first guesses: tune them with
+	// F1 -> Enemy -> Hurtboxes while the debug draw is on, then "Copy hurtbox values" and paste the lines back here.
+	// radius / halfHeight = world units; offset = bone-local units (file cm, x0.02 by the model scale).
+	m_hurtboxDefs = {
+		//  bone                        radius  halfH   axis              offset (bone local)
+		{ "mixamorig:Hips",             0.9f,   0.3f,   { 0, 1, 0 },      { 0, 10, 0 } },
+		{ "mixamorig:Spine2",           1.0f,   0.5f,   { 0, 1, 0 },      { 0, 15, 0 } },
+		{ "mixamorig:Head",             0.55f,  0.25f,  { 0, 1, 0 },      { 0, 12, 0 } },
+		{ "mixamorig:LeftArm",          0.45f,  0.45f,  { 0, 1, 0 },      { 0, 15, 0 } },
+		{ "mixamorig:RightArm",         0.45f,  0.45f,  { 0, 1, 0 },      { 0, 15, 0 } },
+		{ "mixamorig:LeftForeArm",      0.4f,   0.45f,  { 0, 1, 0 },      { 0, 15, 0 } },
+		{ "mixamorig:RightForeArm",     0.4f,   0.45f,  { 0, 1, 0 },      { 0, 15, 0 } },
+		{ "mixamorig:LeftUpLeg",        0.55f,  0.5f,   { 0, 1, 0 },      { 0, 25, 0 } },
+		{ "mixamorig:RightUpLeg",       0.55f,  0.5f,   { 0, 1, 0 },      { 0, 25, 0 } },
+		{ "mixamorig:LeftLeg",          0.5f,   0.5f,   { 0, 1, 0 },      { 0, 20, 0 } }, // the old single hurtbox
+		{ "mixamorig:RightLeg",         0.5f,   0.5f,   { 0, 1, 0 },      { 0, 20, 0 } },
+	};
+
+	for (const HurtboxDef& def : m_hurtboxDefs)
+	{
+		CapsuleCollider* box = m_collider->AddCapsuleCollider(def.bone, m_skeleton->GetBoneWorldTransform(def.bone),
+			def.radius, def.halfHeight, def.axis, def.offset);
+		std::string bone = def.bone;
+		box->AddOnUpdate(
+			[this, box, bone](float deltatime)
+			{
+				box->SetCenter(m_skeleton->GetBoneWorldTransform(bone));
+			}
+		);
+		m_hurtboxes.push_back(box);
+	}
+
+	m_handHitbox = m_collider->AddCapsuleCollider("RightHand", m_skeleton->GetBoneWorldTransform(m_handBoneName),
+		0.5f, 0.5f,
+		{ 0.0f, 1.0f, 0.0f },
+		{ 0.0f, 10.0f, 0.0f },
+		false
+	);
+
+	m_handHitbox->AddOnUpdate(
+		[this](float deltatime)
+		{
+			m_handHitbox->SetCenter(m_skeleton->GetBoneWorldTransform(m_handBoneName));
+		}
+	);
+
+	m_rightHandHitbox = m_collider->AddCapsuleCollider("RightHandAttack", m_skeleton->GetBoneWorldTransform(m_rightHandBoneName),
+		0.5f, 0.5f,
+		{ 0.0f, 1.0f, 0.0f },
+		{ 0.0f, 10.0f, 0.0f },
+		false
+	);
+	m_rightHandHitbox->AddOnUpdate(
+		[this](float deltatime)
+		{
+			m_rightHandHitbox->SetCenter(m_skeleton->GetBoneWorldTransform(m_rightHandBoneName));
+		}
+	);
+
+	// slam: one sphere halfway between both hands (they come down together)
+	m_slamHitbox = m_collider->AddSphereCollider("Slam", DirectX::XMMatrixIdentity(), m_slamRadius, {}, false);
+	m_slamHitbox->AddOnUpdate(
+		[this](float deltatime)
+		{
+			DirectX::XMMATRIX left = m_skeleton->GetBoneWorldTransform(m_handBoneName);
+			DirectX::XMMATRIX right = m_skeleton->GetBoneWorldTransform(m_rightHandBoneName);
+			DirectX::XMVECTOR middle = DirectX::XMVectorScale(DirectX::XMVectorAdd(left.r[3], right.r[3]), 0.5f);
+			m_slamHitbox->SetCenter(DirectX::XMMatrixTranslationFromVector(middle));
+		}
+	);
+}
+
+void Enemy::SetupAnimation()
+{
+	m_skeleton->BindMesh(m_mesh->GetMeshData());
+	m_timeline_playlist->AddTimeline(new EnemyIdleTimeline(m_animator), "idle");
+	m_timeline_playlist->AddTimeline(new OneShotTimeline(m_animator, "monster_death"), "death");
+	m_timeline_playlist->AddTimeline(new EnemyHurtTimeline(m_animator,
+		[this](float t) { ApplyModelBend(t, m_hurtPeakAngleDeg); },
+		[this] { m_skeleton->ClearBoneOffsets(); }),
+		"hurt");
+	m_timeline_playlist->AddTimeline(new EnemyAttackTimeline(m_animator, m_handHitbox,
+		[this](float progress)
+		{
+			TrackTarget(progress);
+		},
+		[this] {m_lastTrackProgress = -1.0f;}),
+		"attack");
+	m_timeline_playlist->AddTimeline(new EnemyCounterHurtTimeline(m_animator,
+		[this](float t) { ApplyModelBend(t, m_counteredPeakAngleDeg); },
+		[this] { m_skeleton->ClearBoneOffsets();}),
+		"countered"
+	);
+	// Combo tracking: turn + slide to m_comboReach. The resets do nothing on purpose:
+	// InterpolationTimelineTrack calls them EVERY frame outside their window (see TrackTargetCombo).
+	auto combo = [this](float t) { TrackTargetCombo(t); };
+	auto noReset = [] {};
+
+	m_timeline_playlist->AddTimeline(new EnemyAttackBasic(m_animator, m_handHitbox, m_rightHandHitbox), "attack_basic");
+	m_timeline_playlist->AddTimeline(new EnemyAttackPattern1(m_animator,
+		combo, noReset,
+		combo, noReset,
+		m_rightHandHitbox, m_handHitbox, m_rightHandHitbox),
+		"attack_pattern1");
+	m_timeline_playlist->AddTimeline(new EnemyAttackPattern2(m_animator,
+		combo, noReset,
+		[this](float t) { TrackTarget(t); }, [this] { m_lastTrackProgress = -1.0f; }, // the swipe part: same tracking as "attack"
+		m_rightHandHitbox, m_handHitbox, m_handHitbox),                                  // the swipe slams with m_handHitbox, like "attack"
+		"attack_pattern2");
+	m_timeline_playlist->AddTimeline(new EnemyAttackPattern3(m_animator,
+		m_rightHandHitbox, m_handHitbox, m_slamHitbox,
+		combo, noReset,
+		combo, noReset,
+		combo, noReset),
+		"attack_pattern3");
+
+	// Between attacks. Run / strafe loop until the state leaves; the roar is cut to its loud part.
+	Timeline* run = new OneShotTimeline(m_animator, "monster_run");
+	run->isLooping = true;
+	m_timeline_playlist->AddTimeline(run, "run");
+	Timeline* strafeLeft = new OneShotTimeline(m_animator, "monster_strafe_left");
+	strafeLeft->isLooping = true;
+	m_timeline_playlist->AddTimeline(strafeLeft, "strafe_left");
+	Timeline* strafeRight = new OneShotTimeline(m_animator, "monster_strafe_right");
+	strafeRight->isLooping = true;
+	m_timeline_playlist->AddTimeline(strafeRight, "strafe_right");
+	m_timeline_playlist->AddTimeline(new OneShotTimeline(m_animator, "roar", m_roarClipIn, m_roarClipOut), "roar_once"); // "idle" already loops the whole roar
+}
+
+void Enemy::SetupStateMachine()
+{
+	// Idle: only before the fight has a target (and after the player is down). Picks where to go once a target exists.
+	StateNode<State> idle(L"Idle");
+	idle.SetOnEnter([this] { m_timeline_playlist->Play("idle"); });
+	idle.SetOnUpdate([this](float deltaTime)
+		{
+			if (m_attackCooldown > 0.0f) m_attackCooldown -= deltaTime;
+		}
+	);
+	idle.AddTransition(State::Strafing, [this] { return m_target != nullptr && m_attackCooldown > 0.0f; });
+	idle.AddTransition(State::Roaring, [this] { return CanStartAttack(); });
+	idle.AddTransition(State::Approaching, [this] { return m_target != nullptr && m_attackCooldown <= 0.0f; });
+
+	// Strafing: the cooldown. Circles the player to a random side, keeps facing them.
+	StateNode<State> strafing(L"Strafing");
+	strafing.SetOnEnter([this]
+		{
+			m_strafeSign = (m_rng() % 2 == 0) ? 1.0f : -1.0f;
+			m_timeline_playlist->Play(m_strafeSign > 0.0f ? "strafe_right" : "strafe_left");
+		}
+	);
+	strafing.SetOnUpdate([this](float deltaTime)
+		{
+			if (m_attackCooldown > 0.0f) m_attackCooldown -= deltaTime;
+			float side = m_flipStrafe ? -m_strafeSign : m_strafeSign;
+			OrbitTarget(side * m_strafeSpeed * deltaTime);
+			TurnTowardTarget(m_trackDegPerFrame);
+		}
+	);
+	strafing.AddTransition(State::Idle, [this] { return m_target == nullptr; });
+	strafing.AddTransition(State::Roaring, [this] { return CanStartAttack(); });                                // in range: roar first
+	strafing.AddTransition(State::Approaching, [this] { return m_attackCooldown <= 0.0f; });                    // too far: run in
+
+	// Approaching: run at the player, then go straight into the hooks (no roar).
+	StateNode<State> approaching(L"Approaching");
+	approaching.SetOnEnter([this]
+		{
+			m_pendingAttack = kRunInAttack;
+			m_timeline_playlist->Play("run");
+		}
+	);
+	approaching.SetOnUpdate([this](float deltaTime)
+		{
+			TurnTowardTarget(m_trackDegPerFrame);
+			MoveForward(m_runSpeed * deltaTime); // along the facing, so it curves into the turn like a real run
+		}
+	);
+	approaching.AddTransition(State::Idle, [this] { return m_target == nullptr; });
+	approaching.AddTransition(State::Attacking, [this] { return DistanceToTarget() <= m_runInDistance; });
+
+	// Roaring: in range after the cooldown. Roar (cut to 2 s), then an attack from the cycle.
+	StateNode<State> roaring(L"Roaring");
+	roaring.SetOnEnter([this]
+		{
+			m_pendingAttack = PickAttack();
+			m_timeline_playlist->Play("roar_once", true);
+		}
+	);
+	roaring.SetOnUpdate([this](float deltaTime) { TurnTowardTarget(m_trackDegPerFrame); });
+	roaring.AddTransition(State::Idle, [this] { return m_target == nullptr; });
+	roaring.AddTransition(State::Attacking, [this] { return m_timeline_playlist->IsCurrentFinished(); });
+
+	StateNode<State> attacking(L"Attacking");
+	attacking.SetOnEnter([this]
+		{
+			++m_actionStatus.attackId;
+			m_timeline_playlist->Play(m_pendingAttack);
+		}
+	);
+	attacking.SetOnExit([this] { m_attackCooldown = m_attackCooldownTime;});
+	attacking.AddTransition(State::Strafing, [this] { return m_timeline_playlist->IsCurrentFinished(); });
+
+	StateNode<State> countered(L"Countered");
+	countered.SetOnEnter([this] { m_timeline_playlist->Play("countered", true); });
+	countered.SetOnExit([this] { m_attackCooldown = m_attackCooldownTime; m_characterStatus.isCountered = false;});
+	countered.AddTransition(State::Strafing, [this] { return m_timeline_playlist->IsCurrentFinished(); });
+
+	// Hurt: only when the stagger gauge is full (see SetupCollider). Hits in here do damage but don't restart it.
+	StateNode<State> hurt(L"Hurt");
+	hurt.SetOnEnter([this] { m_timeline_playlist->Play("hurt", true); });
+	hurt.SetOnExit([this] { m_attackCooldown = m_attackCooldownTime; });
+	hurt.AddTransition(State::Strafing, [this] { return m_timeline_playlist->IsCurrentFinished(); });
+
+	StateNode<State> dead(L"Dead");
+	dead.SetOnEnter([this] { m_timeline_playlist->Play("death", true); });
+
+	m_stateMachine->AddState(State::Idle, idle);
+	m_stateMachine->AddState(State::Strafing, strafing);
+	m_stateMachine->AddState(State::Approaching, approaching);
+	m_stateMachine->AddState(State::Roaring, roaring);
+	m_stateMachine->AddState(State::Attacking, attacking);
+	m_stateMachine->AddState(State::Hurt, hurt);
+	m_stateMachine->AddState(State::Dead, dead);
+	m_stateMachine->AddState(State::Countered, countered);
+
+	m_stateMachine->AddAnyTransition(State::Dead, [this]
+		{
+			return IsDead();
+		}
+	);
+
+	m_stateMachine->AddAnyTransition(State::Countered, [this]
+		{
+			return m_characterStatus.isCountered && !IsDead();
+		}
+	);
+	// A full stagger gauge breaks the attack's hyper armor too (that's the reward), so no Attacking check here any more.
+	m_stateMachine->AddAnyTransition(State::Hurt, [this]
+		{
+			return m_characterStatus.isHurt && m_stateMachine->GetCurrentState() != State::Countered && !IsDead();
+		}
+	);
+	m_stateMachine->Start(State::Idle);
+}
+
+bool Enemy::CanStartAttack() const
+{
+	return m_target != nullptr && m_attackCooldown <= 0.0f && DistanceToTarget() <= m_attackRange;
+}
+
+float Enemy::DistanceToTarget() const
+{
+	if (m_target == nullptr) return FLT_MAX;
+	DirectX::XMFLOAT3 pos = transform->GetPosition();
+	DirectX::XMFLOAT3 targetPos = m_target->transform->GetPosition();
+	float dx = targetPos.x - pos.x;
+	float dz = targetPos.z - pos.z;
+
+	return sqrtf(dx * dx + dz * dz);
+}
+
+void Enemy::TrackTarget(float progress)
+{
+	m_trackedThisFrame = true;
+	if (progress == m_lastTrackProgress) return;
+	m_lastTrackProgress = progress;
+
+	// The body twists into the slam direction little by little (0 at the start of the wind-up, full at the lock) ...
+	float w = progress * progress * (3.0f - 2.0f * progress); // smoothstep
+	float bodyOffset = m_strikeYawOffset * w;
+	TurnTowardTarget(m_trackDegPerFrame, bodyOffset);
+	WarpToStrikeDistance(m_strikeReach);
+
+	// ... while the neck turns the same amount back, so the FACE stays on the target the whole wind-up.
+	m_headTwistDeg = -bodyOffset * m_headTwistShare;
+}
+
+// Punches / hooks / slam: face the target and slide to m_comboReach.No yaw offset or head twist(those are the swipe's).
+void Enemy::TrackTargetCombo(float progress)
+{
+	// hit stop calls the track again with the same t: don't turn twice. A new window never starts at the
+	// last window's t, so the guard needs no reset.
+	if (progress == m_lastComboProgress) return;
+	m_lastComboProgress = progress;
+
+	TurnTowardTarget(m_trackDegPerFrame);
+	WarpToStrikeDistance(m_comboReach);
+}
+
+// A hitbox switching ON starts a new hit. Without this the whole combo shares one attackId,
+// and the player's "same attack, ignored" check lets only the first hit of a combo land.
+void Enemy::UpdateAttackIds()
+{
+	BaseCollider* attackColliders[] = { m_handHitbox, m_rightHandHitbox, m_slamHitbox };
+	for (int i = 0; i < 3; ++i)
+	{
+		bool on = attackColliders[i]->IsEnabled();
+		if (on && !m_attackColliderWasOn[i])
+		{
+			++m_actionStatus.attackId;
+			// The Collider component ran BEFORE the timeline switched this box on, so its center is still old
+			// (the slam's is still 0,0,0). Move it to the bone now, before DemoScene checks the hits.
+			attackColliders[i]->Update(0.0f);
+			if (attackColliders[i] == m_slamHitbox) EmitSlamRing(m_slamHitbox->GetCenterPosition());
+		}
+		m_attackColliderWasOn[i] = on;
+	}
+}
+
+void Enemy::EmitSlamRing(DirectX::XMFLOAT3 center)
+{
+	if (m_particles == nullptr) return;
+
+	const float groundY = transform->GetPosition().y + 0.05f; // the sphere center is up at the hands; the dust starts at the feet
+	const DirectX::XMFLOAT4 dustColor{ 1.0f, 0.55f, 0.2f, 1.0f }; // TUNE
+
+	SparkBurst middle;
+	middle.position = { center.x, groundY, center.z };
+	middle.direction = { 0.0f, 0.3f, 0.0f };
+	middle.count = 24;
+	middle.spread = 1.5f;   // almost every direction, mostly flat
+	middle.speedMin = 2.0f;
+	middle.speedMax = 6.0f;
+	middle.length = 0.3f;
+	middle.color = dustColor;
+	m_particles->Emit(middle);
+
+	for (int i = 0; i < m_slamRingPoints; ++i)
+	{
+		float angle = DirectX::XM_2PI * i / m_slamRingPoints;
+		float dx = cosf(angle);
+		float dz = sinf(angle);
+
+		SparkBurst edge;
+		edge.position = { center.x + dx * m_slamRadius, groundY, center.z + dz * m_slamRadius };
+		edge.direction = { dx * 0.3f, 1.0f, dz * 0.3f }; // up and a little outward
+		edge.count = 4;
+		edge.spread = 0.25f;
+		edge.speedMin = 3.0f;
+		edge.speedMax = 6.0f;
+		edge.lifeMin = 0.25f;
+		edge.lifeMax = 0.45f;
+		edge.length = 0.3f;
+		edge.color = dustColor;
+		m_particles->Emit(edge);
+	}
+}
+
+const char* Enemy::PickAttack()
+{
+	if (m_forcedAttack >= 0 && m_forcedAttack < kAttackCount) return kAttackNames[m_forcedAttack];
+
+	const char* name = kAttackNames[m_nextAttack];
+	m_nextAttack = (m_nextAttack + 1) % kAttackCount;
+	return name;
+}
+
+// Step along the facing (rot.y = 0 faces +Z).
+void Enemy::MoveForward(float distance)
+{
+	DirectX::XMFLOAT3 pos = transform->GetPosition();
+	float yawRad = DirectX::XMConvertToRadians(transform->GetRotation().y);
+	pos.x += sinf(yawRad) * distance;
+	pos.z += cosf(yawRad) * distance;
+	transform->SetPosition(pos);
+}
+
+// Walk around the target on a circle, keeping the distance. + = to the enemy's right while it faces the target.
+void Enemy::OrbitTarget(float arcLength)
+{
+	if (m_target == nullptr) return;
+
+	DirectX::XMFLOAT3 pos = transform->GetPosition();
+	DirectX::XMFLOAT3 targetPos = m_target->transform->GetPosition();
+	float dx = pos.x - targetPos.x; // target -> me
+	float dz = pos.z - targetPos.z;
+	float radius = sqrtf(dx * dx + dz * dz);
+	if (radius < FLT_EPSILON) return;
+
+	// facing the target, my right is (dz, -dx) / radius (same right = (-cos yaw, sin yaw) as Player::ReadInput),
+	// so a + angle turns target->me that way
+	float angle = arcLength / radius;
+	float c = cosf(angle);
+	float s = sinf(angle);
+	pos.x = targetPos.x + dx * c + dz * s;
+	pos.z = targetPos.z - dx * s + dz * c;
+	transform->SetPosition(pos);
+}
+
+void Enemy::StartFlinch()
+{
+	m_flinchTime = 0.0f;
+}
+
+// A hit that didn't stagger: a short spine bend on top of whatever is playing (the attack keeps going).
+void Enemy::UpdateFlinch(float deltaTime)
+{
+	if (m_flinchTime < 0.0f) return;
+
+	// Hurt / Countered bend the same bone with their own track: let them have it
+	State current = m_stateMachine->GetCurrentState();
+	if (current == State::Hurt || current == State::Countered || current == State::Dead)
+	{
+		m_flinchTime = -1.0f;
+		return;
+	}
+
+	m_flinchTime += deltaTime;
+	float t = m_flinchTime / m_flinchSeconds;
+	if (t >= 1.0f)
+	{
+		m_flinchTime = -1.0f;
+		m_skeleton->RemoveBoneOffset(m_bendBoneName); // ONLY the bend: the neck twist may still be on
+		return;
+	}
+	ApplyModelBend(t, m_flinchPeakAngleDeg);
+}
+
+// Neck counter-twist. Tracking sets it; after the lock it returns to 0, so the head follows the slam.
+void Enemy::UpdateHeadTwist(float deltaTime)
+{
+	if (!m_trackedThisFrame && m_headTwistDeg != 0.0f)
+	{
+		float back = m_headReturnDegPerSec * deltaTime;
+		if (fabsf(m_headTwistDeg) <= back) m_headTwistDeg = 0.0f;
+		else m_headTwistDeg -= (m_headTwistDeg > 0.0f ? back : -back);
+	}
+	m_trackedThisFrame = false;
+
+	if (m_headTwistDeg == 0.0f)
+	{
+		// Done: drop ONLY the neck offset (a hurt / countered leg bend may still be running)
+		if (m_headTwistApplied) { m_skeleton->RemoveBoneOffset(m_neckBoneName); m_headTwistApplied = false; }
+		return;
+	}
+
+	DirectX::XMVECTOR quat = DirectX::XMQuaternionRotationAxis(DirectX::XMLoadFloat3(&m_headTwistAxis), DirectX::XMConvertToRadians(m_headTwistDeg));
+	BoneTransform offset{};
+	offset.position = { 0.0f, 0.0f, 0.0f };
+	offset.scale = { 1.0f, 1.0f, 1.0f };
+	DirectX::XMStoreFloat4(&offset.rotation, quat);
+	m_skeleton->SetBoneOffset(m_neckBoneName, offset); // rotation is applied after the clip's, around an axis of the parent (Spine2) space
+	m_headTwistApplied = true;
+}
+
+// Motion warping, light version: while the wind-up tracks the target, also slide toward / away from it,
+// so that at release (end of the tracking window) the distance matches the clip's baked lunge.
+// Result: a target that stands still gets hit, wherever it stood when the attack started.
+void Enemy::WarpToStrikeDistance(float reach)
+{
+	if (m_target == nullptr) return;
+
+	DirectX::XMFLOAT3 pos = transform->GetPosition();
+	DirectX::XMFLOAT3 targetPos = m_target->transform->GetPosition();
+	float dx = targetPos.x - pos.x;
+	float dz = targetPos.z - pos.z;
+	float distance = sqrtf(dx * dx + dz * dz);
+	if (distance < FLT_EPSILON) return;
+
+	float error = distance - reach;           // + = too far (step in), - = too close (step back)
+	float step = std::clamp(error * m_warpGain, -m_warpMaxStep, m_warpMaxStep);
+
+	pos.x += dx / distance * step;
+	pos.z += dz / distance * step;
+	transform->SetPosition(pos);
+}
+
+void Enemy::TurnTowardTarget(float maxDegrees, float yawOffset)
+{
+	if (m_target == nullptr) return;
+
+	DirectX::XMFLOAT3 pos = transform->GetPosition();
+	DirectX::XMFLOAT3 targetPos = m_target->transform->GetPosition();
+	DirectX::XMFLOAT3 rot = transform->GetRotation();
+
+	float targetYaw = DirectX::XMConvertToDegrees(atan2f(targetPos.x - pos.x, targetPos.z - pos.z));
+	targetYaw += yawOffset; // the swipe slams off to one side of the facing: aim that much the other way
+
+	// Shortest way around: wrap the difference into [-180, 180]
+	float diff = fmodf(targetYaw - rot.y + 540.0f, 360.0f) - 180.0f;
+	if (diff > maxDegrees) diff = maxDegrees;
+	if (diff < -maxDegrees) diff = -maxDegrees;
+
+	rot.y += diff;
+	rot.y = fmodf(rot.y, 360.0f);
+	transform->SetRotation(rot);
+}
+
+void Enemy::ApplyModelBend(float progress, float peakAngleDeg)
+{
+	float easedOut = (1.0f - progress) * (1.0f - progress); // ease-out: snap in, settle back to neutral
+	float angleDeg = peakAngleDeg * easedOut;
+	float angleRad = DirectX::XMConvertToRadians(angleDeg);
+
+	DirectX::XMVECTOR axis = DirectX::XMLoadFloat3(&m_hurtBendAxis);
+	DirectX::XMVECTOR quat = DirectX::XMQuaternionRotationAxis(axis, angleRad);
+
+	BoneTransform offset{};
+	offset.position = { 0.0f, 0.0f, 0.0f };
+	offset.scale = { 1.0f, 1.0f, 1.0f };
+	DirectX::XMStoreFloat4(&offset.rotation, quat);
+
+	m_skeleton->SetBoneOffset(m_bendBoneName, offset);
+}
+
+void Enemy::TakeDamage(int damage)
+{
+	m_characterStatus.hp = (std::max)(0, m_characterStatus.hp - damage);
+	Debug::Log(L"Enemy : HP " + std::to_wstring(m_characterStatus.hp) + L"/" + std::to_wstring(kMaxHp) + L"\n");
+	if (m_characterStatus.hp == 0) Debug::Log(L"Enemy : dead\n");
+}

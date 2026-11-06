@@ -1,0 +1,161 @@
+#pragma once
+#include "../../Engine/Core/GameObject.h"
+#include "../../Engine/Component/MeshRenderer.h"
+#include "../../Engine/Component/CapsuleCollider.h"
+#include "../../Engine/Component/Collider.h"
+#include "../../Engine/Component/Animator.h"
+#include "../../Engine/Component/Skeleton.h"
+#include "../../Engine/Component/TimelinePlaylist.h"
+#include "../../Engine/Component/StateMachine.h"
+#include "IAttacker.h"
+#include <unordered_map>
+#include <random>
+
+class ParticleSystem;
+
+class Enemy : public GameObject, public IAttacker
+{
+public:
+	// Strafing (cooldown) -> far: Approaching (run in) -> Attacking (the hooks)
+	//                     -> in range: Roaring -> Attacking (the cycle)
+	enum class State { Idle, Strafing, Approaching, Roaring, Attacking, Hurt, Countered, Dead };
+
+	static constexpr int kMaxHp = 15;
+
+	void SetTarget(GameObject* target) { m_target = target; }
+	void SetParticles(ParticleSystem* particles) { m_particles = particles; }
+
+	uint32_t GetAttackId() const override { return m_actionStatus.attackId; }
+	bool IsAttackCollider(const BaseCollider* collider) const override {
+		return collider != nullptr && (collider == m_handHitbox || collider == m_rightHandHitbox || collider == m_slamHitbox);
+	}
+
+	Enemy();
+
+	void Init(ID3D11Device* device) override;
+	void Update(float deltaTime) override;
+	bool IsDead() const { return m_characterStatus.hp <= 0; }
+	float GetHpRatio() const { return (float)m_characterStatus.hp / kMaxHp; }
+	float GetStaggerRatio() const { return (float)m_staggerPoints / m_staggerThreshold; }
+	void DrawTuningUI();
+
+private:
+	struct ActionStatus
+	{
+		uint32_t attackId = 0; // written ONLY by the Attacking state OnEnter
+	};
+
+	struct CharacterStatus
+	{
+		bool isHurt = false;
+		bool isCountered = false;
+		int hp = kMaxHp;
+	};
+
+
+	void LoadAssets();
+	void SetupMaterial(ID3D11Device* device);
+	void SetupCollider();
+	void SetupAnimation();
+	void SetupStateMachine();
+	bool CanStartAttack() const;
+	float DistanceToTarget() const;
+	void TrackTarget(float progress);
+	void TrackTargetCombo(float progress);
+	void TurnTowardTarget(float maxDegrees, float yawOffset = 0.0f);
+	void UpdateHeadTwist(float deltaTime);
+	void WarpToStrikeDistance(float reach);
+	void UpdateAttackIds();
+	void EmitSlamRing(DirectX::XMFLOAT3 center);
+	const char* PickAttack();
+	void MoveForward(float distance);
+	void OrbitTarget(float arcLength);
+	void StartFlinch();
+	void UpdateFlinch(float deltaTime);
+	void ApplyModelBend(float progress, float peakAngleDeg);
+	void TakeDamage(int damage);
+
+	MeshRenderer* m_mesh = nullptr;
+	Collider* m_collider = nullptr;
+	struct HurtboxDef
+	{
+		std::string bone;
+		float radius;                  // world units
+		float halfHeight;              // world units
+		DirectX::XMFLOAT3 axis;        // bone local
+		DirectX::XMFLOAT3 offset;      // bone local (file units, scaled by the model)
+	};
+	std::vector<HurtboxDef> m_hurtboxDefs;        // filled in SetupCollider(); F1 edits these and pushes them to the capsules
+	std::vector<CapsuleCollider*> m_hurtboxes;    // same order as m_hurtboxDefs
+	CapsuleCollider* m_handHitbox = nullptr;      // the LEFT hand (m_handBoneName), used by the swipe
+	CapsuleCollider* m_rightHandHitbox = nullptr;
+	SphereCollider* m_slamHitbox = nullptr;       // between both hands (pattern 3 slam)
+	bool m_attackColliderWasOn[3] = {};           // left, right, slam: last frame's enabled, for UpdateAttackIds
+	Skeleton* m_skeleton = nullptr;
+	Animator* m_animator = nullptr;
+	TimelinePlaylist* m_timeline_playlist = nullptr;
+	StateMachine<State>* m_stateMachine = nullptr;
+
+	GameObject* m_target = nullptr;
+
+	ActionStatus m_actionStatus;
+	CharacterStatus m_characterStatus;
+
+	float m_moveSpeed = 1.0f;
+	float m_attackRange = 4.0f;
+	float m_attackCooldownTime = 1.0f;
+	float m_attackCooldown = 0.0f;
+	float m_trackDegPerFrame = 6.0f;
+	float m_lastTrackProgress = -1.0f;
+	float m_lastComboProgress = -1.0f;
+	float m_comboReach = 2.5f;   // TUNE: distance the punches / hooks / slam slide to while tracking
+	float m_slamRadius = 1.2f;
+	ParticleSystem* m_particles = nullptr;
+	int m_slamRingPoints = 16;   // bursts around the edge: the ring shows the slam radius
+	int m_nextAttack = 0;        // cycles through the attacks
+	int m_forcedAttack = -1;     // F1 -> Enemy -> Next attack: -1 = cycle, else always this one (for recording)
+	const char* m_pendingAttack = "attack"; // what Attacking plays: set by Approaching (run-in) or Roaring (cycle)
+
+	// Movement between attacks (the run / strafe clips are in place, so the code moves the body)
+	float m_runSpeed = 5.0f;        // TUNE: world units / s, match the feet
+	float m_runInDistance = 2.5f;   // TUNE: Approaching stops and hooks at this distance
+	float m_strafeSpeed = 1.5f;     // TUNE: world units / s around the player
+	float m_strafeSign = 1.0f;      // +1 = to the enemy's right, -1 = left (picked at random)
+	bool m_flipStrafe = false;      // F1: if the body slides against the legs, tick this
+	std::mt19937 m_rng{ std::random_device{}() };
+	int m_roarClipIn = 40;          // TUNE: the roar clip is 324 frames (5.4 s); this plays 40..160 (2 s) before an attack
+	int m_roarClipOut = 160;
+
+	// Stagger: hits fill the gauge; full -> Hurt state. Below that a hit only bends the spine (flinch).
+	int m_staggerPoints = 0;
+	int m_staggerThreshold = 14;    // TUNE: HP is 15, so it staggers once near the end of a fight
+	float m_flinchTime = -1.0f;     // game seconds since the flinch started; < 0 = none
+	float m_flinchSeconds = 0.25f;
+	float m_flinchPeakAngleDeg = -15.0f;
+	int m_counterMultiplier = 3; // damage taken from a counter hit (TakeDamage in SetupCollider)
+
+	// Strike distance warp (wind-up only). The swipe clip has a baked forward lunge: the hand lands
+	// ~150-175 cm (file units) in front of the origin = ~3.0-3.5 world units at scale 0.02 (anim_probe, 10/25).
+	float m_strikeReach = 3.32f;      // TUNE: target distance at release = hand reach at the slam's lowest point (measured in-engine, 10/25)
+	float m_strikeYawOffset = 45.6f; // TUNE: the slam lands -45.6 deg off the facing (measured in-engine, 10/25), so the body aims +45.6
+	// Face stays on the target while the body twists (neck counter-rotation, wind-up only)
+	DirectX::XMFLOAT3 m_headTwistAxis{ 0.0f, 1.0f, 0.0f }; // TUNE by eye: neck-local axis that turns the head left/right
+	float m_headTwistShare = 1.0f;       // 1 = cancel the whole body offset; flip the sign if the head turns the wrong way
+	float m_headReturnDegPerSec = 300.0f; // after the lock: how fast the head follows the body into the slam
+	float m_headTwistDeg = 0.0f;
+	bool m_trackedThisFrame = false;
+	bool m_headTwistApplied = false;
+	float m_warpGain = 0.15f;        // share of the remaining distance error removed per wind-up frame
+	float m_warpMaxStep = 0.1f;      // world units per frame cap, so it slides instead of teleporting
+
+	// TODO: replace with the real bone name from the monster_model.fbx skeleton.
+	std::string m_neckBoneName = "mixamorig:Neck";
+	std::string m_bendBoneName = "mixamorig:Spine"; // hurt / countered / flinch bend (was mixamorig:LeftLeg)
+	std::string m_handBoneName = "mixamorig:LeftHand";
+	std::string m_rightHandBoneName = "mixamorig:RightHand";
+
+	float m_hurtPeakAngleDeg = -45.0f; // bend angle at the moment of impact
+	float m_counteredPeakAngleDeg = -75.0f;
+	DirectX::XMFLOAT3 m_hurtBendAxis{ 0.0f, 0.0f, 1.0f }; // local axis to bend around ? tune by eye against DrawDebug
+	std::unordered_map<const GameObject*, uint32_t> m_lastHitAttackId;
+};

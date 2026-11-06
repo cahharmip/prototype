@@ -1,0 +1,410 @@
+#include "Player.h"
+#include "../../Engine/Core/InputManager.h"
+#include "../../Game/Timeline/PlayerNormalAttack.h"
+#include "../../Game/Timeline/PlayerIdleTimeline.h"
+#include "../../Game/Timeline/PlayerRunTimeline.h"
+#include "../../Game/Timeline/PlayerHurtTimeline.h"
+#include "../../Game/Timeline/PlayerCounterTimeline.h"
+#include "../../Game/Timeline/OneShotTimeline.h"
+#include "../../Game/Timeline/PlayerDodge.h"
+#include "../../Engine/Component/CameraComponent.h"
+#include "../../Engine/Component/CapsuleCollider.h"
+#include <iterator>
+
+Player::Player()
+{
+	//ORDER IS REALLY MATTER
+	m_meshRenderer = AddComponent<MeshRenderer>();
+	m_skeleton = AddComponent<Skeleton>();
+	m_animator = AddComponent<Animator>();
+	m_stateMachine = AddComponent<StateMachine<State>>();
+	m_timeline_playlist = AddComponent<TimelinePlaylist>();
+	m_collider = AddComponent<Collider>();
+	SetName(L"Player");
+}
+
+void Player::Init(ID3D11Device* device)
+{
+	LoadAssets();
+	transform->SetRotation(0.0f, 180.0f, 0.0f);
+	GameObject::Init(device);
+
+	SetupMaterial(device);
+	SetupCollider();
+	SetupAnimation();
+	SetupStateMachine();
+}
+
+void Player::Update(float deltaTime)
+{
+	ReadInput();
+	UpdateLockOn();
+	//MoveAlongInput(deltaTime);
+	GameObject::Update(deltaTime);
+	m_characterStatus.isHurt = false;
+}
+
+void Player::LoadAssets()
+{
+
+	if (!m_meshRenderer->Load(m_modelPath, ""))
+	{
+		MessageBox(nullptr, L"MeshRenderer: Model Load failed", L"Error", MB_OK);
+	}
+
+	std::string animationFolderPath = "Game/Assets/Model/Animations/";
+
+	std::string animpath[] = {
+		animationFolderPath + "normal_attack_animation.anim",
+		animationFolderPath + "run_animation.anim",
+		animationFolderPath + "standing_idle_animation.anim",
+		animationFolderPath + "standing_hurt_animation.anim",
+		animationFolderPath + "counter_slash_animation.anim",
+		animationFolderPath + "death_animation.anim",
+		animationFolderPath + "perfect_dodging_to_left_animation.anim",
+	};
+
+	std::string animname[] = { "normal_attack", "run", "idle", "hurt", "counter_slash", "death", "dodge_left" };
+
+	for (int i = 0; i < std::size(animpath); ++i)
+	{
+		if (!ResourceManager::GetInstance().LoadAnimation(animpath[i], animname[i], m_modelPath))
+		{
+			MessageBox(nullptr, L"Animation: Animation Load failed", L"Error", MB_OK);
+		}
+	}
+}
+
+void Player::SetupMaterial(ID3D11Device* device)
+{
+	m_meshRenderer->GetMaterial().Create(device, L"Engine/Shader/SkinnedVertexShader.hlsl", L"Engine/Shader/BlinnPhongPixelShader.hlsl");
+	m_meshRenderer->GetMaterial().SetSpecularIntensity(0.5f);
+}
+
+void Player::SetupCollider()
+{
+	m_collider->SetOnProcessHitInfo(
+		[this](std::vector<HitInfo> hitinfo)
+		{
+			if (IsDead()) return HitResult{};
+
+			GameObject* hitBy = nullptr;
+
+			for (auto& info : hitinfo)
+			{
+				if (info.owner == m_swordHitbox) continue;
+
+				const GameObject* other = info.collide->owner;
+				IAttacker* otherAttacker = dynamic_cast<IAttacker*>(info.collide->owner);
+				bool otherIsAttack = otherAttacker != nullptr && otherAttacker->IsAttackCollider(info.collide);
+				if (!otherIsAttack) continue;
+
+				uint32_t attackId = otherAttacker->GetAttackId();
+				auto it = m_lastHitAttackId.find(other);
+				if (it != m_lastHitAttackId.end() && it->second == attackId) continue;
+				m_lastHitAttackId[other] = attackId;
+				hitBy = info.collide->owner;
+			}
+
+			HitResult result{};
+			if (hitBy == nullptr) return result;
+
+			result.attacker = hitBy;
+			result.victim = this;
+
+			if (m_actionStatus.hasCounterArmor)
+			{
+				Debug::Log(L"Player: armor absorbed the hit\n");
+				result.type = HitType::Absorbed;
+				return result;
+			}
+			else if (m_actionStatus.inDodgeWindow)
+			{
+				Debug::Log(L"Player: perfect dodge!\n");
+				result.type = HitType::PerfectDodge;
+				return result;
+			}
+
+			result.type = HitType::Normal;
+			if (m_characterStatus.hp > 0)
+			{
+				--m_characterStatus.hp;
+				Debug::Log(L"Player : hit, HP " + std::to_wstring(m_characterStatus.hp) + L"\n");
+				if (m_characterStatus.hp == 0) Debug::Log(L"Player : dead (slice 6 handles this)\n");
+				m_characterStatus.isHurt = true;
+			}
+
+			return result;
+		}
+	);
+	m_swordHitbox = m_collider->AddCapsuleCollider("Hitbox", m_skeleton->GetBoneWorldTransform("mixamorig:Sword_joint")
+		, 0.3f, 0.5f,
+		{ 0.0f, 0.0f, 1.0f },
+		{ 0.0f, 0.0f, 50.0f },
+		false
+	);
+	m_swordHitbox->AddOnUpdate(
+		[this](float deltatime)
+		{
+			m_swordHitbox->SetCenter(m_skeleton->GetBoneWorldTransform("mixamorig:Sword_joint"));
+		}
+	);
+
+	//TODO: need fix later hurtbox and hitbox should separate collider it will make it more managable.
+	m_bodyHurtbox = m_collider->AddCapsuleCollider("Body", m_skeleton->GetBoneWorldTransform("mixamorig:Spine1"),
+		0.3f, 0.5f,
+		{ 0.0f, 1.0f, 0.0f },
+		{ 0.0f, 0.0f, 0.0f }
+	);
+	m_bodyHurtbox->AddOnUpdate(
+		[this](float deltaTime)
+		{
+			m_bodyHurtbox->SetCenter(m_skeleton->GetBoneWorldTransform("mixamorig:Spine1"));
+		}
+	);
+
+	m_perfectDodgeHitbox = m_collider->AddSphereCollider("PerfectDodge", m_skeleton->GetBoneWorldTransform("mixamorig:Spinel"),
+		1.0f,
+		{ 0.0f, 1.0f, 0.0f },
+		false
+	);
+	m_perfectDodgeHitbox->AddOnUpdate(
+		[this](float deltaTime)
+		{
+			m_perfectDodgeHitbox->SetCenter(m_skeleton->GetBoneWorldTransform("mixamorig:Spine1"));
+		}
+	);
+}
+
+void Player::SetupAnimation()
+{
+	m_skeleton->BindMesh(m_meshRenderer->GetMeshData());
+	m_timeline_playlist->AddTimeline(new PlayerNormalAttack(m_animator, [this](const bool& enable)
+		{
+			m_actionStatus.inCancelWindow = enable;
+		}, m_swordHitbox)
+		, "normal_attack");
+	m_timeline_playlist->AddTimeline(new PlayerIdleTimeline(m_animator), "idle");
+	m_timeline_playlist->AddTimeline(new PlayerRunTimeline(m_animator), "run");
+	m_timeline_playlist->AddTimeline(new PlayerDodge(m_animator, m_bodyHurtbox, m_perfectDodgeHitbox, [this](const bool& enable)
+		{
+			m_actionStatus.inCancelWindow = enable;
+		}
+		, [this](const bool& enable)
+		{
+			m_actionStatus.inDodgeWindow = enable;
+		}
+		, [this](float t)
+		{
+			// ease out: fast off the start, slows into the stop. Set from the start point, so it never drifts.
+			float eased = 1.0f - (1.0f - t) * (1.0f - t);
+			DirectX::XMFLOAT3 pos = m_dodgeStartPos;
+			pos.x += m_dodgeDir.x * m_dodgeDistance * eased;
+			pos.z += m_dodgeDir.z * m_dodgeDistance * eased;
+			transform->SetPosition(pos);
+		}
+		, [] {})
+		, "dodge_left"
+	);
+	m_timeline_playlist->AddTimeline(new OneShotTimeline(m_animator, "death"), "death");
+	m_timeline_playlist->AddTimeline(new PlayerHurtTimeline(m_animator), "hurt");
+	m_timeline_playlist->AddTimeline(new PlayerCounterTimeline(m_animator, m_swordHitbox,
+		[this](const bool& armor)
+		{
+			m_actionStatus.hasCounterArmor = armor;
+		}
+	), "counter");
+}
+
+void Player::SetupStateMachine()
+{
+	StateNode<State> neutral(L"Neutral");
+	neutral.SetOnEnter(
+		[this]() {
+			m_timeline_playlist->Play("idle");
+		}
+	);
+	neutral.SetOnUpdate(
+		[this](float deltaTime)
+		{
+			FaceLockTarget();
+		}
+	);
+
+	//Transition Order Matter here.
+	neutral.AddTransition(State::Countering, [this] { return m_inputStatus.counterPressed;	});
+	neutral.AddTransition(State::Attacking, [this] {	return m_inputStatus.attackPressed;	});
+	neutral.AddTransition(State::Dodging, [this] { return m_inputStatus.dodgePressed; });
+	neutral.AddTransition(State::Moving, [this] { return IsMoveHeld(); });
+
+	StateNode<State> moving(L"Moving");
+	moving.SetOnEnter([this] { m_timeline_playlist->Play("run"); });
+	moving.SetOnUpdate([this](float deltaTime) { MoveAlongInput(deltaTime); });
+	moving.AddTransition(State::Countering, [this] { return m_inputStatus.counterPressed; });
+	moving.AddTransition(State::Attacking, [this] { return m_inputStatus.attackPressed; });
+	moving.AddTransition(State::Dodging, [this] { return m_inputStatus.dodgePressed; });
+	moving.AddTransition(State::Neutral, [this] { return !IsMoveHeld(); });
+
+	StateNode<State> attacking(L"Attacking");
+	attacking.SetOnEnter([this]
+		{
+			++m_actionStatus.attackId;
+			FaceLockTarget();
+			m_timeline_playlist->Play("normal_attack");
+		}
+	);
+	attacking.AddTransition(State::Dodging, [this] { return m_inputStatus.dodgePressed && m_actionStatus.inCancelWindow; });
+	attacking.AddTransition(State::Moving, [this] { return IsMoveHeld() && m_actionStatus.inCancelWindow; });
+	attacking.AddTransition(State::Neutral, [this] { return m_timeline_playlist->IsCurrentFinished(); });
+
+	StateNode<State> countering(L"Countering");
+	countering.SetOnEnter([this]
+		{
+			++m_actionStatus.attackId;
+			FaceLockTarget();
+			m_timeline_playlist->Play("counter");
+		}
+	);
+	countering.AddTransition(State::Neutral, [this] {return m_timeline_playlist->IsCurrentFinished(); });
+
+	StateNode<State> dodging(L"Dodging");
+	dodging.SetOnEnter([this]
+		{
+			FaceLockTarget();
+			m_dodgeStartPos = transform->GetPosition();
+			if (IsMoveHeld())
+			{
+				m_dodgeDir = m_inputStatus.moveDir;
+			}
+			else
+			{
+				// no input: the player's left, the side the clip leans to (rot.y = 0 faces +Z)
+				float yawRad = DirectX::XMConvertToRadians(transform->GetRotation().y);
+				m_dodgeDir = { cosf(yawRad), 0.0f, -sinf(yawRad) };
+			}
+			// true: a dodge chained from the cancel window starts the timeline over
+			m_timeline_playlist->Play("dodge_left", true);
+		}
+	);
+	dodging.SetOnUpdate([this](float deltaTime)
+		{
+			FaceLockTarget();
+		}
+	);
+	dodging.AddTransition(State::Dodging, [this] { return m_inputStatus.dodgePressed && m_actionStatus.inCancelWindow; });
+	dodging.AddTransition(State::Countering, [this] { return m_inputStatus.counterPressed && m_actionStatus.inCancelWindow; });
+	dodging.AddTransition(State::Attacking, [this] { return m_inputStatus.attackPressed && m_actionStatus.inCancelWindow; });
+	dodging.AddTransition(State::Moving, [this] { return IsMoveHeld() && m_actionStatus.inCancelWindow; });
+	dodging.AddTransition(State::Neutral, [this] { return m_timeline_playlist->IsCurrentFinished(); });
+
+	StateNode<State> hurt(L"Hurt");
+	hurt.SetOnEnter([this] { m_timeline_playlist->Play("hurt"); });
+	hurt.AddTransition(State::Neutral, [this] { return m_timeline_playlist->IsCurrentFinished(); });
+
+	StateNode<State> dead(L"Dead");
+	dead.SetOnEnter([this] {m_timeline_playlist->Play("death"); });
+
+	m_stateMachine->AddState(State::Neutral, neutral);
+	m_stateMachine->AddState(State::Moving, moving);
+	m_stateMachine->AddState(State::Attacking, attacking);
+	m_stateMachine->AddState(State::Countering, countering);
+	m_stateMachine->AddState(State::Dodging, dodging);
+	m_stateMachine->AddState(State::Hurt, hurt);
+	m_stateMachine->AddState(State::Dead, dead);
+
+	// Any State. Counter armor is handled in the hit processor (isHurt will never set while armored)
+	m_stateMachine->AddAnyTransition(State::Dead, [this] { return IsDead(); });
+	m_stateMachine->AddAnyTransition(State::Hurt, [this] { return m_characterStatus.isHurt; });
+	m_stateMachine->Start(State::Neutral);
+}
+
+void Player::ReadInput()
+{
+	InputManager& input = InputManager::Get();
+
+	float yawDeg = m_camera != nullptr ? m_camera->m_yaw : transform->GetRotation().y;
+	float camYawRad = DirectX::XMConvertToRadians(yawDeg);
+	DirectX::XMFLOAT3 camForward{ sinf(camYawRad), 0.0f, cosf(camYawRad) };
+	DirectX::XMFLOAT3 camRight{ -cosf(camYawRad), 0.0f, sinf(camYawRad) }; // cross(forward, up) in this right-handed, Y-up system
+
+	DirectX::XMFLOAT3 dir{ 0.0f, 0.0f, 0.0f };
+	if (input.IsKeyDown('W')) { dir.x += camForward.x; dir.z += camForward.z; }
+	if (input.IsKeyDown('S')) { dir.x -= camForward.x; dir.z -= camForward.z; }
+	if (input.IsKeyDown('D')) { dir.x += camRight.x;   dir.z += camRight.z; }
+	if (input.IsKeyDown('A')) { dir.x -= camRight.x;   dir.z -= camRight.z; }
+
+	float lenSq = dir.x * dir.x + dir.z * dir.z;
+	if (lenSq > 1e-6f)
+	{
+		float invLen = 1.0f / sqrtf(lenSq);
+		dir.x *= invLen;
+		dir.z *= invLen;
+	}
+	else
+	{
+		dir = { 0.0f, 0.0f, 0.0f };
+	}
+	m_inputStatus.moveDir = dir;
+
+	m_inputStatus.attackPressed = input.IsKeyPressed('J') || input.IsMousePressed(InputManager::MOUSE_LEFT);
+	m_inputStatus.lockOnPressed = input.IsKeyPressed('F');
+	m_inputStatus.counterPressed = input.IsKeyPressed('L');
+	m_inputStatus.dodgePressed = input.IsKeyPressed(VK_SPACE);
+
+	if (input.IsKeyPressed('K') && m_lockTarget != nullptr)
+	{
+		Debug::Log(L"Debug: player-enemy distance = " + std::to_wstring(DistanceToLockTarget()) + L"\n");
+	}
+
+}
+
+void Player::MoveAlongInput(float deltaTime)
+{
+	if (!IsMoveHeld()) return;
+
+	float speed = m_moveSpeed * deltaTime;
+	DirectX::XMFLOAT3 pos = transform->GetPosition();
+	DirectX::XMFLOAT3 rot = transform->GetRotation();
+
+	pos.x += m_inputStatus.moveDir.x * speed;
+	pos.z += m_inputStatus.moveDir.z * speed;
+
+	// Face the direction actually being moved (rot.y = 0 faces local +Z).
+	rot.y = DirectX::XMConvertToDegrees(atan2f(m_inputStatus.moveDir.x, m_inputStatus.moveDir.z));
+
+	transform->SetPosition(pos);
+	transform->SetRotation(rot);
+	FaceLockTarget();
+}
+
+void Player::UpdateLockOn()
+{
+	if (m_inputStatus.lockOnPressed && m_lockTarget != nullptr)
+	{
+		m_characterStatus.isLockedOn = !m_characterStatus.isLockedOn;
+	}
+}
+
+void Player::FaceLockTarget()
+{
+	if (!m_characterStatus.isLockedOn || m_lockTarget == nullptr)
+	{
+		return;
+	}
+
+	DirectX::XMFLOAT3 pos = transform->GetPosition();
+	DirectX::XMFLOAT3 targetPos = m_lockTarget->transform->GetPosition();
+	DirectX::XMFLOAT3 rot = transform->GetRotation();
+	rot.y = DirectX::XMConvertToDegrees(atan2(targetPos.x - pos.x, targetPos.z - pos.z));
+	transform->SetRotation(rot);
+}
+
+float Player::DistanceToLockTarget() const
+{
+	if (m_lockTarget == nullptr) return 0.0f;
+	DirectX::XMFLOAT3 pos = transform->GetPosition();
+	DirectX::XMFLOAT3 targetPos = m_lockTarget->transform->GetPosition();
+	float dx = targetPos.x - pos.x;
+	float dz = targetPos.z - pos.z;
+	return sqrtf(dx * dx + dz * dz);
+}
