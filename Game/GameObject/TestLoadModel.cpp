@@ -24,9 +24,9 @@ void TestLoadModel::Init(ID3D11Device* device) {
 	}
 
 	std::string animpath[] = { 
-		"Game/Assets/Model/Animations/normal_attack_animation.fbx",
-		"Game/Assets/Model/Animations/run_animation.fbx",
-		"Game/Assets/Model/Animations/standing_idle_animation.fbx",
+		"Game/Assets/Animations/Player/normal_attack_animation.fbx",
+		"Game/Assets/Animations/Player/run_animation.fbx",
+		"Game/Assets/Animations/Player/standing_idle_animation.fbx",
 	};
 
 	std::string animname[] = {"normal_attack", "run", "idle" };

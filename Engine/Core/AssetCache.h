@@ -3,7 +3,7 @@
 #include "../Component/MeshData.h"
 #include "../Component/AnimationData.h"
 
-// Clips made by the animation editor (Game/Assets/Model/Animations/Edited/*.anim).
+// Clips made by the animation editor (an authored .anim: data only, no FBX).
 // The .anim file IS the source, there is no FBX behind it: just the keys, read straight into AnimationData.
 // ResourceManager::LoadAnimation() reads a path ending in ".anim" with this.
 // Converted models (asset_pipeline_playground: convert_model.bat / convert_arena.bat): Game/Assets/Model/*.model.

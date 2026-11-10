@@ -52,7 +52,7 @@ void Player::LoadAssets()
 		MessageBox(nullptr, L"MeshRenderer: Model Load failed", L"Error", MB_OK);
 	}
 
-	std::string animationFolderPath = "Game/Assets/Model/Animations/";
+	std::string animationFolderPath = "Game/Assets/Animations/Player/";
 
 	std::string animpath[] = {
 		animationFolderPath + "normal_attack_animation.anim",

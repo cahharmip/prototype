@@ -214,7 +214,7 @@ bool ResourceManager::LoadAnimation(std::string filepath, std::string setName, s
 	auto bindIt = m_model_data_dictionary.find(bindMeshFilepath);
 	if (bindIt != m_model_data_dictionary.end()) bindMesh = &bindIt->second;
 
-	// An authored clip from the animation editor (Game/Assets/Model/Animations/Edited/*.anim): no FBX at all
+	// An authored clip from the animation editor (.anim): no FBX at all
 	const std::string animExt = ".anim";
 	if (filepath.size() > animExt.size() && filepath.compare(filepath.size() - animExt.size(), animExt.size(), animExt) == 0)
 	{

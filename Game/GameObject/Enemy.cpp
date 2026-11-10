@@ -147,18 +147,18 @@ void Enemy::LoadAssets()
 	}
 
 	std::string animpath[] = {
-		"Game/Assets/Model/Animations/monster_roar_animation.anim",
-		"Game/Assets/Model/Animations/monster_hurt_animation.anim",
-		"Game/Assets/Model/Animations/monster_attack_swipe_animation.anim",
-		"Game/Assets/Model/Animations/monster_death_animation.anim",
-		"Game/Assets/Model/Animations/monster_attack_quick_punch_animation.anim",
-		"Game/Assets/Model/Animations/monster_thrust_right.anim",
-		"Game/Assets/Model/Animations/monster_attack_sequence_animation.anim",
-		"Game/Assets/Model/Animations/monster_hook_left_animation_edit.anim",
-		"Game/Assets/Model/Animations/monster_hook_right_animation_edit.anim",
-		"Game/Assets/Model/Animations/monster_run_animation.anim",
-		"Game/Assets/Model/Animations/monster_strafing_left.anim",
-		"Game/Assets/Model/Animations/monster_strafing_right.anim"
+		"Game/Assets/Animations/Monster/monster_roar_animation.anim",
+		"Game/Assets/Animations/Monster/monster_hurt_animation.anim",
+		"Game/Assets/Animations/Monster/monster_attack_swipe_animation.anim",
+		"Game/Assets/Animations/Monster/monster_death_animation.anim",
+		"Game/Assets/Animations/Monster/monster_attack_quick_punch_animation.anim",
+		"Game/Assets/Animations/Monster/monster_thrust_right.anim",
+		"Game/Assets/Animations/Monster/monster_attack_sequence_animation.anim",
+		"Game/Assets/Animations/Monster/monster_hook_left_animation_edit.anim",
+		"Game/Assets/Animations/Monster/monster_hook_right_animation_edit.anim",
+		"Game/Assets/Animations/Monster/monster_run_animation.anim",
+		"Game/Assets/Animations/Monster/monster_strafing_left.anim",
+		"Game/Assets/Animations/Monster/monster_strafing_right.anim"
 	};
 
 	// the names your generated timelines ask GetAnimationData() for
