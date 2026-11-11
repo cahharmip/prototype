@@ -90,6 +90,8 @@ private:
 	void UpdateLockOn();
 	void FaceLockTarget();
 	float DistanceToLockTarget() const;
+	void StartStrikeStep();
+	void UpdateStrikeStep();
 
 	MeshRenderer* m_meshRenderer = nullptr;
 	Collider* m_collider = nullptr;
@@ -99,6 +101,9 @@ private:
 	StrikeBox m_fistBox{ 0.20f, 0.05f, 0.12f };
 	StrikeBox m_kneeBox{ 0.12f, -0.05f, 0.15f };
 	int m_comboStep = 0; // 0 jab, 1 cross, 2 hook
+	float m_strikeRange = 1.6f;      // centre-to-centre distance the step-in aims for (TUNE in F1 > Player)
+	float m_strikeAssistMax = 1.0f;  // the most it will step in or out
+	int m_strikeStepFramesLeft = 0;
 	CapsuleCollider* m_bodyHurtbox = nullptr;
 	SphereCollider* m_perfectDodgeHitbox = nullptr;
 	Skeleton* m_skeleton = nullptr;
@@ -108,8 +113,8 @@ private:
 	CameraComponent* m_camera = nullptr;
 	float m_moveSpeed = 4.0f;
 	
-	// Dodge: start point and direction are fixed when the dodge begins
-	DirectX::XMFLOAT3 m_dodgeStartPos{};
+	// Dodge: direction is fixed when the dodge begins; m_dodgeEased = how much of the distance is done
+	float m_dodgeEased = 0.0f;
 	DirectX::XMFLOAT3 m_dodgeDir{ 0.0f, 0.0f, 1.0f };
 	float m_dodgeDistance = 3.0f;
 

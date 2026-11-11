@@ -106,6 +106,7 @@ void DemoScene::Update(uint64_t deltaTime)
 	float dT_f = deltaTime / 1000000.0f;
 	float gameDt = dT_f * GameTime::GetTimeScale();
 	UpdateObjects(gameDt);
+	ResolveBodyPush(); // after everyone moved, before the camera and the hit checks read the positions
 	m_main_camera->Update(dT_f); // must run after UpdateObjects so it orbits the player's position for THIS frame, not last frame's
 
 	//check combat 
@@ -357,6 +358,39 @@ void DemoScene::DrawHud()
 	}
 }
 
+// Pushbox: each character is a circle on the floor. If the two circles overlap, push them apart along the
+// line between their centres by the overlap. Pushing only along that line = "collide and slide": walking at an
+// angle into the enemy slides around it instead of stopping dead. The player is lighter, so it takes most of it.
+void DemoScene::ResolveBodyPush()
+{
+	if (m_playerPtr == nullptr || m_enemyPtr == nullptr) return;
+	if (m_playerPtr->IsDead() || m_enemyPtr->IsDead()) return; // a body on the floor does not block
+
+	DirectX::XMFLOAT3 p = m_playerPtr->transform->GetPosition();
+	DirectX::XMFLOAT3 e = m_enemyPtr->transform->GetPosition();
+	float dx = p.x - e.x; // enemy -> player
+	float dz = p.z - e.z;
+	float distance = sqrtf(dx * dx + dz * dz);
+	float overlap = m_playerBodyRadius + m_enemyBodyRadius - distance;
+	if (overlap <= 0.0f) return;
+
+	// exactly on top of each other: no direction to push along, use the enemy's facing
+	float nx = 0.0f, nz = 1.0f;
+	if (distance > FLT_EPSILON) { nx = dx / distance; nz = dz / distance; }
+	else
+	{
+		float yawRad = DirectX::XMConvertToRadians(m_enemyPtr->transform->GetRotation().y);
+		nx = sinf(yawRad); nz = cosf(yawRad);
+	}
+
+	float playerPush = overlap * m_playerPushShare;
+	float enemyPush = overlap - playerPush;
+	p.x += nx * playerPush; p.z += nz * playerPush;
+	e.x -= nx * enemyPush;  e.z -= nz * enemyPush;
+	m_playerPtr->transform->SetPosition(p);
+	m_enemyPtr->transform->SetPosition(e);
+}
+
 void DemoScene::DrawDebugUI()
 {
 	if (!ImGuiLayer::Get().IsDebugVisible()) return;
@@ -368,6 +402,12 @@ void DemoScene::DrawDebugUI()
 		m_scenarioResolver.DrawTuningUI();
 	}
 	if (ImGui::CollapsingHeader("Camera")) m_main_camera->DrawTuningUI();
+	if (ImGui::CollapsingHeader("Body push"))
+	{
+		ImGui::SliderFloat("Player body radius", &m_playerBodyRadius, 0.1f, 1.0f);
+		ImGui::SliderFloat("Enemy body radius", &m_enemyBodyRadius, 0.1f, 2.0f);
+		ImGui::SliderFloat("Player share of the push", &m_playerPushShare, 0.0f, 1.0f); // 1 = the enemy never moves
+	}
 	if (ImGui::CollapsingHeader("Player") && m_playerPtr != nullptr) m_playerPtr->DrawTuningUI();
 	if (ImGui::CollapsingHeader("Enemy") && m_enemyPtr != nullptr) m_enemyPtr->DrawTuningUI();
 	if (ImGui::CollapsingHeader("Arena") && m_arenaPtr != nullptr) m_arenaPtr->DrawTuningUI();

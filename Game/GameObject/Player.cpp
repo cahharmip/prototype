@@ -198,11 +198,14 @@ void Player::SetupAnimation()
 		}
 		, [this](float t)
 		{
-			// ease out: fast off the start, slows into the stop. Set from the start point, so it never drifts.
+			// ease out: fast off the start, slows into the stop. Moves by the change since last frame (not from
+			// the start point), so the pushbox can stop a dodge at the enemy instead of it passing through.
 			float eased = 1.0f - (1.0f - t) * (1.0f - t);
-			DirectX::XMFLOAT3 pos = m_dodgeStartPos;
-			pos.x += m_dodgeDir.x * m_dodgeDistance * eased;
-			pos.z += m_dodgeDir.z * m_dodgeDistance * eased;
+			float step = (eased - m_dodgeEased) * m_dodgeDistance;
+			m_dodgeEased = eased;
+			DirectX::XMFLOAT3 pos = transform->GetPosition();
+			pos.x += m_dodgeDir.x * step;
+			pos.z += m_dodgeDir.z * step;
 			transform->SetPosition(pos);
 		}
 		, [] {})
@@ -256,6 +259,12 @@ void Player::SetupStateMachine()
 			m_comboStep = m_stateMachine->GetPreviousState() == State::Attacking ? (m_comboStep + 1) % 3 : 0;
 			static const char* kCombo[] = { "jab", "cross", "hook" };
 			m_timeline_playlist->Play(kCombo[m_comboStep], true);
+			StartStrikeStep();
+		}
+	);
+	attacking.SetOnUpdate([this](float deltaTime)
+		{
+			UpdateStrikeStep();
 		}
 	);
 	attacking.AddTransition(State::Dodging, [this] { return m_inputStatus.dodgePressed && m_actionStatus.inCancelWindow; });
@@ -277,7 +286,7 @@ void Player::SetupStateMachine()
 	dodging.SetOnEnter([this]
 		{
 			FaceLockTarget();
-			m_dodgeStartPos = transform->GetPosition();
+			m_dodgeEased = 0.0f;
 			if (IsMoveHeld())
 			{
 				m_dodgeDir = m_inputStatus.moveDir;
@@ -405,6 +414,50 @@ void Player::FaceLockTarget()
 	transform->SetRotation(rot);
 }
 
+// Attack step-in (light motion warping): during a strike's startup, slide toward / away from the target so the
+// fist arrives at m_strikeRange. Hit pushback moves the enemy away every hit; this is what lets the next hit
+// of the combo still reach. Only when locked on or the target is in front, and only if the gap is small
+// (m_strikeAssistMax): a far target is a whiff, not a teleport.
+void Player::StartStrikeStep()
+{
+	static const int kActiveStart[] = { 12, 12, 10 }; // jab, cross, hook: same as the hitbox windows in SetupAnimation
+	m_strikeStepFramesLeft = 0;
+	if (m_lockTarget == nullptr) return;
+
+	DirectX::XMFLOAT3 pos = transform->GetPosition();
+	DirectX::XMFLOAT3 targetPos = m_lockTarget->transform->GetPosition();
+	float dx = targetPos.x - pos.x;
+	float dz = targetPos.z - pos.z;
+	float distance = sqrtf(dx * dx + dz * dz);
+	if (distance < FLT_EPSILON) return;
+
+	float yawRad = DirectX::XMConvertToRadians(transform->GetRotation().y);
+	float facingDot = (sinf(yawRad) * dx + cosf(yawRad) * dz) / distance;
+	bool aimed = m_characterStatus.isLockedOn || facingDot > 0.7f; // ~45 degrees either side
+	if (!aimed || fabsf(distance - m_strikeRange) > m_strikeAssistMax) return;
+
+	m_strikeStepFramesLeft = kActiveStart[m_comboStep];
+}
+
+void Player::UpdateStrikeStep()
+{
+	if (m_strikeStepFramesLeft <= 0 || m_lockTarget == nullptr) return;
+
+	DirectX::XMFLOAT3 pos = transform->GetPosition();
+	DirectX::XMFLOAT3 targetPos = m_lockTarget->transform->GetPosition();
+	float dx = targetPos.x - pos.x;
+	float dz = targetPos.z - pos.z;
+	float distance = sqrtf(dx * dx + dz * dz);
+	if (distance < FLT_EPSILON) { m_strikeStepFramesLeft = 0; return; }
+
+	// spread what is left of the gap over the frames left, so it lands exactly at the first active frame
+	float step = (distance - m_strikeRange) / m_strikeStepFramesLeft;
+	--m_strikeStepFramesLeft;
+	pos.x += dx / distance * step;
+	pos.z += dz / distance * step;
+	transform->SetPosition(pos);
+}
+
 float Player::DistanceToLockTarget() const
 {
 	if (m_lockTarget == nullptr) return 0.0f;
@@ -442,6 +495,9 @@ void Player::DrawTuningUI()
 	ImGui::SliderFloat("Fist reach", &m_fistBox.reach, 0.0f, 0.8f);   // past the wrist; the knuckles are ~0.1
 	ImGui::SliderFloat("Fist start", &m_fistBox.back, -0.3f, 0.3f);
 	ImGui::SliderFloat("Fist radius", &m_fistBox.radius, 0.02f, 0.5f);
+	ImGui::SeparatorText("Attack step-in (combo follows the pushback)");
+	ImGui::SliderFloat("Strike range", &m_strikeRange, 0.5f, 3.0f);        // centre to centre when the fist lands
+	ImGui::SliderFloat("Step-in max", &m_strikeAssistMax, 0.0f, 2.0f);     // farther off than this = no step, a whiff
 	ImGui::SeparatorText("Knee hitbox (counter)");
 	ImGui::SliderFloat("Knee reach", &m_kneeBox.reach, 0.0f, 0.8f);
 	ImGui::SliderFloat("Knee start", &m_kneeBox.back, -0.3f, 0.3f);

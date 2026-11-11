@@ -19,6 +19,7 @@ void ScenarioResolver::Resolve(const std::vector<HitResult>& results)
 			break;
 		case HitType::Normal:
 			FreezeBoth(result, m_hitStopFrames);
+			StartHitPushback(result, m_hitStopFrames);
 			EmitSparks(result, false);
 			Sound::PlaySe(L"hit.wav");
 			break;
@@ -43,12 +44,14 @@ void ScenarioResolver::Update(float realDeltaTime)
 {
 	CounterSequenceUpdate(realDeltaTime);
 	PerfectDodgeSequenceUpdate(realDeltaTime);
+	HitPushbackUpdate(realDeltaTime);
 }
 
 void ScenarioResolver::Reset()
 {
 	m_counter = CounterSequence{};
 	m_perfectDodge = PerfectDodgeSequence{};
+	m_pushbacks.clear();
 	GameTime::SetTimeScale(1.0f);
 }
 
@@ -57,6 +60,9 @@ void ScenarioResolver::DrawTuningUI()
 	ImGui::SliderInt("Hit stop: normal", &m_hitStopFrames, 0, 30);
 	ImGui::SliderInt("Hit stop: absorbed", &m_absorbedHitStopFrames, 0, 30);
 	ImGui::SliderInt("Hit stop: counter", &m_counterHitStopFrames, 0, 60);
+	ImGui::SeparatorText("Hit pushback (normal hits)");
+	ImGui::SliderFloat("Pushback distance", &m_pushbackDistance, 0.0f, 1.0f);
+	ImGui::SliderFloat("Pushback seconds", &m_pushbackSeconds, 0.03f, 0.5f);
 	ImGui::SeparatorText("Counter sequence");
 	ImGui::SliderFloat("Slow-mo speed", &m_slowMotionScale, 0.05f, 1.0f);
 	ImGui::SliderFloat("Slow-mo seconds", &m_slowMotionSeconds, 0.0f, 2.0f);
@@ -191,6 +197,61 @@ void ScenarioResolver::EmitSparks(const HitResult& result, bool isCounter)
 		burst.length = 0.2f;
 	}
 	m_particles->Emit(burst);
+}
+
+// Every normal hit slides the victim a little away from the attacker, after the hit stop (the freeze reads as
+// the impact, then the body gives). Moved by the change each frame, not from a start point, so it adds on
+// top of the victim's own movement and the pushbox instead of overwriting them.
+void ScenarioResolver::StartHitPushback(const HitResult& result, int hitStopFrames)
+{
+	if (result.attacker == nullptr || result.victim == nullptr || m_pushbackDistance <= 0.0f) return;
+
+	DirectX::XMFLOAT3 a = result.attacker->transform->GetPosition();
+	DirectX::XMFLOAT3 v = result.victim->transform->GetPosition();
+	float dx = v.x - a.x;
+	float dz = v.z - a.z;
+	float length = sqrtf(dx * dx + dz * dz);
+	if (length < FLT_EPSILON) return;
+
+	HitPushback push{};
+	push.victim = result.victim;
+	push.dir = { dx / length, 0.0f, dz / length };
+	push.time = -hitStopFrames * (float)TimestepConfig::kSecondsPerUpdate; // waits out the freeze first
+
+	// a new hit on the same victim replaces the slide still running (no stacking into a launch)
+	for (HitPushback& running : m_pushbacks)
+	{
+		if (running.victim == push.victim) { running = push; return; }
+	}
+	m_pushbacks.push_back(push);
+}
+
+void ScenarioResolver::HitPushbackUpdate(float realDeltaTime)
+{
+	for (size_t i = 0; i < m_pushbacks.size();)
+	{
+		HitPushback& push = m_pushbacks[i];
+		push.time += realDeltaTime * GameTime::GetTimeScale();
+		if (push.time > 0.0f)
+		{
+			float t = std::clamp(push.time / m_pushbackSeconds, 0.0f, 1.0f);
+			float eased = 1.0f - (1.0f - t) * (1.0f - t); // fast off the hit, settles
+			float step = (eased - push.eased) * m_pushbackDistance;
+			push.eased = eased;
+
+			DirectX::XMFLOAT3 pos = push.victim->transform->GetPosition();
+			pos.x += push.dir.x * step;
+			pos.z += push.dir.z * step;
+			push.victim->transform->SetPosition(pos);
+
+			if (t >= 1.0f)
+			{
+				m_pushbacks.erase(m_pushbacks.begin() + i);
+				continue;
+			}
+		}
+		++i;
+	}
 }
 
 void ScenarioResolver::ApplyKnockback(float progress)

@@ -22,6 +22,19 @@ private:
 	void PerfectDodgeSequenceUpdate(float realDeltaTime);
 	void EmitSparks(const HitResult& result, bool isCounter);
 	void ApplyKnockback(float progress);
+	void StartHitPushback(const HitResult& result, int hitStopFrames);
+	void HitPushbackUpdate(float realDeltaTime);
+
+	struct HitPushback
+	{
+		GameObject* victim = nullptr;
+		DirectX::XMFLOAT3 dir{};
+		float time = 0.0f;  // < 0 while the hit stop is still running
+		float eased = 0.0f; // how much of the distance is already applied
+	};
+	std::vector<HitPushback> m_pushbacks;
+	float m_pushbackDistance = 0.2f;
+	float m_pushbackSeconds = 0.15f;
 
 	struct CounterSequence 
 	{

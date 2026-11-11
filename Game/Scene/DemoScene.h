@@ -74,4 +74,10 @@ private:
 	bool m_showPlayerBoxes = true;
 	bool m_showEnemyBoxes = true;
 
+	// Pushbox (body circles on the floor), see ResolveBodyPush
+	void ResolveBodyPush();
+	float m_playerBodyRadius = 0.35f;
+	float m_enemyBodyRadius = 0.7f;
+	float m_playerPushShare = 0.9f; // the enemy is heavier: the player takes 90% of the overlap
+
 };
