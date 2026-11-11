@@ -96,8 +96,8 @@ private:
 	CapsuleCollider* m_leftFistHitbox = nullptr;  // jab, hook
 	CapsuleCollider* m_rightFistHitbox = nullptr; // cross
 	CapsuleCollider* m_kneeHitbox = nullptr;      // counter knee
-	StrikeBox m_fistBox{ 0.25f, 0.05f, 0.15f };
-	StrikeBox m_kneeBox{ 0.15f, -0.05f, 0.18f };
+	StrikeBox m_fistBox{ 0.20f, 0.05f, 0.12f };
+	StrikeBox m_kneeBox{ 0.12f, -0.05f, 0.15f };
 	int m_comboStep = 0; // 0 jab, 1 cross, 2 hook
 	CapsuleCollider* m_bodyHurtbox = nullptr;
 	SphereCollider* m_perfectDodgeHitbox = nullptr;
