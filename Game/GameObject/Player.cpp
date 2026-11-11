@@ -1,6 +1,6 @@
 #include "Player.h"
 #include "../../Engine/Core/InputManager.h"
-#include "../../Game/Timeline/PlayerNormalAttack.h"
+#include "../../Game/Timeline/PlayerStrikeTimeline.h"
 #include "../../Game/Timeline/PlayerIdleTimeline.h"
 #include "../../Game/Timeline/PlayerRunTimeline.h"
 #include "../../Game/Timeline/PlayerHurtTimeline.h"
@@ -9,6 +9,7 @@
 #include "../../Game/Timeline/PlayerDodge.h"
 #include "../../Engine/Component/CameraComponent.h"
 #include "../../Engine/Component/CapsuleCollider.h"
+#include "../../Engine/Library/imgui/imgui.h"
 #include <iterator>
 
 Player::Player()
@@ -55,16 +56,19 @@ void Player::LoadAssets()
 	std::string animationFolderPath = "Game/Assets/Animations/Player/";
 
 	std::string animpath[] = {
-		animationFolderPath + "normal_attack_animation.anim",
+		animationFolderPath + "BareFist/barefist_light1_jab.anim",
+		animationFolderPath + "BareFist/barefist_light2_cross.anim",
+		animationFolderPath + "BareFist/barefist_light3_hook.anim",
+		animationFolderPath + "BareFist/barefist_counter_prepare.anim",
+		animationFolderPath + "BareFist/barefist_counter_knee.anim",
 		animationFolderPath + "run_animation.anim",
 		animationFolderPath + "standing_idle_animation.anim",
 		animationFolderPath + "standing_hurt_animation.anim",
-		animationFolderPath + "counter_slash_animation.anim",
 		animationFolderPath + "death_animation.anim",
 		animationFolderPath + "perfect_dodging_to_left_animation.anim",
 	};
 
-	std::string animname[] = { "normal_attack", "run", "idle", "hurt", "counter_slash", "death", "dodge_left" };
+	std::string animname[] = { "jab", "cross", "hook", "counter_prepare", "counter_knee", "run", "idle", "hurt", "death", "dodge_left" };
 
 	for (int i = 0; i < std::size(animpath); ++i)
 	{
@@ -92,7 +96,7 @@ void Player::SetupCollider()
 
 			for (auto& info : hitinfo)
 			{
-				if (info.owner == m_swordHitbox) continue;
+				if (IsAttackCollider(info.owner)) continue; // our own fists / knee
 
 				const GameObject* other = info.collide->owner;
 				IAttacker* otherAttacker = dynamic_cast<IAttacker*>(info.collide->owner);
@@ -137,18 +141,16 @@ void Player::SetupCollider()
 			return result;
 		}
 	);
-	m_swordHitbox = m_collider->AddCapsuleCollider("Hitbox", m_skeleton->GetBoneWorldTransform("mixamorig:Sword_joint")
-		, 0.3f, 0.5f,
-		{ 0.0f, 0.0f, 1.0f },
-		{ 0.0f, 0.0f, 50.0f },
-		false
-	);
-	m_swordHitbox->AddOnUpdate(
-		[this](float deltatime)
-		{
-			m_swordHitbox->SetCenter(m_skeleton->GetBoneWorldTransform("mixamorig:Sword_joint"));
-		}
-	);
+	// fists and knee: placed every frame along the limb (PlaceStrikeBox), only on during a strike's active frames
+	m_leftFistHitbox = m_collider->AddCapsuleCollider("LeftFist", DirectX::XMMatrixIdentity(), m_fistBox.radius, 0.1f,
+		{ 0.0f, 1.0f, 0.0f }, {}, false);
+	m_leftFistHitbox->AddOnUpdate([this](float) { PlaceStrikeBox(m_leftFistHitbox, m_fistBox, "mixamorig:LeftForeArm", "mixamorig:LeftHand"); });
+	m_rightFistHitbox = m_collider->AddCapsuleCollider("RightFist", DirectX::XMMatrixIdentity(), m_fistBox.radius, 0.1f,
+		{ 0.0f, 1.0f, 0.0f }, {}, false);
+	m_rightFistHitbox->AddOnUpdate([this](float) { PlaceStrikeBox(m_rightFistHitbox, m_fistBox, "mixamorig:RightForeArm", "mixamorig:RightHand"); });
+	m_kneeHitbox = m_collider->AddCapsuleCollider("RightKnee", DirectX::XMMatrixIdentity(), m_kneeBox.radius, 0.1f,
+		{ 0.0f, 1.0f, 0.0f }, {}, false);
+	m_kneeHitbox->AddOnUpdate([this](float) { PlaceStrikeBox(m_kneeHitbox, m_kneeBox, "mixamorig:RightUpLeg", "mixamorig:RightLeg"); });
 
 	//TODO: need fix later hurtbox and hitbox should separate collider it will make it more managable.
 	m_bodyHurtbox = m_collider->AddCapsuleCollider("Body", m_skeleton->GetBoneWorldTransform("mixamorig:Spine1"),
@@ -179,11 +181,11 @@ void Player::SetupCollider()
 void Player::SetupAnimation()
 {
 	m_skeleton->BindMesh(m_meshRenderer->GetMeshData());
-	m_timeline_playlist->AddTimeline(new PlayerNormalAttack(m_animator, [this](const bool& enable)
-		{
-			m_actionStatus.inCancelWindow = enable;
-		}, m_swordHitbox)
-		, "normal_attack");
+	auto cancelWindow = [this](const bool& enable) { m_actionStatus.inCancelWindow = enable; };
+	// bare-fist light combo. Frames: hitbox on [start, end), cancel from cancelStart (contact: jab 14, cross 15, hook 13)
+	m_timeline_playlist->AddTimeline(new PlayerStrikeTimeline(m_animator, "jab", m_leftFistHitbox, { 12, 18, 22 }, cancelWindow), "jab");
+	m_timeline_playlist->AddTimeline(new PlayerStrikeTimeline(m_animator, "cross", m_rightFistHitbox, { 12, 19, 26 }, cancelWindow), "cross");
+	m_timeline_playlist->AddTimeline(new PlayerStrikeTimeline(m_animator, "hook", m_leftFistHitbox, { 10, 17, 22 }, cancelWindow), "hook");
 	m_timeline_playlist->AddTimeline(new PlayerIdleTimeline(m_animator), "idle");
 	m_timeline_playlist->AddTimeline(new PlayerRunTimeline(m_animator), "run");
 	m_timeline_playlist->AddTimeline(new PlayerDodge(m_animator, m_bodyHurtbox, m_perfectDodgeHitbox, [this](const bool& enable)
@@ -208,7 +210,7 @@ void Player::SetupAnimation()
 	);
 	m_timeline_playlist->AddTimeline(new OneShotTimeline(m_animator, "death"), "death");
 	m_timeline_playlist->AddTimeline(new PlayerHurtTimeline(m_animator), "hurt");
-	m_timeline_playlist->AddTimeline(new PlayerCounterTimeline(m_animator, m_swordHitbox,
+	m_timeline_playlist->AddTimeline(new PlayerCounterTimeline(m_animator, m_kneeHitbox,
 		[this](const bool& armor)
 		{
 			m_actionStatus.hasCounterArmor = armor;
@@ -250,10 +252,14 @@ void Player::SetupStateMachine()
 		{
 			++m_actionStatus.attackId;
 			FaceLockTarget();
-			m_timeline_playlist->Play("normal_attack");
+			// chained from the previous hit's cancel window = the next hit of jab > cross > hook, otherwise the jab
+			m_comboStep = m_stateMachine->GetPreviousState() == State::Attacking ? (m_comboStep + 1) % 3 : 0;
+			static const char* kCombo[] = { "jab", "cross", "hook" };
+			m_timeline_playlist->Play(kCombo[m_comboStep], true);
 		}
 	);
 	attacking.AddTransition(State::Dodging, [this] { return m_inputStatus.dodgePressed && m_actionStatus.inCancelWindow; });
+	attacking.AddTransition(State::Attacking, [this] { return m_inputStatus.attackPressed && m_actionStatus.inCancelWindow; });
 	attacking.AddTransition(State::Moving, [this] { return IsMoveHeld() && m_actionStatus.inCancelWindow; });
 	attacking.AddTransition(State::Neutral, [this] { return m_timeline_playlist->IsCurrentFinished(); });
 
@@ -407,4 +413,44 @@ float Player::DistanceToLockTarget() const
 	float dx = targetPos.x - pos.x;
 	float dz = targetPos.z - pos.z;
 	return sqrtf(dx * dx + dz * dz);
+}
+
+void Player::PlaceStrikeBox(CapsuleCollider* box, const StrikeBox& size, const char* fromBone, const char* jointBone)
+{
+	using namespace DirectX;
+	XMVECTOR from = m_skeleton->GetBoneWorldTransform(fromBone).r[3];
+	XMVECTOR joint = m_skeleton->GetBoneWorldTransform(jointBone).r[3];
+	XMVECTOR dir = XMVectorSubtract(joint, from);
+	if (XMVectorGetX(XMVector3LengthSq(dir)) < 1e-8f) dir = XMVectorSet(0.0f, 0.0f, 1.0f, 0.0f);
+	dir = XMVector3Normalize(dir);
+
+	// an unscaled frame whose Y axis points along the limb: the capsule axis (local Y) and the offset are in world units
+	XMVECTOR helper = fabsf(XMVectorGetY(dir)) > 0.9f ? XMVectorSet(1.0f, 0.0f, 0.0f, 0.0f) : XMVectorSet(0.0f, 1.0f, 0.0f, 0.0f);
+	XMVECTOR side = XMVector3Normalize(XMVector3Cross(helper, dir));
+	XMVECTOR third = XMVector3Cross(side, dir);
+	XMMATRIX frame(side, dir, third, XMVectorSetW(joint, 1.0f));
+
+	box->SetRadius(size.radius);
+	box->SetHalfHeight((size.reach - size.back) * 0.5f);
+	box->SetCenterOffset({ 0.0f, (size.reach + size.back) * 0.5f, 0.0f });
+	box->SetCenter(frame);
+}
+
+void Player::DrawTuningUI()
+{
+	ImGui::SeparatorText("Fist hitbox (jab, cross, hook)");
+	ImGui::SliderFloat("Fist reach", &m_fistBox.reach, 0.0f, 0.8f);   // past the wrist; the knuckles are ~0.1
+	ImGui::SliderFloat("Fist start", &m_fistBox.back, -0.3f, 0.3f);
+	ImGui::SliderFloat("Fist radius", &m_fistBox.radius, 0.02f, 0.5f);
+	ImGui::SeparatorText("Knee hitbox (counter)");
+	ImGui::SliderFloat("Knee reach", &m_kneeBox.reach, 0.0f, 0.8f);
+	ImGui::SliderFloat("Knee start", &m_kneeBox.back, -0.3f, 0.3f);
+	ImGui::SliderFloat("Knee radius", &m_kneeBox.radius, 0.02f, 0.5f);
+	if (ImGui::Button("Copy hitbox values"))
+	{
+		char buf[256];
+		snprintf(buf, sizeof(buf), "m_fistBox{ %.3ff, %.3ff, %.3ff };\nm_kneeBox{ %.3ff, %.3ff, %.3ff };",
+			m_fistBox.reach, m_fistBox.back, m_fistBox.radius, m_kneeBox.reach, m_kneeBox.back, m_kneeBox.radius);
+		ImGui::SetClipboardText(buf);
+	}
 }

@@ -368,6 +368,7 @@ void DemoScene::DrawDebugUI()
 		m_scenarioResolver.DrawTuningUI();
 	}
 	if (ImGui::CollapsingHeader("Camera")) m_main_camera->DrawTuningUI();
+	if (ImGui::CollapsingHeader("Player") && m_playerPtr != nullptr) m_playerPtr->DrawTuningUI();
 	if (ImGui::CollapsingHeader("Enemy") && m_enemyPtr != nullptr) m_enemyPtr->DrawTuningUI();
 	if (ImGui::CollapsingHeader("Arena") && m_arenaPtr != nullptr) m_arenaPtr->DrawTuningUI();
 

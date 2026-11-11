@@ -33,10 +33,15 @@ public:
 
 	uint32_t GetAttackId() const override { return m_actionStatus.attackId; }
 
-	bool IsAttackCollider(const BaseCollider* collider) const override { return collider == m_swordHitbox; }
+	bool IsAttackCollider(const BaseCollider* collider) const override
+	{
+		return collider != nullptr && (collider == m_leftFistHitbox || collider == m_rightFistHitbox || collider == m_kneeHitbox);
+	}
 	bool IsCounterAttack() const override { return m_stateMachine->GetCurrentState() == State::Countering; }
 	bool IsDead() const { return m_characterStatus.hp <= 0; }
 	float GetHpRatio() const { return (float)m_characterStatus.hp / kMaxHp; }
+
+	void DrawTuningUI(); // F1 > Player: fist / knee hitbox size
 
 private:
 	struct ActionStatus
@@ -69,6 +74,16 @@ private:
 	void SetupAnimation();
 	void SetupStateMachine();
 
+	// Bare-fist hitboxes: a capsule that starts at a joint and reaches FORWARD along the limb (forearm -> fist,
+	// thigh -> knee), so it covers a little air in front of the fist: easy to land, still reads as contact.
+	struct StrikeBox
+	{
+		float reach;   // world units past the joint where the capsule ends (front edge = reach + radius)
+		float back;    // world units past the joint where it starts
+		float radius;
+	};
+	void PlaceStrikeBox(CapsuleCollider* box, const StrikeBox& size, const char* fromBone, const char* jointBone);
+
 	void ReadInput();
 	bool IsMoveHeld() const { return m_inputStatus.moveDir.x * m_inputStatus.moveDir.x + m_inputStatus.moveDir.z * m_inputStatus.moveDir.z > 0.0f; }
 	void MoveAlongInput(float deltaTime);
@@ -78,7 +93,12 @@ private:
 
 	MeshRenderer* m_meshRenderer = nullptr;
 	Collider* m_collider = nullptr;
-	CapsuleCollider* m_swordHitbox = nullptr;
+	CapsuleCollider* m_leftFistHitbox = nullptr;  // jab, hook
+	CapsuleCollider* m_rightFistHitbox = nullptr; // cross
+	CapsuleCollider* m_kneeHitbox = nullptr;      // counter knee
+	StrikeBox m_fistBox{ 0.25f, 0.05f, 0.15f };
+	StrikeBox m_kneeBox{ 0.15f, -0.05f, 0.18f };
+	int m_comboStep = 0; // 0 jab, 1 cross, 2 hook
 	CapsuleCollider* m_bodyHurtbox = nullptr;
 	SphereCollider* m_perfectDodgeHitbox = nullptr;
 	Skeleton* m_skeleton = nullptr;
