@@ -199,16 +199,16 @@ void Player::SetupAnimation()
 	// Locked on: a directional blend space, run forward / run-strafe right / walk back / run-strafe left.
 	// Speed = how fast the clip's foot moves while it is ON the ground (fighter, measured offline); cycles = step
 	// cycles in the clip (counted from the hips' bob), so they all step together: run 42 f, strafes 40 f, back 43 f;
-	// phase offset = where each clip's left foot lands vs the run's (measured), so the feet land together.
+	// phase offset (left at 0): my foot-contact measurements were too noisy to set it; tune if the feet land apart.
 	// The player moves at m_moveSpeed like the unlocked run; the steps play at the rate that matches
 	// (run x0.79, strafes x0.75, walk back x1.8).
 	ResourceManager& rm = ResourceManager::GetInstance();
 	m_strafeTrack = new BlendSpaceTrack(m_animator, [this] { return LocalMoveDir(); });
 	m_strafeTrack->SetTargetSpeed(m_moveSpeed);
 	m_strafeTrack->AddSample(&rm.GetAnimationData("run"), { 0.0f, 1.0f }, 5.07f, 1, 0.0f);
-	m_strafeTrack->AddSample(&rm.GetAnimationData("strafe_right"), { 1.0f, 0.0f }, 5.33f, 2, 0.05f);
-	m_strafeTrack->AddSample(&rm.GetAnimationData("strafe_back"), { 0.0f, -1.0f }, 2.21f, 2, 0.59f);
-	m_strafeTrack->AddSample(&rm.GetAnimationData("strafe_left"), { -1.0f, 0.0f }, 5.33f, 2, 0.54f);
+	m_strafeTrack->AddSample(&rm.GetAnimationData("strafe_right"), { 1.0f, 0.0f }, 5.33f, 2, 0.0f);
+	m_strafeTrack->AddSample(&rm.GetAnimationData("strafe_back"), { 0.0f, -1.0f }, 2.21f, 2, 0.0f);
+	m_strafeTrack->AddSample(&rm.GetAnimationData("strafe_left"), { -1.0f, 0.0f }, 5.33f, 2, 0.0f);
 	Timeline* strafe = new Timeline(1 << 24); // a loop with no clip length of its own: the track keeps the phase
 	strafe->isLooping = true;
 	strafe->AddTrack(m_strafeTrack);
