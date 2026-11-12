@@ -196,13 +196,13 @@ void Player::SetupAnimation()
 	m_timeline_playlist->AddTimeline(new PlayerIdleTimeline(m_animator), "idle");
 	m_timeline_playlist->AddTimeline(new PlayerRunTimeline(m_animator), "run");
 
-	// Locked on: a directional blend space, walk forward / strafe right / back / left. Speeds = how fast each clip's
-	// planted foot moves on the fighter (measured, barefist_moveset/retarget.py --inplace), so the player moves as
-	// fast as the feet step. Forward is the walk-back played in reverse: the run (3.49 m/s) is 3x the strafes, and
-	// blending it with them made the diagonals slide ~1 m/s (feet stepping 20 deg off and slower than the body).
+	// Locked on: a directional blend space, run forward / strafe right / back / left. Speeds = how fast each clip's
+	// planted foot moves on the fighter (measured, barefist_moveset/retarget.py --inplace). The player moves at
+	// m_moveSpeed like the unlocked run; the track plays the steps faster to match (run x1.15, strafes ~x3.3).
 	ResourceManager& rm = ResourceManager::GetInstance();
 	m_strafeTrack = new BlendSpaceTrack(m_animator, [this] { return LocalMoveDir(); });
-	m_strafeTrack->AddSample(&rm.GetAnimationData("strafe_back"), { 0.0f, 1.0f }, 1.11f, true);
+	m_strafeTrack->SetTargetSpeed(m_moveSpeed);
+	m_strafeTrack->AddSample(&rm.GetAnimationData("run"), { 0.0f, 1.0f }, 3.49f);
 	m_strafeTrack->AddSample(&rm.GetAnimationData("strafe_right"), { 1.0f, 0.0f }, 1.28f);
 	m_strafeTrack->AddSample(&rm.GetAnimationData("strafe_back"), { 0.0f, -1.0f }, 1.11f);
 	m_strafeTrack->AddSample(&rm.GetAnimationData("strafe_left"), { -1.0f, 0.0f }, 1.14f);
@@ -431,8 +431,9 @@ void Player::MoveAlongInput(float deltaTime)
 {
 	if (!IsMoveHeld()) return;
 
-	// locked on: as fast as the blend space's feet step in this direction (1.1-1.3 m/s)
-	float speed = (UseStrafe() && m_strafeTrack != nullptr ? m_strafeTrack->GetSpeed() : m_moveSpeed) * deltaTime;
+	// locked on: the blend space plays its steps at the rate that matches m_moveSpeed
+	if (m_strafeTrack != nullptr) m_strafeTrack->SetTargetSpeed(m_moveSpeed);
+	float speed = m_moveSpeed * deltaTime;
 	DirectX::XMFLOAT3 pos = transform->GetPosition();
 	DirectX::XMFLOAT3 rot = transform->GetRotation();
 

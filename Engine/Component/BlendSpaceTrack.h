@@ -31,7 +31,11 @@ public:
 	void UpdateAt(float frame) override;
 	void Reset() override { m_lastFrame = -1.0f; }
 
-	float GetSpeed() const { return m_speed; }
+	// Move at this speed (m/s) whatever the clips' own pace: the steps play faster / slower to match it, so the
+	// feet stay planted. <= 0 = the clips' own blended speed.
+	void SetTargetSpeed(float speed) { m_targetSpeed = speed; }
+	float GetSpeed() const { return m_targetSpeed > 0.0f ? m_targetSpeed : m_speed; }
+	float GetPlayRate() const { return m_playRate; }
 	float GetPhase() const { return m_phase; }
 private:
 	struct Sample
@@ -55,4 +59,6 @@ private:
 	float m_phase = 0.0f;
 	float m_speed = 0.0f;
 	float m_lastFrame = -1.0f;
+	float m_targetSpeed = 0.0f;
+	float m_playRate = 1.0f;
 };

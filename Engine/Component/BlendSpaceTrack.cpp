@@ -79,7 +79,8 @@ void BlendSpaceTrack::UpdateAt(float frame)
 	// phase moves by the timeline's own frames (0 in hit stop, fractions in slow motion)
 	float delta = m_lastFrame < 0.0f || frame < m_lastFrame ? 0.0f : frame - m_lastFrame;
 	m_lastFrame = frame;
-	if (cycle > 0.0f) m_phase = std::fmod(m_phase + delta / cycle, 1.0f);
+	m_playRate = (m_targetSpeed > 0.0f && m_speed > 0.0f) ? m_targetSpeed / m_speed : 1.0f; // steps faster = covers more ground
+	if (cycle > 0.0f) m_phase = std::fmod(m_phase + delta * m_playRate / cycle, 1.0f);
 
 	// sample every clip with weight at the same phase and blend them one after another
 	// (acc = acc * (1 - w / total) + pose * (w / total), so each ends with its own share)
