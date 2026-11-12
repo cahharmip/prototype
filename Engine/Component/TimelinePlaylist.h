@@ -13,6 +13,7 @@ public:
 	void Freeze(int frame);
 
 	bool IsCurrentFinished() const { return m_current_timeline != nullptr && m_current_timeline->IsFinished(); }
+	bool IsFrozen() const { return m_isFreezing && m_freeze_counter > 0; } // hit stop is running
 private:
 	void BlendTimeline(Timeline* fromTimeline, Timeline* toTimeline);
 	std::unordered_map<std::string, Timeline*> m_playlist;

@@ -59,6 +59,16 @@ private:
 		bool isLockedOn = false;
 	};
 
+	// Input buffer: the last action press is remembered for m_bufferFrames, so a press a little BEFORE the state
+	// allows it (e.g. just before the cancel window opens) still happens when it does. One slot: the newest press
+	// replaces the older one. Used up when the action starts, cleared when the player is hit.
+	enum class BufferedAction { None, Attack, Dodge, Counter };
+	struct InputBuffer
+	{
+		BufferedAction action = BufferedAction::None;
+		int framesLeft = 0;
+	};
+
 	struct InputStatus
 	{
 		DirectX::XMFLOAT3 moveDir{ 0.0f, 0.0f, 0.0f };
@@ -85,6 +95,9 @@ private:
 	void PlaceStrikeBox(CapsuleCollider* box, const StrikeBox& size, const char* fromBone, const char* jointBone);
 
 	void ReadInput();
+	void UpdateInputBuffer();
+	bool IsBuffered(BufferedAction action) const { return m_inputBuffer.action == action && m_inputBuffer.framesLeft > 0; }
+	void ConsumeBuffer() { m_inputBuffer = InputBuffer{}; }
 	bool IsMoveHeld() const { return m_inputStatus.moveDir.x * m_inputStatus.moveDir.x + m_inputStatus.moveDir.z * m_inputStatus.moveDir.z > 0.0f; }
 	void MoveAlongInput(float deltaTime);
 	void UpdateLockOn();
@@ -122,6 +135,8 @@ private:
 	std::unordered_map<const GameObject*, uint32_t> m_lastHitAttackId;
 
 	InputStatus m_inputStatus{};
+	InputBuffer m_inputBuffer{};
+	int m_bufferFrames = 10; // ~0.17 s at 60 fps (TUNE in F1 > Player)
 	ActionStatus m_actionStatus{};
 	CharacterStatus m_characterStatus{};
 

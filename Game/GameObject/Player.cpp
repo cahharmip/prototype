@@ -39,6 +39,7 @@ void Player::Init(ID3D11Device* device)
 void Player::Update(float deltaTime)
 {
 	ReadInput();
+	UpdateInputBuffer();
 	UpdateLockOn();
 	//MoveAlongInput(deltaTime);
 	GameObject::Update(deltaTime);
@@ -240,22 +241,23 @@ void Player::SetupStateMachine()
 	);
 
 	//Transition Order Matter here.
-	neutral.AddTransition(State::Countering, [this] { return m_inputStatus.counterPressed;	});
-	neutral.AddTransition(State::Attacking, [this] {	return m_inputStatus.attackPressed;	});
-	neutral.AddTransition(State::Dodging, [this] { return m_inputStatus.dodgePressed; });
+	neutral.AddTransition(State::Countering, [this] { return IsBuffered(BufferedAction::Counter);	});
+	neutral.AddTransition(State::Attacking, [this] {	return IsBuffered(BufferedAction::Attack);	});
+	neutral.AddTransition(State::Dodging, [this] { return IsBuffered(BufferedAction::Dodge); });
 	neutral.AddTransition(State::Moving, [this] { return IsMoveHeld(); });
 
 	StateNode<State> moving(L"Moving");
 	moving.SetOnEnter([this] { m_timeline_playlist->Play("run"); });
 	moving.SetOnUpdate([this](float deltaTime) { MoveAlongInput(deltaTime); });
-	moving.AddTransition(State::Countering, [this] { return m_inputStatus.counterPressed; });
-	moving.AddTransition(State::Attacking, [this] { return m_inputStatus.attackPressed; });
-	moving.AddTransition(State::Dodging, [this] { return m_inputStatus.dodgePressed; });
+	moving.AddTransition(State::Countering, [this] { return IsBuffered(BufferedAction::Counter); });
+	moving.AddTransition(State::Attacking, [this] { return IsBuffered(BufferedAction::Attack); });
+	moving.AddTransition(State::Dodging, [this] { return IsBuffered(BufferedAction::Dodge); });
 	moving.AddTransition(State::Neutral, [this] { return !IsMoveHeld(); });
 
 	StateNode<State> attacking(L"Attacking");
 	attacking.SetOnEnter([this]
 		{
+			ConsumeBuffer();
 			++m_actionStatus.attackId;
 			FaceLockTarget();
 			// chained from the previous hit's cancel window = the next hit of jab > cross > hook, otherwise the jab
@@ -270,14 +272,15 @@ void Player::SetupStateMachine()
 			UpdateStrikeStep();
 		}
 	);
-	attacking.AddTransition(State::Dodging, [this] { return m_inputStatus.dodgePressed && m_actionStatus.inCancelWindow; });
-	attacking.AddTransition(State::Attacking, [this] { return m_inputStatus.attackPressed && m_actionStatus.inCancelWindow; });
+	attacking.AddTransition(State::Dodging, [this] { return IsBuffered(BufferedAction::Dodge) && m_actionStatus.inCancelWindow; });
+	attacking.AddTransition(State::Attacking, [this] { return IsBuffered(BufferedAction::Attack) && m_actionStatus.inCancelWindow; });
 	attacking.AddTransition(State::Moving, [this] { return IsMoveHeld() && m_actionStatus.inCancelWindow; });
 	attacking.AddTransition(State::Neutral, [this] { return m_timeline_playlist->IsCurrentFinished(); });
 
 	StateNode<State> countering(L"Countering");
 	countering.SetOnEnter([this]
 		{
+			ConsumeBuffer();
 			++m_actionStatus.attackId;
 			FaceLockTarget();
 			m_timeline_playlist->Play("counter");
@@ -288,6 +291,7 @@ void Player::SetupStateMachine()
 	StateNode<State> dodging(L"Dodging");
 	dodging.SetOnEnter([this]
 		{
+			ConsumeBuffer();
 			FaceLockTarget();
 			m_dodgeEased = 0.0f;
 			if (IsMoveHeld())
@@ -309,14 +313,14 @@ void Player::SetupStateMachine()
 			FaceLockTarget();
 		}
 	);
-	dodging.AddTransition(State::Dodging, [this] { return m_inputStatus.dodgePressed && m_actionStatus.inCancelWindow; });
-	dodging.AddTransition(State::Countering, [this] { return m_inputStatus.counterPressed && m_actionStatus.inCancelWindow; });
-	dodging.AddTransition(State::Attacking, [this] { return m_inputStatus.attackPressed && m_actionStatus.inCancelWindow; });
+	dodging.AddTransition(State::Dodging, [this] { return IsBuffered(BufferedAction::Dodge) && m_actionStatus.inCancelWindow; });
+	dodging.AddTransition(State::Countering, [this] { return IsBuffered(BufferedAction::Counter) && m_actionStatus.inCancelWindow; });
+	dodging.AddTransition(State::Attacking, [this] { return IsBuffered(BufferedAction::Attack) && m_actionStatus.inCancelWindow; });
 	dodging.AddTransition(State::Moving, [this] { return IsMoveHeld() && m_actionStatus.inCancelWindow; });
 	dodging.AddTransition(State::Neutral, [this] { return m_timeline_playlist->IsCurrentFinished(); });
 
 	StateNode<State> hurt(L"Hurt");
-	hurt.SetOnEnter([this] { m_timeline_playlist->Play("hurt"); });
+	hurt.SetOnEnter([this] { ConsumeBuffer(); m_timeline_playlist->Play("hurt"); });
 	hurt.AddTransition(State::Neutral, [this] { return m_timeline_playlist->IsCurrentFinished(); });
 
 	StateNode<State> dead(L"Dead");
@@ -374,6 +378,29 @@ void Player::ReadInput()
 		Debug::Log(L"Debug: player-enemy distance = " + std::to_wstring(DistanceToLockTarget()) + L"\n");
 	}
 
+}
+
+// The newest action press fills the buffer (replacing an older one); otherwise it counts down.
+// It does not count down during hit stop: a press made while the hit freezes the timeline is still there after it.
+void Player::UpdateInputBuffer()
+{
+	BufferedAction pressed = BufferedAction::None;
+	// two on the same frame: counter > attack > dodge, the same order as Neutral's transitions
+	if (m_inputStatus.dodgePressed) pressed = BufferedAction::Dodge;
+	if (m_inputStatus.attackPressed) pressed = BufferedAction::Attack;
+	if (m_inputStatus.counterPressed) pressed = BufferedAction::Counter;
+
+	if (pressed != BufferedAction::None)
+	{
+		m_inputBuffer.action = pressed;
+		m_inputBuffer.framesLeft = m_bufferFrames;
+		return;
+	}
+	if (m_inputBuffer.framesLeft > 0 && !m_timeline_playlist->IsFrozen())
+	{
+		--m_inputBuffer.framesLeft;
+		if (m_inputBuffer.framesLeft == 0) m_inputBuffer.action = BufferedAction::None;
+	}
 }
 
 void Player::MoveAlongInput(float deltaTime)
@@ -498,6 +525,10 @@ void Player::DrawTuningUI()
 	ImGui::SliderFloat("Fist reach", &m_fistBox.reach, 0.0f, 0.8f);   // past the wrist; the knuckles are ~0.1
 	ImGui::SliderFloat("Fist start", &m_fistBox.back, -0.3f, 0.3f);
 	ImGui::SliderFloat("Fist radius", &m_fistBox.radius, 0.02f, 0.5f);
+	ImGui::SeparatorText("Input buffer");
+	ImGui::SliderInt("Buffer frames", &m_bufferFrames, 1, 30); // how early a press may come and still happen
+	static const char* kBufferedNames[] = { "-", "attack", "dodge", "counter" };
+	ImGui::Text("Buffered: %s (%d f left)", kBufferedNames[(int)m_inputBuffer.action], m_inputBuffer.framesLeft);
 	ImGui::SeparatorText("Attack step-in (combo follows the pushback)");
 	ImGui::SliderFloat("Strike range", &m_strikeRange, 0.5f, 3.0f);        // centre to centre when the fist lands
 	ImGui::SliderFloat("Step-in max", &m_strikeAssistMax, 0.0f, 2.0f);     // farther off than this = no step, a whiff
