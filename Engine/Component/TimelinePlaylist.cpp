@@ -1,4 +1,7 @@
 #include "TimelinePlaylist.h"
+#include "Animator.h"
+#include "../Core/GameObject.h"
+#include "../Core/GameTime.h"
 
 void TimelinePlaylist::Init(ID3D11Device* device)
 {
@@ -7,6 +10,11 @@ void TimelinePlaylist::Init(ID3D11Device* device)
 void TimelinePlaylist::Update(float deltatime)
 {
 	assert(m_current_timeline);
+	// a running crossfade moves with game time: stopped by hit stop, slowed by slow motion
+	if (Animator* animator = owner != nullptr ? owner->GetComponent<Animator>() : nullptr)
+	{
+		animator->AdvanceBlend(IsFrozen() ? 0.0f : GameTime::GetTimeScale());
+	}
 	if (m_isFreezing)
 	{
 		m_current_timeline->Update(false);
@@ -51,7 +59,11 @@ void TimelinePlaylist::Play(std::string timelineName,bool restartIfAlreadyPlayin
 
 	if (timeline == m_current_timeline)
 	{
-		if (restartIfAlreadyPlaying) m_current_timeline->Reset();
+		if (restartIfAlreadyPlaying)
+		{
+			BlendTimeline(m_current_timeline, timeline); // a restart (dodge again, combo step) blends too
+			m_current_timeline->Reset();
+		}
 		return;
 	}
 
@@ -60,10 +72,17 @@ void TimelinePlaylist::Play(std::string timelineName,bool restartIfAlreadyPlayin
 		m_current_timeline->OnChangeTimeline();
 	}
 
+	BlendTimeline(m_current_timeline, timeline);
 	m_current_timeline = timeline;
 	m_current_timeline->Reset();
 }
 
+// Crossfade from the pose on screen into the new timeline. The clips inside one timeline already crossfade
+// where they overlap (AnimationTimelineTrack); this covers the change from one timeline to another.
 void TimelinePlaylist::BlendTimeline(Timeline* fromTimeline, Timeline* toTimeline)
 {
+	if (fromTimeline == nullptr || toTimeline == nullptr || owner == nullptr) return; // the very first timeline: nothing to blend from
+	Animator* animator = owner->GetComponent<Animator>();
+	if (animator == nullptr) return;
+	animator->StartBlend(toTimeline->blendInFrames >= 0.0f ? toTimeline->blendInFrames : m_blendFrames);
 }

@@ -14,10 +14,13 @@ public:
 
 	bool IsCurrentFinished() const { return m_current_timeline != nullptr && m_current_timeline->IsFinished(); }
 	bool IsFrozen() const { return m_isFreezing && m_freeze_counter > 0; } // hit stop is running
+	void SetBlendFrames(float frames) { m_blendFrames = frames; }
+	float& BlendFrames() { return m_blendFrames; } // for an F1 slider
 private:
 	void BlendTimeline(Timeline* fromTimeline, Timeline* toTimeline);
 	std::unordered_map<std::string, Timeline*> m_playlist;
 	Timeline* m_current_timeline = nullptr;
 	bool m_isFreezing = true;
 	int m_freeze_counter = -1;
+	float m_blendFrames = 6.0f; // default crossfade when the timeline changes (0 = snap, the old behaviour)
 };

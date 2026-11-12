@@ -56,6 +56,7 @@ void Enemy::Update(float deltaTime)
 
 void Enemy::DrawTuningUI()
 {
+	ImGui::SliderFloat("Blend between timelines (f)", &m_timeline_playlist->BlendFrames(), 0.0f, 20.0f, "%.0f"); // 0 = snap
 	ImGui::SliderFloat("Strike reach", &m_strikeReach, 0.5f, 6.0f);
 	ImGui::SliderFloat("Strike yaw offset", &m_strikeYawOffset, -90.0f, 90.0f);
 	ImGui::SliderFloat("Head twist share", &m_headTwistShare, -1.5f, 1.5f); // 1 = face fully on target; flip sign if it turns the wrong way

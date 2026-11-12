@@ -50,7 +50,7 @@ void Skeleton::ComputePose(const std::unordered_map<std::string, BoneTransform>&
 	}
 	else
 	{
-		if (!isSetOffset)
+		if (!isSetOffset && !bakePose.empty())
 		{
 			ComputeWithBakedPose(bakePose);
 		}

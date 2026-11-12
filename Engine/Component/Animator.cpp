@@ -1,4 +1,5 @@
 #include "Animator.h"
+#include <algorithm>
 #include "../Core/GameObject.h"
 #include "../Core/ResourceManager.h"
 #include "../Core/HitboxDebugRenderer.h"
@@ -49,8 +50,29 @@ void Animator::ForceUpdateAnimation(AnimationData* animation, float frame)
 void Animator::ApplyPose(const AnimationFrame& pose)
 {
 	auto* skeleton = owner->GetComponent<Skeleton>();
-	if (skeleton != nullptr)
+	if (skeleton == nullptr) return;
+
+	if (IsBlending())
 	{
-		skeleton->ComputePose(pose.localPose, pose.modelSpacePose);
+		float t = std::clamp(m_blendDone / m_blendTotal, 0.0f, 1.0f);
+		t = t * t * (3.0f - 2.0f * t); // ease in and out
+		AnimationData::BlendPose(m_blendFrom, pose, t, m_blended); // local pose only: the skeleton builds the rest
+		skeleton->ComputePose(m_blended.localPose);
+		m_lastApplied = &m_blended;
+		return;
 	}
+	skeleton->ComputePose(pose.localPose, pose.modelSpacePose);
+	m_lastApplied = &pose;
+}
+
+void Animator::StartBlend(float frames)
+{
+	if (m_lastApplied == nullptr || frames <= 0.0f || m_lastApplied->localPose.empty())
+	{
+		m_blendTotal = 0.0f; // nothing shown yet (first timeline) or no blend asked: snap
+		return;
+	}
+	m_blendFrom = *m_lastApplied; // a copy: the source is overwritten as soon as the next pose is applied
+	m_blendTotal = frames;
+	m_blendDone = 0.0f;
 }

@@ -273,6 +273,7 @@ void Player::SetupStateMachine()
 		}
 	);
 	attacking.AddTransition(State::Dodging, [this] { return IsBuffered(BufferedAction::Dodge) && m_actionStatus.inCancelWindow; });
+	attacking.AddTransition(State::Countering, [this] { return IsBuffered(BufferedAction::Counter) && m_actionStatus.inCancelWindow; });
 	attacking.AddTransition(State::Attacking, [this] { return IsBuffered(BufferedAction::Attack) && m_actionStatus.inCancelWindow; });
 	attacking.AddTransition(State::Moving, [this] { return IsMoveHeld() && m_actionStatus.inCancelWindow; });
 	attacking.AddTransition(State::Neutral, [this] { return m_timeline_playlist->IsCurrentFinished(); });
@@ -525,6 +526,8 @@ void Player::DrawTuningUI()
 	ImGui::SliderFloat("Fist reach", &m_fistBox.reach, 0.0f, 0.8f);   // past the wrist; the knuckles are ~0.1
 	ImGui::SliderFloat("Fist start", &m_fistBox.back, -0.3f, 0.3f);
 	ImGui::SliderFloat("Fist radius", &m_fistBox.radius, 0.02f, 0.5f);
+	ImGui::SeparatorText("Animation");
+	ImGui::SliderFloat("Blend between timelines (f)", &m_timeline_playlist->BlendFrames(), 0.0f, 20.0f, "%.0f"); // 0 = snap
 	ImGui::SeparatorText("Input buffer");
 	ImGui::SliderInt("Buffer frames", &m_bufferFrames, 1, 30); // how early a press may come and still happen
 	static const char* kBufferedNames[] = { "-", "attack", "dodge", "counter" };

@@ -18,6 +18,7 @@ public:
 
 	float playSpeed = 1.0f; //frames per tick at normal speed
 	bool isLooping = true;
+	float blendInFrames = -1.0f; // crossfade into this timeline over this many frames; < 0 = the playlist's default
 protected:
 	std::vector<ITimelineTrack*> m_frameData;
 	float m_current_frame = 0.0f; // fractional in slow motion
