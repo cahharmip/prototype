@@ -91,7 +91,7 @@ struct BoneTransform
 	DirectX::XMFLOAT3 scale;
 };
 
-static constexpr int MAX_BONES = 200;
+static constexpr int MAX_BONES = 300;
 
 struct BoneConstantBufferData
 {

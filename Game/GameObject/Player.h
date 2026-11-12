@@ -125,5 +125,5 @@ private:
 	ActionStatus m_actionStatus{};
 	CharacterStatus m_characterStatus{};
 
-	const std::string m_modelPath = "Game/Assets/Model/paladin_model.model";
+	const std::string m_modelPath = "Game/Assets/Model/fighter_model.model";
 };
