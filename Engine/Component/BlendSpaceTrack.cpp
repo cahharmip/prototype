@@ -21,13 +21,14 @@ BlendSpaceTrack::BlendSpaceTrack(Animator* animator, ParamFunc param) : m_animat
 	endFrame = INT_MAX; // a loop: never "ends"
 }
 
-void BlendSpaceTrack::AddSample(const AnimationData* clip, DirectX::XMFLOAT2 direction, float speed)
+void BlendSpaceTrack::AddSample(const AnimationData* clip, DirectX::XMFLOAT2 direction, float speed, bool reverse)
 {
 	if (clip == nullptr || clip->IsEmpty()) return;
 	Sample s;
 	s.clip = clip;
 	s.angle = std::atan2(direction.x, direction.y);
 	s.speed = speed;
+	s.reverse = reverse;
 	m_samples.push_back(s);
 	m_scratch.resize(m_samples.size());
 	m_weights.resize(m_samples.size());
@@ -90,7 +91,8 @@ void BlendSpaceTrack::UpdateAt(float frame)
 		float w = m_weights[i];
 		if (w <= 0.0f) continue;
 		const AnimationData* clip = m_samples[i].clip;
-		float clipFrame = m_phase * (float)(clip->duration - 1.0);
+		float phase = m_samples[i].reverse ? 1.0f - m_phase : m_phase;
+		float clipFrame = phase * (float)(clip->duration - 1.0);
 		const AnimationFrame& pose = clip->SampleFrame(clipFrame, m_scratch[i]);
 		total += w;
 		if (acc == nullptr) { acc = &pose; continue; }

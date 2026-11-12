@@ -24,8 +24,9 @@ public:
 	BlendSpaceTrack(Animator* animator, ParamFunc param);
 	~BlendSpaceTrack() override = default;
 
-	// direction: where this clip moves the character (its own frame); speed: metres per second of its steps
-	void AddSample(const AnimationData* clip, DirectX::XMFLOAT2 direction, float speed);
+	// direction: where this clip moves the character (its own frame); speed: metres per second of its steps.
+	// reverse: play it backwards (a walk-back clip reversed = a walk forward at the same speed)
+	void AddSample(const AnimationData* clip, DirectX::XMFLOAT2 direction, float speed, bool reverse = false);
 
 	void UpdateAt(float frame) override;
 	void Reset() override { m_lastFrame = -1.0f; }
@@ -38,6 +39,7 @@ private:
 		const AnimationData* clip = nullptr;
 		float angle = 0.0f; // radians, atan2(right, forward): 0 = forward, +pi/2 = right
 		float speed = 0.0f;
+		bool reverse = false;
 	};
 
 	void ComputeWeights(float angle, std::vector<float>& weights) const;
