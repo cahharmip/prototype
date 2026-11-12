@@ -53,7 +53,10 @@ void Player::LoadAssets()
 		MessageBox(nullptr, L"MeshRenderer: Model Load failed", L"Error", MB_OK);
 	}
 
-	std::string animationFolderPath = "Game/Assets/Animations/Player/";
+	// The fighter's copies of the player clips (same names): retargeted from the paladin's clips offline,
+	// barefist_moveset/retarget.py (bone lengths, rest pose and foot contact fixed per frame). The paladin's
+	// originals stay in Player/ and Player/BareFist/: back to "Game/Assets/Animations/Player/" with the paladin model.
+	std::string animationFolderPath = "Game/Assets/Animations/Player/Fighter/";
 
 	std::string animpath[] = {
 		animationFolderPath + "BareFist/barefist_light1_jab.anim",
