@@ -70,9 +70,9 @@ void Player::LoadAssets()
 		animationFolderPath + "standing_hurt_animation.anim",
 		animationFolderPath + "death_animation.anim",
 		animationFolderPath + "perfect_dodging_to_left_animation.anim",
-		animationFolderPath + "strafing_left_animation_inplace.anim",  // the strafes travel in the original clips:
-		animationFolderPath + "strafing_right_animation_inplace.anim", // these have the hips' travel taken out
-		animationFolderPath + "strafing_back_animation_inplace.anim",  // (the game moves the player instead)
+		animationFolderPath + "left_run_strafe.anim",  // Mixamo, made on the fighter, in place: converted from the FBX
+		animationFolderPath + "right_run_strafe.anim", // in Player/ (asset_pipeline_playground --convert-anims)
+		animationFolderPath + "walking_backward.anim",
 	};
 
 	std::string animname[] = { "jab", "cross", "hook", "counter_prepare", "counter_knee", "run", "idle", "hurt", "death", "dodge_left", "strafe_left", "strafe_right", "strafe_back" };
@@ -196,16 +196,18 @@ void Player::SetupAnimation()
 	m_timeline_playlist->AddTimeline(new PlayerIdleTimeline(m_animator), "idle");
 	m_timeline_playlist->AddTimeline(new PlayerRunTimeline(m_animator), "run");
 
-	// Locked on: a directional blend space, run forward / strafe right / back / left. Speeds = how fast each clip's
-	// foot moves while it is ON the ground, on the fighter (measured offline). The player moves at
-	// m_moveSpeed like the unlocked run; the track plays the steps at the rate that matches (run x0.8, strafes ~x3.5).
+	// Locked on: a directional blend space, run forward / run-strafe right / walk back / run-strafe left.
+	// Speed = how fast the clip's foot moves while it is ON the ground (fighter, measured offline); cycles = step
+	// cycles in the clip (counted from the hips' bob), so they all step together: run 42 f, strafes 40 f, back 43 f.
+	// The player moves at m_moveSpeed like the unlocked run; the steps play at the rate that matches
+	// (run x0.79, strafes x0.75, walk back x1.8).
 	ResourceManager& rm = ResourceManager::GetInstance();
 	m_strafeTrack = new BlendSpaceTrack(m_animator, [this] { return LocalMoveDir(); });
 	m_strafeTrack->SetTargetSpeed(m_moveSpeed);
-	m_strafeTrack->AddSample(&rm.GetAnimationData("run"), { 0.0f, 1.0f }, 5.07f);
-	m_strafeTrack->AddSample(&rm.GetAnimationData("strafe_right"), { 1.0f, 0.0f }, 1.19f);
-	m_strafeTrack->AddSample(&rm.GetAnimationData("strafe_back"), { 0.0f, -1.0f }, 1.00f);
-	m_strafeTrack->AddSample(&rm.GetAnimationData("strafe_left"), { -1.0f, 0.0f }, 1.08f);
+	m_strafeTrack->AddSample(&rm.GetAnimationData("run"), { 0.0f, 1.0f }, 5.07f, 1);
+	m_strafeTrack->AddSample(&rm.GetAnimationData("strafe_right"), { 1.0f, 0.0f }, 5.33f, 2);
+	m_strafeTrack->AddSample(&rm.GetAnimationData("strafe_back"), { 0.0f, -1.0f }, 2.21f, 2);
+	m_strafeTrack->AddSample(&rm.GetAnimationData("strafe_left"), { -1.0f, 0.0f }, 5.33f, 2);
 	Timeline* strafe = new Timeline(1 << 24); // a loop with no clip length of its own: the track keeps the phase
 	strafe->isLooping = true;
 	strafe->AddTrack(m_strafeTrack);

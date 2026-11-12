@@ -21,13 +21,14 @@ BlendSpaceTrack::BlendSpaceTrack(Animator* animator, ParamFunc param) : m_animat
 	endFrame = INT_MAX; // a loop: never "ends"
 }
 
-void BlendSpaceTrack::AddSample(const AnimationData* clip, DirectX::XMFLOAT2 direction, float speed, bool reverse)
+void BlendSpaceTrack::AddSample(const AnimationData* clip, DirectX::XMFLOAT2 direction, float speed, int cycles, bool reverse)
 {
 	if (clip == nullptr || clip->IsEmpty()) return;
 	Sample s;
 	s.clip = clip;
 	s.angle = std::atan2(direction.x, direction.y);
 	s.speed = speed;
+	s.cycles = (std::max)(1, cycles);
 	s.reverse = reverse;
 	m_samples.push_back(s);
 	m_scratch.resize(m_samples.size());
@@ -72,7 +73,7 @@ void BlendSpaceTrack::UpdateAt(float frame)
 	m_speed = 0.0f;
 	for (size_t i = 0; i < m_samples.size(); ++i)
 	{
-		cycle += m_weights[i] * (float)m_samples[i].clip->duration;
+		cycle += m_weights[i] * (float)m_samples[i].clip->duration / (float)m_samples[i].cycles; // one step cycle
 		m_speed += m_weights[i] * m_samples[i].speed;
 	}
 
@@ -80,7 +81,8 @@ void BlendSpaceTrack::UpdateAt(float frame)
 	float delta = m_lastFrame < 0.0f || frame < m_lastFrame ? 0.0f : frame - m_lastFrame;
 	m_lastFrame = frame;
 	m_playRate = (m_targetSpeed > 0.0f && m_speed > 0.0f) ? m_targetSpeed / m_speed : 1.0f; // steps faster = covers more ground
-	if (cycle > 0.0f) m_phase = std::fmod(m_phase + delta * m_playRate / cycle, 1.0f);
+	if (cycle > 0.0f) m_cycleCount = std::fmod(m_cycleCount + delta * m_playRate / cycle, 840.0f);
+	m_phase = std::fmod(m_cycleCount, 1.0f);
 
 	// sample every clip with weight at the same phase and blend them one after another
 	// (acc = acc * (1 - w / total) + pose * (w / total), so each ends with its own share)
@@ -92,7 +94,9 @@ void BlendSpaceTrack::UpdateAt(float frame)
 		float w = m_weights[i];
 		if (w <= 0.0f) continue;
 		const AnimationData* clip = m_samples[i].clip;
-		float phase = m_samples[i].reverse ? 1.0f - m_phase : m_phase;
+		int cycles = m_samples[i].cycles;
+		float phase = std::fmod(m_cycleCount, (float)cycles) / (float)cycles; // where in THIS clip (it may hold 2 cycles)
+		if (m_samples[i].reverse) phase = 1.0f - phase;
 		float clipFrame = phase * (float)(clip->duration - 1.0);
 		const AnimationFrame& pose = clip->SampleFrame(clipFrame, m_scratch[i]);
 		total += w;
