@@ -197,15 +197,15 @@ void Player::SetupAnimation()
 	m_timeline_playlist->AddTimeline(new PlayerRunTimeline(m_animator), "run");
 
 	// Locked on: a directional blend space, run forward / strafe right / back / left. Speeds = how fast each clip's
-	// planted foot moves on the fighter (measured, barefist_moveset/retarget.py --inplace). The player moves at
-	// m_moveSpeed like the unlocked run; the track plays the steps faster to match (run x1.15, strafes ~x3.3).
+	// foot moves while it is ON the ground, on the fighter (measured offline). The player moves at
+	// m_moveSpeed like the unlocked run; the track plays the steps at the rate that matches (run x0.8, strafes ~x3.5).
 	ResourceManager& rm = ResourceManager::GetInstance();
 	m_strafeTrack = new BlendSpaceTrack(m_animator, [this] { return LocalMoveDir(); });
 	m_strafeTrack->SetTargetSpeed(m_moveSpeed);
-	m_strafeTrack->AddSample(&rm.GetAnimationData("run"), { 0.0f, 1.0f }, 3.49f);
-	m_strafeTrack->AddSample(&rm.GetAnimationData("strafe_right"), { 1.0f, 0.0f }, 1.28f);
-	m_strafeTrack->AddSample(&rm.GetAnimationData("strafe_back"), { 0.0f, -1.0f }, 1.11f);
-	m_strafeTrack->AddSample(&rm.GetAnimationData("strafe_left"), { -1.0f, 0.0f }, 1.14f);
+	m_strafeTrack->AddSample(&rm.GetAnimationData("run"), { 0.0f, 1.0f }, 5.07f);
+	m_strafeTrack->AddSample(&rm.GetAnimationData("strafe_right"), { 1.0f, 0.0f }, 1.19f);
+	m_strafeTrack->AddSample(&rm.GetAnimationData("strafe_back"), { 0.0f, -1.0f }, 1.00f);
+	m_strafeTrack->AddSample(&rm.GetAnimationData("strafe_left"), { -1.0f, 0.0f }, 1.08f);
 	Timeline* strafe = new Timeline(1 << 24); // a loop with no clip length of its own: the track keeps the phase
 	strafe->isLooping = true;
 	strafe->AddTrack(m_strafeTrack);
