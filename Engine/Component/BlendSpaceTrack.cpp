@@ -21,7 +21,7 @@ BlendSpaceTrack::BlendSpaceTrack(Animator* animator, ParamFunc param) : m_animat
 	endFrame = INT_MAX; // a loop: never "ends"
 }
 
-void BlendSpaceTrack::AddSample(const AnimationData* clip, DirectX::XMFLOAT2 direction, float speed, int cycles, bool reverse)
+void BlendSpaceTrack::AddSample(const AnimationData* clip, DirectX::XMFLOAT2 direction, float speed, int cycles, float phaseOffset, bool reverse)
 {
 	if (clip == nullptr || clip->IsEmpty()) return;
 	Sample s;
@@ -29,14 +29,22 @@ void BlendSpaceTrack::AddSample(const AnimationData* clip, DirectX::XMFLOAT2 dir
 	s.angle = std::atan2(direction.x, direction.y);
 	s.speed = speed;
 	s.cycles = (std::max)(1, cycles);
+	s.phaseOffset = phaseOffset;
 	s.reverse = reverse;
 	m_samples.push_back(s);
 	m_scratch.resize(m_samples.size());
 	m_weights.resize(m_samples.size());
 }
 
-// The two samples on either side of `angle` share the weight by how close each is (linear in angle);
-// every other sample gets 0. One sample: it gets everything.
+DirectX::XMFLOAT2 BlendSpaceTrack::Velocity(const Sample& s) const
+{
+	return { std::sin(s.angle) * s.speed, std::cos(s.angle) * s.speed };
+}
+
+// The two samples on either side of `angle` share the weight; every other sample gets 0.
+// The share is chosen so the BLENDED step velocity points exactly along `angle`: with clips of different
+// speeds (walk back 2.2 m/s, run strafe 5.3 m/s), a 50/50 mix would step in another direction than the body
+// moves and the feet would slide. (Clips of equal speed: this is the plain by-angle share.)
 void BlendSpaceTrack::ComputeWeights(float angle, std::vector<float>& weights) const
 {
 	std::fill(weights.begin(), weights.end(), 0.0f);
@@ -53,9 +61,14 @@ void BlendSpaceTrack::ComputeWeights(float angle, std::vector<float>& weights) c
 	}
 	if (left < 0) { weights[right] = 1.0f; return; }
 	if (right < 0) { weights[left] = 1.0f; return; }
-	float span = leftGap + rightGap;
-	weights[left] = rightGap / span;
-	weights[right] = leftGap / span;
+	// wl * vl + wr * vr  parallel to d,  wl + wr = 1   ->   wl = cross(vr, d) / (cross(vr, d) - cross(vl, d))
+	DirectX::XMFLOAT2 d{ std::sin(angle), std::cos(angle) };
+	DirectX::XMFLOAT2 vl = Velocity(m_samples[left]), vr = Velocity(m_samples[right]);
+	float cl = vl.x * d.y - vl.y * d.x, cr = vr.x * d.y - vr.y * d.x;
+	float wl = std::fabs(cr - cl) > 1e-6f ? cr / (cr - cl) : rightGap / (leftGap + rightGap);
+	wl = std::clamp(wl, 0.0f, 1.0f);
+	weights[left] = wl;
+	weights[right] = 1.0f - wl;
 }
 
 void BlendSpaceTrack::UpdateAt(float frame)
@@ -68,14 +81,17 @@ void BlendSpaceTrack::UpdateAt(float frame)
 	if (p.x * p.x + p.y * p.y > 1e-6f) m_angle = std::atan2(p.x, p.y);
 	ComputeWeights(m_angle, m_weights);
 
-	// blended cycle length and speed
+	// blended cycle length, and the speed = length of the blended step velocity
 	float cycle = 0.0f;
-	m_speed = 0.0f;
+	DirectX::XMFLOAT2 v{ 0.0f, 0.0f };
 	for (size_t i = 0; i < m_samples.size(); ++i)
 	{
 		cycle += m_weights[i] * (float)m_samples[i].clip->duration / (float)m_samples[i].cycles; // one step cycle
-		m_speed += m_weights[i] * m_samples[i].speed;
+		DirectX::XMFLOAT2 vi = Velocity(m_samples[i]);
+		v.x += m_weights[i] * vi.x;
+		v.y += m_weights[i] * vi.y;
 	}
+	m_speed = std::sqrt(v.x * v.x + v.y * v.y);
 
 	// phase moves by the timeline's own frames (0 in hit stop, fractions in slow motion)
 	float delta = m_lastFrame < 0.0f || frame < m_lastFrame ? 0.0f : frame - m_lastFrame;
@@ -95,7 +111,7 @@ void BlendSpaceTrack::UpdateAt(float frame)
 		if (w <= 0.0f) continue;
 		const AnimationData* clip = m_samples[i].clip;
 		int cycles = m_samples[i].cycles;
-		float phase = std::fmod(m_cycleCount, (float)cycles) / (float)cycles; // where in THIS clip (it may hold 2 cycles)
+		float phase = std::fmod(m_cycleCount + m_samples[i].phaseOffset, (float)cycles) / (float)cycles; // where in THIS clip (it may hold 2 cycles)
 		if (m_samples[i].reverse) phase = 1.0f - phase;
 		float clipFrame = phase * (float)(clip->duration - 1.0);
 		const AnimationFrame& pose = clip->SampleFrame(clipFrame, m_scratch[i]);

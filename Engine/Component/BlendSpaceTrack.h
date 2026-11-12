@@ -26,8 +26,9 @@ public:
 
 	// direction: where this clip moves the character (its own frame); speed: metres per second of its steps.
 	// cycles: how many step cycles (left + right step) the clip holds, so clips of 1 and 2 cycles step together.
+	// phaseOffset: 0..1 of a cycle, shifts the clip so its left foot lands when the others' does.
 	// reverse: play it backwards (a walk-back clip reversed = a walk forward at the same speed)
-	void AddSample(const AnimationData* clip, DirectX::XMFLOAT2 direction, float speed, int cycles = 1, bool reverse = false);
+	void AddSample(const AnimationData* clip, DirectX::XMFLOAT2 direction, float speed, int cycles = 1, float phaseOffset = 0.0f, bool reverse = false);
 
 	void UpdateAt(float frame) override;
 	void Reset() override { m_lastFrame = -1.0f; }
@@ -45,10 +46,12 @@ private:
 		float angle = 0.0f; // radians, atan2(right, forward): 0 = forward, +pi/2 = right
 		float speed = 0.0f;
 		int cycles = 1;
+		float phaseOffset = 0.0f;
 		bool reverse = false;
 	};
 
 	void ComputeWeights(float angle, std::vector<float>& weights) const;
+	DirectX::XMFLOAT2 Velocity(const Sample& s) const; // (right, forward) * speed
 
 	Animator* m_animator = nullptr;
 	ParamFunc m_param;
