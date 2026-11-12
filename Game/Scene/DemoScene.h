@@ -76,8 +76,9 @@ private:
 
 	// Pushbox (body circles on the floor), see ResolveBodyPush
 	void ResolveBodyPush();
-	float m_playerBodyRadius = 0.35f;
-	float m_enemyBodyRadius = 0.7f;
+	float m_playerBodyRadius = 0.7f;
+	float m_enemyBodyRadius = 1.4f;
 	float m_playerPushShare = 0.9f; // the enemy is heavier: the player takes 90% of the overlap
+	// closest the two can get = 0.7 + 1.4 = 2.1 m. Enemy combo reaches below that are set to 2.15 (see Enemy.h)
 
 };

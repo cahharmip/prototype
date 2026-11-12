@@ -70,6 +70,11 @@ void Enemy::DrawTuningUI()
 	int forced = m_forcedAttack + 1; // list index 0 = cycle
 	if (ImGui::Combo("Next attack", &forced, attackItems, IM_ARRAYSIZE(attackItems))) m_forcedAttack = forced - 1;
 	ImGui::SliderFloat("Combo reach", &m_comboReach, 0.5f, 5.0f);
+	ImGui::SliderFloat("Reach: pattern 1 hook", &m_hookReach, 0.5f, 7.0f);
+	ImGui::SliderFloat("Reach: pattern 1 thrust", &m_thrustReach, 0.5f, 7.0f);
+	ImGui::SliderFloat("Reach: pattern 3 punch", &m_punchReach, 0.5f, 7.0f);
+	ImGui::SliderFloat("Reach: pattern 3 close + slam", &m_closeReach, 0.5f, 7.0f);
+	ImGui::SliderFloat("Land max step", &m_landMaxStep, 0.01f, 0.5f);
 	if (ImGui::SliderFloat("Slam radius", &m_slamRadius, 0.2f, 3.0f)) m_slamHitbox->SetRadius(m_slamRadius);
 	ImGui::SliderInt("Slam ring points", &m_slamRingPoints, 4, 48);
 	if (ImGui::Button("Test slam ring"))
@@ -351,25 +356,26 @@ void Enemy::SetupAnimation()
 	);
 	// Combo tracking: turn + slide to m_comboReach. The resets do nothing on purpose:
 	// InterpolationTimelineTrack calls them EVERY frame outside their window (see TrackTargetCombo).
-	auto combo = [this](float t) { TrackTargetCombo(t); };
+	// each window lands on the reach of the hit right after it (members, so F1 can tune them live)
+	auto comboTo = [this](const float* reach) { return [this, reach](float t) { TrackTargetCombo(t, *reach); }; };
 	auto noReset = [] {};
 
 	m_timeline_playlist->AddTimeline(new EnemyAttackBasic(m_animator, m_handHitbox, m_rightHandHitbox), "attack_basic");
 	m_timeline_playlist->AddTimeline(new EnemyAttackPattern1(m_animator,
-		combo, noReset,
-		combo, noReset,
+		comboTo(&m_hookReach), noReset,   // before hit 2 (hook)
+		comboTo(&m_thrustReach), noReset, // before hit 3 (thrust)
 		m_rightHandHitbox, m_handHitbox, m_rightHandHitbox),
 		"attack_pattern1");
 	m_timeline_playlist->AddTimeline(new EnemyAttackPattern2(m_animator,
-		combo, noReset,
-		[this](float t) { TrackTarget(t); }, [this] { m_lastTrackProgress = -1.0f; }, // the swipe part: same tracking as "attack"
+		comboTo(&m_comboReach), noReset,
+		[this](float t) { TrackTarget(t, true); }, [this] { m_lastTrackProgress = -1.0f; }, // the swipe part: same tracking as "attack", lands exactly
 		m_rightHandHitbox, m_handHitbox, m_handHitbox),                                  // the swipe slams with m_handHitbox, like "attack"
 		"attack_pattern2");
 	m_timeline_playlist->AddTimeline(new EnemyAttackPattern3(m_animator,
 		m_rightHandHitbox, m_handHitbox, m_slamHitbox,
-		combo, noReset,
-		combo, noReset,
-		combo, noReset),
+		comboTo(&m_punchReach), noReset, // before hit 1
+		comboTo(&m_closeReach), noReset, // before hit 2
+		comboTo(&m_closeReach), noReset), // before the slam
 		"attack_pattern3");
 
 	// Between attacks. Run / strafe loop until the state leaves; the roar is cut to its loud part.
@@ -517,32 +523,56 @@ float Enemy::DistanceToTarget() const
 	return sqrtf(dx * dx + dz * dz);
 }
 
-void Enemy::TrackTarget(float progress)
+void Enemy::TrackTarget(float progress, bool landExactly)
 {
 	m_trackedThisFrame = true;
 	if (progress == m_lastTrackProgress) return;
+	float lastProgress = m_lastTrackProgress;
 	m_lastTrackProgress = progress;
 
 	// The body twists into the slam direction little by little (0 at the start of the wind-up, full at the lock) ...
 	float w = progress * progress * (3.0f - 2.0f * progress); // smoothstep
 	float bodyOffset = m_strikeYawOffset * w;
 	TurnTowardTarget(m_trackDegPerFrame, bodyOffset);
-	WarpToStrikeDistance(m_strikeReach);
+	if (landExactly) LandAtReach(m_strikeReach, progress, lastProgress);
+	else WarpToStrikeDistance(m_strikeReach);
 
 	// ... while the neck turns the same amount back, so the FACE stays on the target the whole wind-up.
 	m_headTwistDeg = -bodyOffset * m_headTwistShare;
 }
 
 // Punches / hooks / slam: face the target and slide to m_comboReach.No yaw offset or head twist(those are the swipe's).
-void Enemy::TrackTargetCombo(float progress)
+void Enemy::TrackTargetCombo(float progress, float reach)
 {
 	// hit stop calls the track again with the same t: don't turn twice. A new window never starts at the
 	// last window's t, so the guard needs no reset.
 	if (progress == m_lastComboProgress) return;
+	float lastProgress = m_lastComboProgress;
 	m_lastComboProgress = progress;
 
 	TurnTowardTarget(m_trackDegPerFrame);
-	WarpToStrikeDistance(m_comboReach);
+	LandAtReach(reach, progress, lastProgress);
+}
+
+// Slide so that at the END of the tracking window the target is exactly `reach` away: the rest of the gap
+// is split over the frames left (t goes 0 .. (n-1)/n, so the last frame closes it all). The player then
+// stands where the coming hit ends. First frame of a window (t went back): no previous t, so wait a frame.
+void Enemy::LandAtReach(float reach, float progress, float lastProgress)
+{
+	if (m_target == nullptr || lastProgress < 0.0f || progress <= lastProgress) return;
+
+	DirectX::XMFLOAT3 pos = transform->GetPosition();
+	DirectX::XMFLOAT3 targetPos = m_target->transform->GetPosition();
+	float dx = targetPos.x - pos.x;
+	float dz = targetPos.z - pos.z;
+	float distance = sqrtf(dx * dx + dz * dz);
+	if (distance < FLT_EPSILON) return;
+
+	float framesLeftShare = (std::min)(1.0f, (progress - lastProgress) / (std::max)(1e-4f, 1.0f - progress));
+	float step = std::clamp((distance - reach) * framesLeftShare, -m_landMaxStep, m_landMaxStep); // + = step in
+	pos.x += dx / distance * step;
+	pos.z += dz / distance * step;
+	transform->SetPosition(pos);
 }
 
 // A hitbox switching ON starts a new hit. Without this the whole combo shares one attackId,

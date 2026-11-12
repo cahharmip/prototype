@@ -404,8 +404,8 @@ void DemoScene::DrawDebugUI()
 	if (ImGui::CollapsingHeader("Camera")) m_main_camera->DrawTuningUI();
 	if (ImGui::CollapsingHeader("Body push"))
 	{
-		ImGui::SliderFloat("Player body radius", &m_playerBodyRadius, 0.1f, 1.0f);
-		ImGui::SliderFloat("Enemy body radius", &m_enemyBodyRadius, 0.1f, 2.0f);
+		ImGui::SliderFloat("Player body radius", &m_playerBodyRadius, 0.1f, 2.0f);
+		ImGui::SliderFloat("Enemy body radius", &m_enemyBodyRadius, 0.1f, 3.0f);
 		ImGui::SliderFloat("Player share of the push", &m_playerPushShare, 0.0f, 1.0f); // 1 = the enemy never moves
 	}
 	if (ImGui::CollapsingHeader("Player") && m_playerPtr != nullptr) m_playerPtr->DrawTuningUI();

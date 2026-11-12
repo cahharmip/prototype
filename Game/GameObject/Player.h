@@ -101,7 +101,7 @@ private:
 	StrikeBox m_fistBox{ 0.20f, 0.05f, 0.12f };
 	StrikeBox m_kneeBox{ 0.12f, -0.05f, 0.15f };
 	int m_comboStep = 0; // 0 jab, 1 cross, 2 hook
-	float m_strikeRange = 1.6f;      // centre-to-centre distance the step-in aims for (TUNE in F1 > Player)
+	float m_strikeRange = 2.15f;     // centre-to-centre distance the step-in aims for: just outside the pushbox (2.1) (TUNE in F1 > Player)
 	float m_strikeAssistMax = 1.0f;  // the most it will step in or out
 	int m_strikeStepFramesLeft = 0;
 	CapsuleCollider* m_bodyHurtbox = nullptr;

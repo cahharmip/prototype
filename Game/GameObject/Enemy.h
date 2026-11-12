@@ -60,11 +60,12 @@ private:
 	void SetupStateMachine();
 	bool CanStartAttack() const;
 	float DistanceToTarget() const;
-	void TrackTarget(float progress);
-	void TrackTargetCombo(float progress);
+	void TrackTarget(float progress, bool landExactly = false);
+	void TrackTargetCombo(float progress, float reach);
 	void TurnTowardTarget(float maxDegrees, float yawOffset = 0.0f);
 	void UpdateHeadTwist(float deltaTime);
 	void WarpToStrikeDistance(float reach);
+	void LandAtReach(float reach, float progress, float lastProgress);
 	void UpdateAttackIds();
 	void EmitSlamRing(DirectX::XMFLOAT3 center);
 	const char* PickAttack();
@@ -108,7 +109,17 @@ private:
 	float m_trackDegPerFrame = 6.0f;
 	float m_lastTrackProgress = -1.0f;
 	float m_lastComboProgress = -1.0f;
-	float m_comboReach = 2.5f;   // TUNE: distance the punches / hooks / slam slide to while tracking
+	bool m_landSwipe = false;    // pattern 2's swipe: TrackTarget lands exactly instead of the gain warp
+	float m_comboReach = 2.5f;   // TUNE: distance the punches / hooks / slam slide to while tracking (pattern 2's 2nd hit)
+	// Each combo hit's own distance (centre to centre) = where its hand box ENDS in front of the enemy, minus 0.3 m
+	// so the fist stops on the chest, not the spine. Measured in a scratch run (11/12, hand box centre on the
+	// enemy's facing line). The enemy lands on it exactly by the end of the tracking window before that hit.
+	float m_hookReach = 2.25f;   // pattern 1, hit 2: hand ends 2.55 m out
+	float m_thrustReach = 5.45f; // pattern 1, hit 3: the thrust clip lunges the hand from 2.5 to 5.8 m, so the enemy backs off first
+	float m_punchReach = 2.2f;   // pattern 3, hit 1: hand ends 2.52 m out
+	float m_closeReach = 2.15f;  // pattern 3, hit 2 (ends 1.78 m) and the slam (1.57 m): inside the pushbox, so stand at its edge;
+	                             // the boxes (0.5 m hands, 1.2 m slam) still reach the player there
+	float m_landMaxStep = 0.2f;  // world units per frame cap while landing on a reach
 	float m_slamRadius = 1.2f;
 	ParticleSystem* m_particles = nullptr;
 	int m_slamRingPoints = 16;   // bursts around the edge: the ring shows the slam radius
