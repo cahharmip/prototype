@@ -70,9 +70,12 @@ void Player::LoadAssets()
 		animationFolderPath + "standing_hurt_animation.anim",
 		animationFolderPath + "death_animation.anim",
 		animationFolderPath + "perfect_dodging_to_left_animation.anim",
+		animationFolderPath + "strafing_left_animation_inplace.anim",  // the strafes travel in the original clips:
+		animationFolderPath + "strafing_right_animation_inplace.anim", // these have the hips' travel taken out
+		animationFolderPath + "strafing_back_animation_inplace.anim",  // (the game moves the player instead)
 	};
 
-	std::string animname[] = { "jab", "cross", "hook", "counter_prepare", "counter_knee", "run", "idle", "hurt", "death", "dodge_left" };
+	std::string animname[] = { "jab", "cross", "hook", "counter_prepare", "counter_knee", "run", "idle", "hurt", "death", "dodge_left", "strafe_left", "strafe_right", "strafe_back" };
 
 	for (int i = 0; i < std::size(animpath); ++i)
 	{
@@ -192,6 +195,20 @@ void Player::SetupAnimation()
 	m_timeline_playlist->AddTimeline(new PlayerStrikeTimeline(m_animator, "hook", m_leftFistHitbox, { 10, 17, 22 }, cancelWindow), "hook");
 	m_timeline_playlist->AddTimeline(new PlayerIdleTimeline(m_animator), "idle");
 	m_timeline_playlist->AddTimeline(new PlayerRunTimeline(m_animator), "run");
+
+	// Locked on: a directional blend space. Forward = the run, then strafe left / right / back. Speeds = how fast
+	// each clip's planted foot moves on the fighter (measured, barefist_moveset/retarget.py --inplace), so the
+	// player moves exactly as fast as the feet step in every direction, diagonals included.
+	ResourceManager& rm = ResourceManager::GetInstance();
+	m_strafeTrack = new BlendSpaceTrack(m_animator, [this] { return LocalMoveDir(); });
+	m_strafeTrack->AddSample(&rm.GetAnimationData("run"), { 0.0f, 1.0f }, 3.49f);
+	m_strafeTrack->AddSample(&rm.GetAnimationData("strafe_right"), { 1.0f, 0.0f }, 1.28f);
+	m_strafeTrack->AddSample(&rm.GetAnimationData("strafe_back"), { 0.0f, -1.0f }, 1.11f);
+	m_strafeTrack->AddSample(&rm.GetAnimationData("strafe_left"), { -1.0f, 0.0f }, 1.14f);
+	Timeline* strafe = new Timeline(1 << 24); // a loop with no clip length of its own: the track keeps the phase
+	strafe->isLooping = true;
+	strafe->AddTrack(m_strafeTrack);
+	m_timeline_playlist->AddTimeline(strafe, "strafe");
 	m_timeline_playlist->AddTimeline(new PlayerDodge(m_animator, m_bodyHurtbox, m_perfectDodgeHitbox, [this](const bool& enable)
 		{
 			m_actionStatus.inCancelWindow = enable;
@@ -247,8 +264,13 @@ void Player::SetupStateMachine()
 	neutral.AddTransition(State::Moving, [this] { return IsMoveHeld(); });
 
 	StateNode<State> moving(L"Moving");
-	moving.SetOnEnter([this] { m_timeline_playlist->Play("run"); });
-	moving.SetOnUpdate([this](float deltaTime) { MoveAlongInput(deltaTime); });
+	moving.SetOnEnter([this] { m_timeline_playlist->Play(UseStrafe() ? "strafe" : "run"); });
+	moving.SetOnUpdate([this](float deltaTime)
+		{
+			// lock on / off while moving: switch (Play does nothing if it's already that one; the change blends)
+			m_timeline_playlist->Play(UseStrafe() ? "strafe" : "run");
+			MoveAlongInput(deltaTime);
+		});
 	moving.AddTransition(State::Countering, [this] { return IsBuffered(BufferedAction::Counter); });
 	moving.AddTransition(State::Attacking, [this] { return IsBuffered(BufferedAction::Attack); });
 	moving.AddTransition(State::Dodging, [this] { return IsBuffered(BufferedAction::Dodge); });
@@ -408,7 +430,8 @@ void Player::MoveAlongInput(float deltaTime)
 {
 	if (!IsMoveHeld()) return;
 
-	float speed = m_moveSpeed * deltaTime;
+	// locked on: as fast as the blend space's feet step in this direction (run forward ~3.5, sideways ~1.1-1.3 m/s)
+	float speed = (UseStrafe() && m_strafeTrack != nullptr ? m_strafeTrack->GetSpeed() : m_moveSpeed) * deltaTime;
 	DirectX::XMFLOAT3 pos = transform->GetPosition();
 	DirectX::XMFLOAT3 rot = transform->GetRotation();
 
@@ -487,6 +510,17 @@ void Player::UpdateStrikeStep()
 	pos.x += dx / distance * step;
 	pos.z += dz / distance * step;
 	transform->SetPosition(pos);
+}
+
+// The move input seen from the player: x = to its right, y = forward (rot.y = 0 faces +Z; right = (-cos, 0, sin)
+// as in ReadInput). Read after FaceLockTarget turned the player, so it's relative to facing the target.
+DirectX::XMFLOAT2 Player::LocalMoveDir() const
+{
+	float yawRad = DirectX::XMConvertToRadians(transform->GetRotation().y);
+	const DirectX::XMFLOAT3& d = m_inputStatus.moveDir;
+	float right = d.x * -cosf(yawRad) + d.z * sinf(yawRad);
+	float forward = d.x * sinf(yawRad) + d.z * cosf(yawRad);
+	return { right, forward };
 }
 
 float Player::DistanceToLockTarget() const

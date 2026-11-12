@@ -7,6 +7,7 @@
 #include "../../Engine/Component/Collider.h"
 #include "../../Engine/Component/StateMachine.h"
 #include "../../Game/GameObject/IAttacker.h"
+#include "../../Engine/Component/BlendSpaceTrack.h"
 
 class CameraComponent;
 class Enemy;
@@ -103,6 +104,8 @@ private:
 	void UpdateLockOn();
 	void FaceLockTarget();
 	float DistanceToLockTarget() const;
+	bool UseStrafe() const { return m_characterStatus.isLockedOn && m_lockTarget != nullptr; }
+	DirectX::XMFLOAT2 LocalMoveDir() const; // the move input in the player's own frame: (right, forward)
 	void StartStrikeStep();
 	void UpdateStrikeStep();
 
@@ -125,6 +128,7 @@ private:
 	TimelinePlaylist* m_timeline_playlist = nullptr;
 	CameraComponent* m_camera = nullptr;
 	float m_moveSpeed = 4.0f;
+	BlendSpaceTrack* m_strafeTrack = nullptr; // locked-on movement; owned by its timeline
 	
 	// Dodge: direction is fixed when the dodge begins; m_dodgeEased = how much of the distance is done
 	float m_dodgeEased = 0.0f;
