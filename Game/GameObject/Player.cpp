@@ -207,7 +207,7 @@ void Player::SetupAnimation()
 	m_strafeTrack->SetTargetSpeed(m_moveSpeed);
 	m_strafeTrack->AddSample(&rm.GetAnimationData("run"), { 0.0f, 1.0f }, 5.07f, 1, 0.0f);
 	m_strafeTrack->AddSample(&rm.GetAnimationData("strafe_right"), { 1.0f, 0.0f }, 5.33f, 2, 0.0f);
-	m_strafeTrack->AddSample(&rm.GetAnimationData("strafe_back"), { 0.0f, -1.0f }, 2.21f, 2, 0.0f);
+	m_strafeTrack->AddSample(&rm.GetAnimationData("strafe_back"), { 0.0f, -1.0f }, 5.33f, 2, 0.0f);
 	m_strafeTrack->AddSample(&rm.GetAnimationData("strafe_left"), { -1.0f, 0.0f }, 5.33f, 2, 0.0f);
 	Timeline* strafe = new Timeline(1 << 24); // a loop with no clip length of its own: the track keeps the phase
 	strafe->isLooping = true;
@@ -257,7 +257,7 @@ void Player::SetupStateMachine()
 	neutral.SetOnUpdate(
 		[this](float deltaTime)
 		{
-			FaceLockTarget();
+			TurnTowardLockTarget(deltaTime, m_turnSpeed);
 		}
 	);
 
@@ -285,7 +285,7 @@ void Player::SetupStateMachine()
 		{
 			ConsumeBuffer();
 			++m_actionStatus.attackId;
-			FaceLockTarget();
+			// (no snap: the wind-up turns him toward the target, see onUpdate)
 			// chained from the previous hit's cancel window = the next hit of jab > cross > hook, otherwise the jab
 			m_comboStep = m_stateMachine->GetPreviousState() == State::Attacking ? (m_comboStep + 1) % 3 : 0;
 			static const char* kCombo[] = { "jab", "cross", "hook" };
@@ -295,6 +295,7 @@ void Player::SetupStateMachine()
 	);
 	attacking.SetOnUpdate([this](float deltaTime)
 		{
+			TurnTowardLockTarget(deltaTime, m_actionTurnSpeed);
 			UpdateStrikeStep();
 		}
 	);
@@ -309,17 +310,16 @@ void Player::SetupStateMachine()
 		{
 			ConsumeBuffer();
 			++m_actionStatus.attackId;
-			FaceLockTarget();
 			m_timeline_playlist->Play("counter");
 		}
 	);
+	countering.SetOnUpdate([this](float deltaTime) { TurnTowardLockTarget(deltaTime, m_actionTurnSpeed); });
 	countering.AddTransition(State::Neutral, [this] {return m_timeline_playlist->IsCurrentFinished(); });
 
 	StateNode<State> dodging(L"Dodging");
 	dodging.SetOnEnter([this]
 		{
 			ConsumeBuffer();
-			FaceLockTarget();
 			m_dodgeEased = 0.0f;
 			if (IsMoveHeld())
 			{
@@ -337,7 +337,7 @@ void Player::SetupStateMachine()
 	);
 	dodging.SetOnUpdate([this](float deltaTime)
 		{
-			FaceLockTarget();
+			TurnTowardLockTarget(deltaTime, m_turnSpeed);
 		}
 	);
 	dodging.AddTransition(State::Dodging, [this] { return IsBuffered(BufferedAction::Dodge) && m_actionStatus.inCancelWindow; });
@@ -438,17 +438,15 @@ void Player::MoveAlongInput(float deltaTime)
 	if (m_strafeTrack != nullptr) m_strafeTrack->SetTargetSpeed(m_moveSpeed);
 	float speed = m_moveSpeed * deltaTime;
 	DirectX::XMFLOAT3 pos = transform->GetPosition();
-	DirectX::XMFLOAT3 rot = transform->GetRotation();
 
 	pos.x += m_inputStatus.moveDir.x * speed;
 	pos.z += m_inputStatus.moveDir.z * speed;
 
-	// Face the direction actually being moved (rot.y = 0 faces local +Z).
-	rot.y = DirectX::XMConvertToDegrees(atan2f(m_inputStatus.moveDir.x, m_inputStatus.moveDir.z));
-
 	transform->SetPosition(pos);
-	transform->SetRotation(rot);
-	FaceLockTarget();
+
+	// Face where he moves (rot.y = 0 faces local +Z), or the target while locked on: turned toward, not snapped
+	if (m_characterStatus.isLockedOn && m_lockTarget != nullptr) TurnTowardLockTarget(deltaTime, m_turnSpeed);
+	else TurnToward(DirectX::XMConvertToDegrees(atan2f(m_inputStatus.moveDir.x, m_inputStatus.moveDir.z)), deltaTime, m_turnSpeed);
 }
 
 void Player::UpdateLockOn()
@@ -471,6 +469,30 @@ void Player::FaceLockTarget()
 	DirectX::XMFLOAT3 rot = transform->GetRotation();
 	rot.y = DirectX::XMConvertToDegrees(atan2(targetPos.x - pos.x, targetPos.z - pos.z));
 	transform->SetRotation(rot);
+}
+
+// Slerp the yaw toward a target yaw: both as rotations about Y, quaternion slerp takes the short way round.
+// t = 1 - e^(-speed * dt): the same turn over time at any frame rate, fast at first, easing into the target.
+void Player::TurnToward(float targetYawDeg, float deltaTime, float speed)
+{
+	using namespace DirectX;
+	XMFLOAT3 rot = transform->GetRotation();
+	float t = 1.0f - expf(-speed * deltaTime);
+	XMVECTOR from = XMQuaternionRotationRollPitchYaw(0.0f, XMConvertToRadians(rot.y), 0.0f);
+	XMVECTOR to = XMQuaternionRotationRollPitchYaw(0.0f, XMConvertToRadians(targetYawDeg), 0.0f);
+	XMFLOAT4 q;
+	XMStoreFloat4(&q, XMQuaternionSlerp(from, to, t));
+	// yaw back out of a rotation about Y: q = (0, sin(y/2), 0, cos(y/2))
+	rot.y = XMConvertToDegrees(2.0f * atan2f(q.y, q.w));
+	transform->SetRotation(rot);
+}
+
+void Player::TurnTowardLockTarget(float deltaTime, float speed)
+{
+	if (!m_characterStatus.isLockedOn || m_lockTarget == nullptr) return;
+	DirectX::XMFLOAT3 pos = transform->GetPosition();
+	DirectX::XMFLOAT3 targetPos = m_lockTarget->transform->GetPosition();
+	TurnToward(DirectX::XMConvertToDegrees(atan2f(targetPos.x - pos.x, targetPos.z - pos.z)), deltaTime, speed);
 }
 
 // Attack step-in (light motion warping): during a strike's startup, slide toward / away from the target so the
@@ -565,6 +587,9 @@ void Player::DrawTuningUI()
 	ImGui::SliderFloat("Fist reach", &m_fistBox.reach, 0.0f, 0.8f);   // past the wrist; the knuckles are ~0.1
 	ImGui::SliderFloat("Fist start", &m_fistBox.back, -0.3f, 0.3f);
 	ImGui::SliderFloat("Fist radius", &m_fistBox.radius, 0.02f, 0.5f);
+	ImGui::SeparatorText("Turning (slerp)");
+	ImGui::SliderFloat("Turn speed", &m_turnSpeed, 1.0f, 40.0f);          // move / idle / dodge
+	ImGui::SliderFloat("Action turn speed", &m_actionTurnSpeed, 1.0f, 60.0f); // attack / counter wind-up
 	ImGui::SeparatorText("Animation");
 	ImGui::SliderFloat("Blend between timelines (f)", &m_timeline_playlist->BlendFrames(), 0.0f, 20.0f, "%.0f"); // 0 = snap
 	ImGui::SeparatorText("Input buffer");

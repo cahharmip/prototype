@@ -102,7 +102,9 @@ private:
 	bool IsMoveHeld() const { return m_inputStatus.moveDir.x * m_inputStatus.moveDir.x + m_inputStatus.moveDir.z * m_inputStatus.moveDir.z > 0.0f; }
 	void MoveAlongInput(float deltaTime);
 	void UpdateLockOn();
-	void FaceLockTarget();
+	void FaceLockTarget();                                   // snap (kept for anything that must face at once)
+	void TurnTowardLockTarget(float deltaTime, float speed); // slerp toward the lock target (nothing if not locked)
+	void TurnToward(float targetYawDeg, float deltaTime, float speed);
 	float DistanceToLockTarget() const;
 	bool UseStrafe() const { return m_characterStatus.isLockedOn && m_lockTarget != nullptr; }
 	DirectX::XMFLOAT2 LocalMoveDir() const; // the move input in the player's own frame: (right, forward)
@@ -128,6 +130,10 @@ private:
 	TimelinePlaylist* m_timeline_playlist = nullptr;
 	CameraComponent* m_camera = nullptr;
 	float m_moveSpeed = 4.0f;
+	// Turning: the yaw slerps toward where it should face. Speed = 1/s of an exponential approach (frame-rate
+	// independent): 12 = ~90% of the turn in 0.19 s. Actions turn faster so a punch still lands on the target.
+	float m_turnSpeed = 12.0f;
+	float m_actionTurnSpeed = 30.0f;
 	BlendSpaceTrack* m_strafeTrack = nullptr; // locked-on movement; owned by its timeline
 	
 	// Dodge: direction is fixed when the dodge begins; m_dodgeEased = how much of the distance is done
