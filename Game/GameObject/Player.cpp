@@ -590,6 +590,7 @@ void Player::DrawTuningUI()
 	ImGui::SeparatorText("Turning (slerp)");
 	ImGui::SliderFloat("Turn speed", &m_turnSpeed, 1.0f, 40.0f);          // move / idle / dodge
 	ImGui::SliderFloat("Action turn speed", &m_actionTurnSpeed, 1.0f, 60.0f); // attack / counter wind-up
+	if (m_strafeTrack != nullptr) ImGui::SliderFloat("Strafe direction smoothing", &m_strafeTrack->DirectionSmoothing(), 0.0f, 30.0f); // 0 = jumps with the input
 	ImGui::SeparatorText("Animation");
 	ImGui::SliderFloat("Blend between timelines (f)", &m_timeline_playlist->BlendFrames(), 0.0f, 20.0f, "%.0f"); // 0 = snap
 	ImGui::SeparatorText("Input buffer");

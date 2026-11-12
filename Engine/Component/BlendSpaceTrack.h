@@ -36,6 +36,11 @@ public:
 	// Move at this speed (m/s) whatever the clips' own pace: the steps play faster / slower to match it, so the
 	// feet stay planted. <= 0 = the clips' own blended speed.
 	void SetTargetSpeed(float speed) { m_targetSpeed = speed; }
+
+	// The direction the blend uses eases toward the input instead of jumping with it (a digital W -> W+D is a 45
+	// degree jump in one frame, which jumped the weights 100/0 -> 50/50 and popped the pose). 1/s of an exponential
+	// approach; 0 = follow the input at once. Restarting the timeline starts at the input.
+	float& DirectionSmoothing() { return m_directionSmoothing; }
 	float GetSpeed() const { return m_targetSpeed > 0.0f ? m_targetSpeed : m_speed; }
 	float GetPlayRate() const { return m_playRate; }
 	float GetPhase() const { return m_phase; }
@@ -66,5 +71,6 @@ private:
 	float m_speed = 0.0f;
 	float m_lastFrame = -1.0f;
 	float m_targetSpeed = 0.0f;
+	float m_directionSmoothing = 10.0f; // ~90% of a direction change in 0.23 s
 	float m_playRate = 1.0f;
 };

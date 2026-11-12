@@ -76,9 +76,23 @@ void BlendSpaceTrack::UpdateAt(float frame)
 	ITimelineTrack::Update((int)frame);
 	if (m_samples.empty() || m_animator == nullptr) return;
 
-	// direction: keep the last one while the stick is centred (the state usually changes away anyway)
+	// frames since the last update (0 in hit stop, fractions in slow motion); a restart = first frame
+	bool first = m_lastFrame < 0.0f || frame < m_lastFrame;
+	float delta = first ? 0.0f : frame - m_lastFrame;
+	m_lastFrame = frame;
+
+	// direction: eases toward the input (keeps the last one while the stick is centred)
 	DirectX::XMFLOAT2 p = m_param ? m_param() : DirectX::XMFLOAT2{ 0.0f, 1.0f };
-	if (p.x * p.x + p.y * p.y > 1e-6f) m_angle = std::atan2(p.x, p.y);
+	if (p.x * p.x + p.y * p.y > 1e-6f)
+	{
+		float target = std::atan2(p.x, p.y);
+		if (first || m_directionSmoothing <= 0.0f) m_angle = target;
+		else
+		{
+			float t = 1.0f - std::exp(-m_directionSmoothing * delta / 60.0f); // delta is in 60 fps frames
+			m_angle += AngleDelta(m_angle, target) * t;                       // the short way round
+		}
+	}
 	ComputeWeights(m_angle, m_weights);
 
 	// blended cycle length, and the speed = length of the blended step velocity
@@ -93,9 +107,7 @@ void BlendSpaceTrack::UpdateAt(float frame)
 	}
 	m_speed = std::sqrt(v.x * v.x + v.y * v.y);
 
-	// phase moves by the timeline's own frames (0 in hit stop, fractions in slow motion)
-	float delta = m_lastFrame < 0.0f || frame < m_lastFrame ? 0.0f : frame - m_lastFrame;
-	m_lastFrame = frame;
+	// phase moves by the same frames
 	m_playRate = (m_targetSpeed > 0.0f && m_speed > 0.0f) ? m_targetSpeed / m_speed : 1.0f; // steps faster = covers more ground
 	if (cycle > 0.0f) m_cycleCount = std::fmod(m_cycleCount + delta * m_playRate / cycle, 840.0f);
 	m_phase = std::fmod(m_cycleCount, 1.0f);
