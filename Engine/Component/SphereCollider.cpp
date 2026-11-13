@@ -32,6 +32,6 @@ void SphereCollider::DrawDebug(HitboxDebugRenderer& debugRenderer) const
 	auto pos = m_center;
 	if (enabled)
 	{
-		debugRenderer.DrawSphere(pos, m_radius, {0, 1, 1, 0.7f});
+		debugRenderer.DrawSphere(pos, m_radius, m_debugColor);
 	}
 }

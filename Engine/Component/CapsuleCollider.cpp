@@ -47,6 +47,6 @@ void CapsuleCollider::DrawDebug(HitboxDebugRenderer& debugRenderer) const
 {
 	if (enabled)
 	{
-		debugRenderer.DrawCapsule(m_pointA, m_pointB, m_radius, { 0, 1, 1, 0.7f });
+		debugRenderer.DrawCapsule(m_pointA, m_pointB, m_radius, m_debugColor);
 	}
 }

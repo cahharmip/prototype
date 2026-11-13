@@ -331,6 +331,7 @@ void Enemy::SetupCollider()
 	// counter box: round the spine, off until UpdateCounterBox turns it on (Attacking only)
 	m_counterBox = m_collider->AddCapsuleCollider("CounterBox", m_skeleton->GetBoneWorldTransform("mixamorig:Spine2"),
 		m_counterBoxRadius, m_counterBoxHalfHeight, { 0.0f, 1.0f, 0.0f }, {}, false);
+	m_counterBox->SetDebugColor({ 1.0f, 0.5f, 0.0f, 0.9f }); // orange: not a hurtbox
 
 	// slam: one sphere halfway between both hands (they come down together)
 	m_slamHitbox = m_collider->AddSphereCollider("Slam", DirectX::XMMatrixIdentity(), m_slamRadius, {}, false);

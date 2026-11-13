@@ -24,12 +24,14 @@ public:
 	virtual void SetCenter(DirectX::XMMATRIX worldSpace);
 	void AddOnUpdate(onUpdateFunc func) { onUpdate.push_back(std::move(func)); }
 	virtual void DrawDebug(HitboxDebugRenderer& debugRenderer) const = 0;
+	void SetDebugColor(DirectX::XMFLOAT4 color) { m_debugColor = color; } // the debug draw's line colour (RGBA)
 	ContactTracker<BaseCollider>& GetContactTracker() { return m_contact_tracker; }
 protected:
 	DirectX::XMFLOAT3 m_center{};
 	DirectX::XMFLOAT3 m_movement_direction{};
 	bool enabled = true;
 	ColliderShape m_shape = ColliderShape::Sphere;
+	DirectX::XMFLOAT4 m_debugColor{ 0, 1, 1, 0.7f }; // cyan, as before
 	std::vector<onUpdateFunc> onUpdate{};
 	ContactTracker<BaseCollider> m_contact_tracker;
 };
