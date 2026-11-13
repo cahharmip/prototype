@@ -24,6 +24,11 @@ public:
 
 	void SetTarget(GameObject* target) { m_target = target; }
 	void SetParticles(ParticleSystem* particles) { m_particles = particles; }
+	// Intro (DemoScene drives it; the enemy has no target yet, so its state machine stays in Idle):
+	void PlayIntroHold();     // the roar's first loud frame, held: the pose while it falls
+	void PlayIntroRoar();     // the roar (cut, see m_roarClipIn / Out)
+	void EmitLandingDust();   // the slam's dust ring at its feet
+	bool IsTimelineFinished() const;
 
 	uint32_t GetAttackId() const override { return m_actionStatus.attackId; }
 	bool IsAttackCollider(const BaseCollider* collider) const override {

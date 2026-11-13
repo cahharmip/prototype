@@ -88,6 +88,7 @@ void DemoScene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Rendere
 	m_flow = Flow::Playing;
 	m_flowTime = 0.0f;
 	m_pendingScene.clear();
+	if (m_playIntro) StartIntro();
 
 	m_blobShadow = std::make_unique<BlobShadow>();
 	m_blobShadow->Init(device);
@@ -174,6 +175,9 @@ void DemoScene::UpdateFlow(float deltaTime) //TODO: Change it into coroutine/seq
 
 	switch (m_flow)
 	{
+	case Flow::Intro:
+		UpdateIntro(deltaTime);
+		break;
 	case Flow::Playing:
 		if (m_playerPtr->IsDead())
 		{
@@ -211,6 +215,111 @@ void DemoScene::UpdateFlow(float deltaTime) //TODO: Change it into coroutine/seq
 		if (m_flowTime >= m_fadeSeconds) m_pendingScene = "TitleScene";
 		break;
 	default:
+		break;
+	}
+}
+
+// ------------------------------------------------------------------------------------------------
+// Intro. The scene drives it with what's already there: the player in scripted mode (his own states run,
+// so he runs, turns and stops as with the keys), the enemy without a target (stays in Idle), and the camera's
+// cinematic state + shake + FOV layers. Real seconds (the intro isn't slowed by the game's time scale).
+// ------------------------------------------------------------------------------------------------
+void DemoScene::StartIntro()
+{
+	ChangeFlow(Flow::Intro);
+	SetIntroStep(IntroStep::PlayerEnter);
+
+	// player: behind his spot, on the far side from the enemy, facing it
+	float dx = m_enemySpot.x - m_playerSpot.x, dz = m_enemySpot.z - m_playerSpot.z;
+	float len = sqrtf(dx * dx + dz * dz);
+	float nx = len > 0.001f ? dx / len : 0.0f, nz = len > 0.001f ? dz / len : 1.0f;
+	m_playerPtr->transform->SetPosition(m_playerSpot.x - nx * m_playerEnterDistance, 0.0f, m_playerSpot.z - nz * m_playerEnterDistance);
+	m_playerPtr->transform->SetRotation(0.0f, DirectX::XMConvertToDegrees(atan2f(nx, nz)), 0.0f);
+	m_playerPtr->SetScripted(true);
+	m_playerPtr->SetScriptedMove({ nx, 0.0f, nz });
+
+	// enemy: high above its spot, no target, held pose, hidden until it drops (far out of view up there)
+	m_enemyPtr->SetTarget(nullptr);
+	m_enemyPtr->transform->SetPosition(m_enemySpot.x, m_dropHeight, m_enemySpot.z);
+	m_enemyPtr->transform->SetRotation(0.0f, DirectX::XMConvertToDegrees(atan2f(-nx, -nz)), 0.0f); // facing the player
+	m_enemyPtr->PlayIntroHold();
+	m_enemyFallSpeed = 0.0f;
+
+	// camera: low, in front of the player's spot and off to the side, watching him run in
+	m_main_camera->BeginCinematic();
+	float sx = -nz, sz = nx; // the side, perpendicular to the player -> enemy line
+	m_main_camera->SetCinematicShot({ m_playerSpot.x + nx * 2.5f + sx * 2.0f, 0.8f, m_playerSpot.z + nz * 2.5f + sz * 2.0f },
+		m_playerPtr, 1.1f, 0.0f);
+}
+
+void DemoScene::UpdateIntro(float deltaTime)
+{
+	m_introTime += deltaTime;
+	DirectX::XMFLOAT3 p = m_playerPtr->transform->GetPosition();
+	float dx = m_enemySpot.x - m_playerSpot.x, dz = m_enemySpot.z - m_playerSpot.z;
+	float len = sqrtf(dx * dx + dz * dz);
+	float nx = len > 0.001f ? dx / len : 0.0f, nz = len > 0.001f ? dz / len : 1.0f;
+
+	switch (m_introStep)
+	{
+	case IntroStep::PlayerEnter:
+	{
+		// stop when he reaches (or passes) his spot
+		float along = (p.x - m_playerSpot.x) * nx + (p.z - m_playerSpot.z) * nz;
+		if (along >= 0.0f || m_introTime > 4.0f)
+		{
+			m_playerPtr->SetScriptedMove({ 0.0f, 0.0f, 0.0f });
+			SetIntroStep(IntroStep::PlayerSettle);
+		}
+		break;
+	}
+	case IntroStep::PlayerSettle:
+		if (m_introTime >= m_settleSeconds)
+		{
+			// camera: behind the player, low, looking up at where the enemy will land
+			m_main_camera->SetCinematicShot({ p.x - nx * 3.0f - nz * 1.0f, 0.6f, p.z - nz * 3.0f + nx * 1.0f }, m_enemyPtr, 2.0f, 0.5f);
+			SetIntroStep(IntroStep::EnemyFall);
+		}
+		break;
+	case IntroStep::EnemyFall:
+	{
+		m_enemyFallSpeed += m_dropGravity * deltaTime;
+		DirectX::XMFLOAT3 e = m_enemyPtr->transform->GetPosition();
+		e.y -= m_enemyFallSpeed * deltaTime;
+		if (e.y <= 0.0f)
+		{
+			e.y = 0.0f;
+			m_main_camera->Shake(m_landShakeSeconds, m_landShakeAmplitude);
+			m_enemyPtr->EmitLandingDust();
+			SetIntroStep(IntroStep::Landed);
+		}
+		m_enemyPtr->transform->SetPosition(e);
+		break;
+	}
+	case IntroStep::Landed:
+		if (m_introTime >= m_landHoldSeconds)
+		{
+			// push in on it (FOV) and shake for as long as it roars
+			m_enemyPtr->PlayIntroRoar();
+			m_main_camera->BlendFov(m_roarFov, m_roarFovSeconds);
+			m_main_camera->Shake(2.0f, m_roarShakeAmplitude, 0.75f);
+			SetIntroStep(IntroStep::Roar);
+		}
+		break;
+	case IntroStep::Roar:
+		if (m_enemyPtr->IsTimelineFinished())
+		{
+			// back to the normal camera, behind the player facing the enemy; the fight starts
+			m_main_camera->BlendFov(m_main_camera->BaseFov(), m_releaseSeconds);
+			DirectX::XMFLOAT3 e = m_enemyPtr->transform->GetPosition();
+			m_main_camera->EndCinematic(m_releaseSeconds, DirectX::XMConvertToDegrees(atan2f(e.x - p.x, e.z - p.z)));
+			m_playerPtr->SetScripted(false);
+			m_enemyPtr->SetTarget(m_playerPtr);
+			SetIntroStep(IntroStep::Release);
+		}
+		break;
+	case IntroStep::Release:
+		if (m_introTime >= m_releaseSeconds) ChangeFlow(Flow::Playing);
 		break;
 	}
 }
@@ -292,7 +401,8 @@ void DemoScene::DrawHud()
 		};
 
 	// HP bars (hidden on the black screens). TUNE: colors and layout.
-	if (m_flow == Flow::Playing || m_flow == Flow::Victory || m_flow == Flow::PlayerDown)
+	bool introReleased = m_flow == Flow::Intro && m_introStep == IntroStep::Release;
+	if (m_flow == Flow::Playing || m_flow == Flow::Victory || m_flow == Flow::PlayerDown || introReleased)
 	{
 		bar(W * 0.2f, 40.0f, W * 0.6f, 14.0f, m_enemyPtr->GetHpRatio(), IM_COL32(170, 30, 40, 255));  // enemy: wide, top
 		//bar(W * 0.2f, 60.0f, W * 0.6f, 5.0f, m_enemyPtr->GetStaggerRatio(), IM_COL32(235, 175, 50, 255)); // enemy stagger: full = Hurt
@@ -402,6 +512,21 @@ void DemoScene::DrawDebugUI()
 		m_scenarioResolver.DrawTuningUI();
 	}
 	if (ImGui::CollapsingHeader("Camera")) m_main_camera->DrawTuningUI();
+	if (ImGui::CollapsingHeader("Intro"))
+	{
+		ImGui::Checkbox("Play intro (next restart)", &m_playIntro);
+		ImGui::SliderFloat("Run-in distance", &m_playerEnterDistance, 1.0f, 15.0f);
+		ImGui::SliderFloat("Drop height", &m_dropHeight, 3.0f, 40.0f);
+		ImGui::SliderFloat("Drop gravity", &m_dropGravity, 5.0f, 120.0f);
+		ImGui::SliderFloat("Land shake seconds", &m_landShakeSeconds, 0.0f, 2.0f);
+		ImGui::SliderFloat("Land shake amplitude", &m_landShakeAmplitude, 0.0f, 1.5f);
+		ImGui::SliderFloat("Hold before roar", &m_landHoldSeconds, 0.0f, 2.0f);
+		ImGui::SliderFloat("Roar FOV", &m_roarFov, 20.0f, 70.0f);
+		ImGui::SliderFloat("Roar FOV seconds", &m_roarFovSeconds, 0.05f, 2.0f);
+		ImGui::SliderFloat("Roar shake amplitude", &m_roarShakeAmplitude, 0.0f, 1.0f);
+		ImGui::SliderFloat("Back to normal seconds", &m_releaseSeconds, 0.1f, 3.0f);
+		if (ImGui::Button("Replay intro")) m_pendingScene = "DemoScene";
+	}
 	if (ImGui::CollapsingHeader("Body push"))
 	{
 		ImGui::SliderFloat("Player body radius", &m_playerBodyRadius, 0.1f, 2.0f);

@@ -25,6 +25,7 @@ public:
 private:
 	enum class Flow
 	{
+		Intro,
 		Playing,
 		PlayerDown,
 		Continue,
@@ -33,6 +34,30 @@ private:
 	};
 
 	void UpdateFlow(float deltaTime);
+	// Intro: the player runs in, the enemy drops from the sky (shake), the camera pushes in (FOV) while it roars
+	// (shake), then the camera goes back to normal and the fight starts. Steps in order:
+	enum class IntroStep { PlayerEnter, PlayerSettle, EnemyFall, Landed, Roar, Release };
+	void StartIntro();
+	void UpdateIntro(float deltaTime);
+	void SetIntroStep(IntroStep step) { m_introStep = step; m_introTime = 0.0f; }
+	IntroStep m_introStep = IntroStep::PlayerEnter;
+	float m_introTime = 0.0f;
+	float m_enemyFallSpeed = 0.0f;
+	bool m_playIntro = true;              // F1 > Intro: off = straight into the fight
+	// TUNE (F1 > Intro)
+	DirectX::XMFLOAT3 m_playerSpot{ 0.0f, 0.0f, 0.0f };
+	DirectX::XMFLOAT3 m_enemySpot{ 5.0f, 0.0f, 5.0f };
+	float m_playerEnterDistance = 6.0f;   // starts this far behind his spot (away from the enemy) and runs in
+	float m_settleSeconds = 0.4f;
+	float m_dropHeight = 18.0f;
+	float m_dropGravity = 45.0f;          // m/s^2: 18 m takes ~0.9 s
+	float m_landShakeSeconds = 0.6f;
+	float m_landShakeAmplitude = 0.35f;
+	float m_landHoldSeconds = 0.5f;       // after the landing, before the roar
+	float m_roarFov = 42.0f;              // the push-in during the roar (normal 70)
+	float m_roarFovSeconds = 0.5f;
+	float m_roarShakeAmplitude = 0.12f;
+	float m_releaseSeconds = 0.9f;        // camera back to normal
 	void ChangeFlow(Flow next) { m_flow = next; m_flowTime = 0.0f; }
 	void DrawHud();
 	void DrawDebugUI();

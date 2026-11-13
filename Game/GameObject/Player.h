@@ -26,6 +26,10 @@ public:
 
 	// Movement is camera-relative, so Player needs to read the camera's current yaw. DemoScene owns the lifetime.
 	void SetCamera(CameraComponent* camera) { m_camera = camera; }
+	// Scripted (title, intro): the keys are ignored, the player moves along `dir` (world, length 1 or 0) as if
+	// it were held. Same states, so he runs / turns / stops exactly as with the keys.
+	void SetScripted(bool scripted) { m_scripted = scripted; }
+	void SetScriptedMove(DirectX::XMFLOAT3 dir) { m_scriptedMove = dir; }
 	void SetLockTarget(GameObject* target) { m_lockTarget = target; }
 	bool IsLockedOn() const { return m_characterStatus.isLockedOn; }
 
@@ -154,6 +158,8 @@ private:
 	std::unordered_map<const GameObject*, uint32_t> m_lastHitAttackId;
 
 	InputStatus m_inputStatus{};
+	bool m_scripted = false;
+	DirectX::XMFLOAT3 m_scriptedMove{ 0.0f, 0.0f, 0.0f };
 	InputBuffer m_inputBuffer{};
 	int m_bufferFrames = 10; // ~0.17 s at 60 fps (TUNE in F1 > Player)
 	ActionStatus m_actionStatus{};

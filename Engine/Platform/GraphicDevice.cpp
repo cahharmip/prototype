@@ -143,7 +143,7 @@ void GraphicDevice::BeginFrame() //Clear previous scene view
         m_render_target.GetAddressOf(),
         m_depth_stencil_view.Get());
 
-    float clearColor[4] = { 0.1f, 0.3f, 0.1f, 1.0f }; // dark green
+    float clearColor[4] = { 0.0f, 0.0f, 0.0f, 1.0f }; // black (the title's background; the arena draws its skybox over it)
     m_context->ClearRenderTargetView(
         m_render_target.Get(), clearColor);
 

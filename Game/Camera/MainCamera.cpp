@@ -12,6 +12,7 @@ void MainCamera::Init(ID3D11Device* device)
 	m_camera = AddComponent<CameraComponent>();
 	m_stateMachine = AddComponent<StateMachine<State>>();
 	m_camera->m_pitch = 15.0f;
+	m_baseFov = m_camera->GetFov();
 	GameObject::Init(device);
 	SetupStateMachine();
 	m_stateMachine->Start(State::FreeCamera);
@@ -20,6 +21,7 @@ void MainCamera::Init(ID3D11Device* device)
 void MainCamera::Update(float deltatime)
 {
 	UpdateDodgeZoom(deltatime);
+	UpdateShakeAndFov(deltatime);
 	GameObject::Update(deltatime); // CameraComponent, then the state machine (see Init)
 }
 
@@ -75,6 +77,18 @@ void MainCamera::ApplyOrbit(const Orbit& stateOrbit)
 		orbit.distance = (std::max)(zoomed, (std::min)(orbit.distance, m_dodgeZoomProperties.minDistance));
 	}
 
+	m_lastOrbit = orbit; // un-shaken: blends start from the framing, not from a shaken frame
+	m_hasLastOrbit = true;
+	if (m_shake.time >= 0.0f)
+	{
+		float k = m_shake.time / m_shake.seconds;
+		float envelope = k < m_shake.sustain ? 1.0f : 1.0f - (k - m_shake.sustain) / (std::max)(1.0f - m_shake.sustain, 0.001f);
+		float a = m_shake.amplitude * std::clamp(envelope, 0.0f, 1.0f);
+		orbit.pivot.x += m_shake.noise.octaveNoise(m_shake.time, m_shake.config) * a;
+		orbit.pivot.y += m_shake.noise.octaveNoise(m_shake.time + 1000.0f, m_shake.config) * a;
+		orbit.pivot.z += m_shake.noise.octaveNoise(m_shake.time + 2000.0f, m_shake.config) * a * 0.5f;
+	}
+
 	float yawRad = DirectX::XMConvertToRadians(orbit.yaw);
 	float pitchRad = DirectX::XMConvertToRadians(orbit.pitch);
 
@@ -92,9 +106,6 @@ void MainCamera::ApplyOrbit(const Orbit& stateOrbit)
 		orbit.pivot.z - forward.z * orbit.distance
 	);
 	m_camera->SetLookAt(orbit.pivot); // overrides the yaw/pitch-derived `m_at` that CameraComponent::Update() computed this frame
-
-	m_lastOrbit = orbit;
-	m_hasLastOrbit = true;
 }
 
 void MainCamera::BeginEnterBlend()
@@ -102,6 +113,8 @@ void MainCamera::BeginEnterBlend()
 	if (!m_hasLastOrbit) { m_enterBlendTime = -1.0f; return; } // very first state: nothing on screen to blend from
 	m_enterFrom = m_lastOrbit;
 	m_enterBlendTime = 0.0f;
+	m_activeEnterBlendSeconds = m_nextEnterBlendSeconds > 0.0f ? m_nextEnterBlendSeconds : m_enterBlendSeconds;
+	m_nextEnterBlendSeconds = -1.0f;
 }
 
 void MainCamera::ApplyWithEnterBlend(const Orbit& target, float deltaTime)
@@ -109,8 +122,9 @@ void MainCamera::ApplyWithEnterBlend(const Orbit& target, float deltaTime)
 	if (m_enterBlendTime < 0.0f) { ApplyOrbit(target); return; }
 
 	m_enterBlendTime += deltaTime;
-	float t = std::clamp(m_enterBlendTime / m_enterBlendSeconds, 0.0f, 1.0f);
+	float t = std::clamp(m_enterBlendTime / m_activeEnterBlendSeconds, 0.0f, 1.0f);
 	if (t >= 1.0f) m_enterBlendTime = -1.0f;
+	t = t * t * (3.0f - 2.0f * t); // smoothstep: eases out of the old framing and into the new one
 	ApplyOrbit(LerpOrbit(m_enterFrom, target, t)); // blends pivot + angles + distance, so the camera swings around the arc instead of cutting through the player
 }
 
@@ -322,13 +336,32 @@ void MainCamera::SetupStateMachine()
 		}
 	);
 
+	StateNode<State> cinematic(L"Cinematic");
+	cinematic.AddTransition(State::LockOn, [this] { return !m_cinematic.active && IsLockedOn(); });
+	cinematic.AddTransition(State::FreeCamera, [this] { return !m_cinematic.active && !IsLockedOn(); });
+	cinematic.SetOnUpdate([this](float deltaTime)
+		{
+			CinematicProperties& c = m_cinematic;
+			DirectX::XMFLOAT3 look = c.lookTarget != nullptr ? c.lookTarget->transform->GetPosition() : DirectX::XMFLOAT3{};
+			look.y += c.lookHeight;
+			Orbit target = OrbitFromLook(c.eye, look);
+			if (!c.hasFrom) { c.from = target; c.hasFrom = true; } // nothing on screen yet: cut
+			c.time += deltaTime;
+			float t = c.blendSeconds > 0.0f ? std::clamp(c.time / c.blendSeconds, 0.0f, 1.0f) : 1.0f;
+			t = t * t * (3.0f - 2.0f * t);
+			ApplyOrbit(LerpOrbit(c.from, target, t));
+		}
+	);
+
 	m_stateMachine->AddState(State::FreeCamera, freeCamera);
+	m_stateMachine->AddState(State::Cinematic, cinematic);
 	m_stateMachine->AddState(State::LockOn, lockOn);
 	m_stateMachine->AddState(State::Counter, counter);
 	m_stateMachine->AddState(State::EventFocus, eventFocus);
 
 	m_stateMachine->AddAnyTransition(State::Counter, [this] { return m_counterProperties.impactTime >= 0.0f; });
 	m_stateMachine->AddAnyTransition(State::EventFocus, [this] { return m_eventFocusProperties.focusTarget != nullptr; });
+	m_stateMachine->AddAnyTransition(State::Cinematic, [this] { return m_cinematic.active && m_stateMachine->GetCurrentState() != State::Cinematic; });
 }
 
 void MainCamera::UpdateDodgeZoom(float deltaTime)
@@ -345,6 +378,58 @@ void MainCamera::UpdateDodgeZoom(float deltaTime)
 
 	z.weight = w * w * (3.0f - 2.0f * w); // smoothstep: no sudden start or stop
 
+}
+
+void MainCamera::SetCinematicShot(DirectX::XMFLOAT3 eye, GameObject* lookTarget, float lookHeight, float blendSeconds)
+{
+	m_cinematic.eye = eye;
+	m_cinematic.lookTarget = lookTarget;
+	m_cinematic.lookHeight = lookHeight;
+	m_cinematic.from = m_lastOrbit;
+	m_cinematic.hasFrom = m_hasLastOrbit;
+	m_cinematic.time = 0.0f;
+	m_cinematic.blendSeconds = blendSeconds;
+}
+
+void MainCamera::EndCinematic(float blendSeconds, float freeYawDeg)
+{
+	m_cinematic.active = false;
+	m_nextEnterBlendSeconds = blendSeconds;
+	m_camera->m_yaw = freeYawDeg; // the free camera's orbit (and the player's move directions) start from here
+}
+
+void MainCamera::Shake(float seconds, float amplitude, float sustain)
+{
+	m_shake.time = 0.0f;
+	m_shake.seconds = (std::max)(seconds, 0.01f);
+	m_shake.amplitude = amplitude;
+	m_shake.sustain = std::clamp(sustain, 0.0f, 1.0f);
+}
+
+void MainCamera::BlendFov(float degrees, float seconds)
+{
+	m_fov.from = m_camera->GetFov();
+	m_fov.to = degrees;
+	m_fov.seconds = seconds;
+	m_fov.time = 0.0f;
+	if (seconds <= 0.0f) { m_camera->SetFov(degrees); m_fov.time = -1.0f; }
+}
+
+void MainCamera::UpdateShakeAndFov(float deltaTime)
+{
+	if (m_shake.time >= 0.0f)
+	{
+		m_shake.time += deltaTime;
+		if (m_shake.time >= m_shake.seconds) m_shake.time = -1.0f;
+	}
+	if (m_fov.time >= 0.0f)
+	{
+		m_fov.time += deltaTime;
+		float t = std::clamp(m_fov.time / m_fov.seconds, 0.0f, 1.0f);
+		t = t * t * (3.0f - 2.0f * t);
+		m_camera->SetFov(m_fov.from + (m_fov.to - m_fov.from) * t);
+		if (m_fov.time >= m_fov.seconds) m_fov.time = -1.0f;
+	}
 }
 
 void MainCamera::FocusOn(GameObject* target)

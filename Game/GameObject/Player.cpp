@@ -384,6 +384,12 @@ void Player::SetupStateMachine()
 
 void Player::ReadInput()
 {
+	if (m_scripted)
+	{
+		m_inputStatus = InputStatus{};
+		m_inputStatus.moveDir = m_scriptedMove;
+		return;
+	}
 	InputManager& input = InputManager::Get();
 
 	float yawDeg = m_camera != nullptr ? m_camera->m_yaw : transform->GetRotation().y;

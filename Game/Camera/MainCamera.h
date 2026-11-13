@@ -9,7 +9,7 @@
 class MainCamera : public GameObject //!!We don't need to draw camera so don't put it in object_list!!
 {
 public:
-	enum class State { FreeCamera, LockOn, Counter, EventFocus };
+	enum class State { FreeCamera, LockOn, Counter, EventFocus, Cinematic };
 
 	using LockSource = std::function<bool()>;
 
@@ -26,6 +26,18 @@ public:
 	void PlayDodgeZoom(float holdSeconds) { m_dodgeZoomProperties.time = 0.0f; m_dodgeZoomProperties.holdSeconds = holdSeconds; }
 	void FocusOn(GameObject* target);
 	void DrawTuningUI();
+
+	// Cinematic (the intro): the scene picks the shots. A shot = a fixed eye looking at a target (followed every
+	// frame, + height), blended from what's on screen over blendSeconds. EndCinematic hands back to the free camera,
+	// blending over blendSeconds, with the free camera's yaw set to freeYawDeg (where its orbit starts).
+	void BeginCinematic() { m_cinematic.active = true; }
+	void SetCinematicShot(DirectX::XMFLOAT3 eye, GameObject* lookTarget, float lookHeight, float blendSeconds);
+	void EndCinematic(float blendSeconds, float freeYawDeg);
+	bool IsCinematic() const { return m_cinematic.active; }
+	// Layers on top of any state: shake (full for `sustain` of the time, then fades to 0) and a field-of-view blend.
+	void Shake(float seconds, float amplitude, float sustain = 0.0f);
+	void BlendFov(float degrees, float seconds);
+	float BaseFov() const { return m_baseFov; }
 
 private:
 
@@ -105,8 +117,35 @@ private:
 		float weight = 0.5f;        // 0 = normal, 1 = full zoom (written by UpdateDodgeZoom)
 	};
 
+	struct CinematicProperties
+	{
+		bool active = false;
+		DirectX::XMFLOAT3 eye{};
+		GameObject* lookTarget = nullptr;
+		float lookHeight = 1.0f;
+		Orbit from;               // on screen when the shot was set
+		bool hasFrom = false;
+		float time = 0.0f;
+		float blendSeconds = 0.0f; // 0 = cut
+	};
+	struct ShakeProperties
+	{
+		float time = -1.0f;        // real seconds; < 0 = off
+		float seconds = 0.5f;
+		float amplitude = 0.3f;    // world units the pivot moves
+		float sustain = 0.0f;      // 0..1 of the time at full strength before it fades
+		Perlin1D noise{ 777 };
+		PerlinConfig config{ 12.0f, 1.0f, 2 };
+	};
+	struct FovBlend
+	{
+		float from = 70.0f, to = 70.0f;
+		float time = -1.0f, seconds = 0.0f;
+	};
+
 	void SetupStateMachine();
 	void UpdateDodgeZoom(float deltaTime);
+	void UpdateShakeAndFov(float deltaTime);
 
 	// The only function that moves the camera. Also remembers the result, so the next state can start from it.
 	void ApplyOrbit(const Orbit& orbit);
@@ -131,6 +170,12 @@ private:
 	Orbit m_enterFrom;
 	float m_enterBlendTime = -1.0f;  // < 0 = no enter blend running
 	float m_enterBlendSeconds = 0.2f;
+	float m_nextEnterBlendSeconds = -1.0f; // > 0: the next enter blend uses this once (the end of a cinematic)
+	float m_activeEnterBlendSeconds = 0.2f;
+	CinematicProperties m_cinematic;
+	ShakeProperties m_shake;
+	FovBlend m_fov;
+	float m_baseFov = 70.0f;
 
 	FreeCameraProperties m_freeCameraProperties;
 	LockOnProperties m_lockOnProperties;

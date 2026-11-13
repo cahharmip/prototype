@@ -402,6 +402,9 @@ void Enemy::SetupAnimation()
 	strafeRight->isLooping = true;
 	m_timeline_playlist->AddTimeline(strafeRight, "strafe_right");
 	m_timeline_playlist->AddTimeline(new OneShotTimeline(m_animator, "roar", m_roarClipIn, m_roarClipOut), "roar_once"); // "idle" already loops the whole roar
+	Timeline* introHold = new OneShotTimeline(m_animator, "roar", m_roarClipIn, m_roarClipOut);
+	introHold->playSpeed = 0.0f; // stays on its first frame
+	m_timeline_playlist->AddTimeline(introHold, "intro_hold");
 }
 
 void Enemy::SetupStateMachine()
@@ -619,6 +622,11 @@ void Enemy::UpdateAttackIds()
 		m_attackColliderWasOn[i] = on;
 	}
 }
+
+void Enemy::PlayIntroHold() { m_timeline_playlist->Play("intro_hold", true); }
+void Enemy::PlayIntroRoar() { m_timeline_playlist->Play("roar_once", true); }
+void Enemy::EmitLandingDust() { EmitSlamRing(transform->GetPosition()); }
+bool Enemy::IsTimelineFinished() const { return m_timeline_playlist->IsCurrentFinished(); }
 
 void Enemy::EmitSlamRing(DirectX::XMFLOAT3 center)
 {
