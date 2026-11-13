@@ -49,6 +49,7 @@ void Enemy::Update(float deltaTime)
 {
 	GameObject::Update(deltaTime);
 	UpdateAttackIds();          // after the timeline switched the hitboxes this frame, before DemoScene checks the hits
+	UpdateCounterBox();         // same timing: on / off for this frame's state, before the hit checks
 	UpdateHeadTwist(deltaTime); // after the timeline ran this frame (it sets m_trackedThisFrame); the pose uses it next frame
 	UpdateFlinch(deltaTime);
 	m_characterStatus.isHurt = false;
@@ -93,6 +94,10 @@ void Enemy::DrawTuningUI()
 	ImGui::SliderFloat("Strafe speed", &m_strafeSpeed, 0.0f, 5.0f);
 	ImGui::Checkbox("Flip strafe direction", &m_flipStrafe);
 
+	ImGui::SeparatorText("Counter box (only counter moves hit it, on while attacking)");
+	ImGui::SliderFloat("Counter box radius", &m_counterBoxRadius, 0.5f, 3.0f);
+	ImGui::SliderFloat("Counter box half height", &m_counterBoxHalfHeight, 0.0f, 2.0f);
+	ImGui::Text("Counter box: %s", m_counterBox != nullptr && m_counterBox->IsEnabled() ? "on" : "off");
 	ImGui::SeparatorText("Stagger");
 	ImGui::Text("Points %d / %d", m_staggerPoints, m_staggerThreshold);
 	ImGui::SliderInt("Stagger threshold", &m_staggerThreshold, 1, 40);
@@ -209,6 +214,8 @@ void Enemy::SetupCollider()
 				IAttacker* otherAttacker = dynamic_cast<IAttacker*>(info.collide->owner);
 				bool otherIsAttack = otherAttacker != nullptr && otherAttacker->IsAttackCollider(info.collide);
 				if (!otherIsAttack) continue;
+				// the counter box only takes counter moves; anything else has to reach a real hurtbox
+				if (info.owner == m_counterBox && !otherAttacker->IsCounterAttack()) continue;
 
 				uint32_t attackId = otherAttacker->GetAttackId();
 				auto it = m_lastHitAttackId.find(other);
@@ -320,6 +327,10 @@ void Enemy::SetupCollider()
 			m_rightHandHitbox->SetCenter(m_skeleton->GetBoneWorldTransform(m_rightHandBoneName));
 		}
 	);
+
+	// counter box: round the spine, off until UpdateCounterBox turns it on (Attacking only)
+	m_counterBox = m_collider->AddCapsuleCollider("CounterBox", m_skeleton->GetBoneWorldTransform("mixamorig:Spine2"),
+		m_counterBoxRadius, m_counterBoxHalfHeight, { 0.0f, 1.0f, 0.0f }, {}, false);
 
 	// slam: one sphere halfway between both hands (they come down together)
 	m_slamHitbox = m_collider->AddSphereCollider("Slam", DirectX::XMMatrixIdentity(), m_slamRadius, {}, false);
@@ -578,6 +589,18 @@ void Enemy::LandAtReach(float reach, float progress, float lastProgress)
 
 // A hitbox switching ON starts a new hit. Without this the whole combo shares one attackId,
 // and the player's "same attack, ignored" check lets only the first hit of a combo land.
+// On only while attacking: that's the only time a counter can land (see the Counter check in SetupCollider).
+// Placed here, not in the collider's own update, so it's in place on the frame it turns on.
+void Enemy::UpdateCounterBox()
+{
+	bool on = m_stateMachine->GetCurrentState() == State::Attacking && !IsDead();
+	m_counterBox->SetEnable(on);
+	if (!on) return;
+	m_counterBox->SetRadius(m_counterBoxRadius);
+	m_counterBox->SetHalfHeight(m_counterBoxHalfHeight);
+	m_counterBox->SetCenter(m_skeleton->GetBoneWorldTransform("mixamorig:Spine2"));
+}
+
 void Enemy::UpdateAttackIds()
 {
 	BaseCollider* attackColliders[] = { m_handHitbox, m_rightHandHitbox, m_slamHitbox };

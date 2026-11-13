@@ -91,6 +91,13 @@ private:
 	CapsuleCollider* m_handHitbox = nullptr;      // the LEFT hand (m_handBoneName), used by the swipe
 	CapsuleCollider* m_rightHandHitbox = nullptr;
 	SphereCollider* m_slamHitbox = nullptr;       // between both hands (pattern 3 slam)
+	// Counter box: a bigger capsule round the body, on only while it attacks, hit only by counter moves (the knee).
+	// Makes a counter land when the knee comes near, instead of having to touch the exact body-part hurtboxes.
+	// Normal attacks pass through it (they still need the real hurtboxes). TUNE in F1 > Enemy > Counter box.
+	CapsuleCollider* m_counterBox = nullptr;
+	float m_counterBoxRadius = 1.6f;      // the spine hurtbox is 1.0
+	float m_counterBoxHalfHeight = 0.6f;
+	void UpdateCounterBox();
 	bool m_attackColliderWasOn[3] = {};           // left, right, slam: last frame's enabled, for UpdateAttackIds
 	Skeleton* m_skeleton = nullptr;
 	Animator* m_animator = nullptr;
