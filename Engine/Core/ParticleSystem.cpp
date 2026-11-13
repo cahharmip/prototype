@@ -91,17 +91,46 @@ void ParticleSystem::Emit(const SparkBurst& burst)
 		p.length = burst.length;
 		p.width = burst.width;
 		p.color = burst.color;
+		p.drag = burst.drag;
+		p.gravityScale = burst.gravityScale;
+		m_particles.push_back(p);
+	}
+}
+
+void ParticleSystem::EmitRing(const SparkBurst& burst, float alongAxis)
+{
+	std::uniform_real_distribution<float> zeroOne(0.0f, 1.0f);
+	XMVECTOR axis = XMVector3Normalize(XMLoadFloat3(&burst.direction));
+	// two directions across the axis
+	XMVECTOR helper = fabsf(XMVectorGetY(axis)) > 0.9f ? XMVectorSet(1, 0, 0, 0) : XMVectorSet(0, 1, 0, 0);
+	XMVECTOR u = XMVector3Normalize(XMVector3Cross(axis, helper));
+	XMVECTOR w = XMVector3Cross(axis, u);
+	for (int i = 0; i < burst.count && (int)m_particles.size() < kMaxParticles; ++i)
+	{
+		float angle = (i + 0.3f * zeroOne(m_rng)) / burst.count * XM_2PI;
+		XMVECTOR out = XMVectorAdd(XMVectorScale(u, cosf(angle)), XMVectorScale(w, sinf(angle)));
+		float speed = burst.speedMin + (burst.speedMax - burst.speedMin) * zeroOne(m_rng);
+		Particle p{};
+		p.position = burst.position;
+		XMStoreFloat3(&p.velocity, XMVectorScale(XMVectorAdd(out, XMVectorScale(axis, alongAxis)), speed));
+		p.maxLife = burst.lifeMin + (burst.lifeMax - burst.lifeMin) * zeroOne(m_rng);
+		p.life = p.maxLife;
+		p.length = burst.length;
+		p.width = burst.width;
+		p.color = burst.color;
+		p.drag = burst.drag;
+		p.gravityScale = burst.gravityScale;
 		m_particles.push_back(p);
 	}
 }
 
 void ParticleSystem::Update(float gameDeltaTime)
 {
-	const float damping = std::exp(-drag * gameDeltaTime);
 	for (Particle& p : m_particles)
 	{
+		const float damping = std::exp(-(p.drag >= 0.0f ? p.drag : drag) * gameDeltaTime);
 		p.life -= gameDeltaTime;
-		p.velocity.y += gravity * gameDeltaTime;
+		p.velocity.y += gravity * p.gravityScale * gameDeltaTime;
 		p.velocity.x *= damping;
 		p.velocity.y *= damping;
 		p.velocity.z *= damping;

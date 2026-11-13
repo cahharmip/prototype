@@ -33,6 +33,7 @@ public:
 	// Countered: the enemy holds its attacking frame (timeline frozen, attack boxes off) through the hit stop and
 	// the slow motion; ScenarioResolver calls this when the knockback starts, and it goes into Countered (hurt).
 	void ReleaseCounterHold();
+	DirectX::XMFLOAT3 BodyCenter() const; // the chest (Spine2), world
 
 	uint32_t GetAttackId() const override { return m_actionStatus.attackId; }
 	bool IsAttackCollider(const BaseCollider* collider) const override {

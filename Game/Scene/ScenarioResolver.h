@@ -21,6 +21,7 @@ private:
 	void StartPerfectDodgeSequence(const HitResult& result);
 	void PerfectDodgeSequenceUpdate(float realDeltaTime);
 	void EmitSparks(const HitResult& result, bool isCounter);
+	void EmitKneePressure(const HitResult& result);
 	void ApplyKnockback(float progress);
 	void StartHitPushback(const HitResult& result, int hitStopFrames);
 	void HitPushbackUpdate(float realDeltaTime);
@@ -79,4 +80,10 @@ private:
 	float m_hitSparkSpeed = 8.0f;
 	int m_counterSparkCount = 40;
 	float m_counterSparkSpeed = 14.0f;
+	// Counter knee: wind pressure from the knee to the enemy's chest (TUNE in F1 > Knee wind pressure)
+	bool m_kneePressure = true;
+	float m_kneePressureScale = 1.0f;   // size of the rings and the jet's speed together
+	int m_kneeJetCount = 40;
+	int m_kneeRingCount = 36;
+	float m_kneeBodyRingBack = 0.5f;    // how far in front of the chest the impact ring sits (toward the knee)
 };

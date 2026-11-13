@@ -634,6 +634,13 @@ void Enemy::UpdateAttackIds()
 	}
 }
 
+DirectX::XMFLOAT3 Enemy::BodyCenter() const
+{
+	DirectX::XMFLOAT3 c;
+	DirectX::XMStoreFloat3(&c, m_skeleton->GetBoneWorldTransform("mixamorig:Spine2").r[3]);
+	return c;
+}
+
 void Enemy::ReleaseCounterHold()
 {
 	if (!m_counterHold) return;

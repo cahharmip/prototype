@@ -33,6 +33,7 @@ public:
 	void SetLockTarget(GameObject* target) { m_lockTarget = target; }
 	bool IsLockedOn() const { return m_characterStatus.isLockedOn; }
 	// which arm is striking now: -1 left fist (jab, hook), +1 right fist (cross, leap), 0 neither (knee, nothing)
+	DirectX::XMFLOAT3 KneePosition() const { return m_kneeHitbox->GetCenterPosition(); } // the knee joint (counter)
 	float StrikeSide() const { return m_leftFistHitbox->IsEnabled() ? -1.0f : m_rightFistHitbox->IsEnabled() ? 1.0f : 0.0f; }
 
 	//TODO: temp stand-in for Status Resolver, merge later

@@ -15,6 +15,8 @@ struct SparkBurst
 	float length = 4.0f;                       // streak length at full speed
 	float width = 0.03f;
 	DirectX::XMFLOAT4 color{ 1.0f, 0.85f, 0.4f, 1.0f }; // TUNE: yellow-white (swap for the purple theme later)
+	float drag = -1.0f;                         // 1/s; < 0 = the system's drag
+	float gravityScale = 1.0f;                  // 0 = air (wind), 1 = falls like a spark
 };
 
 // Small CPU particle system for hit sparks. Same pattern as HitboxDebugRenderer:
@@ -25,6 +27,9 @@ class ParticleSystem
 public:
 	bool Init(ID3D11Device* device, const wchar_t* shaderDir);
 	void Emit(const SparkBurst& burst);
+	// A ring: `count` streaks spread evenly round the circle across `burst.direction` (its axis), flying outward,
+	// plus `alongAxis` x speed along the axis (a ring that is also blown forward). A pressure / shock ring.
+	void EmitRing(const SparkBurst& burst, float alongAxis = 0.0f);
 	void Update(float gameDeltaTime); // GAME time: in slow motion the sparks slow down too
 	void Draw(ID3D11DeviceContext* context, const DirectX::XMFLOAT3& cameraPos);
 	void Clear() { m_particles.clear(); }
@@ -40,6 +45,8 @@ private:
 		float life, maxLife;
 		float length, width;
 		DirectX::XMFLOAT4 color;
+		float drag;          // < 0 = the system's
+		float gravityScale;
 	};
 	struct Vertex
 	{

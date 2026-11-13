@@ -39,6 +39,7 @@ void ScenarioResolver::Resolve(const std::vector<HitResult>& results)
 			FreezeBoth(result, m_counterHitStopFrames);
 			StartCounterSequence(result);
 			EmitSparks(result, true);
+			EmitKneePressure(result);
 			Sound::PlaySe(L"counter_hit.wav");
 			break;
 		case HitType::PerfectDodge:
@@ -84,6 +85,12 @@ void ScenarioResolver::DrawTuningUI()
 	ImGui::SliderFloat("Release seconds", &m_releaseSeconds, 0.01f, 1.0f);
 	ImGui::SliderFloat("Knockback distance", &m_knockbackDistance, 0.0f, 5.0f);
 	ImGui::SliderFloat("Knockback seconds", &m_knockbackSeconds, 0.05f, 1.0f);
+	ImGui::SeparatorText("Knee wind pressure (counter)");
+	ImGui::Checkbox("Knee pressure on", &m_kneePressure);
+	ImGui::SliderFloat("Pressure scale", &m_kneePressureScale, 0.2f, 3.0f);
+	ImGui::SliderInt("Jet streaks", &m_kneeJetCount, 0, 120);
+	ImGui::SliderInt("Ring streaks", &m_kneeRingCount, 0, 96);
+	ImGui::SliderFloat("Impact ring in front of chest", &m_kneeBodyRingBack, 0.0f, 1.5f);
 	ImGui::SeparatorText("Sparks");
 	ImGui::SliderFloat("Spark along (0 attacker, 1 victim)", &m_sparkAlong, 0.0f, 1.0f);
 	ImGui::SliderFloat("Spark height", &m_sparkHeight, 0.0f, 3.0f);
@@ -214,6 +221,72 @@ void ScenarioResolver::EmitSparks(const HitResult& result, bool isCounter)
 		burst.length = 0.2f;
 	}
 	m_particles->Emit(burst);
+}
+
+// The counter knee's wind pressure. The knee may only touch the generous counter box (up to ~1.6 m from the
+// chest), so the burst is drawn FROM the knee TO the chest: a jet that crosses the gap, a ring at the knee,
+// a bigger ring where it lands on the body and streaks blown out the far side. The eye reads the air as the
+// contact. All in game time: it plays during the hit stop and slows in the slow motion.
+void ScenarioResolver::EmitKneePressure(const HitResult& result)
+{
+	if (!m_kneePressure || m_particles == nullptr) return;
+	Player* player = dynamic_cast<Player*>(result.attacker);
+	Enemy* enemy = dynamic_cast<Enemy*>(result.victim);
+	if (player == nullptr || enemy == nullptr) return;
+
+	DirectX::XMFLOAT3 knee = player->KneePosition();
+	DirectX::XMFLOAT3 chest = enemy->BodyCenter();
+	DirectX::XMFLOAT3 d{ chest.x - knee.x, chest.y - knee.y, chest.z - knee.z };
+	float gap = sqrtf(d.x * d.x + d.y * d.y + d.z * d.z);
+	if (gap < 0.01f) return;
+	d = { d.x / gap, d.y / gap, d.z / gap };
+	const float s = m_kneePressureScale;
+	const DirectX::XMFLOAT4 air{ 0.80f, 0.90f, 1.0f, 0.9f };   // pale blue-white: air, not fire
+
+	// 1. the jet: thin, very fast, long streaks from the knee to the chest (and a little past it)
+	SparkBurst jet;
+	jet.position = knee;
+	jet.direction = d;
+	jet.count = m_kneeJetCount;
+	jet.spread = 0.12f;
+	jet.speedMin = 18.0f * s; jet.speedMax = 34.0f * s;
+	jet.lifeMin = 0.10f; jet.lifeMax = 0.22f;
+	jet.length = 1.0f * s; jet.width = 0.05f * s;
+	jet.color = air;
+	jet.drag = 5.0f; jet.gravityScale = 0.0f;
+	m_particles->Emit(jet);
+
+	// 2. pressure ring at the knee, across the strike line
+	SparkBurst ring;
+	ring.position = knee;
+	ring.direction = d;
+	ring.count = m_kneeRingCount;
+	ring.speedMin = 7.0f * s; ring.speedMax = 9.0f * s;
+	ring.lifeMin = 0.15f; ring.lifeMax = 0.22f;
+	ring.length = 0.35f * s; ring.width = 0.04f * s;
+	ring.color = air;
+	ring.drag = 10.0f; ring.gravityScale = 0.0f;
+	m_particles->EmitRing(ring, 0.15f);
+
+	// 3. the impact ring on the body: bigger, blown backward along the strike
+	SparkBurst impact = ring;
+	impact.position = { chest.x - d.x * m_kneeBodyRingBack, chest.y - d.y * m_kneeBodyRingBack, chest.z - d.z * m_kneeBodyRingBack };
+	impact.count = m_kneeRingCount + m_kneeRingCount / 3;
+	impact.speedMin = 12.0f * s; impact.speedMax = 16.0f * s;
+	impact.lifeMin = 0.22f; impact.lifeMax = 0.35f;
+	impact.length = 0.6f * s; impact.width = 0.06f * s;
+	impact.color = { 1.0f, 1.0f, 1.0f, 1.0f };
+	impact.drag = 7.0f;
+	m_particles->EmitRing(impact, 0.45f);
+
+	// 4. blown out the far side
+	SparkBurst through = jet;
+	through.position = chest;
+	through.count = m_kneeJetCount / 2;
+	through.spread = 0.45f;
+	through.speedMin = 10.0f * s; through.speedMax = 22.0f * s;
+	through.lifeMin = 0.15f; through.lifeMax = 0.3f;
+	m_particles->Emit(through);
 }
 
 // Every normal hit slides the victim a little away from the attacker, after the hit stop (the freeze reads as
