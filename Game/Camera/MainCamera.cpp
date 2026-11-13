@@ -424,8 +424,13 @@ void MainCamera::KickSideways(float side, float peak)
 	// the screen's right in the world = the camera's right: (-cos yaw, 0, sin yaw), as in Player::ReadInput
 	float yawRad = DirectX::XMConvertToRadians(m_lastOrbit.yaw);
 	DirectX::XMFLOAT3 right{ -cosf(yawRad), 0.0f, sinf(yawRad) };
-	// a spring started at rest with speed v first swings out about v / omega: pick v so that's `peak`
-	float v = side * peak * 2.0f * DirectX::XM_PI * m_kick.frequency;
+	// a damped spring started at rest with speed v first swings out to (v / w) * e^(-z / s * atan(s / z)),
+	// w = 2 pi f, z = damping, s = sqrt(1 - z^2): pick v so that swing is `peak` metres
+	float omega = 2.0f * DirectX::XM_PI * m_kick.frequency;
+	float z = std::clamp(m_kick.damping, 0.01f, 0.99f);
+	float s = sqrtf(1.0f - z * z);
+	float firstSwing = expf(-z / s * atanf(s / z));
+	float v = side * peak * omega / firstSwing;
 	m_kick.velocity.x += right.x * v;
 	m_kick.velocity.z += right.z * v;
 }
