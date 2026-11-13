@@ -37,6 +37,9 @@ public:
 	// Layers on top of any state: shake (full for `sustain` of the time, then fades to 0) and a field-of-view blend.
 	void Shake(float seconds, float amplitude, float sustain = 0.0f, float rampIn = 0.0f); // rampIn: seconds to reach full
 	void BlendFov(float degrees, float seconds);
+	// Kick: shoved `peak` metres sideways on screen (side -1 = left, +1 = right) and springs back: a damped spring,
+	// one push and a small bounce. Same layer as the shake: the framing itself is untouched.
+	void KickSideways(float side, float peak);
 	float BaseFov() const { return m_baseFov; }
 
 private:
@@ -138,6 +141,13 @@ private:
 		Perlin1D noise{ 777 };
 		PerlinConfig config{ 12.0f, 1.0f, 2 };
 	};
+	struct KickProperties
+	{
+		DirectX::XMFLOAT3 offset{};
+		DirectX::XMFLOAT3 velocity{};
+		float frequency = 7.0f;    // Hz of the spring
+		float damping = 0.35f;     // 0 = bounces forever, 1 = no bounce
+	};
 	struct FovBlend
 	{
 		float from = 70.0f, to = 70.0f;
@@ -176,6 +186,7 @@ private:
 	CinematicProperties m_cinematic;
 	ShakeProperties m_shake;
 	FovBlend m_fov;
+	KickProperties m_kick;
 	float m_baseFov = 70.0f;
 
 	FreeCameraProperties m_freeCameraProperties;

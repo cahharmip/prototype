@@ -23,7 +23,11 @@ void ScenarioResolver::Resolve(const std::vector<HitResult>& results)
 			StartHitPushback(result, m_hitStopFrames);
 			EmitSparks(result, false);
 			if (m_camera != nullptr)
-				m_camera->Shake(m_hitShakeSeconds, dynamic_cast<Player*>(result.attacker) != nullptr ? m_hitShakePlayerHits : m_hitShakePlayerHurt);
+			{
+				Player* player = dynamic_cast<Player*>(result.attacker);
+				m_camera->Shake(m_hitShakeSeconds, player != nullptr ? m_hitShakePlayerHits : m_hitShakePlayerHurt);
+				if (player != nullptr) m_camera->KickSideways(player->StrikeSide() * m_kickSideSign, m_kickPlayerHits);
+			}
 			Sound::PlaySe(L"hit.wav");
 			break;
 		case HitType::Absorbed:
@@ -67,6 +71,9 @@ void ScenarioResolver::DrawTuningUI()
 	ImGui::SliderFloat("Hit shake seconds", &m_hitShakeSeconds, 0.0f, 1.0f);
 	ImGui::SliderFloat("Hit shake: player hits", &m_hitShakePlayerHits, 0.0f, 0.4f);
 	ImGui::SliderFloat("Hit shake: player is hit", &m_hitShakePlayerHurt, 0.0f, 0.6f);
+	ImGui::SliderFloat("Kick: player hits (m)", &m_kickPlayerHits, 0.0f, 0.4f);
+	bool flip = m_kickSideSign < 0.0f;
+	if (ImGui::Checkbox("Kick: flip side", &flip)) m_kickSideSign = flip ? -1.0f : 1.0f;
 	ImGui::SeparatorText("Hit pushback (normal hits)");
 	ImGui::SliderFloat("Pushback distance", &m_pushbackDistance, 0.0f, 1.0f);
 	ImGui::SliderFloat("Pushback seconds", &m_pushbackSeconds, 0.03f, 0.5f);

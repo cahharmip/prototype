@@ -36,7 +36,9 @@ private:
 	float m_pushbackDistance = 0.2f;
 	// Camera shake on a normal hit (real time, so it plays through the hit stop)
 	float m_hitShakeSeconds = 0.2f;
-	float m_hitShakePlayerHits = 0.04f; // the player's punch lands
+	float m_hitShakePlayerHits = 0.0f;  // the player's punch lands: 0, the kick below does it instead
+	float m_kickPlayerHits = 0.06f;     // metres: left fist kicks the camera left, right fist right
+	float m_kickSideSign = 1.0f;        // -1 flips it (left fist kicks right)
 	float m_hitShakePlayerHurt = 0.10f; // the enemy's hit lands on the player
 	float m_pushbackSeconds = 0.15f;
 

@@ -56,6 +56,12 @@ void MainCamera::DrawTuningUI()
 	ImGui::SliderFloat("Height", &m_counterProperties.shotHeight, 0.0f, 3.0f);
 	ImGui::SliderFloat("Blend in", &m_counterProperties.shotBlendInSeconds, 0.01f, 1.0f);
 	ImGui::SliderFloat("Blend out", &m_counterProperties.shotBlendOutSeconds, 0.01f, 1.5f);
+	ImGui::SeparatorText("Hit kick (player's punches)");
+	ImGui::SliderFloat("Kick frequency (Hz)", &m_kick.frequency, 1.0f, 20.0f);
+	ImGui::SliderFloat("Kick damping", &m_kick.damping, 0.05f, 1.0f);
+	if (ImGui::Button("Test kick left")) KickSideways(-1.0f, 0.08f);
+	ImGui::SameLine();
+	if (ImGui::Button("Test kick right")) KickSideways(1.0f, 0.08f);
 	ImGui::SeparatorText("Perfect dodge zoom");
 	ImGui::SliderFloat("Dodge zoom amount", &m_dodgeZoomProperties.zoomAmount, 0.0f, 3.0f);
 	ImGui::SliderFloat("Dodge zoom in", &m_dodgeZoomProperties.inSeconds, 0.01f, 0.5f);
@@ -89,6 +95,10 @@ void MainCamera::ApplyOrbit(const Orbit& stateOrbit)
 		orbit.pivot.y += m_shake.noise.octaveNoise(m_shake.time + 1000.0f, m_shake.config) * a;
 		orbit.pivot.z += m_shake.noise.octaveNoise(m_shake.time + 2000.0f, m_shake.config) * a * 0.5f;
 	}
+
+	orbit.pivot.x += m_kick.offset.x;
+	orbit.pivot.y += m_kick.offset.y;
+	orbit.pivot.z += m_kick.offset.z;
 
 	float yawRad = DirectX::XMConvertToRadians(orbit.yaw);
 	float pitchRad = DirectX::XMConvertToRadians(orbit.pitch);
@@ -408,6 +418,18 @@ void MainCamera::Shake(float seconds, float amplitude, float sustain, float ramp
 	m_shake.sustain = std::clamp(sustain, 0.0f, 1.0f);
 }
 
+void MainCamera::KickSideways(float side, float peak)
+{
+	if (side == 0.0f || peak <= 0.0f) return;
+	// the screen's right in the world = the camera's right: (-cos yaw, 0, sin yaw), as in Player::ReadInput
+	float yawRad = DirectX::XMConvertToRadians(m_lastOrbit.yaw);
+	DirectX::XMFLOAT3 right{ -cosf(yawRad), 0.0f, sinf(yawRad) };
+	// a spring started at rest with speed v first swings out about v / omega: pick v so that's `peak`
+	float v = side * peak * 2.0f * DirectX::XM_PI * m_kick.frequency;
+	m_kick.velocity.x += right.x * v;
+	m_kick.velocity.z += right.z * v;
+}
+
 void MainCamera::BlendFov(float degrees, float seconds)
 {
 	m_fov.from = m_camera->GetFov();
@@ -419,6 +441,20 @@ void MainCamera::BlendFov(float degrees, float seconds)
 
 void MainCamera::UpdateShakeAndFov(float deltaTime)
 {
+	// kick spring: a = -omega^2 x - 2 damping omega v, in 4 small steps so it stays stable. Real time: it plays
+	// through the hit stop.
+	{
+		float omega = 2.0f * DirectX::XM_PI * m_kick.frequency;
+		float h = deltaTime / 4.0f;
+		float* x[3] = { &m_kick.offset.x, &m_kick.offset.y, &m_kick.offset.z };
+		float* v[3] = { &m_kick.velocity.x, &m_kick.velocity.y, &m_kick.velocity.z };
+		for (int s = 0; s < 4; ++s)
+			for (int i = 0; i < 3; ++i)
+			{
+				*v[i] += (-omega * omega * *x[i] - 2.0f * m_kick.damping * omega * *v[i]) * h;
+				*x[i] += *v[i] * h;
+			}
+	}
 	if (m_shake.time >= 0.0f)
 	{
 		m_shake.time += deltaTime;
