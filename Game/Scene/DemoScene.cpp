@@ -88,6 +88,7 @@ void DemoScene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Rendere
 	m_flow = Flow::Playing;
 	m_flowTime = 0.0f;
 	m_pendingScene.clear();
+	m_enemyWasRoaring = false;
 	if (m_playIntro) StartIntro();
 
 	m_blobShadow = std::make_unique<BlobShadow>();
@@ -108,6 +109,10 @@ void DemoScene::Update(uint64_t deltaTime)
 	float gameDt = dT_f * GameTime::GetTimeScale();
 	UpdateObjects(gameDt);
 	ResolveBodyPush(); // after everyone moved, before the camera and the hit checks read the positions
+	bool roaring = m_enemyPtr->IsRoaring();
+	if (roaring && !m_enemyWasRoaring && m_flow == Flow::Playing)
+		m_main_camera->Shake(2.0f, m_fightRoarShakeAmplitude, 0.6f, m_roarShakeRampIn); // the roar is cut to 2 s
+	m_enemyWasRoaring = roaring;
 	m_main_camera->Update(dT_f); // must run after UpdateObjects so it orbits the player's position for THIS frame, not last frame's
 
 	//check combat 
@@ -302,7 +307,7 @@ void DemoScene::UpdateIntro(float deltaTime)
 			// push in on it (FOV) and shake for as long as it roars
 			m_enemyPtr->PlayIntroRoar();
 			m_main_camera->BlendFov(m_roarFov, m_roarFovSeconds);
-			m_main_camera->Shake(2.0f, m_roarShakeAmplitude, 0.75f);
+			m_main_camera->Shake(2.0f, m_roarShakeAmplitude, 0.75f, m_roarShakeRampIn);
 			SetIntroStep(IntroStep::Roar);
 		}
 		break;
@@ -524,6 +529,8 @@ void DemoScene::DrawDebugUI()
 		ImGui::SliderFloat("Roar FOV", &m_roarFov, 20.0f, 70.0f);
 		ImGui::SliderFloat("Roar FOV seconds", &m_roarFovSeconds, 0.05f, 2.0f);
 		ImGui::SliderFloat("Roar shake amplitude", &m_roarShakeAmplitude, 0.0f, 1.0f);
+		ImGui::SliderFloat("Roar shake ramp-in", &m_roarShakeRampIn, 0.0f, 1.0f);
+		ImGui::SliderFloat("Fight roar shake amplitude", &m_fightRoarShakeAmplitude, 0.0f, 0.5f);
 		ImGui::SliderFloat("Back to normal seconds", &m_releaseSeconds, 0.1f, 3.0f);
 		if (ImGui::Button("Replay intro")) m_pendingScene = "DemoScene";
 	}

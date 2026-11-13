@@ -35,7 +35,10 @@ public:
 	void EndCinematic(float blendSeconds, float freeYawDeg);
 	bool IsCinematic() const { return m_cinematic.active; }
 	// Layers on top of any state: shake (full for `sustain` of the time, then fades to 0) and a field-of-view blend.
-	void Shake(float seconds, float amplitude, float sustain = 0.0f);
+	void Shake(float seconds, float amplitude, float sustain = 0.0f, float rampIn = 0.0f); // rampIn: seconds to reach full
+	// Kick: the camera is shoved `peak` metres along `direction` and springs back (a damped spring, a couple of
+	// small bounces). Kicks add up. Same layer as the shake: the framing itself is untouched.
+	void Kick(DirectX::XMFLOAT3 direction, float peak);
 	void BlendFov(float degrees, float seconds);
 	float BaseFov() const { return m_baseFov; }
 
@@ -134,8 +137,16 @@ private:
 		float seconds = 0.5f;
 		float amplitude = 0.3f;    // world units the pivot moves
 		float sustain = 0.0f;      // 0..1 of the time at full strength before it fades
+		float rampIn = 0.0f;       // seconds from 0 to full strength
 		Perlin1D noise{ 777 };
 		PerlinConfig config{ 12.0f, 1.0f, 2 };
+	};
+	struct KickProperties
+	{
+		DirectX::XMFLOAT3 offset{};
+		DirectX::XMFLOAT3 velocity{};
+		float frequency = 7.0f;    // Hz of the spring
+		float damping = 0.35f;     // 0 = bounces forever, 1 = no bounce
 	};
 	struct FovBlend
 	{
@@ -175,6 +186,7 @@ private:
 	CinematicProperties m_cinematic;
 	ShakeProperties m_shake;
 	FovBlend m_fov;
+	KickProperties m_kick;
 	float m_baseFov = 70.0f;
 
 	FreeCameraProperties m_freeCameraProperties;

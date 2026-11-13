@@ -34,6 +34,12 @@ private:
 	};
 	std::vector<HitPushback> m_pushbacks;
 	float m_pushbackDistance = 0.2f;
+	// Camera kick on a normal hit, along the way the striking fist / hand was moving (a right hook shoves the
+	// camera the way the hook travels). Metres of the first push.
+	float m_kickPlayerHit = 0.05f;   // the player's punch lands
+	float m_kickPlayerHurt = 0.12f;  // the enemy's hit lands on the player
+	float m_kickUpShare = 0.5f;      // how much of the up / down part of the move is kept (1 = all)
+	void KickCamera(const HitResult& result, float peak);
 	float m_pushbackSeconds = 0.15f;
 
 	struct CounterSequence 

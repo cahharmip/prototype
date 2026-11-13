@@ -101,6 +101,7 @@ void Player::SetupCollider()
 			if (IsDead()) return HitResult{};
 
 			GameObject* hitBy = nullptr;
+			DirectX::XMFLOAT3 hitDirection{};
 
 			for (auto& info : hitinfo)
 			{
@@ -116,6 +117,7 @@ void Player::SetupCollider()
 				if (it != m_lastHitAttackId.end() && it->second == attackId) continue;
 				m_lastHitAttackId[other] = attackId;
 				hitBy = info.collide->owner;
+				hitDirection = info.collide->GetMovementDirection(); // the fist / hand that hit
 			}
 
 			HitResult result{};
@@ -123,6 +125,7 @@ void Player::SetupCollider()
 
 			result.attacker = hitBy;
 			result.victim = this;
+			result.hitDirection = hitDirection;
 
 			if (m_actionStatus.hasCounterArmor)
 			{

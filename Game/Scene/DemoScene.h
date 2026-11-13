@@ -58,6 +58,10 @@ private:
 	float m_roarFovSeconds = 0.5f;
 	float m_roarShakeAmplitude = 0.12f;
 	float m_releaseSeconds = 0.9f;        // camera back to normal
+	// the roar before each attack in the fight shakes the camera too (lighter than the intro's)
+	bool m_enemyWasRoaring = false;
+	float m_fightRoarShakeAmplitude = 0.07f;
+	float m_roarShakeRampIn = 0.25f;      // seconds to full: the roar swells, the shake follows (intro too)
 	void ChangeFlow(Flow next) { m_flow = next; m_flowTime = 0.0f; }
 	void DrawHud();
 	void DrawDebugUI();

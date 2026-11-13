@@ -29,6 +29,7 @@ public:
 	void PlayIntroRoar();     // the roar (cut, see m_roarClipIn / Out)
 	void EmitLandingDust();   // the slam's dust ring at its feet
 	bool IsTimelineFinished() const;
+	bool IsRoaring() const { return m_stateMachine->GetCurrentState() == State::Roaring; }
 
 	uint32_t GetAttackId() const override { return m_actionStatus.attackId; }
 	bool IsAttackCollider(const BaseCollider* collider) const override {
