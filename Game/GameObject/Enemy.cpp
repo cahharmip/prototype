@@ -48,6 +48,14 @@ void Enemy::Init(ID3D11Device* device)
 void Enemy::Update(float deltaTime)
 {
 	GameObject::Update(deltaTime);
+	if (m_counterHold)
+	{
+		// the frozen timeline still writes its frame's hitbox state: keep the attack boxes off while held
+		m_handHitbox->SetEnable(false);
+		m_rightHandHitbox->SetEnable(false);
+		m_slamHitbox->SetEnable(false);
+		if (++m_counterHoldFrames >= kCounterHoldMaxFrames) ReleaseCounterHold();
+	}
 	UpdateAttackIds();          // after the timeline switched the hitboxes this frame, before DemoScene checks the hits
 	UpdateCounterBox();         // same timing: on / off for this frame's state, before the hit checks
 	UpdateHeadTwist(deltaTime); // after the timeline ran this frame (it sets m_trackedThisFrame); the pose uses it next frame
@@ -241,7 +249,10 @@ void Enemy::SetupCollider()
 			if (hitbyCounterMove && m_stateMachine->GetCurrentState() == State::Attacking)
 			{
 				result.type = HitType::Counter;
-				m_characterStatus.isCountered = true;
+				// not Countered yet: hold the attacking frame until the knockback starts (ReleaseCounterHold)
+				m_counterHold = true;
+				m_counterHoldFrames = 0;
+				m_timeline_playlist->Freeze(kCounterHoldMaxFrames + 10);
 				TakeDamage(m_counterMultiplier);
 				Debug::Log(L"Enemy : Counter! damage x" + std::to_wstring(m_counterMultiplier) + L"\n");
 				return result;
@@ -621,6 +632,14 @@ void Enemy::UpdateAttackIds()
 		}
 		m_attackColliderWasOn[i] = on;
 	}
+}
+
+void Enemy::ReleaseCounterHold()
+{
+	if (!m_counterHold) return;
+	m_counterHold = false;
+	m_timeline_playlist->Unfreeze();
+	if (!IsDead()) m_characterStatus.isCountered = true; // -> Countered (the hurt clip + bend) on the next update
 }
 
 void Enemy::PlayIntroHold() { m_timeline_playlist->Play("intro_hold", true); }

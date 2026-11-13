@@ -11,6 +11,7 @@ public:
 	void Play(std::string timelineName, bool restartIfAlreadyPlaying = false);
 	void AddTimeline(Timeline* timeline, std::string name);
 	void Freeze(int frame);
+	void Unfreeze() { m_isFreezing = false; m_freeze_counter = -1; } // ends any freeze now
 
 	bool IsCurrentFinished() const { return m_current_timeline != nullptr && m_current_timeline->IsFinished(); }
 	float CurrentFrame() const { return m_current_timeline != nullptr ? m_current_timeline->CurrentFrame() : 0.0f; }

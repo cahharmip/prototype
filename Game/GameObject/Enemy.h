@@ -30,6 +30,9 @@ public:
 	void EmitLandingDust();   // the slam's dust ring at its feet
 	bool IsTimelineFinished() const;
 	bool IsRoaring() const { return m_stateMachine->GetCurrentState() == State::Roaring; }
+	// Countered: the enemy holds its attacking frame (timeline frozen, attack boxes off) through the hit stop and
+	// the slow motion; ScenarioResolver calls this when the knockback starts, and it goes into Countered (hurt).
+	void ReleaseCounterHold();
 
 	uint32_t GetAttackId() const override { return m_actionStatus.attackId; }
 	bool IsAttackCollider(const BaseCollider* collider) const override {
@@ -97,6 +100,9 @@ private:
 	CapsuleCollider* m_handHitbox = nullptr;      // the LEFT hand (m_handBoneName), used by the swipe
 	CapsuleCollider* m_rightHandHitbox = nullptr;
 	SphereCollider* m_slamHitbox = nullptr;       // between both hands (pattern 3 slam)
+	bool m_counterHold = false;
+	int m_counterHoldFrames = 0;                  // safety: released by itself after kCounterHoldMaxFrames
+	static constexpr int kCounterHoldMaxFrames = 240;
 	// Counter box: a bigger capsule round the body, on only while it attacks, hit only by counter moves (the knee).
 	// Makes a counter land when the knee comes near, instead of having to touch the exact body-part hurtboxes.
 	// Normal attacks pass through it (they still need the real hurtboxes). TUNE in F1 > Enemy > Counter box.

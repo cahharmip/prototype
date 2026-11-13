@@ -8,6 +8,7 @@
 #include "../../Engine/Core/Sound.h"
 #include "../Camera/MainCamera.h"
 #include "../GameObject/Player.h"
+#include "../GameObject/Enemy.h"
 #include <algorithm>
 
 void ScenarioResolver::Resolve(const std::vector<HitResult>& results)
@@ -148,6 +149,8 @@ void ScenarioResolver::CounterSequenceUpdate(float realDeltaTime)
 		{
 			m_counter.knockbackFrom = m_counter.victim->transform->GetPosition();
 			m_counter.knockbackStarted = true;
+			// it held its attacking frame until now: the push starts, so does its hurt reaction
+			if (Enemy* enemy = dynamic_cast<Enemy*>(m_counter.victim)) enemy->ReleaseCounterHold();
 		}
 		ApplyKnockback(std::clamp((t - slowEnd) / m_knockbackSeconds, 0.0f, 1.0f));
 	}
