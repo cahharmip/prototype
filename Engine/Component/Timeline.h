@@ -15,6 +15,7 @@ public:
 	void Reset();
 
 	bool IsFinished() const { return m_isFinished; }
+	float CurrentFrame() const { return m_current_frame; }
 
 	float playSpeed = 1.0f; //frames per tick at normal speed
 	bool isLooping = true;

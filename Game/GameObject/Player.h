@@ -110,6 +110,8 @@ private:
 	DirectX::XMFLOAT2 LocalMoveDir() const; // the move input in the player's own frame: (right, forward)
 	void StartStrikeStep();
 	void UpdateStrikeStep();
+	bool WantsLeap() const;  // an opener with the target past the jab's step-in, within m_leapRangeMax
+	void UpdateLeapPull();
 
 	MeshRenderer* m_meshRenderer = nullptr;
 	Collider* m_collider = nullptr;
@@ -122,6 +124,13 @@ private:
 	float m_strikeRange = 2.15f;     // centre-to-centre distance the step-in aims for: just outside the pushbox (2.1) (TUNE in F1 > Player)
 	float m_strikeAssistMax = 1.0f;  // the most it will step in or out
 	int m_strikeStepFramesLeft = 0;
+	// Leap punch (opener from far away): played instead of the jab when the target is farther than the jab can
+	// step in (m_strikeRange + m_strikeAssistMax = 3.15) and no farther than m_leapRangeMax. Its flight (clip f10-26,
+	// contact f26) pulls him to the target so the fist lands at m_strikeRange.
+	// m_leapRangeMax = (strike range 2.15 + counter knockback 2.0) x 1.4 = 5.8 (TUNE in F1 > Player)
+	bool m_isLeaping = false;
+	float m_leapRangeMax = 5.8f;
+	float m_leapEased = 0.0f; // how much of the flight is done (0..1), last frame
 	CapsuleCollider* m_bodyHurtbox = nullptr;
 	SphereCollider* m_perfectDodgeHitbox = nullptr;
 	Skeleton* m_skeleton = nullptr;

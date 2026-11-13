@@ -13,6 +13,7 @@ public:
 	void Freeze(int frame);
 
 	bool IsCurrentFinished() const { return m_current_timeline != nullptr && m_current_timeline->IsFinished(); }
+	float CurrentFrame() const { return m_current_timeline != nullptr ? m_current_timeline->CurrentFrame() : 0.0f; }
 	bool IsFrozen() const { return m_isFreezing && m_freeze_counter > 0; } // hit stop is running
 	void SetBlendFrames(float frames) { m_blendFrames = frames; }
 	float& BlendFrames() { return m_blendFrames; } // for an F1 slider

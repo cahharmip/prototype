@@ -65,6 +65,7 @@ void Player::LoadAssets()
 		animationFolderPath + "BareFist/barefist_light3_hook.anim",
 		animationFolderPath + "BareFist/barefist_counter_prepare.anim",
 		animationFolderPath + "BareFist/barefist_counter_knee.anim",
+		animationFolderPath + "BareFist/barefist_heavy_leap_punch_inplace.anim", // travels in code (UpdateLeapPull)
 		animationFolderPath + "run_animation.anim",
 		animationFolderPath + "standing_idle_animation.anim",
 		animationFolderPath + "standing_hurt_animation.anim",
@@ -75,7 +76,7 @@ void Player::LoadAssets()
 		animationFolderPath + "walking_backward.anim",
 	};
 
-	std::string animname[] = { "jab", "cross", "hook", "counter_prepare", "counter_knee", "run", "idle", "hurt", "death", "dodge_left", "strafe_left", "strafe_right", "strafe_back" };
+	std::string animname[] = { "jab", "cross", "hook", "counter_prepare", "counter_knee", "leap", "run", "idle", "hurt", "death", "dodge_left", "strafe_left", "strafe_right", "strafe_back" };
 
 	for (int i = 0; i < std::size(animpath); ++i)
 	{
@@ -193,6 +194,8 @@ void Player::SetupAnimation()
 	m_timeline_playlist->AddTimeline(new PlayerStrikeTimeline(m_animator, "jab", m_leftFistHitbox, { 12, 18, 22 }, cancelWindow), "jab");
 	m_timeline_playlist->AddTimeline(new PlayerStrikeTimeline(m_animator, "cross", m_rightFistHitbox, { 12, 19, 26 }, cancelWindow), "cross");
 	m_timeline_playlist->AddTimeline(new PlayerStrikeTimeline(m_animator, "hook", m_leftFistHitbox, { 10, 17, 22 }, cancelWindow), "hook");
+	// leap punch: right fist, contact f26 (the landing), recovers until f40
+	m_timeline_playlist->AddTimeline(new PlayerStrikeTimeline(m_animator, "leap", m_rightFistHitbox, { 23, 30, 44 }, cancelWindow), "leap");
 	m_timeline_playlist->AddTimeline(new PlayerIdleTimeline(m_animator), "idle");
 	m_timeline_playlist->AddTimeline(new PlayerRunTimeline(m_animator), "run");
 
@@ -287,7 +290,18 @@ void Player::SetupStateMachine()
 			++m_actionStatus.attackId;
 			// (no snap: the wind-up turns him toward the target, see onUpdate)
 			// chained from the previous hit's cancel window = the next hit of jab > cross > hook, otherwise the jab
-			m_comboStep = m_stateMachine->GetPreviousState() == State::Attacking ? (m_comboStep + 1) % 3 : 0;
+			bool chained = m_stateMachine->GetPreviousState() == State::Attacking;
+			m_isLeaping = !chained && WantsLeap();
+			if (m_isLeaping)
+			{
+				// target far off: leap at it. The combo carries on from here with the jab.
+				m_comboStep = -1;
+				m_leapEased = 0.0f;
+				m_strikeStepFramesLeft = 0;
+				m_timeline_playlist->Play("leap", true);
+				return;
+			}
+			m_comboStep = chained ? (m_comboStep + 1) % 3 : 0;
 			static const char* kCombo[] = { "jab", "cross", "hook" };
 			m_timeline_playlist->Play(kCombo[m_comboStep], true);
 			StartStrikeStep();
@@ -296,7 +310,8 @@ void Player::SetupStateMachine()
 	attacking.SetOnUpdate([this](float deltaTime)
 		{
 			TurnTowardLockTarget(deltaTime, m_actionTurnSpeed);
-			UpdateStrikeStep();
+			if (m_isLeaping) UpdateLeapPull();
+			else UpdateStrikeStep();
 		}
 	);
 	attacking.AddTransition(State::Dodging, [this] { return IsBuffered(BufferedAction::Dodge) && m_actionStatus.inCancelWindow; });
@@ -539,6 +554,51 @@ void Player::UpdateStrikeStep()
 	transform->SetPosition(pos);
 }
 
+// Leap: an opener (not chained) at a target the jab's step-in can't reach, but within m_leapRangeMax.
+// Same aim rule as the step-in: locked on, or the target within ~45 degrees of where he faces.
+bool Player::WantsLeap() const
+{
+	if (m_lockTarget == nullptr) return false;
+	DirectX::XMFLOAT3 pos = transform->GetPosition();
+	DirectX::XMFLOAT3 targetPos = m_lockTarget->transform->GetPosition();
+	float dx = targetPos.x - pos.x;
+	float dz = targetPos.z - pos.z;
+	float distance = sqrtf(dx * dx + dz * dz);
+	if (distance < FLT_EPSILON) return false;
+
+	float yawRad = DirectX::XMConvertToRadians(transform->GetRotation().y);
+	float facingDot = (sinf(yawRad) * dx + cosf(yawRad) * dz) / distance;
+	bool aimed = m_characterStatus.isLockedOn || facingDot > 0.7f;
+	return aimed && distance > m_strikeRange + m_strikeAssistMax && distance <= m_leapRangeMax;
+}
+
+// The pull (motion warping on the in-place clip): the clip's flight is f10-26 on a smoothstep (as its root travel
+// was authored, barefist_moveset/moves.py leap_punch). Each frame he covers the share of what is LEFT of the gap
+// that the curve covers this frame, re-measured every frame, so he lands exactly at m_strikeRange on f26 even if the
+// target moves. Never pulls him backward (a target that came closer is the pushbox's job).
+void Player::UpdateLeapPull()
+{
+	if (m_lockTarget == nullptr) return;
+	const float kFlightStart = 10.0f, kFlightEnd = 26.0f;
+	float frame = m_timeline_playlist->CurrentFrame();
+	float t = std::clamp((frame - kFlightStart) / (kFlightEnd - kFlightStart), 0.0f, 1.0f);
+	float eased = t * t * (3.0f - 2.0f * t);
+	if (eased <= m_leapEased) return; // windup, hit stop, or already landed
+	float share = m_leapEased >= 1.0f ? 1.0f : (eased - m_leapEased) / (1.0f - m_leapEased);
+	m_leapEased = eased;
+
+	DirectX::XMFLOAT3 pos = transform->GetPosition();
+	DirectX::XMFLOAT3 targetPos = m_lockTarget->transform->GetPosition();
+	float dx = targetPos.x - pos.x;
+	float dz = targetPos.z - pos.z;
+	float distance = sqrtf(dx * dx + dz * dz);
+	if (distance < FLT_EPSILON) return;
+	float step = (std::max)(0.0f, distance - m_strikeRange) * share;
+	pos.x += dx / distance * step;
+	pos.z += dz / distance * step;
+	transform->SetPosition(pos);
+}
+
 // The move input seen from the player: x = to its right, y = forward (rot.y = 0 faces +Z; right = (-cos, 0, sin)
 // as in ReadInput). Read after FaceLockTarget turned the player, so it's relative to facing the target.
 DirectX::XMFLOAT2 Player::LocalMoveDir() const
@@ -600,6 +660,9 @@ void Player::DrawTuningUI()
 	ImGui::SeparatorText("Attack step-in (combo follows the pushback)");
 	ImGui::SliderFloat("Strike range", &m_strikeRange, 0.5f, 3.0f);        // centre to centre when the fist lands
 	ImGui::SliderFloat("Step-in max", &m_strikeAssistMax, 0.0f, 2.0f);     // farther off than this = no step, a whiff
+	ImGui::SeparatorText("Leap punch (opener from far away)");
+	ImGui::SliderFloat("Leap range max", &m_leapRangeMax, 3.0f, 10.0f);     // from strike range + step-in max to this
+	ImGui::Text("Leaps from %.2f to %.2f m", m_strikeRange + m_strikeAssistMax, m_leapRangeMax);
 	ImGui::SeparatorText("Knee hitbox (counter)");
 	ImGui::SliderFloat("Knee reach", &m_kneeBox.reach, 0.0f, 0.8f);
 	ImGui::SliderFloat("Knee start", &m_kneeBox.back, -0.3f, 0.3f);
