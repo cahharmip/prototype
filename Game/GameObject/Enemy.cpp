@@ -201,7 +201,6 @@ void Enemy::SetupCollider()
 			if (IsDead()) return HitResult{};
 
 			GameObject* hitBy = nullptr;
-			DirectX::XMFLOAT3 hitDirection{};
 			bool hitbyCounterMove = false;
 
 			for (auto& info : hitinfo)
@@ -228,7 +227,6 @@ void Enemy::SetupCollider()
 
 				m_lastHitAttackId[other] = attackId;
 				hitBy = info.collide->owner;
-				hitDirection = info.collide->GetMovementDirection(); // the fist / hand that hit
 				hitbyCounterMove = otherAttacker->IsCounterAttack();
 				Debug::Log(L"Enemy: hit by attack " + std::to_wstring(attackId) + L"\n");
 			}
@@ -239,7 +237,6 @@ void Enemy::SetupCollider()
 
 			result.attacker = hitBy;
 			result.victim = this;
-			result.hitDirection = hitDirection;
 
 			if (hitbyCounterMove && m_stateMachine->GetCurrentState() == State::Attacking)
 			{

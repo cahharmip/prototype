@@ -22,7 +22,8 @@ void ScenarioResolver::Resolve(const std::vector<HitResult>& results)
 			FreezeBoth(result, m_hitStopFrames);
 			StartHitPushback(result, m_hitStopFrames);
 			EmitSparks(result, false);
-			KickCamera(result, dynamic_cast<Player*>(result.attacker) != nullptr ? m_kickPlayerHit : m_kickPlayerHurt);
+			if (m_camera != nullptr)
+				m_camera->Shake(m_hitShakeSeconds, dynamic_cast<Player*>(result.attacker) != nullptr ? m_hitShakePlayerHits : m_hitShakePlayerHurt);
 			Sound::PlaySe(L"hit.wav");
 			break;
 		case HitType::Absorbed:
@@ -62,10 +63,10 @@ void ScenarioResolver::DrawTuningUI()
 	ImGui::SliderInt("Hit stop: normal", &m_hitStopFrames, 0, 30);
 	ImGui::SliderInt("Hit stop: absorbed", &m_absorbedHitStopFrames, 0, 30);
 	ImGui::SliderInt("Hit stop: counter", &m_counterHitStopFrames, 0, 60);
-	ImGui::SeparatorText("Camera kick (normal hits)");
-	ImGui::SliderFloat("Kick: player hits", &m_kickPlayerHit, 0.0f, 0.4f);
-	ImGui::SliderFloat("Kick: player is hit", &m_kickPlayerHurt, 0.0f, 0.6f);
-	ImGui::SliderFloat("Kick: up/down share", &m_kickUpShare, 0.0f, 1.0f);
+	ImGui::SeparatorText("Camera shake (normal hits)");
+	ImGui::SliderFloat("Hit shake seconds", &m_hitShakeSeconds, 0.0f, 1.0f);
+	ImGui::SliderFloat("Hit shake: player hits", &m_hitShakePlayerHits, 0.0f, 0.4f);
+	ImGui::SliderFloat("Hit shake: player is hit", &m_hitShakePlayerHurt, 0.0f, 0.6f);
 	ImGui::SeparatorText("Hit pushback (normal hits)");
 	ImGui::SliderFloat("Pushback distance", &m_pushbackDistance, 0.0f, 1.0f);
 	ImGui::SliderFloat("Pushback seconds", &m_pushbackSeconds, 0.03f, 0.5f);
@@ -208,20 +209,6 @@ void ScenarioResolver::EmitSparks(const HitResult& result, bool isCounter)
 // Every normal hit slides the victim a little away from the attacker, after the hit stop (the freeze reads as
 // the impact, then the body gives). Moved by the change each frame, not from a start point, so it adds on
 // top of the victim's own movement and the pushbox instead of overwriting them.
-void ScenarioResolver::KickCamera(const HitResult& result, float peak)
-{
-	if (m_camera == nullptr || peak <= 0.0f) return;
-	DirectX::XMFLOAT3 d = result.hitDirection;
-	d.y *= m_kickUpShare;
-	if (d.x * d.x + d.y * d.y + d.z * d.z < 1e-10f && result.attacker != nullptr && result.victim != nullptr)
-	{
-		// direction unknown: straight from the attacker to the victim
-		DirectX::XMFLOAT3 a = result.attacker->transform->GetPosition(), b = result.victim->transform->GetPosition();
-		d = { b.x - a.x, 0.0f, b.z - a.z };
-	}
-	m_camera->Kick(d, peak);
-}
-
 void ScenarioResolver::StartHitPushback(const HitResult& result, int hitStopFrames)
 {
 	if (result.attacker == nullptr || result.victim == nullptr || m_pushbackDistance <= 0.0f) return;

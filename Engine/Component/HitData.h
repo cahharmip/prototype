@@ -27,5 +27,4 @@ struct HitResult
 	GameObject* attacker;
 	GameObject* victim;
 	HitType type = HitType::None;
-	DirectX::XMFLOAT3 hitDirection{}; // which way the striking collider was moving (world, not normalized; 0 = unknown)
 };
