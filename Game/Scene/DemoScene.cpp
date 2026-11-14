@@ -204,7 +204,7 @@ void DemoScene::UpdateFlow(float deltaTime) //TODO: Change it into coroutine/seq
 		break;
 	case Flow::Continue:
 		m_continueCount -= deltaTime;
-		if (InputManager::Get().IsKeyPressed('R') || InputManager::Get().GetPad().IsPressed(PadButton::Cross))
+		if (InputManager::Get().IsKeyPressed('R') || InputManager::Get().GetPad().IsPressed(PadButton::Options)) // pad: OPTIONS (start), as on the title
 		{
 			m_pendingScene = "DemoScene";
 		}
