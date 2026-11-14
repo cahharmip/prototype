@@ -123,6 +123,11 @@ struct FrameBufferData
 	DirectX::XMFLOAT4 ambientColor;
 	DirectX::XMFLOAT3 cameraPos;
 	float saturation;
+	DirectX::XMFLOAT4 skyColor;    // hemisphere ambient: what a surface facing up gets
+	DirectX::XMFLOAT4 groundColor; // ... facing down (in between: blended by the normal's height)
+	DirectX::XMFLOAT3 fillDir;     // a second, dimmer directional light (diffuse only)
+	float padding2;
+	DirectX::XMFLOAT4 fillColor;
 };
 
 //b1 - uploaded once per object

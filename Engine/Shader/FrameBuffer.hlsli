@@ -13,6 +13,11 @@ cbuffer FrameBuffer : register(b0)
     float4 ambientColor;
     float3 cameraPos;
     float saturation; // 1 = normal colors, 0 = black and white (Renderer::SetSaturation)
+    float4 skyColor;     // hemisphere ambient (0 = off): facing up
+    float4 groundColor;  //                              facing down
+    float3 fillDirection; // fill light (0 colour = off), diffuse only
+    float padding2;
+    float4 fillColor;
 };
 
 // Every pixel shader calls this last: drains color toward gray by the frame's saturation.

@@ -8,7 +8,9 @@ PS_OUTPUT main(PS_INPUT input)
     float4 baseColor = SampleBaseColor(input.uv, input.color);
     float4 diffuse = Lambert(input.normal, lightDirection, lightColor);
     
-    float4 finalLight = ambientColor + diffuse;
+    float4 hemisphere = lerp(groundColor, skyColor, saturate(normalize(input.normal).y * 0.5f + 0.5f));
+    float4 fill = Lambert(input.normal, fillDirection, fillColor);
+    float4 finalLight = ambientColor + hemisphere + diffuse + fill;
     
     output.RGBColor = baseColor * finalLight;
     output.RGBColor.rgb = ApplySaturation(output.RGBColor.rgb);

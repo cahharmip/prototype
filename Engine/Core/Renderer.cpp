@@ -56,6 +56,11 @@ void Renderer::UpdateFrame(ID3D11DeviceContext* context, DirectX::XMMATRIX view,
 	frameData.cameraPos = cameraPos;
 	frameData.padding = 0.0f;
 	frameData.saturation = m_saturation;
+	frameData.skyColor = m_sky;
+	frameData.groundColor = m_ground;
+	frameData.fillDir = m_fillDir;
+	frameData.fillColor = m_fillColor;
+	m_sky = m_ground = m_fillColor = {}; // used once: set again every frame by the scene that wants it
 
 
 	//Send to GPU

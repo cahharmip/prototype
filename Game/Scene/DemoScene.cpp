@@ -339,6 +339,17 @@ void DemoScene::Draw(uint64_t deltaTime)
 	m_renderer->SetSaturation(1.0f - drain);
 
 	// upload b0 once
+	{
+		// fill light: the main light's heading turned by m_fillYaw, tilted m_fillPitch down
+		DirectX::XMFLOAT3 k = m_light->GetDirection();
+		float yaw = atan2f(k.x, k.z) + DirectX::XMConvertToRadians(m_fillYaw);
+		float pitch = DirectX::XMConvertToRadians(m_fillPitch);
+		DirectX::XMFLOAT3 fillDir{ cosf(pitch) * sinf(yaw), -sinf(pitch), cosf(pitch) * cosf(yaw) };
+		float h = m_hemiStrength, f = m_fillStrength;
+		m_renderer->SetLightExtras({ m_skyColor.x * h, m_skyColor.y * h, m_skyColor.z * h, 1.0f },
+			{ m_groundColor.x * h, m_groundColor.y * h, m_groundColor.z * h, 1.0f },
+			fillDir, { m_fillColorRGB.x * f, m_fillColorRGB.y * f, m_fillColorRGB.z * f, 1.0f });
+	}
 	m_renderer->UpdateFrame(m_context, view, projection, m_light->GetDirection(), m_light->GetColor(), m_light->GetAmbient(), camPos);
 
 	if (m_skybox)
@@ -517,6 +528,16 @@ void DemoScene::DrawDebugUI()
 		m_scenarioResolver.DrawTuningUI();
 	}
 	if (ImGui::CollapsingHeader("Camera")) m_main_camera->DrawTuningUI();
+	if (ImGui::CollapsingHeader("Lighting"))
+	{
+		ImGui::SliderFloat("Hemisphere strength", &m_hemiStrength, 0.0f, 2.0f); // 0 = off (old look)
+		ImGui::ColorEdit3("Sky colour (from above)", &m_skyColor.x);
+		ImGui::ColorEdit3("Ground colour (from below)", &m_groundColor.x);
+		ImGui::SliderFloat("Fill strength", &m_fillStrength, 0.0f, 1.5f);      // 0 = off
+		ImGui::ColorEdit3("Fill colour", &m_fillColorRGB.x);
+		ImGui::SliderFloat("Fill yaw (from main light)", &m_fillYaw, -180.0f, 180.0f);
+		ImGui::SliderFloat("Fill pitch (down)", &m_fillPitch, -10.0f, 89.0f);
+	}
 	if (ImGui::CollapsingHeader("Intro"))
 	{
 		ImGui::Checkbox("Play intro (next restart)", &m_playIntro);
