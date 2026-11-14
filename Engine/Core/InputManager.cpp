@@ -3,6 +3,7 @@
 void InputManager::Init(HWND hwnd)
 {
     m_hwnd = hwnd;
+    m_pad.Register(hwnd);
     RECT rect;
     GetClientRect(m_hwnd, &rect);
     POINT center = { (rect.right - rect.left) / 2, (rect.bottom - rect.top) / 2 };
@@ -36,6 +37,7 @@ void InputManager::EndTick()
 {
     memcpy(m_prevKeys, m_keys, sizeof(m_keys));
     memcpy(m_prevMouseButtons, m_mouseButtons, sizeof(m_mouseButtons));
+    m_pad.EndTick();
 
     m_mouseDeltaX = 0.0f;
     m_mouseDeltaY = 0.0f;

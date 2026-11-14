@@ -36,6 +36,10 @@ void MainCamera::PlayCounterEvent(GameObject* attacker, GameObject* victim, floa
 void MainCamera::DrawTuningUI()
 {
 	ImGui::SliderFloat("Enter blend seconds", &m_enterBlendSeconds, 0.01f, 1.0f);
+	ImGui::SeparatorText("Game pad");
+	InputManager::Get().GetPad().DrawDebugUI();
+	ImGui::SliderFloat("Pad look speed (deg/s)", &m_freeCameraProperties.padLookSpeed, 30.0f, 400.0f);
+	ImGui::SliderFloat("Stick dead zone", &InputManager::Get().GetPadForTuning().m_deadZone, 0.0f, 0.5f);
 	ImGui::SeparatorText("Lock-on (shoulder)");
 	ImGui::SliderFloat("Lock side", &m_lockOnProperties.side, -2.0f, 2.0f);
 	ImGui::SliderFloat("Lock up", &m_lockOnProperties.up, 0.0f, 4.0f);
@@ -196,6 +200,10 @@ void MainCamera::SetupStateMachine()
 			InputManager& input = InputManager::Get();
 			m_camera->m_yaw += -input.GetMouseDeltaX() * m_freeCameraProperties.lookSpeed;
 			m_camera->m_pitch += -input.GetMouseDeltaY() * m_freeCameraProperties.lookSpeed;
+			// pad: right stick, same directions as the mouse (stick right = look right, up = look up)
+			DirectX::XMFLOAT2 look = input.GetPad().GetRightStick();
+			m_camera->m_yaw += -look.x * m_freeCameraProperties.padLookSpeed * deltaTime;
+			m_camera->m_pitch += look.y * m_freeCameraProperties.padLookSpeed * deltaTime;
 
 			if (m_camera->m_pitch > m_freeCameraProperties.maxPitch) { m_camera->m_pitch = m_freeCameraProperties.maxPitch; }
 			if (m_camera->m_pitch < m_freeCameraProperties.minPitch) { m_camera->m_pitch = m_freeCameraProperties.minPitch; }

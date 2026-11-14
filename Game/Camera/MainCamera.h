@@ -57,6 +57,7 @@ private:
 	struct FreeCameraProperties
 	{
 		float lookSpeed = 0.15f;
+		float padLookSpeed = 150.0f; // degrees per second at full right-stick tilt
 		float orbitDistance = 3.0f;  // base distance from pivot when not locked / not separated
 		float pivotHeight = 1.0f;    // look slightly above ground (roughly chest height), not at the feet
 		float maxPitch = 15.0f;      // "peak point" - stop just short of the pole where yaw becomes degenerate and the camera flips

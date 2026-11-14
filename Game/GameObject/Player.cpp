@@ -403,6 +403,12 @@ void Player::ReadInput()
 	if (input.IsKeyDown('D')) { dir.x += camRight.x;   dir.z += camRight.z; }
 	if (input.IsKeyDown('A')) { dir.x -= camRight.x;   dir.z -= camRight.z; }
 
+	// pad: left stick moves, camera-relative like WASD (up = camera forward)
+	const Gamepad& pad = input.GetPad();
+	DirectX::XMFLOAT2 stick = pad.GetLeftStick();
+	dir.x += camForward.x * stick.y + camRight.x * stick.x;
+	dir.z += camForward.z * stick.y + camRight.z * stick.x;
+
 	float lenSq = dir.x * dir.x + dir.z * dir.z;
 	if (lenSq > 1e-6f)
 	{
@@ -416,10 +422,11 @@ void Player::ReadInput()
 	}
 	m_inputStatus.moveDir = dir;
 
-	m_inputStatus.attackPressed = input.IsKeyPressed('J') || input.IsMousePressed(InputManager::MOUSE_LEFT);
-	m_inputStatus.lockOnPressed = input.IsKeyPressed('F');
-	m_inputStatus.counterPressed = input.IsKeyPressed('L');
-	m_inputStatus.dodgePressed = input.IsKeyPressed(VK_SPACE);
+	// pad: R1 attack, X dodge, O counter, R3 lock-on
+	m_inputStatus.attackPressed = input.IsKeyPressed('J') || input.IsMousePressed(InputManager::MOUSE_LEFT) || pad.IsPressed(PadButton::R1);
+	m_inputStatus.lockOnPressed = input.IsKeyPressed('F') || pad.IsPressed(PadButton::R3);
+	m_inputStatus.counterPressed = input.IsKeyPressed('L') || pad.IsPressed(PadButton::Circle);
+	m_inputStatus.dodgePressed = input.IsKeyPressed(VK_SPACE) || pad.IsPressed(PadButton::Cross);
 
 	if (input.IsKeyPressed('K') && m_lockTarget != nullptr)
 	{

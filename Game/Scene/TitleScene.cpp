@@ -43,7 +43,8 @@ void TitleScene::Update(uint64_t deltaTime)
 	m_camera->SetLookAt(m_look);
 
 	InputManager& input = InputManager::Get();
-	if (m_fadeTime < 0.0f && input.IsKeyPressed(VK_SPACE)) m_fadeTime = 0.0f;
+	bool start = input.IsKeyPressed(VK_SPACE) || input.GetPad().IsPressed(PadButton::Cross) || input.GetPad().IsPressed(PadButton::Options);
+	if (m_fadeTime < 0.0f && start) m_fadeTime = 0.0f;
 	if (m_fadeTime >= 0.0f)
 	{
 		m_fadeTime += dT_f;

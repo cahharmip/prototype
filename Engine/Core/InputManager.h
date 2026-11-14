@@ -1,5 +1,6 @@
 #pragma once
 #include "../pch.h"
+#include "Gamepad.h"
 
 class InputManager
 {
@@ -36,6 +37,13 @@ public:
 	float GetMouseDeltaX() const { return m_mouseDeltaX; }
 	float GetMouseDeltaY() const { return m_mouseDeltaY; }
 	void SetCursorLocked(bool locked) { m_cursorLocked = locked; }
+
+	// Game pad (PS4 DualShock 4 over Bluetooth/USB), fed by Window::WndProc
+	const Gamepad& GetPad() const { return m_pad; }
+	Gamepad& GetPadForTuning() { return m_pad; } // F1 dead-zone slider
+	void OnRawInput(HRAWINPUT input) { m_pad.OnRawInput(input); }
+	void OnInputDeviceRemoved(HANDLE device) { m_pad.OnDeviceRemoved(device); }
+	void OnFocusLost() { m_pad.Clear(); } // no more reports until focus comes back: don't keep walking
 private:
 	InputManager() = default;
 
@@ -48,6 +56,7 @@ private:
 	float m_mouseDeltaX = 0.0f;
 	float m_mouseDeltaY = 0.0f;
 	HWND m_hwnd = nullptr;
+	Gamepad m_pad;
 	bool m_cursorHidden = false;
 	bool m_cursorLocked = false;
 	void ApplyCursorState();

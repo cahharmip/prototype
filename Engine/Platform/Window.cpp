@@ -153,6 +153,18 @@ LRESULT CALLBACK Window::WndProc(HWND hwnd, UINT msg,
     case WM_KEYUP:
         InputManager::Get().OnKeyUp(wp);
         return 0;
+
+    case WM_INPUT: // game pad report (Raw Input)
+        InputManager::Get().OnRawInput(reinterpret_cast<HRAWINPUT>(lp));
+        break;     // not return: Windows wants DefWindowProc to clean up WM_INPUT
+
+    case WM_INPUT_DEVICE_CHANGE:
+        if (wp == GIDC_REMOVAL) InputManager::Get().OnInputDeviceRemoved(reinterpret_cast<HANDLE>(lp));
+        return 0;
+
+    case WM_ACTIVATEAPP:
+        if (wp == FALSE) InputManager::Get().OnFocusLost();
+        break;
     }
 
     return DefWindowProc(hwnd, msg, wp, lp);
