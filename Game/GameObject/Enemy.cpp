@@ -17,8 +17,10 @@ namespace
 	// after a roar: timeline names for the Attacking state; same order as the "Next attack" list in DrawTuningUI (after "cycle")
 	const char* kAttackNames[] = { "attack", "attack_pattern1", "attack_pattern2", "attack_pattern3" };
 	constexpr int kAttackCount = (int)std::size(kAttackNames);
-	// after a run-in: the fastest one (hook L + R, first hit at frame 20, 98 frames in all). Never in the cycle.
-	const char* kRunInAttack = "attack_basic";
+	// after a run-in: one of these, picked at random each time (basic = hook L + R, the fastest; pattern 1 = punch,
+	// hook, thrust). Basic is never in the roar cycle.
+	const char* kRunInAttacks[] = { "attack_basic", "attack_pattern1" };
+	constexpr int kRunInAttackCount = (int)std::size(kRunInAttacks);
 }
 
 Enemy::Enemy()
@@ -76,7 +78,7 @@ void Enemy::DrawTuningUI()
 	ImGui::SliderFloat("Track deg/frame", &m_trackDegPerFrame, 0.0f, 20.0f);
 	ImGui::SliderFloat("Attack range", &m_attackRange, 1.0f, 10.0f);
 	ImGui::SeparatorText("Attacks");
-	const char* attackItems[] = { "cycle", "swipe", "pattern 1 (punch, hook, thrust)", "pattern 2 (punch, hook, swipe)", "pattern 3 (sequence + slam)" }; // after a roar; a run-in is always the hooks
+	const char* attackItems[] = { "cycle", "swipe", "pattern 1 (punch, hook, thrust)", "pattern 2 (punch, hook, swipe)", "pattern 3 (sequence + slam)" }; // after a roar; a run-in picks basic or pattern 1 at random
 	int forced = m_forcedAttack + 1; // list index 0 = cycle
 	if (ImGui::Combo("Next attack", &forced, attackItems, IM_ARRAYSIZE(attackItems))) m_forcedAttack = forced - 1;
 	ImGui::SliderFloat("Combo reach", &m_comboReach, 0.5f, 5.0f);
@@ -456,7 +458,7 @@ void Enemy::SetupStateMachine()
 	StateNode<State> approaching(L"Approaching");
 	approaching.SetOnEnter([this]
 		{
-			m_pendingAttack = kRunInAttack;
+			m_pendingAttack = kRunInAttacks[m_rng() % kRunInAttackCount]; // basic or pattern 1, 50 / 50
 			m_timeline_playlist->Play("run");
 		}
 	);
