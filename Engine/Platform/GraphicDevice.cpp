@@ -61,9 +61,28 @@ bool GraphicDevice::CreateDevice(HWND hWnd)
         return false;
     }
 
+    m_back_buffer = back_buffer;
+    D3D11_TEXTURE2D_DESC texture2D_desc;
+    back_buffer->GetDesc(&texture2D_desc);
+
+    // MSAA x4 if the GPU supports it for this format (every D3D11 GPU does for 4x RGBA8), else 1 = as before
+    UINT quality = 0;
+    m_sampleCount = (SUCCEEDED(m_device->CheckMultisampleQualityLevels(DXGI_FORMAT_R8G8B8A8_UNORM, kMsaaSamples, &quality)) && quality > 0)
+        ? kMsaaSamples : 1;
+
+    // the colour target the scene draws into: multisampled, same size and format as the back buffer
+    CD3D11_TEXTURE2D_DESC colorDesc(DXGI_FORMAT_R8G8B8A8_UNORM, texture2D_desc.Width, texture2D_desc.Height,
+        1, 1, D3D11_BIND_RENDER_TARGET, D3D11_USAGE_DEFAULT, 0, m_sampleCount, 0);
+    hr = m_device->CreateTexture2D(&colorDesc, nullptr, &m_msaa_color);
+    if (FAILED(hr))
+    {
+        MessageBox(nullptr, L"Create MSAA colour target failed", L"Error", MB_OK);
+        return false;
+    }
+    CD3D11_RENDER_TARGET_VIEW_DESC rtvDesc(m_sampleCount > 1 ? D3D11_RTV_DIMENSION_TEXTURE2DMS : D3D11_RTV_DIMENSION_TEXTURE2D);
     hr = m_device->CreateRenderTargetView(
-        back_buffer.Get(),
-        nullptr,
+        m_msaa_color.Get(),
+        &rtvDesc,
         m_render_target.GetAddressOf()
     );
     if (FAILED(hr))
@@ -72,15 +91,16 @@ bool GraphicDevice::CreateDevice(HWND hWnd)
         return false;
     }
 
-    D3D11_TEXTURE2D_DESC texture2D_desc;
-    back_buffer->GetDesc(&texture2D_desc);
+    // the depth buffer must have the same sample count as the colour target
     CD3D11_TEXTURE2D_DESC depthStencilDesc(
         DXGI_FORMAT_D24_UNORM_S8_UINT,
         static_cast<UINT> (texture2D_desc.Width),
         static_cast<UINT> (texture2D_desc.Height),
         1,// This depth stencil view has only one texture.
         1,// Use a single mipmap level.
-        D3D11_BIND_DEPTH_STENCIL
+        D3D11_BIND_DEPTH_STENCIL,
+        D3D11_USAGE_DEFAULT, 0,
+        m_sampleCount, 0
     );
 
     Microsoft::WRL::ComPtr<ID3D11Texture2D> m_depth_stencil;
@@ -95,7 +115,7 @@ bool GraphicDevice::CreateDevice(HWND hWnd)
         return false;
     }
 
-    CD3D11_DEPTH_STENCIL_VIEW_DESC depthStencilViewDesc(D3D11_DSV_DIMENSION_TEXTURE2D);
+    CD3D11_DEPTH_STENCIL_VIEW_DESC depthStencilViewDesc(m_sampleCount > 1 ? D3D11_DSV_DIMENSION_TEXTURE2DMS : D3D11_DSV_DIMENSION_TEXTURE2D);
 
     hr = m_device->CreateDepthStencilView(
         m_depth_stencil.Get(),
@@ -154,5 +174,9 @@ void GraphicDevice::BeginFrame() //Clear previous scene view
 
 void GraphicDevice::EndFrame()
 {
+    // MSAA resolve: each pixel's samples averaged into the back buffer (a lit sliver covering 1 of 4 samples
+    // becomes a quarter-bright blend instead of a full-bright dot). 
+    if (m_sampleCount > 1) m_context->ResolveSubresource(m_back_buffer.Get(), 0, m_msaa_color.Get(), 0, DXGI_FORMAT_R8G8B8A8_UNORM);
+    else m_context->CopyResource(m_back_buffer.Get(), m_msaa_color.Get()); // no MSAA: a resolve needs a multisampled source
     m_swap_chain->Present(1, 0);
 }
