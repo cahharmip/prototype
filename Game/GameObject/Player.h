@@ -64,7 +64,7 @@ private:
 	{
 		bool isHurt = false;
 		int hp = kMaxHp;
-		bool isLockedOn = false;
+		bool isLockedOn = true;
 	};
 
 	// Input buffer: the last action press is remembered for m_bufferFrames, so a press a little BEFORE the state
@@ -136,7 +136,7 @@ private:
 	// contact f26) pulls him to the target so the fist lands at m_strikeRange.
 	// m_leapRangeMax = (strike range 2.15 + counter knockback 2.0) x 1.4 = 5.8 (TUNE in F1 > Player)
 	bool m_isLeaping = false;
-	float m_leapRangeMax = 5.8f;
+	float m_leapRangeMax = 7.0f;
 	float m_leapEased = 0.0f; // how much of the flight is done (0..1), last frame
 	CapsuleCollider* m_bodyHurtbox = nullptr;
 	SphereCollider* m_perfectDodgeHitbox = nullptr;

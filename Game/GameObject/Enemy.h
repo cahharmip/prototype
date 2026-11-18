@@ -20,7 +20,7 @@ public:
 	//                     -> in range: Roaring -> Attacking (the cycle)
 	enum class State { Idle, Strafing, Approaching, Roaring, Attacking, Hurt, Countered, Dead };
 
-	static constexpr int kMaxHp = 15;
+	static constexpr int kMaxHp = 40;
 
 	void SetTarget(GameObject* target) { m_target = target; }
 	void SetParticles(ParticleSystem* particles) { m_particles = particles; }
@@ -125,7 +125,7 @@ private:
 	float m_moveSpeed = 1.0f;
 	float m_attackRange = 4.0f;
 	float m_attackCooldownTime = 1.0f;
-	float m_attackCooldown = 0.0f;
+	float m_attackCooldown = 10.0f;
 	float m_trackDegPerFrame = 6.0f;
 	float m_lastTrackProgress = -1.0f;
 	float m_lastComboProgress = -1.0f;

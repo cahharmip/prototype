@@ -24,8 +24,8 @@ void TitleScene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Render
 
 	// the same Player as in the fight, scripted with no move: his own Neutral state plays the idle
 	m_fighter = AddObject<Player>();
-	m_fighter->transform->SetPosition(0.0f, 0.0f, 0.0f);
-	m_fighter->transform->SetScale(0.01f, 0.01f, 0.01f);
+	m_fighter->transform->SetPosition(2.5f, -12.0f, 0.0f);
+	m_fighter->transform->SetScale(0.08f, 0.08f, 0.08f);
 	m_fighter->transform->SetRotation(0.0f, m_fighterYaw, 0.0f);
 	m_fighter->SetScripted(true);
 }
@@ -78,8 +78,8 @@ void TitleScene::DrawTitleText()
 	const float H = (float)m_height;
 
 	// title, right side, stacked
-	const char* line1 = "PROJECT";
-	const char* line2 = "BADASS";
+	const char* line1 = "Inferno";
+	const char* line2 = "Rage";
 	float x = W * 0.58f;
 	dl->AddText(font, 38.0f, ImVec2(x + 4.0f, H * 0.30f), IM_COL32(200, 40, 40, 255), line1);
 	dl->AddText(font, 120.0f, ImVec2(x, H * 0.30f + 36.0f), IM_COL32(245, 240, 235, 255), line2);
@@ -90,7 +90,7 @@ void TitleScene::DrawTitleText()
 	float pulse = m_fadeTime >= 0.0f ? (fmodf(m_time * 12.0f, 2.0f) < 1.0f ? 1.0f : 0.2f)
 		: 0.45f + 0.55f * (0.5f + 0.5f * sinf(m_time * 3.0f));
 	ImVec2 ts = font->CalcTextSizeA(30.0f, FLT_MAX, 0.0f, prompt);
-	dl->AddText(font, 30.0f, ImVec2((W - ts.x) * 0.5f, H * 0.84f), IM_COL32(235, 230, 225, (int)(255 * pulse)), prompt);
+	dl->AddText(font, 30.0f, ImVec2(x + 4.0f, H * 0.30f + 200.0f), IM_COL32(235, 230, 225, (int)(255 * pulse)), prompt);
 
 	if (m_fadeTime >= 0.0f)
 	{

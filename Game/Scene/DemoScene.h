@@ -101,7 +101,7 @@ private:
 	float m_lidsEffectStart = 0.3f;
 	bool m_showHitboxes = false;
 	// Extra lighting (TUNE in F1 > Lighting; strength 0 = the old single light)
-	float m_hemiStrength = 0.6f;
+	float m_hemiStrength = 0.195f;
 	DirectX::XMFLOAT3 m_skyColor{ 0.55f, 0.62f, 0.75f };    // cool, from above
 	DirectX::XMFLOAT3 m_groundColor{ 0.45f, 0.36f, 0.26f }; // warm, bounced off the sand
 	float m_fillStrength = 0.35f;
