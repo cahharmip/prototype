@@ -100,7 +100,8 @@
       <GenerateDebugInformation>true</GenerateDebugInformation>
     </Link>
     <PostBuildEvent>
-      <Command>xcopy /y /d "C:\game_dev_library\assimp\5.2.5\bin\assimp-vc143-mtd.dll" "$(OutDir)\"</Command>
+      <Command>
+      </Command>
     </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemGroup>
@@ -113,7 +114,6 @@
     <ClCompile Include="Game\GameObject\Enemy.cpp" />
     <ClCompile Include="Game\GameObject\Floor.cpp" />
     <ClCompile Include="Game\GameObject\Player.cpp" />
-    <ClCompile Include="Game\GameObject\TestLoadModel.cpp" />
     <ClCompile Include="Game\Scene\CombatResolver.cpp" />
     <ClCompile Include="Game\Scene\DemoScene.cpp" />
     <ClCompile Include="Game\Scene\ScenarioResolver.cpp" />
@@ -146,7 +146,6 @@
     <ClInclude Include="Game\GameObject\Floor.h" />
     <ClInclude Include="Game\GameObject\IAttacker.h" />
     <ClInclude Include="Game\GameObject\Player.h" />
-    <ClInclude Include="Game\GameObject\TestLoadModel.h" />
     <ClInclude Include="Game\Scene\CombatResolver.h" />
     <ClInclude Include="Game\Scene\DemoScene.h" />
     <ClInclude Include="Game\Scene\ScenarioResolver.h" />

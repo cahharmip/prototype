@@ -2,7 +2,6 @@
 #include "../../Engine/Core/BaseScene.h"
 #include "../../Engine/Component/LightComponent.h"
 #include "../GameObject/Cube.h"
-#include "../GameObject/TestLoadModel.h"
 #include "../Camera/MainCamera.h"
 #include "../GameObject/DirectionalLight.h"
 #include "../../Engine/Core/HitboxDebugRenderer.h"

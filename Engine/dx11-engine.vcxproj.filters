@@ -25,312 +25,6 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="Component\AnimationData.cpp">
-      <Filter>Component</Filter>
-    </ClCompile>
-    <ClInclude Include="Component\AnimationData.h">
-      <Filter>Component</Filter>
-    </ClInclude>
-    <ClCompile Include="Component\AnimationTimelineTrack.cpp">
-      <Filter>Component</Filter>
-    </ClCompile>
-    <ClInclude Include="Component\AnimationTimelineTrack.h">
-      <Filter>Component</Filter>
-    </ClInclude>
-    <ClCompile Include="Component\Animator.cpp">
-      <Filter>Component</Filter>
-    </ClCompile>
-    <ClInclude Include="Component\Animator.h">
-      <Filter>Component</Filter>
-    </ClInclude>
-    <ClCompile Include="Component\BaseCollider.cpp">
-      <Filter>Component</Filter>
-    </ClCompile>
-    <ClInclude Include="Component\BaseCollider.h">
-      <Filter>Component</Filter>
-    </ClInclude>
-    <ClCompile Include="Component\CameraComponent.cpp">
-      <Filter>Component</Filter>
-    </ClCompile>
-    <ClInclude Include="Component\CameraComponent.h">
-      <Filter>Component</Filter>
-    </ClInclude>
-    <ClCompile Include="Component\CapsuleCollider.cpp">
-      <Filter>Component</Filter>
-    </ClCompile>
-    <ClInclude Include="Component\CapsuleCollider.h">
-      <Filter>Component</Filter>
-    </ClInclude>
-    <ClCompile Include="Component\Collider.cpp">
-      <Filter>Component</Filter>
-    </ClCompile>
-    <ClInclude Include="Component\Collider.h">
-      <Filter>Component</Filter>
-    </ClInclude>
-    <ClCompile Include="Component\Component.cpp">
-      <Filter>Component</Filter>
-    </ClCompile>
-    <ClInclude Include="Component\Component.h">
-      <Filter>Component</Filter>
-    </ClInclude>
-    <ClInclude Include="Component\ContactTracker.h">
-      <Filter>Component</Filter>
-    </ClInclude>
-    <ClCompile Include="Component\EventTimelineTrack.cpp">
-      <Filter>Component</Filter>
-    </ClCompile>
-    <ClInclude Include="Component\EventTimelineTrack.h">
-      <Filter>Component</Filter>
-    </ClInclude>
-    <ClInclude Include="Component\Header.h">
-      <Filter>Component</Filter>
-    </ClInclude>
-    <ClInclude Include="Component\HitData.h">
-      <Filter>Component</Filter>
-    </ClInclude>
-    <ClInclude Include="Component\ITimelineTrack.h">
-      <Filter>Component</Filter>
-    </ClInclude>
-    <ClInclude Include="Component\InterpolationTimelineTrack.h">
-      <Filter>Component</Filter>
-    </ClInclude>
-    <ClCompile Include="Component\LightComponent.cpp">
-      <Filter>Component</Filter>
-    </ClCompile>
-    <ClInclude Include="Component\LightComponent.h">
-      <Filter>Component</Filter>
-    </ClInclude>
-    <ClCompile Include="Component\MeshData.cpp">
-      <Filter>Component</Filter>
-    </ClCompile>
-    <ClInclude Include="Component\MeshData.h">
-      <Filter>Component</Filter>
-    </ClInclude>
-    <ClCompile Include="Component\MeshRenderer.cpp">
-      <Filter>Component</Filter>
-    </ClCompile>
-    <ClInclude Include="Component\MeshRenderer.h">
-      <Filter>Component</Filter>
-    </ClInclude>
-    <ClCompile Include="Component\Skeleton.cpp">
-      <Filter>Component</Filter>
-    </ClCompile>
-    <ClInclude Include="Component\Skeleton.h">
-      <Filter>Component</Filter>
-    </ClInclude>
-    <ClCompile Include="Component\SphereCollider.cpp">
-      <Filter>Component</Filter>
-    </ClCompile>
-    <ClInclude Include="Component\SphereCollider.h">
-      <Filter>Component</Filter>
-    </ClInclude>
-    <ClInclude Include="Component\StateMachine.h">
-      <Filter>Component</Filter>
-    </ClInclude>
-    <ClInclude Include="Component\StateNode.h">
-      <Filter>Component</Filter>
-    </ClInclude>
-    <ClInclude Include="Component\StateTimelineTrack.h">
-      <Filter>Component</Filter>
-    </ClInclude>
-    <ClCompile Include="Component\Timeline.cpp">
-      <Filter>Component</Filter>
-    </ClCompile>
-    <ClInclude Include="Component\Timeline.h">
-      <Filter>Component</Filter>
-    </ClInclude>
-    <ClCompile Include="Component\TimelinePlaylist.cpp">
-      <Filter>Component</Filter>
-    </ClCompile>
-    <ClInclude Include="Component\TimelinePlaylist.h">
-      <Filter>Component</Filter>
-    </ClInclude>
-    <ClCompile Include="Component\Transform.cpp">
-      <Filter>Component</Filter>
-    </ClCompile>
-    <ClInclude Include="Component\Transform.h">
-      <Filter>Component</Filter>
-    </ClInclude>
-    <ClCompile Include="Core\AssetCache.cpp">
-      <Filter>Core</Filter>
-    </ClCompile>
-    <ClInclude Include="Core\AssetCache.h">
-      <Filter>Core</Filter>
-    </ClInclude>
-    <ClInclude Include="Core\BaseScene.h">
-      <Filter>Core</Filter>
-    </ClInclude>
-    <ClCompile Include="Core\CollisionResolver.cpp">
-      <Filter>Core</Filter>
-    </ClCompile>
-    <ClInclude Include="Core\CollisionResolver.h">
-      <Filter>Core</Filter>
-    </ClInclude>
-    <ClCompile Include="Core\GameObject.cpp">
-      <Filter>Core</Filter>
-    </ClCompile>
-    <ClInclude Include="Core\GameObject.h">
-      <Filter>Core</Filter>
-    </ClInclude>
-    <ClInclude Include="Core\GameTime.h">
-      <Filter>Core</Filter>
-    </ClInclude>
-    <ClCompile Include="Core\HitboxDebugRenderer.cpp">
-      <Filter>Core</Filter>
-    </ClCompile>
-    <ClInclude Include="Core\HitboxDebugRenderer.h">
-      <Filter>Core</Filter>
-    </ClInclude>
-    <ClInclude Include="Core\IGame.h">
-      <Filter>Core</Filter>
-    </ClInclude>
-    <ClInclude Include="Core\IScene.h">
-      <Filter>Core</Filter>
-    </ClInclude>
-    <ClCompile Include="Core\ImGuiLayer.cpp">
-      <Filter>Core</Filter>
-    </ClCompile>
-    <ClInclude Include="Core\ImGuiLayer.h">
-      <Filter>Core</Filter>
-    </ClInclude>
-    <ClCompile Include="Core\InputManager.cpp">
-      <Filter>Core</Filter>
-    </ClCompile>
-    <ClInclude Include="Core\InputManager.h">
-      <Filter>Core</Filter>
-    </ClInclude>
-    <ClCompile Include="Core\Material.cpp">
-      <Filter>Core</Filter>
-    </ClCompile>
-    <ClInclude Include="Core\Material.h">
-      <Filter>Core</Filter>
-    </ClInclude>
-    <ClCompile Include="Core\ModelLoader.cpp">
-      <Filter>Core</Filter>
-    </ClCompile>
-    <ClInclude Include="Core\ModelLoader.h">
-      <Filter>Core</Filter>
-    </ClInclude>
-    <ClCompile Include="Core\ParticleSystem.cpp">
-      <Filter>Core</Filter>
-    </ClCompile>
-    <ClInclude Include="Core\ParticleSystem.h">
-      <Filter>Core</Filter>
-    </ClInclude>
-    <ClCompile Include="Core\Perlin1D.cpp">
-      <Filter>Core</Filter>
-    </ClCompile>
-    <ClInclude Include="Core\Perlin1D.h">
-      <Filter>Core</Filter>
-    </ClInclude>
-    <ClInclude Include="Core\Physics\PhysicsLayer.h">
-      <Filter>Core\Physics</Filter>
-    </ClInclude>
-    <ClCompile Include="Core\Renderer.cpp">
-      <Filter>Core</Filter>
-    </ClCompile>
-    <ClInclude Include="Core\Renderer.h">
-      <Filter>Core</Filter>
-    </ClInclude>
-    <ClCompile Include="Core\ResourceManager.cpp">
-      <Filter>Core</Filter>
-    </ClCompile>
-    <ClInclude Include="Core\ResourceManager.h">
-      <Filter>Core</Filter>
-    </ClInclude>
-    <ClCompile Include="Core\SceneManager.cpp">
-      <Filter>Core</Filter>
-    </ClCompile>
-    <ClInclude Include="Core\SceneManager.h">
-      <Filter>Core</Filter>
-    </ClInclude>
-    <ClCompile Include="Core\Skybox.cpp">
-      <Filter>Core</Filter>
-    </ClCompile>
-    <ClInclude Include="Core\Skybox.h">
-      <Filter>Core</Filter>
-    </ClInclude>
-    <ClCompile Include="Core\Sound.cpp">
-      <Filter>Core</Filter>
-    </ClCompile>
-    <ClInclude Include="Core\Sound.h">
-      <Filter>Core</Filter>
-    </ClInclude>
-    <ClCompile Include="Core\Texture.cpp">
-      <Filter>Core</Filter>
-    </ClCompile>
-    <ClInclude Include="Core\Texture.h">
-      <Filter>Core</Filter>
-    </ClInclude>
-    <ClCompile Include="Core\TextureCube.cpp">
-      <Filter>Core</Filter>
-    </ClCompile>
-    <ClInclude Include="Core\TextureCube.h">
-      <Filter>Core</Filter>
-    </ClInclude>
-    <ClInclude Include="Core\TimestepConfig.h">
-      <Filter>Core</Filter>
-    </ClInclude>
-    <ClInclude Include="Library\imgui\imconfig.h">
-      <Filter>Library\imgui</Filter>
-    </ClInclude>
-    <ClCompile Include="Library\imgui\imgui.cpp">
-      <Filter>Library\imgui</Filter>
-    </ClCompile>
-    <ClInclude Include="Library\imgui\imgui.h">
-      <Filter>Library\imgui</Filter>
-    </ClInclude>
-    <ClCompile Include="Library\imgui\imgui_draw.cpp">
-      <Filter>Library\imgui</Filter>
-    </ClCompile>
-    <ClCompile Include="Library\imgui\imgui_impl_dx11.cpp">
-      <Filter>Library\imgui</Filter>
-    </ClCompile>
-    <ClInclude Include="Library\imgui\imgui_impl_dx11.h">
-      <Filter>Library\imgui</Filter>
-    </ClInclude>
-    <ClCompile Include="Library\imgui\imgui_impl_win32.cpp">
-      <Filter>Library\imgui</Filter>
-    </ClCompile>
-    <ClInclude Include="Library\imgui\imgui_impl_win32.h">
-      <Filter>Library\imgui</Filter>
-    </ClInclude>
-    <ClInclude Include="Library\imgui\imgui_internal.h">
-      <Filter>Library\imgui</Filter>
-    </ClInclude>
-    <ClCompile Include="Library\imgui\imgui_tables.cpp">
-      <Filter>Library\imgui</Filter>
-    </ClCompile>
-    <ClCompile Include="Library\imgui\imgui_widgets.cpp">
-      <Filter>Library\imgui</Filter>
-    </ClCompile>
-    <ClInclude Include="Library\imgui\imstb_rectpack.h">
-      <Filter>Library\imgui</Filter>
-    </ClInclude>
-    <ClInclude Include="Library\imgui\imstb_textedit.h">
-      <Filter>Library\imgui</Filter>
-    </ClInclude>
-    <ClInclude Include="Library\imgui\imstb_truetype.h">
-      <Filter>Library\imgui</Filter>
-    </ClInclude>
-    <ClInclude Include="Library\stb_image.h">
-      <Filter>Library</Filter>
-    </ClInclude>
-    <ClCompile Include="Platform\GraphicDevice.cpp">
-      <Filter>Platform</Filter>
-    </ClCompile>
-    <ClInclude Include="Platform\GraphicDevice.h">
-      <Filter>Platform</Filter>
-    </ClInclude>
-    <ClCompile Include="Platform\Main.cpp">
-      <Filter>Platform</Filter>
-    </ClCompile>
-    <ClCompile Include="Platform\Window.cpp">
-      <Filter>Platform</Filter>
-    </ClCompile>
-    <ClInclude Include="Platform\Window.h">
-      <Filter>Platform</Filter>
-    </ClInclude>
     <FxCompile Include="Shader\BlinnPhongPixelShader.hlsl">
       <Filter>Shader</Filter>
     </FxCompile>
@@ -370,7 +64,736 @@
     <FxCompile Include="Shader\UnlitPixelShader.hlsl">
       <Filter>Shader</Filter>
     </FxCompile>
-    <ClInclude Include="Types.h" />
+    <ClCompile Include="**\*.cpp" />
+    <ClCompile Include="**\*.cpp" />
+    <ClCompile Include="**\*.cpp" />
+    <ClCompile Include="**\*.cpp" />
+    <ClCompile Include="**\*.cpp" />
+    <ClCompile Include="**\*.cpp" />
+    <ClCompile Include="**\*.cpp" />
+    <ClCompile Include="**\*.cpp" />
+    <ClCompile Include="**\*.cpp" />
+    <ClCompile Include="**\*.cpp" />
+    <ClCompile Include="**\*.cpp" />
+    <ClCompile Include="**\*.cpp" />
+    <ClCompile Include="**\*.cpp" />
+    <ClCompile Include="**\*.cpp" />
+    <ClCompile Include="**\*.cpp" />
+    <ClCompile Include="**\*.cpp" />
+    <ClCompile Include="**\*.cpp" />
+    <ClCompile Include="**\*.cpp" />
+    <ClCompile Include="**\*.cpp" />
+    <ClCompile Include="**\*.cpp" />
+    <ClCompile Include="**\*.cpp" />
+    <ClCompile Include="**\*.cpp" />
+    <ClCompile Include="**\*.cpp" />
+    <ClCompile Include="**\*.cpp" />
+    <ClCompile Include="**\*.cpp" />
+    <ClCompile Include="**\*.cpp" />
+    <ClCompile Include="Component\AnimationTimelineTrack.cpp" />
+    <ClCompile Include="Component\Animator.cpp" />
+    <ClCompile Include="Component\BaseCollider.cpp" />
+    <ClCompile Include="Component\BlendSpaceTrack.cpp" />
+    <ClCompile Include="Component\CameraComponent.cpp" />
+    <ClCompile Include="Component\CapsuleCollider.cpp" />
+    <ClCompile Include="Component\Collider.cpp" />
+    <ClCompile Include="Component\Component.cpp" />
+    <ClCompile Include="Component\EventTimelineTrack.cpp" />
+    <ClCompile Include="Component\LightComponent.cpp" />
+    <ClCompile Include="Component\MeshData.cpp" />
+    <ClCompile Include="Component\MeshRenderer.cpp" />
+    <ClCompile Include="Component\Skeleton.cpp" />
+    <ClCompile Include="Component\SphereCollider.cpp" />
+    <ClCompile Include="Component\Timeline.cpp" />
+    <ClCompile Include="Component\TimelinePlaylist.cpp" />
+    <ClCompile Include="Component\Transform.cpp" />
+    <ClCompile Include="Core\AssetCache.cpp" />
+    <ClCompile Include="Core\CollisionResolver.cpp" />
+    <ClCompile Include="Core\GameObject.cpp" />
+    <ClCompile Include="Core\Gamepad.cpp" />
+    <ClCompile Include="Core\HitboxDebugRenderer.cpp" />
+    <ClCompile Include="Core\ImGuiLayer.cpp" />
+    <ClCompile Include="Core\InputManager.cpp" />
+    <ClCompile Include="Core\Material.cpp" />
+    <ClCompile Include="Core\ModelLoader.cpp" />
+    <ClCompile Include="Core\ParticleSystem.cpp" />
+    <ClCompile Include="Core\Perlin1D.cpp" />
+    <ClCompile Include="Core\Renderer.cpp" />
+    <ClCompile Include="Core\ResourceManager.cpp" />
+    <ClCompile Include="Core\SceneManager.cpp" />
+    <ClCompile Include="Core\Skybox.cpp" />
+    <ClCompile Include="Core\Sound.cpp" />
+    <ClCompile Include="Core\Texture.cpp" />
+    <ClCompile Include="Core\TextureCube.cpp" />
+    <ClCompile Include="Library\imgui\imgui.cpp" />
+    <ClCompile Include="Library\imgui\imgui_draw.cpp" />
+    <ClCompile Include="Library\imgui\imgui_impl_dx11.cpp" />
+    <ClCompile Include="Library\imgui\imgui_impl_win32.cpp" />
+    <ClCompile Include="Library\imgui\imgui_tables.cpp" />
+    <ClCompile Include="Library\imgui\imgui_widgets.cpp" />
+    <ClCompile Include="Platform\GraphicDevice.cpp" />
+    <ClCompile Include="Platform\Main.cpp" />
+    <ClCompile Include="Platform\Window.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\AABBTree\AABBTreeBuilder.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Core\Color.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Core\Factory.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Core\IssueReporting.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Core\JobSystemSingleThreaded.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Core\JobSystemThreadPool.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Core\JobSystemWithBarrier.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Core\LinearCurve.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Core\Memory.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Core\Profiler.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Core\RTTI.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Core\Semaphore.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Core\StringTools.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Core\TickCounter.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Geometry\ConvexHullBuilder.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Geometry\ConvexHullBuilder2D.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Geometry\Indexify.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Geometry\OrientedBox.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Math\Vec3.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\ObjectStream\ObjectStream.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\ObjectStream\ObjectStreamBinaryIn.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\ObjectStream\ObjectStreamBinaryOut.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\ObjectStream\ObjectStreamIn.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\ObjectStream\ObjectStreamOut.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\ObjectStream\ObjectStreamTextIn.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\ObjectStream\ObjectStreamTextOut.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\ObjectStream\SerializableObject.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\ObjectStream\TypeDeclarations.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Body\Body.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Body\BodyCreationSettings.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Body\BodyInterface.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Body\BodyManager.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Body\MassProperties.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Body\MotionProperties.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Character\Character.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Character\CharacterBase.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Character\CharacterVirtual.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\BroadPhase\BroadPhase.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\BroadPhase\BroadPhaseBruteForce.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\BroadPhase\BroadPhaseQuadTree.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\BroadPhase\QuadTree.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\CastConvexVsTriangles.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\CastSphereVsTriangles.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\CollideConvexVsTriangles.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\CollideSphereVsTriangles.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\CollisionDispatch.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\CollisionGroup.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\EstimateCollisionResponse.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\GroupFilter.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\GroupFilterTable.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\ManifoldBetweenTwoFaces.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\NarrowPhaseQuery.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\NarrowPhaseStats.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\PhysicsMaterial.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\PhysicsMaterialSimple.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\Shape\BoxShape.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\Shape\CapsuleShape.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\Shape\CompoundShape.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\Shape\ConvexHullShape.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\Shape\ConvexShape.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\Shape\CylinderShape.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\Shape\DecoratedShape.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\Shape\EmptyShape.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\Shape\HeightFieldShape.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\Shape\MeshShape.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\Shape\MutableCompoundShape.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\Shape\OffsetCenterOfMassShape.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\Shape\PlaneShape.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\Shape\RotatedTranslatedShape.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\Shape\ScaledShape.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\Shape\Shape.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\Shape\SphereShape.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\Shape\StaticCompoundShape.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\Shape\TaperedCapsuleShape.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\Shape\TaperedCylinderShape.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\Shape\TriangleShape.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\TransformedShape.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Constraints\ConeConstraint.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Constraints\Constraint.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Constraints\ConstraintManager.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Constraints\ContactConstraintManager.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Constraints\DistanceConstraint.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Constraints\FixedConstraint.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Constraints\GearConstraint.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Constraints\HingeConstraint.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Constraints\MotorSettings.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Constraints\PathConstraint.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Constraints\PathConstraintPath.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Constraints\PathConstraintPathHermite.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Constraints\PointConstraint.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Constraints\PulleyConstraint.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Constraints\RackAndPinionConstraint.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Constraints\SixDOFConstraint.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Constraints\SliderConstraint.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Constraints\SpringSettings.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Constraints\SwingTwistConstraint.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Constraints\TwoBodyConstraint.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Physics\DeterminismLog.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Physics\IslandBuilder.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Physics\LargeIslandSplitter.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Physics\PhysicsScene.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Physics\PhysicsSystem.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Physics\PhysicsUpdateContext.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Ragdoll\Ragdoll.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Physics\SoftBody\SoftBodyCreationSettings.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Physics\SoftBody\SoftBodyMotionProperties.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Physics\SoftBody\SoftBodyShape.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Physics\SoftBody\SoftBodySharedSettings.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Physics\StateRecorderImpl.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Vehicle\MotorcycleController.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Vehicle\TrackedVehicleController.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Vehicle\VehicleAntiRollBar.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Vehicle\VehicleCollisionTester.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Vehicle\VehicleConstraint.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Vehicle\VehicleController.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Vehicle\VehicleDifferential.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Vehicle\VehicleEngine.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Vehicle\VehicleTrack.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Vehicle\VehicleTransmission.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Vehicle\Wheel.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Vehicle\WheeledVehicleController.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\RegisterTypes.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Renderer\DebugRenderer.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Renderer\DebugRendererPlayback.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Renderer\DebugRendererRecorder.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Renderer\DebugRendererSimple.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Skeleton\SkeletalAnimation.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Skeleton\Skeleton.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Skeleton\SkeletonMapper.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\Skeleton\SkeletonPose.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\TriangleSplitter\TriangleSplitter.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\TriangleSplitter\TriangleSplitterBinning.cpp" />
+    <ClCompile Include="ThirdParty\JoltPhysics\include\Jolt\TriangleSplitter\TriangleSplitterMean.cpp" />
+    <ClCompile Include="**\*.cpp" />
+    <ClCompile Include="**\*.cpp" />
+    <ClCompile Include="**\*.cpp" />
+    <ClCompile Include="**\*.cpp" />
+    <ClCompile Include="**\*.cpp" />
+    <ClCompile Include="**\*.cpp" />
+    <ClCompile Include="**\*.cpp" />
+    <ClCompile Include="**\*.cpp" />
+    <ClCompile Include="**\*.cpp" />
+    <ClCompile Include="**\*.cpp" />
+    <ClCompile Include="**\*.cpp" />
+    <ClCompile Include="**\*.cpp" />
+    <ClCompile Include="**\*.cpp" />
+    <ClCompile Include="**\*.cpp" />
+    <ClCompile Include="**\*.cpp" />
+    <ClCompile Include="**\*.cpp" />
+    <ClCompile Include="**\*.cpp" />
+    <ClCompile Include="**\*.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="**\*.h" />
+    <ClInclude Include="**\*.h" />
+    <ClInclude Include="**\*.h" />
+    <ClInclude Include="**\*.h" />
+    <ClInclude Include="**\*.h" />
+    <ClInclude Include="**\*.h" />
+    <ClInclude Include="**\*.h" />
+    <ClInclude Include="**\*.h" />
+    <ClInclude Include="**\*.h" />
+    <ClInclude Include="**\*.h" />
+    <ClInclude Include="**\*.h" />
+    <ClInclude Include="**\*.h" />
+    <ClInclude Include="**\*.h" />
+    <ClInclude Include="**\*.h" />
+    <ClInclude Include="**\*.h" />
+    <ClInclude Include="**\*.h" />
+    <ClInclude Include="**\*.h" />
+    <ClInclude Include="**\*.h" />
+    <ClInclude Include="**\*.h" />
+    <ClInclude Include="**\*.h" />
+    <ClInclude Include="**\*.h" />
+    <ClInclude Include="**\*.h" />
+    <ClInclude Include="**\*.h" />
+    <ClInclude Include="**\*.h" />
+    <ClInclude Include="**\*.h" />
+    <ClInclude Include="**\*.h" />
+    <ClInclude Include="**\*.h" />
+    <ClInclude Include="**\*.h" />
+    <ClInclude Include="**\*.h" />
+    <ClInclude Include="**\*.h" />
+    <ClInclude Include="**\*.h" />
+    <ClInclude Include="**\*.h" />
+    <ClInclude Include="**\*.h" />
+    <ClInclude Include="**\*.h" />
+    <ClInclude Include="**\*.h" />
+    <ClInclude Include="**\*.h" />
+    <ClInclude Include="**\*.h" />
+    <ClInclude Include="**\*.h" />
+    <ClInclude Include="Component\AnimationTimelineTrack.h" />
+    <ClInclude Include="Component\Animator.h" />
+    <ClInclude Include="Component\BaseCollider.h" />
+    <ClInclude Include="Component\BlendSpaceTrack.h" />
+    <ClInclude Include="Component\CameraComponent.h" />
+    <ClInclude Include="Component\CapsuleCollider.h" />
+    <ClInclude Include="Component\Collider.h" />
+    <ClInclude Include="Component\Component.h" />
+    <ClInclude Include="Component\ContactTracker.h" />
+    <ClInclude Include="Component\EventTimelineTrack.h" />
+    <ClInclude Include="Component\Header.h" />
+    <ClInclude Include="Component\HitData.h" />
+    <ClInclude Include="Component\InterpolationTimelineTrack.h" />
+    <ClInclude Include="Component\ITimelineTrack.h" />
+    <ClInclude Include="Component\LightComponent.h" />
+    <ClInclude Include="Component\MeshData.h" />
+    <ClInclude Include="Component\MeshRenderer.h" />
+    <ClInclude Include="Component\Skeleton.h" />
+    <ClInclude Include="Component\SphereCollider.h" />
+    <ClInclude Include="Component\StateMachine.h" />
+    <ClInclude Include="Component\StateNode.h" />
+    <ClInclude Include="Component\StateTimelineTrack.h" />
+    <ClInclude Include="Component\Timeline.h" />
+    <ClInclude Include="Component\TimelinePlaylist.h" />
+    <ClInclude Include="Component\Transform.h" />
+    <ClInclude Include="Core\AssetCache.h" />
+    <ClInclude Include="Core\BaseScene.h" />
+    <ClInclude Include="Core\CollisionResolver.h" />
+    <ClInclude Include="Core\GameObject.h" />
+    <ClInclude Include="Core\Gamepad.h" />
+    <ClInclude Include="Core\GameTime.h" />
+    <ClInclude Include="Core\HitboxDebugRenderer.h" />
+    <ClInclude Include="Core\IGame.h" />
+    <ClInclude Include="Core\ImGuiLayer.h" />
+    <ClInclude Include="Core\InputManager.h" />
+    <ClInclude Include="Core\IScene.h" />
+    <ClInclude Include="Core\Material.h" />
+    <ClInclude Include="Core\ModelLoader.h" />
+    <ClInclude Include="Core\ParticleSystem.h" />
+    <ClInclude Include="Core\Perlin1D.h" />
+    <ClInclude Include="Core\Physics\PhysicsLayer.h" />
+    <ClInclude Include="Core\Renderer.h" />
+    <ClInclude Include="Core\ResourceManager.h" />
+    <ClInclude Include="Core\SceneManager.h" />
+    <ClInclude Include="Core\Skybox.h" />
+    <ClInclude Include="Core\Sound.h" />
+    <ClInclude Include="Core\Texture.h" />
+    <ClInclude Include="Core\TextureCube.h" />
+    <ClInclude Include="Core\TimestepConfig.h" />
+    <ClInclude Include="Library\imgui\imconfig.h" />
+    <ClInclude Include="Library\imgui\imgui.h" />
+    <ClInclude Include="Library\imgui\imgui_impl_dx11.h" />
+    <ClInclude Include="Library\imgui\imgui_impl_win32.h" />
+    <ClInclude Include="Library\imgui\imgui_internal.h" />
+    <ClInclude Include="Library\imgui\imstb_rectpack.h" />
+    <ClInclude Include="Library\imgui\imstb_textedit.h" />
+    <ClInclude Include="Library\imgui\imstb_truetype.h" />
+    <ClInclude Include="Library\stb_image.h" />
     <ClInclude Include="pch.h" />
+    <ClInclude Include="Platform\GraphicDevice.h" />
+    <ClInclude Include="Platform\Window.h" />
+    <ClInclude Include="ThirdParty\assimp\5.2.5\include\assimp\aabb.h" />
+    <ClInclude Include="ThirdParty\assimp\5.2.5\include\assimp\ai_assert.h" />
+    <ClInclude Include="ThirdParty\assimp\5.2.5\include\assimp\anim.h" />
+    <ClInclude Include="ThirdParty\assimp\5.2.5\include\assimp\AssertHandler.h" />
+    <ClInclude Include="ThirdParty\assimp\5.2.5\include\assimp\BaseImporter.h" />
+    <ClInclude Include="ThirdParty\assimp\5.2.5\include\assimp\Bitmap.h" />
+    <ClInclude Include="ThirdParty\assimp\5.2.5\include\assimp\BlobIOSystem.h" />
+    <ClInclude Include="ThirdParty\assimp\5.2.5\include\assimp\ByteSwapper.h" />
+    <ClInclude Include="ThirdParty\assimp\5.2.5\include\assimp\camera.h" />
+    <ClInclude Include="ThirdParty\assimp\5.2.5\include\assimp\cexport.h" />
+    <ClInclude Include="ThirdParty\assimp\5.2.5\include\assimp\cfileio.h" />
+    <ClInclude Include="ThirdParty\assimp\5.2.5\include\assimp\cimport.h" />
+    <ClInclude Include="ThirdParty\assimp\5.2.5\include\assimp\ColladaMetaData.h" />
+    <ClInclude Include="ThirdParty\assimp\5.2.5\include\assimp\color4.h" />
+    <ClInclude Include="ThirdParty\assimp\5.2.5\include\assimp\commonMetaData.h" />
+    <ClInclude Include="ThirdParty\assimp\5.2.5\include\assimp\Compiler\poppack1.h" />
+    <ClInclude Include="ThirdParty\assimp\5.2.5\include\assimp\Compiler\pstdint.h" />
+    <ClInclude Include="ThirdParty\assimp\5.2.5\include\assimp\Compiler\pushpack1.h" />
+    <ClInclude Include="ThirdParty\assimp\5.2.5\include\assimp\config.h" />
+    <ClInclude Include="ThirdParty\assimp\5.2.5\include\assimp\CreateAnimMesh.h" />
+    <ClInclude Include="ThirdParty\assimp\5.2.5\include\assimp\DefaultIOStream.h" />
+    <ClInclude Include="ThirdParty\assimp\5.2.5\include\assimp\DefaultIOSystem.h" />
+    <ClInclude Include="ThirdParty\assimp\5.2.5\include\assimp\defs.h" />
+    <ClInclude Include="ThirdParty\assimp\5.2.5\include\assimp\Exceptional.h" />
+    <ClInclude Include="ThirdParty\assimp\5.2.5\include\assimp\fast_atof.h" />
+    <ClInclude Include="ThirdParty\assimp\5.2.5\include\assimp\GenericProperty.h" />
+    <ClInclude Include="ThirdParty\assimp\5.2.5\include\assimp\GltfMaterial.h" />
+    <ClInclude Include="ThirdParty\assimp\5.2.5\include\assimp\Hash.h" />
+    <ClInclude Include="ThirdParty\assimp\5.2.5\include\assimp\importerdesc.h" />
+    <ClInclude Include="ThirdParty\assimp\5.2.5\include\assimp\IOStreamBuffer.h" />
+    <ClInclude Include="ThirdParty\assimp\5.2.5\include\assimp\light.h" />
+    <ClInclude Include="ThirdParty\assimp\5.2.5\include\assimp\LineSplitter.h" />
+    <ClInclude Include="ThirdParty\assimp\5.2.5\include\assimp\LogAux.h" />
+    <ClInclude Include="ThirdParty\assimp\5.2.5\include\assimp\material.h" />
+    <ClInclude Include="ThirdParty\assimp\5.2.5\include\assimp\MathFunctions.h" />
+    <ClInclude Include="ThirdParty\assimp\5.2.5\include\assimp\matrix3x3.h" />
+    <ClInclude Include="ThirdParty\assimp\5.2.5\include\assimp\matrix4x4.h" />
+    <ClInclude Include="ThirdParty\assimp\5.2.5\include\assimp\MemoryIOWrapper.h" />
+    <ClInclude Include="ThirdParty\assimp\5.2.5\include\assimp\mesh.h" />
+    <ClInclude Include="ThirdParty\assimp\5.2.5\include\assimp\metadata.h" />
+    <ClInclude Include="ThirdParty\assimp\5.2.5\include\assimp\ObjMaterial.h" />
+    <ClInclude Include="ThirdParty\assimp\5.2.5\include\assimp\ParsingUtils.h" />
+    <ClInclude Include="ThirdParty\assimp\5.2.5\include\assimp\pbrmaterial.h" />
+    <ClInclude Include="ThirdParty\assimp\5.2.5\include\assimp\postprocess.h" />
+    <ClInclude Include="ThirdParty\assimp\5.2.5\include\assimp\Profiler.h" />
+    <ClInclude Include="ThirdParty\assimp\5.2.5\include\assimp\qnan.h" />
+    <ClInclude Include="ThirdParty\assimp\5.2.5\include\assimp\quaternion.h" />
+    <ClInclude Include="ThirdParty\assimp\5.2.5\include\assimp\RemoveComments.h" />
+    <ClInclude Include="ThirdParty\assimp\5.2.5\include\assimp\scene.h" />
+    <ClInclude Include="ThirdParty\assimp\5.2.5\include\assimp\SceneCombiner.h" />
+    <ClInclude Include="ThirdParty\assimp\5.2.5\include\assimp\SGSpatialSort.h" />
+    <ClInclude Include="ThirdParty\assimp\5.2.5\include\assimp\SkeletonMeshBuilder.h" />
+    <ClInclude Include="ThirdParty\assimp\5.2.5\include\assimp\SmallVector.h" />
+    <ClInclude Include="ThirdParty\assimp\5.2.5\include\assimp\SmoothingGroups.h" />
+    <ClInclude Include="ThirdParty\assimp\5.2.5\include\assimp\SpatialSort.h" />
+    <ClInclude Include="ThirdParty\assimp\5.2.5\include\assimp\StandardShapes.h" />
+    <ClInclude Include="ThirdParty\assimp\5.2.5\include\assimp\StreamReader.h" />
+    <ClInclude Include="ThirdParty\assimp\5.2.5\include\assimp\StreamWriter.h" />
+    <ClInclude Include="ThirdParty\assimp\5.2.5\include\assimp\StringComparison.h" />
+    <ClInclude Include="ThirdParty\assimp\5.2.5\include\assimp\StringUtils.h" />
+    <ClInclude Include="ThirdParty\assimp\5.2.5\include\assimp\Subdivision.h" />
+    <ClInclude Include="ThirdParty\assimp\5.2.5\include\assimp\texture.h" />
+    <ClInclude Include="ThirdParty\assimp\5.2.5\include\assimp\TinyFormatter.h" />
+    <ClInclude Include="ThirdParty\assimp\5.2.5\include\assimp\types.h" />
+    <ClInclude Include="ThirdParty\assimp\5.2.5\include\assimp\vector2.h" />
+    <ClInclude Include="ThirdParty\assimp\5.2.5\include\assimp\vector3.h" />
+    <ClInclude Include="ThirdParty\assimp\5.2.5\include\assimp\version.h" />
+    <ClInclude Include="ThirdParty\assimp\5.2.5\include\assimp\Vertex.h" />
+    <ClInclude Include="ThirdParty\assimp\5.2.5\include\assimp\XmlParser.h" />
+    <ClInclude Include="ThirdParty\assimp\5.2.5\include\assimp\XMLTools.h" />
+    <ClInclude Include="ThirdParty\assimp\5.2.5\include\assimp\ZipArchiveIOSystem.h" />
+    <ClInclude Include="ThirdParty\DirectXTK\include\Audio.h" />
+    <ClInclude Include="ThirdParty\DirectXTK\include\BufferHelpers.h" />
+    <ClInclude Include="ThirdParty\DirectXTK\include\CommonStates.h" />
+    <ClInclude Include="ThirdParty\DirectXTK\include\DDSTextureLoader.h" />
+    <ClInclude Include="ThirdParty\DirectXTK\include\DirectXHelpers.h" />
+    <ClInclude Include="ThirdParty\DirectXTK\include\Effects.h" />
+    <ClInclude Include="ThirdParty\DirectXTK\include\GamePad.h" />
+    <ClInclude Include="ThirdParty\DirectXTK\include\GeometricPrimitive.h" />
+    <ClInclude Include="ThirdParty\DirectXTK\include\GraphicsMemory.h" />
+    <ClInclude Include="ThirdParty\DirectXTK\include\Keyboard.h" />
+    <ClInclude Include="ThirdParty\DirectXTK\include\Model.h" />
+    <ClInclude Include="ThirdParty\DirectXTK\include\Mouse.h" />
+    <ClInclude Include="ThirdParty\DirectXTK\include\PostProcess.h" />
+    <ClInclude Include="ThirdParty\DirectXTK\include\PrimitiveBatch.h" />
+    <ClInclude Include="ThirdParty\DirectXTK\include\ScreenGrab.h" />
+    <ClInclude Include="ThirdParty\DirectXTK\include\SimpleMath.h" />
+    <ClInclude Include="ThirdParty\DirectXTK\include\SpriteBatch.h" />
+    <ClInclude Include="ThirdParty\DirectXTK\include\SpriteFont.h" />
+    <ClInclude Include="ThirdParty\DirectXTK\include\VertexTypes.h" />
+    <ClInclude Include="ThirdParty\DirectXTK\include\WICTextureLoader.h" />
+    <ClInclude Include="ThirdParty\DirectXTK\include\XboxDDSTextureLoader.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\AABBTree\AABBTreeBuilder.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\AABBTree\AABBTreeToBuffer.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\AABBTree\NodeCodec\NodeCodecQuadTreeHalfFloat.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\AABBTree\TriangleCodec\TriangleCodecIndexed8BitPackSOA4Flags.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\ConfigurationString.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Core\ARMNeon.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Core\Array.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Core\Atomics.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Core\BinaryHeap.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Core\ByteBuffer.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Core\Color.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Core\Core.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Core\Factory.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Core\FixedSizeFreeList.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Core\FPControlWord.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Core\FPException.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Core\FPFlushDenormals.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Core\HashCombine.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Core\HashTable.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Core\InsertionSort.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Core\IssueReporting.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Core\JobSystem.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Core\JobSystemSingleThreaded.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Core\JobSystemThreadPool.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Core\JobSystemWithBarrier.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Core\LinearCurve.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Core\LockFreeHashMap.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Core\Memory.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Core\Mutex.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Core\MutexArray.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Core\NonCopyable.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Core\Profiler.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Core\QuickSort.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Core\Reference.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Core\Result.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Core\RTTI.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Core\ScopeExit.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Core\Semaphore.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Core\StaticArray.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Core\STLAlignedAllocator.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Core\STLAllocator.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Core\STLLocalAllocator.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Core\STLTempAllocator.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Core\StreamIn.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Core\StreamOut.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Core\StreamUtils.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Core\StreamWrapper.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Core\StridedPtr.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Core\StringTools.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Core\TempAllocator.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Core\TickCounter.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Core\UnorderedMap.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Core\UnorderedSet.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Geometry\AABox.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Geometry\AABox4.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Geometry\ClipPoly.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Geometry\ClosestPoint.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Geometry\ConvexHullBuilder.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Geometry\ConvexHullBuilder2D.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Geometry\ConvexSupport.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Geometry\Ellipse.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Geometry\EPAConvexHullBuilder.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Geometry\EPAPenetrationDepth.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Geometry\GJKClosestPoint.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Geometry\IndexedTriangle.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Geometry\Indexify.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Geometry\MortonCode.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Geometry\OrientedBox.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Geometry\Plane.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Geometry\RayAABox.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Geometry\RayCapsule.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Geometry\RayCylinder.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Geometry\RaySphere.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Geometry\RayTriangle.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Geometry\Sphere.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Geometry\Triangle.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Jolt.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Math\BVec16.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Math\DMat44.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Math\Double3.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Math\DVec3.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Math\DynMatrix.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Math\EigenValueSymmetric.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Math\FindRoot.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Math\Float2.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Math\Float3.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Math\Float4.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Math\GaussianElimination.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Math\HalfFloat.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Math\Mat44.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Math\Math.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Math\MathTypes.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Math\Matrix.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Math\Quat.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Math\Real.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Math\Swizzle.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Math\Trigonometry.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Math\UVec4.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Math\Vec3.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Math\Vec4.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Math\Vector.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\ObjectStream\GetPrimitiveTypeOfType.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\ObjectStream\ObjectStream.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\ObjectStream\ObjectStreamBinaryIn.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\ObjectStream\ObjectStreamBinaryOut.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\ObjectStream\ObjectStreamIn.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\ObjectStream\ObjectStreamOut.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\ObjectStream\ObjectStreamTextIn.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\ObjectStream\ObjectStreamTextOut.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\ObjectStream\ObjectStreamTypes.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\ObjectStream\SerializableAttribute.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\ObjectStream\SerializableAttributeEnum.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\ObjectStream\SerializableAttributeTyped.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\ObjectStream\SerializableObject.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\ObjectStream\TypeDeclarations.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Body\AllowedDOFs.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Body\Body.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Body\BodyAccess.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Body\BodyActivationListener.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Body\BodyCreationSettings.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Body\BodyFilter.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Body\BodyID.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Body\BodyInterface.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Body\BodyLock.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Body\BodyLockInterface.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Body\BodyLockMulti.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Body\BodyManager.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Body\BodyPair.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Body\BodyType.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Body\MassProperties.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Body\MotionProperties.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Body\MotionQuality.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Body\MotionType.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Character\Character.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Character\CharacterBase.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Character\CharacterID.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Character\CharacterVirtual.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\AABoxCast.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\ActiveEdgeMode.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\ActiveEdges.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\BackFaceMode.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\BroadPhase\BroadPhase.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\BroadPhase\BroadPhaseBruteForce.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\BroadPhase\BroadPhaseLayer.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\BroadPhase\BroadPhaseLayerInterfaceMask.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\BroadPhase\BroadPhaseLayerInterfaceTable.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\BroadPhase\BroadPhaseQuadTree.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\BroadPhase\BroadPhaseQuery.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\BroadPhase\ObjectVsBroadPhaseLayerFilterMask.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\BroadPhase\ObjectVsBroadPhaseLayerFilterTable.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\BroadPhase\QuadTree.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\CastConvexVsTriangles.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\CastResult.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\CastSphereVsTriangles.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\CollectFacesMode.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\CollideConvexVsTriangles.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\CollidePointResult.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\CollideShape.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\CollideShapeVsShapePerLeaf.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\CollideSoftBodyVertexIterator.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\CollideSoftBodyVerticesVsTriangles.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\CollideSphereVsTriangles.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\CollisionCollector.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\CollisionCollectorImpl.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\CollisionDispatch.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\CollisionGroup.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\ContactListener.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\EstimateCollisionResponse.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\GroupFilter.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\GroupFilterTable.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\InternalEdgeRemovingCollector.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\ManifoldBetweenTwoFaces.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\NarrowPhaseQuery.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\NarrowPhaseStats.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\ObjectLayer.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\ObjectLayerPairFilterMask.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\ObjectLayerPairFilterTable.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\PhysicsMaterial.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\PhysicsMaterialSimple.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\RayCast.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\ShapeCast.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\ShapeFilter.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\Shape\BoxShape.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\Shape\CapsuleShape.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\Shape\CompoundShape.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\Shape\CompoundShapeVisitors.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\Shape\ConvexHullShape.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\Shape\ConvexShape.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\Shape\CylinderShape.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\Shape\DecoratedShape.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\Shape\EmptyShape.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\Shape\GetTrianglesContext.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\Shape\HeightFieldShape.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\Shape\MeshShape.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\Shape\MutableCompoundShape.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\Shape\OffsetCenterOfMassShape.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\Shape\PlaneShape.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\Shape\PolyhedronSubmergedVolumeCalculator.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\Shape\RotatedTranslatedShape.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\Shape\ScaledShape.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\Shape\ScaleHelpers.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\Shape\Shape.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\Shape\SphereShape.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\Shape\StaticCompoundShape.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\Shape\SubShapeID.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\Shape\SubShapeIDPair.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\Shape\TaperedCapsuleShape.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\Shape\TaperedCylinderShape.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\Shape\TriangleShape.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\SimShapeFilter.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\SimShapeFilterWrapper.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\SortReverseAndStore.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Collision\TransformedShape.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Constraints\CalculateSolverSteps.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Constraints\ConeConstraint.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Constraints\Constraint.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Constraints\ConstraintManager.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Constraints\ConstraintPart\AngleConstraintPart.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Constraints\ConstraintPart\AxisConstraintPart.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Constraints\ConstraintPart\DualAxisConstraintPart.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Constraints\ConstraintPart\GearConstraintPart.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Constraints\ConstraintPart\HingeRotationConstraintPart.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Constraints\ConstraintPart\IndependentAxisConstraintPart.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Constraints\ConstraintPart\PointConstraintPart.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Constraints\ConstraintPart\RackAndPinionConstraintPart.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Constraints\ConstraintPart\RotationEulerConstraintPart.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Constraints\ConstraintPart\RotationQuatConstraintPart.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Constraints\ConstraintPart\SpringPart.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Constraints\ConstraintPart\SwingTwistConstraintPart.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Constraints\ContactConstraintManager.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Constraints\DistanceConstraint.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Constraints\FixedConstraint.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Constraints\GearConstraint.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Constraints\HingeConstraint.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Constraints\MotorSettings.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Constraints\PathConstraint.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Constraints\PathConstraintPath.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Constraints\PathConstraintPathHermite.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Constraints\PointConstraint.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Constraints\PulleyConstraint.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Constraints\RackAndPinionConstraint.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Constraints\SixDOFConstraint.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Constraints\SliderConstraint.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Constraints\SpringSettings.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Constraints\SwingTwistConstraint.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Constraints\TwoBodyConstraint.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\DeterminismLog.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\EActivation.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\EPhysicsUpdateError.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\IslandBuilder.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\LargeIslandSplitter.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\PhysicsLock.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\PhysicsScene.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\PhysicsSettings.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\PhysicsStepListener.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\PhysicsSystem.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\PhysicsUpdateContext.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Ragdoll\Ragdoll.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\SoftBody\SoftBodyContactListener.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\SoftBody\SoftBodyCreationSettings.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\SoftBody\SoftBodyManifold.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\SoftBody\SoftBodyMotionProperties.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\SoftBody\SoftBodyShape.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\SoftBody\SoftBodySharedSettings.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\SoftBody\SoftBodyUpdateContext.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\SoftBody\SoftBodyVertex.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\StateRecorder.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\StateRecorderImpl.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Vehicle\MotorcycleController.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Vehicle\TrackedVehicleController.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Vehicle\VehicleAntiRollBar.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Vehicle\VehicleCollisionTester.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Vehicle\VehicleConstraint.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Vehicle\VehicleController.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Vehicle\VehicleDifferential.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Vehicle\VehicleEngine.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Vehicle\VehicleTrack.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Vehicle\VehicleTransmission.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Vehicle\Wheel.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Physics\Vehicle\WheeledVehicleController.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\RegisterTypes.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Renderer\DebugRenderer.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Renderer\DebugRendererPlayback.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Renderer\DebugRendererRecorder.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Renderer\DebugRendererSimple.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Skeleton\SkeletalAnimation.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Skeleton\Skeleton.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Skeleton\SkeletonMapper.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\Skeleton\SkeletonPose.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\TriangleSplitter\TriangleSplitter.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\TriangleSplitter\TriangleSplitterBinning.h" />
+    <ClInclude Include="ThirdParty\JoltPhysics\include\Jolt\TriangleSplitter\TriangleSplitterMean.h" />
+    <ClInclude Include="Types.h" />
+    <ClInclude Include="**\*.h" />
+    <ClInclude Include="**\*.h" />
+    <ClInclude Include="**\*.h" />
+    <ClInclude Include="**\*.h" />
+    <ClInclude Include="**\*.h" />
+    <ClInclude Include="**\*.h" />
+    <ClInclude Include="**\*.h" />
+    <ClInclude Include="**\*.h" />
+    <ClInclude Include="**\*.h" />
+    <ClInclude Include="**\*.h" />
+    <ClInclude Include="**\*.h" />
+    <ClInclude Include="**\*.h" />
+    <ClInclude Include="**\*.h" />
+    <ClInclude Include="**\*.h" />
+    <ClInclude Include="**\*.h" />
+    <ClInclude Include="**\*.h" />
+    <ClInclude Include="**\*.h" />
+    <ClInclude Include="**\*.h" />
+    <ClInclude Include="**\*.h" />
+    <ClInclude Include="**\*.h" />
+    <ClInclude Include="**\*.h" />
+    <ClInclude Include="**\*.h" />
+    <ClInclude Include="**\*.h" />
+    <ClInclude Include="**\*.h" />
   </ItemGroup>
 </Project>

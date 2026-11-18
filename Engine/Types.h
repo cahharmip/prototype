@@ -1,25 +1,5 @@
 #pragma once
 #include "pch.h"
-#include	<assimp\scene.h>
-#include	<assimp\postprocess.h>
-#include	<assimp\cimport.h>
-
-//---- Assimp -------
-struct AssimpVERTEX
-{
-	std::string meshname;		
-	aiVector3D	pos;
-	aiVector3D	normal;
-	aiColor4D	color;
-	aiVector3D	uv;
-	int			materialindex;	
-	std::string mtrlname;		
-
-	int			boneIndex[4];	
-	float		boneWeight[4];	
-	std::string	boneName[4];	
-	int			boneCount = 0;	
-};
 
 struct SubMesh {
 	std::string meshname;				
@@ -31,34 +11,11 @@ struct SubMesh {
 	std::string	 mtrlname;				
 };
 
-struct AssimpMaterial {
-	std::string mtrlname;				
-	aiColor4D	ambient;				
-	aiColor4D	diffuse;				
-	aiColor4D	specular;				
-	aiColor4D	emission;				
-	float		shininess;				
-	std::string diffusetexturename;		
-	bool textureEnable = false;
-};
-
 struct WEIGHT {
 	std::string bonename;				
 	std::string meshname;				
 	float weight = 0.0f;						
 	int	vertexindex = 0;					
-};
-
-struct AssimpBONE
-{
-	int			idx = 0;					
-	std::string bonename;				
-	std::string meshname;				
-	std::string armaturename;			
-	aiMatrix4x4 matrix{};				
-	aiMatrix4x4 animationMatrix{};		
-	aiMatrix4x4 offsetMatrix{};			
-	std::vector<WEIGHT> weights;		
 };
 
 //-------------------

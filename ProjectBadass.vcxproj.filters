@@ -42,9 +42,6 @@
     <ClCompile Include="Game\GameObject\DirectionalLight.cpp">
       <Filter>Source Files\Game\GameObject</Filter>
     </ClCompile>
-    <ClCompile Include="Game\GameObject\TestLoadModel.cpp">
-      <Filter>Source Files\Game\GameObject</Filter>
-    </ClCompile>
     <ClCompile Include="Game\Camera\MainCamera.cpp">
       <Filter>Source Files\Game\Camera</Filter>
     </ClCompile>
@@ -132,9 +129,6 @@
       <Filter>Source Files\Game\GameObject</Filter>
     </ClInclude>
     <ClInclude Include="Game\GameObject\DirectionalLight.h">
-      <Filter>Source Files\Game\GameObject</Filter>
-    </ClInclude>
-    <ClInclude Include="Game\GameObject\TestLoadModel.h">
       <Filter>Source Files\Game\GameObject</Filter>
     </ClInclude>
     <ClInclude Include="Game\Camera\MainCamera.h">

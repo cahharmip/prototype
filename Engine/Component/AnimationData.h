@@ -3,7 +3,6 @@
 #include "../Types.h"
 #include "MeshData.h"
 #include "../Core/TimestepConfig.h"
-#include <assimp/scene.h>
 
 struct AnimationFrame
 {
@@ -38,7 +37,6 @@ public:
     double duration = 0.0;        // length in timeline frames (Timeline are build from this)
     double durationSeconds = 0.0; // real length of the clip
 
-    void CreateAnimationDataFromAssimpAnimation(const aiScene* scene, const MeshData* meshData = nullptr);
     // Same result as the Assimp path, from keys that are already in memory (.anim files from the animation editor)
     void CreateFromChannels(std::vector<BoneChannel> channels, double clipSeconds, const MeshData* meshData = nullptr);
     const AnimationFrame& GetBakedFrame(int frame) const;

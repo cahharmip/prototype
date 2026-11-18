@@ -48,54 +48,6 @@ namespace
 
 }
 
-void AnimationData::CreateAnimationDataFromAssimpAnimation(const aiScene* scene, const MeshData* meshData)
-{
-	const aiAnimation* anim = scene->mAnimations[0];
-    m_meshData = meshData;
-
-    double ticksPerSecond = anim->mTicksPerSecond > 0.0 ? anim->mTicksPerSecond : 30.0; //TODO: Fix Magic number
-    durationSeconds = anim->mDuration / ticksPerSecond;
-    duration = (std::max)(1.0, std::round(durationSeconds * TimestepConfig::kUpdatePerSecond));
-
-    m_channels.clear();
-    m_channels.reserve(anim->mNumChannels);
-    for (unsigned int c = 0; c < anim->mNumChannels; c++)
-    {
-        const aiNodeAnim* ch = anim->mChannels[c];
-        BoneChannel channel;
-        channel.boneName = ch->mNodeName.C_Str();
-
-        for (unsigned int k = 0; k < ch->mNumPositionKeys; k++)
-        {
-            const aiVectorKey& key = ch->mPositionKeys[k];
-            channel.positions.push_back({ key.mTime / ticksPerSecond, {key.mValue.x, key.mValue.y, key.mValue.z}});
-        }
-
-        for (unsigned int k = 0; k < ch->mNumRotationKeys; k++)
-        {
-            const aiQuatKey& key = ch->mRotationKeys[k];
-            channel.rotations.push_back({ key.mTime / ticksPerSecond, {key.mValue.x, key.mValue.y, key.mValue.z, key.mValue.w } });
-        }
-
-        for (unsigned int k = 0; k < ch->mNumScalingKeys; k++)
-        {
-            const aiVectorKey& key = ch->mScalingKeys[k];
-            channel.scales.push_back({ key.mTime / ticksPerSecond, {key.mValue.x, key.mValue.y, key.mValue.z} });
-        }
-        m_channels.push_back(std::move(channel));
-    }
-    
-    int frameCount = (int)duration;
-    m_bakedFrames.clear();
-    m_bakedFrames.resize(frameCount);
-    for (int frame = 0; frame < frameCount; frame++)
-    {
-        SamplePose(frame * TimestepConfig::kSecondsPerUpdate, m_bakedFrames[frame]);
-    }
-
-    Debug::Log(L"AnimationData: " + std::to_wstring(durationSeconds) + L" s @ " + std::to_wstring(ticksPerSecond) + L" tps -> " + std::to_wstring((int)duration) + L" timeline frames\n");
-}
-
 void AnimationData::CreateFromChannels(std::vector<BoneChannel> channels, double clipSeconds, const MeshData* meshData)
 {
     m_meshData = meshData;
