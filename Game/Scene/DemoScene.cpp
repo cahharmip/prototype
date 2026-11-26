@@ -484,7 +484,7 @@ void DemoScene::DrawLookDevUI()
 	ImGui::SetNextWindowPos(ImVec2(vp->WorkPos.x + vp->WorkSize.x - 10.0f, vp->WorkPos.y + 70.0f), ImGuiCond_FirstUseEver, ImVec2(1.0f, 0.0f));
 	ImGui::SetNextWindowBgAlpha(0.85f);
 	if (!ImGui::Begin("Look-dev", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) { ImGui::End(); return; }
-	if (ImGui::Button("Back to the fight")) m_pendingScene = "DemoScene";
+	if (ImGui::Button("Back to the fight (F2)")) m_pendingScene = "DemoScene";
 	ImGui::SameLine();
 	if (ImGui::Button("Reset positions")) m_pendingScene = "LookDevScene";
 	ImGui::TextDisabled("F5 pause, F6 one frame, F1 > Time for debug slow motion");
@@ -689,7 +689,7 @@ void DemoScene::DrawDebugUI()
 		m_scenarioResolver.DrawTuningUI();
 	}
 	if (ImGui::CollapsingHeader("Camera")) m_main_camera->DrawTuningUI();
-	if (!m_lookDev && ImGui::Button("Open look-dev scene")) m_pendingScene = "LookDevScene";
+	if (!m_lookDev && ImGui::Button("Open look-dev scene (F2)")) m_pendingScene = "LookDevScene";
 	if (ImGui::CollapsingHeader("Render debug")) PostProcess::Get().DrawRenderDebugUI();
 	if (ImGui::CollapsingHeader("Lighting"))
 	{
