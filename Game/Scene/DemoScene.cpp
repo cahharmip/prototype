@@ -471,7 +471,6 @@ void DemoScene::DrawLookDevUI()
 	if (ImGui::Button("Back to the fight (F2)")) m_pendingScene = "DemoScene";
 	ImGui::SameLine();
 	if (ImGui::Button("Reset positions")) m_pendingScene = "LookDevScene";
-	ImGui::TextDisabled("F5 pause, F6 one frame, F1 > Time for debug slow motion");
 
 	ImGui::SeparatorText("Hits (the real resolver)");
 	if (ImGui::Button("Enemy hits player")) FireLookHit(0);
