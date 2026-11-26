@@ -1,6 +1,7 @@
 #include "../pch.h"
 #include "GraphicDevice.h"
 #include "../Core/PostProcess.h"
+#include "../Core/GpuProfiler.h"
 
 bool GraphicDevice::CreateDevice(HWND hWnd)
 {
@@ -103,6 +104,7 @@ bool GraphicDevice::CreateDevice(HWND hWnd)
         return false;
     }
     if (!PostProcess::Get().Init(m_device.Get(), texture2D_desc.Width, texture2D_desc.Height)) return false;
+    GpuProfiler::Get().Init(m_device.Get()); // render debug timings; without it the game still runs
 
     // the depth buffer must have the same sample count as the colour target
     CD3D11_TEXTURE2D_DESC depthStencilDesc(
@@ -195,6 +197,7 @@ void GraphicDevice::ResolveAndToneMap()
 
     // bloom passes, then the final pass onto the back buffer; it stays bound: ImGui draws there next, no depth
     PostProcess::Get().Apply(m_context.Get(), m_hdr_srv.Get(), m_back_rtv.Get());
+    GpuProfiler::Get().Mark(m_context.Get(), "Resolve + bloom + grade + tone map");
 }
 
 void GraphicDevice::EndFrame()

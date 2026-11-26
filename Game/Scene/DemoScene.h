@@ -22,7 +22,7 @@ public:
 	void Update(uint64_t deltaTime) override;
 	void Draw(uint64_t deltaTime) override;
 	void Dispose() override;
-private:
+protected: // LookDevScene is a DemoScene in look-dev mode
 	enum class Flow
 	{
 		Intro,
@@ -103,45 +103,63 @@ private:
 	// F07 slow-mo clarity layer (Bayonetta's Witch Time idea): while the world is slowed, it loses colour and the
 	// screen edges darken to the game's purple, so slow motion reads as a deliberate reward, never as frame drops.
 	float m_slowClarity = 0.0f;           // 0..1, eased per tick toward how slowed the world is
-	int m_clarityInFrames = 4;            // TUNE: ticks to reach full (fast in: it has to land with the hit)
-	int m_clarityOutFrames = 12;          // TUNE: ticks to fade out (slow out: no pop back)
-	float m_slowSaturation = 0.35f;       // TUNE: colour left at full slow-mo (1 = no change)
-	float m_vignetteStrength = 0.75f;     // TUNE: edge darkness at full slow-mo
-	float m_vignetteWidth = 0.22f;        // TUNE: share of the screen each edge band covers
-	DirectX::XMFLOAT3 m_vignetteColor{ 0.18f, 0.05f, 0.28f }; // TUNE: the HUD's purple, darkened
+	static inline int m_clarityInFrames = 4;            // TUNE: ticks to reach full (fast in: it has to land with the hit)
+	static inline int m_clarityOutFrames = 12;          // TUNE: ticks to fade out (slow out: no pop back)
+	static inline float m_slowSaturation = 0.35f;       // TUNE: colour left at full slow-mo (1 = no change)
+	static inline float m_vignetteStrength = 0.75f;     // TUNE: edge darkness at full slow-mo
+	static inline float m_vignetteWidth = 0.22f;        // TUNE: share of the screen each edge band covers
+	static inline DirectX::XMFLOAT3 m_vignetteColor{ 0.18f, 0.05f, 0.28f }; // TUNE: the HUD's purple, darkened
 	void UpdateSlowClarity();
 	// F10 damage feedback: the player's HP drops -> the screen edges flash red, peak then fade (frames)
 	float m_lastPlayerHp = 1.0f;
 	int m_hurtFlashAge = -1;              // ticks since the hit, -1 = none
-	int m_hurtFlashFrames = 20;           // TUNE
-	float m_hurtFlashStrength = 0.65f;    // TUNE: edge alpha at the peak
-	DirectX::XMFLOAT3 m_hurtFlashColor{ 0.75f, 0.02f, 0.02f }; // TUNE
+	static inline int m_hurtFlashFrames = 20;           // TUNE
+	static inline float m_hurtFlashStrength = 0.65f;    // TUNE: edge alpha at the peak
+	static inline DirectX::XMFLOAT3 m_hurtFlashColor{ 0.75f, 0.02f, 0.02f }; // TUNE
 	void DrawEdgeBands(struct ImDrawList* dl, DirectX::XMFLOAT3 color, float alpha) const;
 	void DrawSlowVignette(struct ImDrawList* dl) const;
 	// Extra lighting (TUNE in F1 > Lighting; strength 0 = the old single light)
-	float m_hemiStrength = 0.195f;
-	DirectX::XMFLOAT3 m_skyColor{ 0.55f, 0.62f, 0.75f };    // cool, from above
-	DirectX::XMFLOAT3 m_groundColor{ 0.45f, 0.36f, 0.26f }; // warm, bounced off the sand
-	float m_fillStrength = 0.35f;
-	DirectX::XMFLOAT3 m_fillColorRGB{ 0.80f, 0.86f, 1.0f };
-	float m_fillYaw = 180.0f;   // degrees round from the main light (180 = from the other side)
-	float m_fillPitch = 20.0f;  // degrees down from level
+	static inline float m_hemiStrength = 0.195f;
+	static inline DirectX::XMFLOAT3 m_skyColor{ 0.55f, 0.62f, 0.75f };    // cool, from above
+	static inline DirectX::XMFLOAT3 m_groundColor{ 0.45f, 0.36f, 0.26f }; // warm, bounced off the sand
+	static inline float m_fillStrength = 0.35f;
+	static inline DirectX::XMFLOAT3 m_fillColorRGB{ 0.80f, 0.86f, 1.0f };
+	static inline float m_fillYaw = 180.0f;   // degrees round from the main light (180 = from the other side)
+	static inline float m_fillPitch = 20.0f;  // degrees down from level
 	// R02 sun + shadow map (TUNE in F1 > Lighting). A lower sun = longer shadows, more shape on the bodies.
-	float m_sunPitch = 42.0f;   // degrees down from level (90 = straight down; the old light was 70)
-	float m_sunYaw = 35.0f;     // degrees round the arena
-	ShadowMap m_shadow;
+	static inline float m_sunPitch = 42.0f;   // degrees down from level (90 = straight down; the old light was 70)
+	static inline float m_sunYaw = 35.0f;     // degrees round the arena
+	static inline ShadowMap m_shadow;
 	GameObject* m_blobPtr = nullptr;
-	bool m_blobWithShadows = false; // the fake blob under the player, kept or hidden when real shadows are on
+	static inline bool m_blobWithShadows = false; // the fake blob under the player, kept or hidden when real shadows are on
 	void DrawShadowPass();
 	// R04 height fog (TUNE in F1 > Lighting): dusty air over the sand, sun-coloured toward the sun
-	bool m_fogOn = true;
-	float m_fogDensity = 0.012f;          // per metre at ground level
-	float m_fogFalloff = 0.08f;           // 1/m: how fast it thins with height
-	float m_fogStart = 6.0f;              // metres of clear air in front of the camera (the fighters stay crisp)
-	float m_fogMaxOpacity = 0.75f;
-	DirectX::XMFLOAT3 m_fogColor{ 0.62f, 0.56f, 0.48f };    // linear light: warm dust
-	DirectX::XMFLOAT3 m_fogSunColor{ 1.30f, 1.05f, 0.75f }; // toward the sun: brighter, more golden
-	float m_fogSunPower = 6.0f;           // sun glow sharpness
+	static inline bool m_fogOn = true;
+	static inline float m_fogDensity = 0.012f;          // per metre at ground level
+	static inline float m_fogFalloff = 0.08f;           // 1/m: how fast it thins with height
+	static inline float m_fogStart = 6.0f;              // metres of clear air in front of the camera (the fighters stay crisp)
+	static inline float m_fogMaxOpacity = 0.75f;
+	static inline DirectX::XMFLOAT3 m_fogColor{ 0.62f, 0.56f, 0.48f };    // linear light: warm dust
+	static inline DirectX::XMFLOAT3 m_fogSunColor{ 1.30f, 1.05f, 0.75f }; // toward the sun: brighter, more golden
+	static inline float m_fogSunPower = 6.0f;           // sun glow sharpness
+	// The look settings above marked static inline are SHARED by the fight and the look-dev scene (two scene
+	// objects): what you tune in one is what the other shows.
+
+	// Look-dev mode (LookDevScene): the same arena and fighters, the enemy idle (no target = its state machine
+	// stays in Idle), no intro, no flow. Effects are fired by hand through the REAL paths (the hit resolver and
+	// the HUD layers), so what you see is what the fight shows. F1 > Look-dev.
+	bool m_lookDev = false;
+	void UpdateLookDev();
+	void DrawLookDevUI();
+	void FireLookHit(int type);           // 0 enemy hits player, 1 player hits enemy, 2 counter, 3 perfect dodge, 4 absorbed
+	void ApplyLookPreset(int preset);
+	bool m_lookSlowHold = false;          // hold the world at the slow-motion scale (the F07 layer follows)
+	float m_lookSlowScale = 0.25f;
+	float m_lookDrain = 0.0f;             // preview the player-down colour drain, 0..1 (0 = off)
+	bool m_lookRepeat = false;            // fire the chosen hit again every m_lookRepeatTicks
+	int m_lookRepeatType = 1;
+	int m_lookRepeatTicks = 60;
+	int m_lookTick = 0;
 	bool m_showPlayerBoxes = true;
 	bool m_showEnemyBoxes = true;
 

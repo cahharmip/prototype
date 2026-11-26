@@ -80,13 +80,33 @@ float3 Grade(float3 c, float2 uv)
     return c;
 }
 
+// Render debug: exposure false colour (the camera-monitor tool cinematographers light with). Bands of stops
+// relative to middle grey after exposure, over a grey copy of the image so the shapes stay readable.
+float3 FalseColor(float3 exposed, float3 finalImage)
+{
+    float ev = log2(max(Luma(exposed), 1e-6f) / 0.18f);
+    float3 base = Luma(finalImage).xxx * 0.8f;
+    if (ev < -4.0f) return float3(0.1f, 0.15f, 0.9f);   // crushed: no detail left in the dark
+    if (ev < -2.0f) return lerp(base, float3(0.1f, 0.7f, 0.9f), 0.6f);
+    if (abs(ev) < 0.5f) return lerp(base, float3(0.2f, 0.85f, 0.25f), 0.6f); // middle grey: where a subject should sit
+    if (ev > 3.0f) return float3(0.95f, 0.1f, 0.1f);    // blown: the tone map has crushed it toward white
+    if (ev > 2.0f) return lerp(base, float3(0.95f, 0.85f, 0.1f), 0.6f);
+    return base;
+}
+
 float4 main(FullscreenOut i) : SV_Target
 {
-    float3 c = hdrScene.Load(int3(i.pos.xy, 0)).rgb;
-    c += bloomTex.SampleLevel(linearClamp, i.uv, 0).rgb * bloomIntensity; // R03: light bleeds around bright things
+    float3 scene = hdrScene.Load(int3(i.pos.xy, 0)).rgb;
+    float3 bloom = bloomTex.SampleLevel(linearClamp, i.uv, 0).rgb * bloomIntensity;
+    if (debugView == 1) return float4(LinearToSrgb(scene * exposure), 1.0f); // the old 8-bit look: clip, nothing else
+    if (debugView == 2) return float4(LinearToSrgb(AcesHill(bloom * exposure * 4.0f)), 1.0f); // x4: visible on its own
+    float3 c = scene + bloom; // R03: light bleeds around bright things
     c *= exposure;
+    float3 exposed = c;
     if (gradeOn) c = Grade(c, i.uv);
     if (op == 1) c = AcesHill(c);
     else if (op == 2) c = KhronosNeutral(c);
+    if (debugView == 3) c = FalseColor(exposed, c);
+    if (debugView == 4) c = Luma(c).xxx;
     return float4(LinearToSrgb(c), 1.0f);
 }

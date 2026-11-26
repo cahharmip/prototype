@@ -1,5 +1,6 @@
 #include "PostProcess.h"
 #include "../Library/imgui/imgui.h"
+#include "GpuProfiler.h"
 #include <cmath>
 #include <algorithm>
 
@@ -89,6 +90,7 @@ void PostProcess::Fullscreen(ID3D11DeviceContext* context, ID3D11PixelShader* ps
 		c->shadowTint[0] = m_shadowTint.x; c->shadowTint[1] = m_shadowTint.y; c->shadowTint[2] = m_shadowTint.z;
 		c->highlightTint[0] = m_highlightTint.x; c->highlightTint[1] = m_highlightTint.y; c->highlightTint[2] = m_highlightTint.z;
 		c->gradeOn = m_gradeOn ? 1 : 0;
+		c->debugView = (int)m_view;
 		context->Unmap(m_cb.Get(), 0);
 	}
 	ID3D11ShaderResourceView* nulls[2] = {};
@@ -168,4 +170,16 @@ void PostProcess::DrawTuningUI()
 	ImGui::ColorEdit3("Shadow tint", &m_shadowTint.x, ImGuiColorEditFlags_Float | ImGuiColorEditFlags_HDR);
 	ImGui::ColorEdit3("Highlight tint", &m_highlightTint.x, ImGuiColorEditFlags_Float | ImGuiColorEditFlags_HDR);
 	ImGui::SliderFloat("Vignette", &m_vignette, 0.0f, 1.0f);
+}
+
+void PostProcess::DrawRenderDebugUI()
+{
+	int view = (int)m_view;
+	ImGui::Combo("View", &view, "Final\0No post (HDR clipped, no bloom/grade/tone map)\0Bloom only\0Exposure false colour\0Luminance\0");
+	m_view = (View)view;
+	if (m_view == View::ExposureFalseColor)
+		ImGui::TextWrapped("False colour, in stops from middle grey after exposure: blue < -4 (crushed), "
+			"cyan -4..-2, grey normal, green = middle grey +-0.5 (faces / key subject), yellow +2..+3, red > +3 (blown)");
+	ImGui::SeparatorText("GPU time per pass");
+	GpuProfiler::Get().DrawUI();
 }

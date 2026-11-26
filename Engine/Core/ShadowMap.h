@@ -23,6 +23,7 @@ public:
 	DirectX::XMMATRIX GetShaderProjection() const;
 
 	void DrawTuningUI();
+	ID3D11ShaderResourceView* GetSrv() const { return m_srv.Get(); } // render debug: preview the map
 
 	// TUNE
 	bool m_enabled = true;

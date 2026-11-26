@@ -22,6 +22,7 @@ public:
 	// hdr = the resolved (single-sample) scene; draws into backBuffer and leaves it bound (no depth)
 	void Apply(ID3D11DeviceContext* context, ID3D11ShaderResourceView* hdr, ID3D11RenderTargetView* backBuffer);
 	void DrawTuningUI();
+	void DrawRenderDebugUI(); // view modes + GPU pass timings
 
 	// TUNE: exposure + tone map
 	float m_exposureEV = 0.6f;               // +1 EV = twice as bright, before the tone map
@@ -42,6 +43,10 @@ public:
 	DirectX::XMFLOAT3 m_highlightTint{ 1.05f, 1.0f, 0.93f };  // ...lights a little warm (teal/orange, film look)
 	float m_vignette = 0.28f;                // corner darkening, like a real lens: pulls the eye to the centre
 
+	// Render debug: what the final pass shows instead of the finished image
+	enum class View : int { Final = 0, NoPost, BloomOnly, ExposureFalseColor, Luminance };
+	View m_view = View::Final;
+
 private:
 	PostProcess() = default;
 	void Fullscreen(ID3D11DeviceContext* context, ID3D11PixelShader* ps, ID3D11ShaderResourceView* src,
@@ -61,7 +66,8 @@ private:
 		float shadowTint[4];
 		float highlightTint[4];
 		int gradeOn;
-		float pad[3];
+		int debugView;
+		float pad[2];
 	};
 
 	static constexpr int kBloomLevels = 6;   // half res down to 1/64: the widest glow is about a tenth of the screen

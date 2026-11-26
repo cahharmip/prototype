@@ -9,6 +9,7 @@
 #include "../Core/TimestepConfig.h"
 #include "../Core/ImGuiLayer.h"
 #include "../Core/Sound.h"
+#include "../Core/GpuProfiler.h"
 
 int WINAPI wWinMain(
     _In_     HINSTANCE hInstance,
@@ -72,10 +73,13 @@ int WINAPI wWinMain(
         Sound::Update();
 
         gd.BeginFrame();
+        GpuProfiler::Get().BeginFrame(gd.GetContext()); // render debug: GPU time per pass (F1)
         ImGuiLayer::Get().BeginFrame();
         game->Draw(kTickMicro);
         gd.ResolveAndToneMap(); // HDR scene -> back buffer; ImGui (HUD, F1) draws on top, after the tone map
         ImGuiLayer::Get().EndFrame();
+        GpuProfiler::Get().Mark(gd.GetContext(), "ImGui (HUD + F1)");
+        GpuProfiler::Get().EndFrame(gd.GetContext());
         gd.EndFrame();
     }
     game->Dispose();

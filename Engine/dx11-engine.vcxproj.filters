@@ -111,6 +111,7 @@
     <ClCompile Include="Core\CollisionResolver.cpp" />
     <ClCompile Include="Core\GameObject.cpp" />
     <ClCompile Include="Core\Gamepad.cpp" />
+    <ClCompile Include="Core\GpuProfiler.cpp" />
     <ClCompile Include="Core\HitboxDebugRenderer.cpp" />
     <ClCompile Include="Core\ImGuiLayer.cpp" />
     <ClCompile Include="Core\InputManager.cpp" />
@@ -358,6 +359,7 @@
     <ClInclude Include="Core\GameObject.h" />
     <ClInclude Include="Core\Gamepad.h" />
     <ClInclude Include="Core\GameTime.h" />
+    <ClInclude Include="Core\GpuProfiler.h" />
     <ClInclude Include="Core\HitboxDebugRenderer.h" />
     <ClInclude Include="Core\IGame.h" />
     <ClInclude Include="Core\ImGuiLayer.h" />

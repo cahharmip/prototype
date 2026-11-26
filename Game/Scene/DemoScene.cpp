@@ -9,6 +9,7 @@
 #include "../../Engine/Library/imgui/imgui.h"
 #include "../../Engine/Core/GameTime.h"
 #include "../../Engine/Core/PostProcess.h"
+#include "../../Engine/Core/GpuProfiler.h"
 #include <random>
 #include <algorithm>
 #include <cmath>
@@ -77,7 +78,7 @@ void DemoScene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Rendere
 	m_main_camera->SetTargets(playerPtr, enemyPtr);
 	m_main_camera->SetLockSource([playerPtr] { return playerPtr->IsLockedOn(); });
 	playerPtr->SetLockTarget(enemyPtr);
-	enemyPtr->SetTarget(playerPtr);
+	if (!m_lookDev) enemyPtr->SetTarget(playerPtr); // look-dev: no target -> the enemy stays in Idle
 	enemyPtr->SetParticles(&m_particles);
 
 	m_scenarioResolver.SetCamera(m_main_camera.get());
@@ -93,7 +94,9 @@ void DemoScene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Rendere
 	m_slowClarity = 0.0f;
 	m_lastPlayerHp = 1.0f;
 	m_hurtFlashAge = -1;
-	if (m_playIntro) StartIntro();
+	if (m_playIntro && !m_lookDev) StartIntro();
+	m_lookTick = 0;
+	if (m_lookDev && !ImGuiLayer::Get().IsDebugVisible()) ImGuiLayer::Get().ToggleDebug(); // the panel is the point
 
 	m_blobShadow = std::make_unique<BlobShadow>();
 	m_blobShadow->Init(device);
@@ -112,6 +115,7 @@ void DemoScene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Rendere
 void DemoScene::Update(uint64_t deltaTime)
 {
 	float dT_f = deltaTime / 1000000.0f;
+	if (m_lookDev) UpdateLookDev(); // before gameDt: the slow-mo hold sets the time scale for this tick
 	float gameDt = dT_f * GameTime::GetTimeScale();
 	UpdateObjects(gameDt);
 	ResolveBodyPush(); // after everyone moved, before the camera and the hit checks read the positions
@@ -349,9 +353,11 @@ void DemoScene::Draw(uint64_t deltaTime)
 	DirectX::XMFLOAT3 camPos = m_main_camera->transform->GetPosition();
 
 	float drain = std::clamp(GetPlayerDownProgress() / m_drainEnd, 0.0f, 1.0f);
+	if (m_lookDev && m_lookDrain > 0.0f) drain = m_lookDrain;
 	float slowSaturation = 1.0f + (m_slowSaturation - 1.0f) * m_slowClarity;
 	m_renderer->SetSaturation((std::min)(1.0f - drain, slowSaturation)); // whichever takes more colour away
 	DrawShadowPass(); // R02: before the camera's b0 upload (it uploads the sun's own view as b0)
+	GpuProfiler::Get().Mark(m_context, "Clear + shadow map");
 
 	// upload b0 once
 	{
@@ -412,9 +418,113 @@ void DemoScene::Draw(uint64_t deltaTime)
 
 	m_particles.Draw(m_context, camPos);
 	m_HitboxDebugRenderer.Flush(m_context);
+	GpuProfiler::Get().Mark(m_context, "Scene (sky, meshes, particles)");
 
 	DrawHud();
 	DrawDebugUI();
+}
+
+void DemoScene::UpdateLookDev()
+{
+	++m_lookTick;
+	// slow-mo hold: what a counter's slow motion looks like, for as long as you want to study it
+	static bool s_wasHolding = false;
+	if (m_lookSlowHold) GameTime::SetTimeScale(m_lookSlowScale);
+	else if (s_wasHolding) GameTime::SetTimeScale(1.0f);
+	s_wasHolding = m_lookSlowHold;
+	if (m_lookRepeat && m_lookRepeatTicks > 0 && m_lookTick % m_lookRepeatTicks == 0) FireLookHit(m_lookRepeatType);
+}
+
+void DemoScene::FireLookHit(int type)
+{
+	if (m_playerPtr == nullptr || m_enemyPtr == nullptr) return;
+	// through the real resolver: hit stop, push back, sparks, camera, slow motion, exactly as in the fight
+	HitResult r{};
+	switch (type)
+	{
+	case 0: r = { m_enemyPtr, m_playerPtr, HitType::Normal }; break;
+	case 1: r = { m_playerPtr, m_enemyPtr, HitType::Normal }; break;
+	case 2: r = { m_playerPtr, m_enemyPtr, HitType::Counter }; break;
+	case 3: r = { m_enemyPtr, m_playerPtr, HitType::PerfectDodge }; break;
+	default: r = { m_playerPtr, m_enemyPtr, HitType::Absorbed }; break;
+	}
+	m_scenarioResolver.Resolve({ r });
+	if (type == 0) m_hurtFlashAge = 0; // the player's HP doesn't drop here, so start the F10 flash by hand
+}
+
+void DemoScene::ApplyLookPreset(int preset)
+{
+	PostProcess& pp = PostProcess::Get();
+	switch (preset)
+	{
+	case 0: // afternoon: the R01-R04 defaults
+		m_sunPitch = 42.0f; m_sunYaw = 35.0f; m_fogDensity = 0.012f; m_fogMaxOpacity = 0.75f;
+		m_fogColor = { 0.62f, 0.56f, 0.48f }; m_fogSunColor = { 1.30f, 1.05f, 0.75f };
+		pp.m_exposureEV = 0.6f; pp.m_temperature = 0.08f; break;
+	case 1: // golden hour: low sun, long shadows, orange haze
+		m_sunPitch = 14.0f; m_sunYaw = 60.0f; m_fogDensity = 0.02f; m_fogMaxOpacity = 0.8f;
+		m_fogColor = { 0.55f, 0.40f, 0.30f }; m_fogSunColor = { 1.8f, 1.0f, 0.45f };
+		pp.m_exposureEV = 1.1f; pp.m_temperature = 0.22f; break;
+	case 2: // high noon: short hard shadows, thin air
+		m_sunPitch = 80.0f; m_sunYaw = 10.0f; m_fogDensity = 0.005f; m_fogMaxOpacity = 0.5f;
+		m_fogColor = { 0.70f, 0.70f, 0.68f }; m_fogSunColor = { 1.1f, 1.05f, 0.95f };
+		pp.m_exposureEV = 0.3f; pp.m_temperature = 0.02f; break;
+	default: // dust storm: the far arena gone, the fight alone
+		m_sunPitch = 35.0f; m_sunYaw = 35.0f; m_fogDensity = 0.045f; m_fogMaxOpacity = 0.92f;
+		m_fogColor = { 0.60f, 0.48f, 0.36f }; m_fogSunColor = { 1.2f, 0.9f, 0.6f };
+		pp.m_exposureEV = 0.8f; pp.m_temperature = 0.12f; break;
+	}
+}
+
+void DemoScene::DrawLookDevUI()
+{
+	// its own window on the right: the F1 tuning panel stays on the left, the frame in the middle
+	const ImGuiViewport* vp = ImGui::GetMainViewport();
+	// below the boss HP bar (the HUD draws on top of every window)
+	ImGui::SetNextWindowPos(ImVec2(vp->WorkPos.x + vp->WorkSize.x - 10.0f, vp->WorkPos.y + 70.0f), ImGuiCond_FirstUseEver, ImVec2(1.0f, 0.0f));
+	ImGui::SetNextWindowBgAlpha(0.85f);
+	if (!ImGui::Begin("Look-dev", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) { ImGui::End(); return; }
+	if (ImGui::Button("Back to the fight")) m_pendingScene = "DemoScene";
+	ImGui::SameLine();
+	if (ImGui::Button("Reset positions")) m_pendingScene = "LookDevScene";
+	ImGui::TextDisabled("F5 pause, F6 one frame, F1 > Time for debug slow motion");
+
+	ImGui::SeparatorText("Hits (the real resolver)");
+	if (ImGui::Button("Enemy hits player")) FireLookHit(0);
+	ImGui::SameLine();
+	if (ImGui::Button("Player hits enemy")) FireLookHit(1);
+	if (ImGui::Button("Counter (knee)")) FireLookHit(2);
+	ImGui::SameLine();
+	if (ImGui::Button("Perfect dodge")) FireLookHit(3);
+	ImGui::SameLine();
+	if (ImGui::Button("Absorbed")) FireLookHit(4);
+	ImGui::Checkbox("Repeat", &m_lookRepeat);
+	ImGui::SameLine();
+	ImGui::SetNextItemWidth(170);
+	ImGui::Combo("##type", &m_lookRepeatType, "Enemy hits player\0Player hits enemy\0Counter\0Perfect dodge\0Absorbed\0");
+	ImGui::SameLine();
+	ImGui::SetNextItemWidth(120);
+	ImGui::SliderInt("every (ticks)", &m_lookRepeatTicks, 10, 240);
+
+	ImGui::SeparatorText("HUD layers");
+	if (ImGui::Button("Hurt flash")) m_hurtFlashAge = 0;
+	ImGui::Checkbox("Hold slow motion", &m_lookSlowHold);
+	ImGui::SameLine();
+	ImGui::SetNextItemWidth(120);
+	ImGui::SliderFloat("scale", &m_lookSlowScale, 0.05f, 1.0f);
+	ImGui::SliderFloat("Player-down drain preview", &m_lookDrain, 0.0f, 1.0f);
+
+	ImGui::SeparatorText("Lighting presets (then fine-tune in Lighting)");
+	const char* names[] = { "Afternoon", "Golden hour", "High noon", "Dust storm" };
+	for (int i = 0; i < 4; ++i)
+	{
+		if (i > 0) ImGui::SameLine();
+		if (ImGui::Button(names[i])) ApplyLookPreset(i);
+	}
+
+	ImGui::SeparatorText("Render debug");
+	PostProcess::Get().DrawRenderDebugUI();
+	ImGui::End();
 }
 
 void DemoScene::DrawShadowPass()
@@ -579,6 +689,8 @@ void DemoScene::DrawDebugUI()
 		m_scenarioResolver.DrawTuningUI();
 	}
 	if (ImGui::CollapsingHeader("Camera")) m_main_camera->DrawTuningUI();
+	if (!m_lookDev && ImGui::Button("Open look-dev scene")) m_pendingScene = "LookDevScene";
+	if (ImGui::CollapsingHeader("Render debug")) PostProcess::Get().DrawRenderDebugUI();
 	if (ImGui::CollapsingHeader("Lighting"))
 	{
 		ImGui::SeparatorText("Exposure & tone map (R01)");
@@ -588,6 +700,11 @@ void DemoScene::DrawDebugUI()
 		ImGui::SliderFloat("Sun yaw", &m_sunYaw, -180.0f, 180.0f);
 		ImGui::SeparatorText("Shadow map (R02)");
 		m_shadow.DrawTuningUI();
+		if (ImGui::TreeNode("Shadow map texture (red = depth from the sun)"))
+		{
+			ImGui::Image((ImTextureID)(intptr_t)m_shadow.GetSrv(), ImVec2(256, 256));
+			ImGui::TreePop();
+		}
 		ImGui::Checkbox("Keep blob shadow too", &m_blobWithShadows);
 		ImGui::SeparatorText("Height fog (R04)");
 		ImGui::Checkbox("Fog", &m_fogOn);
@@ -660,6 +777,8 @@ void DemoScene::DrawDebugUI()
 	}
 
 	ImGui::End();
+
+	if (m_lookDev) DrawLookDevUI(); // its own window
 }
 
 void DemoScene::UpdateSlowClarity()

@@ -15,7 +15,8 @@ cbuffer PostBuffer : register(b0)
     float4 shadowTint;
     float4 highlightTint;
     int gradeOn;
-    float3 postPad;
+    int debugView;      // 0 final, 1 no post, 2 bloom only, 3 exposure false colour, 4 luminance
+    float2 postPad;
 };
 
 SamplerState linearClamp : register(s0);
