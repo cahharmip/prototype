@@ -22,7 +22,7 @@ bool TextureCube::Load(ID3D11Device* device, const std::string faces[6])
 	desc.Height = height;
 	desc.MipLevels = 1;
 	desc.ArraySize = 6;
-	desc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+	desc.Format = DXGI_FORMAT_R8G8B8A8_UNORM_SRGB; // R01 linear workflow: decoded to linear light on sample
 	desc.SampleDesc.Count = 1;
 	desc.SampleDesc.Quality = 0;
 	desc.Usage = D3D11_USAGE_DEFAULT;

@@ -12,7 +12,7 @@ PS_OUTPUT main(PS_INPUT input)
     float4 fill = Lambert(input.normal, fillDirection, fillColor);
     float4 finalLight = ambientColor + hemisphere + diffuse + fill;
     
-    output.RGBColor = baseColor * finalLight;
+    output.RGBColor = float4((baseColor * finalLight).rgb, baseColor.a); // R01: alpha = the texture's (see BlinnPhong)
     output.RGBColor.rgb = ApplySaturation(output.RGBColor.rgb);
     return output;
 };

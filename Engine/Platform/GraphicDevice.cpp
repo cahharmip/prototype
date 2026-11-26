@@ -1,5 +1,6 @@
 #include "../pch.h"
 #include "GraphicDevice.h"
+#include "../Core/PostProcess.h"
 
 bool GraphicDevice::CreateDevice(HWND hWnd)
 {
@@ -65,13 +66,13 @@ bool GraphicDevice::CreateDevice(HWND hWnd)
     D3D11_TEXTURE2D_DESC texture2D_desc;
     back_buffer->GetDesc(&texture2D_desc);
 
-    // MSAA x4 if the GPU supports it for this format (every D3D11 GPU does for 4x RGBA8), else 1 = as before
+    // MSAA x4 if the GPU supports it for this format (D3D11 requires 4x for RGBA16F on feature level 11), else 1
     UINT quality = 0;
-    m_sampleCount = (SUCCEEDED(m_device->CheckMultisampleQualityLevels(DXGI_FORMAT_R8G8B8A8_UNORM, kMsaaSamples, &quality)) && quality > 0)
+    m_sampleCount = (SUCCEEDED(m_device->CheckMultisampleQualityLevels(kSceneFormat, kMsaaSamples, &quality)) && quality > 0)
         ? kMsaaSamples : 1;
 
-    // the colour target the scene draws into: multisampled, same size and format as the back buffer
-    CD3D11_TEXTURE2D_DESC colorDesc(DXGI_FORMAT_R8G8B8A8_UNORM, texture2D_desc.Width, texture2D_desc.Height,
+    // the colour target the scene draws into: multisampled HDR (float), same size as the back buffer
+    CD3D11_TEXTURE2D_DESC colorDesc(kSceneFormat, texture2D_desc.Width, texture2D_desc.Height,
         1, 1, D3D11_BIND_RENDER_TARGET, D3D11_USAGE_DEFAULT, 0, m_sampleCount, 0);
     hr = m_device->CreateTexture2D(&colorDesc, nullptr, &m_msaa_color);
     if (FAILED(hr))
@@ -90,6 +91,18 @@ bool GraphicDevice::CreateDevice(HWND hWnd)
         MessageBox(nullptr, L"Create RenderTargetView failed", L"Error", MB_OK);
         return false;
     }
+
+    // R01: single-sample HDR copy the tone map reads (MSAA resolves into it), and a view to draw on the back buffer
+    CD3D11_TEXTURE2D_DESC resolvedDesc(kSceneFormat, texture2D_desc.Width, texture2D_desc.Height,
+        1, 1, D3D11_BIND_SHADER_RESOURCE, D3D11_USAGE_DEFAULT, 0, 1, 0);
+    if (FAILED(m_device->CreateTexture2D(&resolvedDesc, nullptr, &m_hdr_resolved)) ||
+        FAILED(m_device->CreateShaderResourceView(m_hdr_resolved.Get(), nullptr, &m_hdr_srv)) ||
+        FAILED(m_device->CreateRenderTargetView(m_back_buffer.Get(), nullptr, &m_back_rtv)))
+    {
+        MessageBox(nullptr, L"Create HDR resolve target failed", L"Error", MB_OK);
+        return false;
+    }
+    if (!PostProcess::Get().Init(m_device.Get())) return false;
 
     // the depth buffer must have the same sample count as the colour target
     CD3D11_TEXTURE2D_DESC depthStencilDesc(
@@ -162,6 +175,7 @@ void GraphicDevice::BeginFrame() //Clear previous scene view
         1,
         m_render_target.GetAddressOf(),
         m_depth_stencil_view.Get());
+    m_context->OMSetBlendState(m_blendState.Get(), nullptr, 0xFFFFFFFF); // the tone map pass left blending off
 
     float clearColor[4] = { 0.0f, 0.0f, 0.0f, 1.0f }; // black (the title's background; the arena draws its skybox over it)
     m_context->ClearRenderTargetView(
@@ -172,11 +186,18 @@ void GraphicDevice::BeginFrame() //Clear previous scene view
         D3D11_CLEAR_DEPTH, 1.0f, 0);
 }
 
+void GraphicDevice::ResolveAndToneMap()
+{
+    // MSAA resolve: each pixel's samples averaged (a lit sliver covering 1 of 4 samples becomes a quarter-bright
+    // blend instead of a full-bright dot). Now into the HDR copy, not the back buffer: the tone map comes after.
+    if (m_sampleCount > 1) m_context->ResolveSubresource(m_hdr_resolved.Get(), 0, m_msaa_color.Get(), 0, kSceneFormat);
+    else m_context->CopyResource(m_hdr_resolved.Get(), m_msaa_color.Get()); // no MSAA: a resolve needs a multisampled source
+
+    m_context->OMSetRenderTargets(1, m_back_rtv.GetAddressOf(), nullptr); // ImGui draws here next, no depth
+    PostProcess::Get().Apply(m_context.Get(), m_hdr_srv.Get());
+}
+
 void GraphicDevice::EndFrame()
 {
-    // MSAA resolve: each pixel's samples averaged into the back buffer (a lit sliver covering 1 of 4 samples
-    // becomes a quarter-bright blend instead of a full-bright dot). 
-    if (m_sampleCount > 1) m_context->ResolveSubresource(m_back_buffer.Get(), 0, m_msaa_color.Get(), 0, DXGI_FORMAT_R8G8B8A8_UNORM);
-    else m_context->CopyResource(m_back_buffer.Get(), m_msaa_color.Get()); // no MSAA: a resolve needs a multisampled source
     m_swap_chain->Present(1, 0);
 }

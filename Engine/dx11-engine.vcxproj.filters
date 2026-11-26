@@ -118,6 +118,7 @@
     <ClCompile Include="Core\ModelLoader.cpp" />
     <ClCompile Include="Core\ParticleSystem.cpp" />
     <ClCompile Include="Core\Perlin1D.cpp" />
+    <ClCompile Include="Core\PostProcess.cpp" />
     <ClCompile Include="Core\Renderer.cpp" />
     <ClCompile Include="Core\ResourceManager.cpp" />
     <ClCompile Include="Core\SceneManager.cpp" />
@@ -366,6 +367,7 @@
     <ClInclude Include="Core\ParticleSystem.h" />
     <ClInclude Include="Core\Perlin1D.h" />
     <ClInclude Include="Core\Physics\PhysicsLayer.h" />
+    <ClInclude Include="Core\PostProcess.h" />
     <ClInclude Include="Core\Renderer.h" />
     <ClInclude Include="Core\ResourceManager.h" />
     <ClInclude Include="Core\SceneManager.h" />

@@ -12,7 +12,9 @@ PS_OUTPUT main(PS_INPUT input)
     // hemisphere ambient: sky colour from above, ground colour from below, blended by where the normal points
     float4 hemisphere = lerp(groundColor, skyColor, saturate(normalize(input.normal).y * 0.5f + 0.5f));
     float4 fill = Lambert(input.normal, fillDirection, fillColor);
-    output.RGBColor = saturate(baseColor * (ambientColor + hemisphere + diffuse + fill) + specular);
+    // R01: no saturate. The HDR target keeps light above 1.0 and the tone map rolls it off later.
+    // Alpha stays the texture's: the light colours' alpha (1 each) used to add up past 1 and was only clamped away.
+    output.RGBColor = float4((baseColor * (ambientColor + hemisphere + diffuse + fill) + specular).rgb, baseColor.a);
     output.RGBColor.rgb = ApplySaturation(output.RGBColor.rgb);
     return output;
 };

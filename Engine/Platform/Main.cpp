@@ -74,6 +74,7 @@ int WINAPI wWinMain(
         gd.BeginFrame();
         ImGuiLayer::Get().BeginFrame();
         game->Draw(kTickMicro);
+        gd.ResolveAndToneMap(); // HDR scene -> back buffer; ImGui (HUD, F1) draws on top, after the tone map
         ImGuiLayer::Get().EndFrame();
         gd.EndFrame();
     }

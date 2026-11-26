@@ -56,5 +56,8 @@ float4 SampleBaseColor(float2 uv, float4 vertexColor)
     float4 texColor = tex.Sample(samp, uv);
     // one return: with /Od (Debug) an early return inside the if gives X4000 "potentially uninitialized"
     bool emptySlot = all(texColor < 0.01f);
-    return emptySlot ? vertexColor : texColor;
+    // R01 linear workflow: textures are sRGB views (the GPU decodes them to linear light); vertex colours are
+    // authored the same way, so decode them here too (pow 2.2 is close enough for flat colours)
+    float4 linearVertex = float4(pow(abs(vertexColor.rgb), 2.2f), vertexColor.a);
+    return emptySlot ? linearVertex : texColor;
 };

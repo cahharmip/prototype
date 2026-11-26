@@ -8,6 +8,7 @@
 #include "../../Engine/Core/ImGuiLayer.h"
 #include "../../Engine/Library/imgui/imgui.h"
 #include "../../Engine/Core/GameTime.h"
+#include "../../Engine/Core/PostProcess.h"
 #include <random>
 #include <algorithm>
 #include <cmath>
@@ -542,6 +543,9 @@ void DemoScene::DrawDebugUI()
 	if (ImGui::CollapsingHeader("Camera")) m_main_camera->DrawTuningUI();
 	if (ImGui::CollapsingHeader("Lighting"))
 	{
+		ImGui::SeparatorText("Exposure & tone map (R01)");
+		PostProcess::Get().DrawTuningUI();
+		ImGui::SeparatorText("Lights");
 		ImGui::SliderFloat("Hemisphere strength", &m_hemiStrength, 0.0f, 2.0f); // 0 = off (old look)
 		ImGui::ColorEdit3("Sky colour (from above)", &m_skyColor.x);
 		ImGui::ColorEdit3("Ground colour (from below)", &m_groundColor.x);
