@@ -48,7 +48,7 @@ public:
 	float GetHpRatio() const { return (float)m_characterStatus.hp / kMaxHp; }
 	float GetStaggerRatio() const { return (float)m_staggerPoints / m_staggerThreshold; }
 	void DrawTuningUI();
-	Material& GetLookMaterial() { return m_mesh->GetMaterial(); } // R05: F1 > Materials
+	MeshRenderer* GetLookMesh() { return m_mesh; } // R05/R07: Materials panel (one material per slot)
 
 private:
 	struct ActionStatus

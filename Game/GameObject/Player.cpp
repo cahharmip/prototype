@@ -53,6 +53,8 @@ void Player::LoadAssets()
 	{
 		MessageBox(nullptr, L"MeshRenderer: Model Load failed", L"Error", MB_OK);
 	}
+	// R07: 0 default (cloth, leather, hair), 1 skin (face, torso), 2 metal (plates) - Tools/make_material_ids.py
+	m_meshRenderer->SplitIntoSlots("Game/Assets/Texture/Materials/fighter_material_id.png", 3);
 
 	// The fighter's copies of the player clips (same names): retargeted from the paladin's clips offline,
 	// barefist_moveset/retarget.py (bone lengths, rest pose and foot contact fixed per frame). The paladin's
@@ -89,14 +91,33 @@ void Player::LoadAssets()
 
 void Player::SetupMaterial(ID3D11Device* device)
 {
-	m_meshRenderer->GetMaterial().Create(device, L"Engine/Shader/SkinnedVertexShader.hlsl", L"Engine/Shader/BlinnPhongPixelShader.hlsl");
-	m_meshRenderer->GetMaterial().SetSpecularIntensity(1.0f);
+	const LPCWSTR vs = L"Engine/Shader/SkinnedVertexShader.hlsl";
+	// slot 0: cloth, leather, hair (Default)
+	Material& cloth = m_meshRenderer->GetMaterial();
+	cloth.Create(device, vs, L"Engine/Shader/LitDefaultPS.hlsl");
+	cloth.slotName = "cloth / leather / hair";
 	// R05: Ganfaul ships a diffuse only: these two are GENERATED from it (Tools/gen_fighter_maps.py), approximate
 	m_meshRenderer->LoadSurfaceMaps(device, "Game/Assets/Texture/Materials/fighter_normal.png", "Game/Assets/Texture/Materials/fighter_specular.png");
-	m_meshRenderer->GetMaterial().roughness = 0.7f;        // cloth, leather, skin (the generated spec map's dark parts)
-	m_meshRenderer->GetMaterial().roughnessShiny = 0.32f;  // the metal it marks
-	m_meshRenderer->GetMaterial().reflectance = 0.04f;
-	m_meshRenderer->GetMaterial().rimStrength = 0.6f;
+	cloth.SetSpecularIntensity(1.0f);
+	cloth.roughness = 0.75f;
+	cloth.roughnessShiny = 0.55f;
+	cloth.rimStrength = 0.5f;
+	// R07 slot 1: face + torso (Skin)
+	Material& skin = m_meshRenderer->GetSlotMaterial(1);
+	skin.Create(device, vs, L"Engine/Shader/LitSkinPS.hlsl");
+	skin.shadingModel = Material::ShadingModel::Skin;
+	skin.slotName = "skin";
+	skin.skinRoughness = 0.5f;
+	skin.rimStrength = 0.4f;
+	// R07 slot 2: armour plates (Metal)
+	Material& metal = m_meshRenderer->GetSlotMaterial(2);
+	metal.Create(device, vs, L"Engine/Shader/LitMetalPS.hlsl");
+	metal.shadingModel = Material::ShadingModel::Metal;
+	metal.slotName = "metal";
+	metal.SetSpecularIntensity(1.0f);
+	metal.roughness = 0.35f;
+	metal.metalDiffuse = 0.3f;
+	metal.rimStrength = 0.6f;
 }
 
 void Player::SetupCollider()

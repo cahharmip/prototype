@@ -166,6 +166,8 @@ void Enemy::LoadAssets()
 	{
 		MessageBox(nullptr, L"MeshRenderer: Model Load failed", L"Error", MB_OK);
 	}
+	// R07: 0 default (leather straps, horn, teeth, claws), 1 skin (the hide), 2 metal (spikes)
+	m_mesh->SplitIntoSlots("Game/Assets/Texture/Materials/monster_material_id.png", 3);
 
 	std::string animpath[] = {
 		"Game/Assets/Animations/Monster/monster_roar_animation.anim",
@@ -199,13 +201,33 @@ void Enemy::LoadAssets()
 
 void Enemy::SetupMaterial(ID3D11Device* device)
 {
-	m_mesh->GetMaterial().Create(device, L"Engine/Shader/SkinnedVertexShader.hlsl", L"Engine/Shader/BlinnPhongPixelShader.hlsl");
-	m_mesh->GetMaterial().SetSpecularIntensity(0.55f); // the bear's spec map is strong: at 1 the hide read as plastic
-	// R05: skin / hide: the Mixamo bear's own normal + specular maps (side-car PNGs, see Game/Assets/Texture/Materials)
+	const LPCWSTR vs = L"Engine/Shader/SkinnedVertexShader.hlsl";
+	// slot 0: leather straps, horn, teeth, claws (Default)
+	Material& leather = m_mesh->GetMaterial();
+	leather.Create(device, vs, L"Engine/Shader/LitDefaultPS.hlsl");
+	leather.slotName = "leather / horn / teeth";
+	// R05: the Mixamo bear's own normal + specular maps (side-car PNGs, see Game/Assets/Texture/Materials)
 	m_mesh->LoadSurfaceMaps(device, "Game/Assets/Texture/Materials/monster_normal.png", "Game/Assets/Texture/Materials/monster_specular.png");
-	m_mesh->GetMaterial().roughness = 0.8f;       // hide: broad, soft highlights
-	m_mesh->GetMaterial().roughnessShiny = 0.5f;  // claws, teeth, wet bits
-	m_mesh->GetMaterial().rimStrength = 0.45f;
+	leather.SetSpecularIntensity(0.8f);
+	leather.roughness = 0.7f;
+	leather.roughnessShiny = 0.35f; // teeth, claws
+	leather.rimStrength = 0.4f;
+	// R07 slot 1: the hide (Skin, thick)
+	Material& hide = m_mesh->GetSlotMaterial(1);
+	hide.Create(device, vs, L"Engine/Shader/LitSkinPS.hlsl");
+	hide.shadingModel = Material::ShadingModel::Skin;
+	hide.slotName = "hide";
+	hide.skinWrap = { 0.5f, 0.28f, 0.2f }; // thick hide: a little less red than human skin
+	hide.skinRoughness = 0.65f;
+	hide.skinEnvScale = 0.25f;
+	hide.rimStrength = 0.35f;
+	// R07 slot 2: the spikes on the straps (Metal)
+	Material& spikes = m_mesh->GetSlotMaterial(2);
+	spikes.Create(device, vs, L"Engine/Shader/LitMetalPS.hlsl");
+	spikes.shadingModel = Material::ShadingModel::Metal;
+	spikes.slotName = "metal spikes";
+	spikes.roughness = 0.3f;
+	spikes.rimStrength = 0.4f;
 }
 
 void Enemy::SetupCollider()

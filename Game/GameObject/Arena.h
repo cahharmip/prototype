@@ -9,7 +9,7 @@ class Arena : public GameObject
 public:
 	void Init(ID3D11Device* device) override;
 	void DrawTuningUI();
-	Material& GetLookMaterial() { return m_mesh->GetMaterial(); } // R05: F1 > Materials
+	MeshRenderer* GetLookMesh() { return m_mesh; } // R05/R07: Materials panel (one material per slot)
 private:
 	MeshRenderer* m_mesh = nullptr;
 

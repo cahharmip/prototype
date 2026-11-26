@@ -14,7 +14,7 @@ void Arena::Init(ID3D11Device* device)
 
 	GameObject::Init(device);
 
-	m_mesh->GetMaterial().Create(device, L"Engine/Shader/DefaultVertexShader.hlsl", L"Engine/Shader/BlinnPhongPixelShader.hlsl");
+	m_mesh->GetMaterial().Create(device, L"Engine/Shader/DefaultVertexShader.hlsl", L"Engine/Shader/LitDefaultPS.hlsl");
 	// R02: the arena receives shadows but casts none: its roof ring would put the whole fight in shade, and the
 	// map only covers the fighters' area anyway (fighting-game arenas: only the characters cast in real time)
 	m_mesh->SetCastShadows(false);

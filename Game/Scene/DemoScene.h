@@ -165,6 +165,15 @@ protected: // LookDevScene is a DemoScene in look-dev mode
 	int m_lookRepeatType = 1;
 	int m_lookRepeatTicks = 60;
 	int m_lookTick = 0;
+	// look-dev orbit camera: circle a fighter to judge faces / skin / materials up close (the intro's cinematic shot)
+	bool m_lookOrbit = false;
+	bool m_lookOrbitWas = false;
+	int m_lookOrbitTarget = 0;      // 0 player, 1 enemy
+	float m_lookOrbitYaw = 180.0f;  // degrees round the target, 0 = its +z
+	float m_lookOrbitPitch = 8.0f;  // degrees up
+	float m_lookOrbitDistance = 1.6f;
+	float m_lookOrbitHeight = 1.6f; // what it looks at, above the feet
+	void UpdateLookOrbit();
 	bool m_showPlayerBoxes = true;
 	bool m_showEnemyBoxes = true;
 

@@ -19,7 +19,7 @@ void Floor::Init(ID3D11Device* device)
 
 	GameObject::Init(device);
 
-	m_mesh->GetMaterial().Create(device, L"Engine/Shader/DefaultVertexShader.hlsl", L"Engine/Shader/BlinnPhongPixelShader.hlsl");
+	m_mesh->GetMaterial().Create(device, L"Engine/Shader/DefaultVertexShader.hlsl", L"Engine/Shader/LitDefaultPS.hlsl");
 	m_mesh->GetMaterial().SetSpecularIntensity(0.0f);
 	m_mesh->SetAlphaBlend(true);
 

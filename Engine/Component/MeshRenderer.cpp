@@ -2,6 +2,9 @@
 #include "../Core/ResourceManager.h"
 #include "../Core/GameObject.h"
 #include "Skeleton.h"
+#include "../Library/stb_image.h"
+#include <numeric>
+#include <algorithm>
 
 bool MeshRenderer::Load(std::string filename, std::string texturedirectory)
 {
@@ -18,6 +21,108 @@ void MeshRenderer::LoadSurfaceMaps(ID3D11Device* device, const std::string& norm
 	if (!m_specularMap->Load(device, specularPath, true)) m_specularMap.reset();
 	m_material->hasNormalMap = m_normalMap != nullptr;
 	m_material->hasSpecularMap = m_specularMap != nullptr;
+	for (auto& m : m_slotMaterials) if (m) { m->hasNormalMap = m_material->hasNormalMap; m->hasSpecularMap = m_material->hasSpecularMap; }
+}
+
+Material& MeshRenderer::GetSlotMaterial(int slot)
+{
+	if (slot <= 0) return *m_material;
+	if ((int)m_slotMaterials.size() <= slot) m_slotMaterials.resize(slot + 1);
+	if (!m_slotMaterials[slot])
+	{
+		m_slotMaterials[slot] = std::make_unique<Material>();
+		m_slotMaterials[slot]->hasNormalMap = m_material->hasNormalMap; // the slots share the mesh's maps
+		m_slotMaterials[slot]->hasSpecularMap = m_material->hasSpecularMap;
+	}
+	return *m_slotMaterials[slot];
+}
+
+bool MeshRenderer::SplitIntoSlots(const std::string& materialIdPath, int slotCount)
+{
+	if (m_meshData == nullptr || m_meshData->subMeshs.empty()) return false;
+	if (m_meshData->slotsSplit) return true; // cached model: a scene restart reuses the split data
+	int w = 0, h = 0, ch = 0;
+	unsigned char* ids = stbi_load(materialIdPath.c_str(), &w, &h, &ch, 1);
+	if (!ids) return false;
+
+	const std::vector<VERTEX>& verts = m_meshData->vertices;
+	const std::vector<unsigned int>& idx = m_meshData->indices;
+	auto slotAt = [&](float u, float v)
+	{
+		u -= std::floor(u); v -= std::floor(v);
+		int x = (std::min)(w - 1, (int)(u * w)), y = (std::min)(h - 1, (int)(v * h));
+		return std::clamp((ids[y * w + x] + 50) / 100, 0, slotCount - 1);
+	};
+
+	// pieces: union-find over vertices; a triangle joins its 3 vertices
+	std::vector<unsigned int> parent(verts.size());
+	std::iota(parent.begin(), parent.end(), 0u);
+	auto find = [&](unsigned int a) { while (parent[a] != a) { parent[a] = parent[parent[a]]; a = parent[a]; } return a; };
+	// vertices at the same UV belong to the same piece even when the importer duplicated them (the FBX importer splits a
+	// vertex per face at normal / UV seams, so shared-index connectivity alone left ~1 triangle per piece)
+	{
+		// key = position AND uv: exactly the importer's duplicates. (UV alone also joined unrelated pieces that
+		// happened to share a UV, e.g. atlas corners, and the face lost its vote.)
+		std::unordered_map<uint64_t, unsigned int> firstAtUv;
+		for (unsigned int i = 0; i < (unsigned int)verts.size(); ++i)
+		{
+			auto q = [](float f) { return (uint64_t)(uint32_t)(int32_t)std::lround(f * 4096.0f); };
+			const VERTEX& vx = verts[i];
+			uint64_t key = q(vx.uv.x) * 0x9E3779B97F4A7C15ull ^ q(vx.uv.y) * 0xC2B2AE3D27D4EB4Full
+				^ q(vx.position.x) * 0x165667B19E3779F9ull ^ q(vx.position.y) * 0x27D4EB2F165667C5ull ^ q(vx.position.z) * 0x85EBCA77C2B2AE63ull;
+			auto [it, fresh] = firstAtUv.try_emplace(key, i);
+			if (!fresh) parent[find(i)] = find(it->second);
+		}
+	}
+	for (size_t t = 0; t + 2 < idx.size(); t += 3)
+	{
+		unsigned int a = find(idx[t]), b = find(idx[t + 1]), c = find(idx[t + 2]);
+		parent[b] = a; parent[find(c)] = a;
+	}
+	// each triangle votes with the ID under its centre, weighted by its UV area (a big triangle counts more)
+	std::unordered_map<unsigned int, std::vector<float>> votes;
+	for (size_t t = 0; t + 2 < idx.size(); t += 3)
+	{
+		const VERTEX& A = verts[idx[t]]; const VERTEX& B = verts[idx[t + 1]]; const VERTEX& C = verts[idx[t + 2]];
+		float u = (A.uv.x + B.uv.x + C.uv.x) / 3.0f, v = (A.uv.y + B.uv.y + C.uv.y) / 3.0f;
+		float area = std::fabs((B.uv.x - A.uv.x) * (C.uv.y - A.uv.y) - (C.uv.x - A.uv.x) * (B.uv.y - A.uv.y)) + 1e-9f;
+		std::vector<float>& v4 = votes[find(idx[t])];
+		if (v4.empty()) v4.assign(slotCount, 0.0f);
+		v4[slotAt(u, v)] += area;
+	}
+	stbi_image_free(ids);
+	std::unordered_map<unsigned int, int> pieceSlot;
+	for (auto& [piece, v] : votes) pieceSlot[piece] = (int)(std::max_element(v.begin(), v.end()) - v.begin());
+
+	// rebuild: each original submesh becomes one submesh per slot it has triangles in
+	std::vector<unsigned int> newIdx;
+	std::vector<SubMesh> newSubs;
+	std::vector<int> trisPerSlot(slotCount, 0);
+	for (const SubMesh& sub : m_meshData->subMeshs)
+	{
+		for (int s = 0; s < slotCount; ++s)
+		{
+			SubMesh part = sub;
+			part.slot = s;
+			part.indexBase = (unsigned int)newIdx.size();
+			for (unsigned int t = sub.indexBase; t + 2 < sub.indexBase + sub.indexNum; t += 3)
+			{
+				if (pieceSlot[find(idx[t])] != s) continue;
+				newIdx.insert(newIdx.end(), { idx[t], idx[t + 1], idx[t + 2] });
+				++trisPerSlot[s];
+			}
+			part.indexNum = (unsigned int)newIdx.size() - part.indexBase;
+			if (part.indexNum > 0) newSubs.push_back(part);
+		}
+	}
+	m_meshData->indices = std::move(newIdx);
+	m_meshData->subMeshs = std::move(newSubs);
+	m_meshData->slotsSplit = true;
+	std::wstring log = L"SplitIntoSlots: " + std::wstring(materialIdPath.begin(), materialIdPath.end()) + L" pieces "
+		+ std::to_wstring(pieceSlot.size()) + L", triangles per slot:";
+	for (int n : trisPerSlot) log += L" " + std::to_wstring(n);
+	Debug::Log(log + L"\n");
+	return true;
 }
 
 void MeshRenderer::SetGeometry(const VERTEX* vertices, UINT vertexCount, const UINT* indices, UINT indexCount)
@@ -188,8 +293,13 @@ void MeshRenderer::Draw(ID3D11DeviceContext* context)
 	// One draw per submesh with ITS material's texture. (Before: every texture was bound to slot 0 in a row,
 	// so the last one was used for the whole model, and an empty slot crashed.)
 	// An empty slot binds nothing: SampleBaseColor then falls back to the vertex color.
+	const Material* bound = m_material.get();
 	for (const SubMesh& sub : m_meshData->subMeshs)
 	{
+		// R07: the slot's material (its own shading model + params); depth-only keeps the base (same VS, no PS)
+		const Material* mat = (sub.slot > 0 && sub.slot < (int)m_slotMaterials.size() && m_slotMaterials[sub.slot])
+			? m_slotMaterials[sub.slot].get() : m_material.get();
+		if (!s_depthOnly && mat != bound && mat != nullptr) { mat->Bind(context); bound = mat; }
 		const Texture* tex = nullptr;
 		if (sub.materialindex >= 0 && sub.materialindex < (int)m_meshData->texture.size()) tex = m_meshData->texture[sub.materialindex].get();
 

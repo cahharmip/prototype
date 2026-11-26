@@ -25,9 +25,18 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
-    <FxCompile Include="Shader\BlinnPhongPixelShader.hlsl">
+    <FxCompile Include="Shader\LitDefaultPS.hlsl">
       <Filter>Shader</Filter>
     </FxCompile>
+    <FxCompile Include="Shader\LitMetalPS.hlsl">
+      <Filter>Shader</Filter>
+    </FxCompile>
+    <FxCompile Include="Shader\LitSkinPS.hlsl">
+      <Filter>Shader</Filter>
+    </FxCompile>
+    <None Include="Shader\LitCommon.hlsli">
+      <Filter>Shader</Filter>
+    </None>
     <None Include="Shader\Common.hlsli">
       <Filter>Shader</Filter>
     </None>

@@ -9,6 +9,7 @@ struct SubMesh {
 	unsigned int indexBase = 0;
 	unsigned int indexNum = 0;
 	std::string	 mtrlname;				
+	int slot = 0; // R07 material slot (0 = the base material): which Material / shading model draws it
 };
 
 struct WEIGHT {
@@ -114,4 +115,6 @@ struct MaterialBufferData
 	float reflectance;      //      F0 without a specular map (0.04 = most non-metals)
 	DirectX::XMFLOAT4 rimColorPower; // rgb rim colour (linear), a width power (higher = thinner)
 	DirectX::XMFLOAT4 rimSide;       // x follow the sun (0 = from above, 1 = the sun's side), y light side only, zw pad
+	DirectX::XMFLOAT4 skinWrap;      // R06: rgb how far light wraps past the terminator per channel (SSS), a skin amount
+	DirectX::XMFLOAT4 skinParams;    // R06: x roughness, y diffuse normal blur (mips), z sky reflection scale, w F0
 };

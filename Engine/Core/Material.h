@@ -5,6 +5,11 @@
 class Material
 {
 public:
+	// R07 which shading model (pixel shader) this material uses: LitDefaultPS / LitSkinPS / LitMetalPS
+	enum class ShadingModel { Default, Skin, Metal };
+	ShadingModel shadingModel = ShadingModel::Default; // for the UI; the shader file decides the actual model
+	std::string slotName = "base";
+	float metalDiffuse = 0.3f;    // Metal: diffuse kept for the painted scratches / dirt (0 = pure metal)
 	Material();
 	bool Create(ID3D11Device* device, LPCWSTR vsFilename, LPCWSTR psFilename); // compiles shader
 	void Bind(ID3D11DeviceContext* context) const;  // set shader
@@ -28,6 +33,13 @@ public:
 	float rimPower = 5.0f;        // edge width: higher = thinner
 	float rimFollowSun = 0.6f;    // 0 = the rim comes from above, 1 = from the sun's side
 	float rimLitSideOnly = 0.7f;  // 0 = all round the silhouette (reads as plastic), 1 = only where the light is
+	// R06/R07 skin (the Skin shading model only)
+	float skinAmount = 1.0f;                           // scatter amount: 0 = plain Lambert edge, 1 = full wrap
+	DirectX::XMFLOAT3 skinWrap{ 0.55f, 0.22f, 0.14f }; // red wraps furthest: light travels under skin, red survives
+	float skinRoughness = 0.5f;
+	float skinNormalBlur = 2.5f;  // mips: small bumps soften in the diffuse (light spreads under the surface)
+	float skinEnvScale = 0.35f;   // skin reflects little sky
+	float skinF0 = 0.028f;        // measured skin reflectance (about 2.8 %)
 	bool hasNormalMap = false;
 	bool hasSpecularMap = false;
 	void DrawTuningUI();

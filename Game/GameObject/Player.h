@@ -50,7 +50,7 @@ public:
 	float GetHpRatio() const { return (float)m_characterStatus.hp / kMaxHp; }
 
 	void DrawTuningUI(); // F1 > Player: fist / knee hitbox size
-	Material& GetLookMaterial() { return m_meshRenderer->GetMaterial(); } // R05: F1 > Materials
+	MeshRenderer* GetLookMesh() { return m_meshRenderer; } // R05/R07: Materials panel (one material per slot)
 
 private:
 	struct ActionStatus

@@ -15,4 +15,5 @@ public:
 	std::vector<std::string> diffusetexturenames;
 	std::unordered_map<std::string, Bone> boneDictionary{};
 	BoneNode boneTree;
+	bool slotsSplit = false; // R07: SplitIntoSlots already ran (the data is cached and shared)
 };

@@ -12,6 +12,8 @@ cbuffer MaterialBuffer : register(b2) // must match MaterialBufferData (Types.h)
     float reflectance;    // F0 without a specular map
     float4 rimColorPower; // rgb rim colour, a width power
     float4 rimSide;       // x follow the sun, y light side only
+    float4 skinWrap;      // R06: rgb wrap per channel, a skin amount
+    float4 skinParams;    // R06: x roughness, y diffuse normal blur (mips), z sky scale, w F0
 };
 
 //Lambert diffuse

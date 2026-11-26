@@ -126,17 +126,39 @@ void Material::Bind(ID3D11DeviceContext* context) const
 	matData.hasSpecularMap = hasSpecularMap ? 1.0f : 0.0f;
 	matData.reflectance = reflectance;
 	matData.rimColorPower = { rimColor.x, rimColor.y, rimColor.z, rimPower };
-	matData.rimSide = { rimFollowSun, rimLitSideOnly, 0.0f, 0.0f };
+	matData.rimSide = { rimFollowSun, rimLitSideOnly, metalDiffuse, 0.0f };
+	matData.skinWrap = { skinWrap.x, skinWrap.y, skinWrap.z, skinAmount };
+	matData.skinParams = { skinRoughness, skinNormalBlur, skinEnvScale, skinF0 };
 	context->UpdateSubresource(m_materialCBuffer.Get(), 0, nullptr, &matData, 0, 0);
 	context->PSSetConstantBuffers(2, 1, m_materialCBuffer.GetAddressOf());
 	return;
 }
 void Material::DrawTuningUI()
 {
-	ImGui::SliderFloat("Specular strength", &m_specularIntensity, 0.0f, 2.0f);
-	ImGui::SliderFloat("Roughness (dull parts)", &roughness, 0.05f, 1.0f);
-	ImGui::SliderFloat("Roughness (shiny parts)", &roughnessShiny, 0.05f, 1.0f);
-	ImGui::SliderFloat("Reflectance (no spec map)", &reflectance, 0.0f, 0.2f, "%.3f");
+	const char* models[] = { "Default (cloth / leather / bone)", "Skin", "Metal" };
+	ImGui::TextDisabled("shading model: %s", models[(int)shadingModel]);
+	switch (shadingModel)
+	{
+	case ShadingModel::Skin:
+		ImGui::SliderFloat("Scatter amount", &skinAmount, 0.0f, 1.0f);
+		ImGui::SliderFloat3("Light wrap R/G/B", &skinWrap.x, 0.0f, 1.0f);
+		ImGui::SliderFloat("Roughness", &skinRoughness, 0.2f, 0.9f);
+		ImGui::SliderFloat("Bump softening (mips)", &skinNormalBlur, 0.0f, 5.0f);
+		ImGui::SliderFloat("Sky reflection", &skinEnvScale, 0.0f, 1.0f);
+		ImGui::SliderFloat("Reflectance F0", &skinF0, 0.0f, 0.08f, "%.3f");
+		break;
+	case ShadingModel::Metal:
+		ImGui::SliderFloat("Reflection strength (F0 x)", &m_specularIntensity, 0.0f, 2.0f);
+		ImGui::SliderFloat("Roughness", &roughness, 0.05f, 1.0f);
+		ImGui::SliderFloat("Diffuse kept (scratches, dirt)", &metalDiffuse, 0.0f, 1.0f);
+		break;
+	default:
+		ImGui::SliderFloat("Specular strength", &m_specularIntensity, 0.0f, 2.0f);
+		ImGui::SliderFloat("Roughness (dull parts)", &roughness, 0.05f, 1.0f);
+		ImGui::SliderFloat("Roughness (shiny parts)", &roughnessShiny, 0.05f, 1.0f);
+		ImGui::SliderFloat("Reflectance (no spec map)", &reflectance, 0.0f, 0.2f, "%.3f");
+		break;
+	}
 	ImGui::SeparatorText("Rim light");
 	ImGui::SliderFloat("Rim strength", &rimStrength, 0.0f, 3.0f);
 	ImGui::ColorEdit3("Rim colour", &rimColor.x, ImGuiColorEditFlags_Float | ImGuiColorEditFlags_HDR);

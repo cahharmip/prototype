@@ -436,6 +436,23 @@ void DemoScene::UpdateLookDev()
 	else if (s_wasHolding) GameTime::SetTimeScale(1.0f);
 	s_wasHolding = m_lookSlowHold;
 	if (m_lookRepeat && m_lookRepeatTicks > 0 && m_lookTick % m_lookRepeatTicks == 0) FireLookHit(m_lookRepeatType);
+	UpdateLookOrbit();
+}
+
+void DemoScene::UpdateLookOrbit()
+{
+	GameObject* target = m_lookOrbitTarget == 0 ? (GameObject*)m_playerPtr : (GameObject*)m_enemyPtr;
+	if (m_lookOrbit && target != nullptr)
+	{
+		DirectX::XMFLOAT3 t = target->transform->GetPosition();
+		const float yaw = DirectX::XMConvertToRadians(m_lookOrbitYaw), pitch = DirectX::XMConvertToRadians(m_lookOrbitPitch);
+		DirectX::XMFLOAT3 eye{ t.x + sinf(yaw) * cosf(pitch) * m_lookOrbitDistance, t.y + m_lookOrbitHeight + sinf(pitch) * m_lookOrbitDistance,
+			t.z + cosf(yaw) * cosf(pitch) * m_lookOrbitDistance };
+		if (!m_lookOrbitWas) m_main_camera->BeginCinematic();
+		m_main_camera->SetCinematicShot(eye, target, m_lookOrbitHeight, 0.0f); // 0 = no blend: follows the sliders
+	}
+	else if (m_lookOrbitWas) m_main_camera->EndCinematic(0.3f, 0.0f);
+	m_lookOrbitWas = m_lookOrbit && target != nullptr;
 }
 
 void DemoScene::FireLookHit(int type)
@@ -525,6 +542,20 @@ void DemoScene::DrawLookDevUI()
 		if (ImGui::Button(names[i])) ApplyLookPreset(i);
 	}
 
+	ImGui::SeparatorText("Camera");
+	ImGui::Checkbox("Orbit camera", &m_lookOrbit);
+	ImGui::SameLine();
+	if (ImGui::Button("Fighter face")) { m_lookOrbit = true; m_lookOrbitTarget = 0; m_lookOrbitDistance = 1.2f; m_lookOrbitHeight = 1.65f; m_lookOrbitPitch = 5.0f; }
+	ImGui::SameLine();
+	if (ImGui::Button("Monster face")) { m_lookOrbit = true; m_lookOrbitTarget = 1; m_lookOrbitDistance = 3.0f; m_lookOrbitHeight = 3.0f; m_lookOrbitPitch = 5.0f; }
+	if (m_lookOrbit)
+	{
+		ImGui::Combo("Target", &m_lookOrbitTarget, "Player\0Enemy\0");
+		ImGui::SliderFloat("Yaw", &m_lookOrbitYaw, -180.0f, 180.0f);
+		ImGui::SliderFloat("Pitch", &m_lookOrbitPitch, -30.0f, 70.0f);
+		ImGui::SliderFloat("Distance", &m_lookOrbitDistance, 0.5f, 12.0f);
+		ImGui::SliderFloat("Look height", &m_lookOrbitHeight, 0.2f, 5.0f);
+	}
 	ImGui::SeparatorText("Materials & rim");
 	DrawMaterialsUI();
 
@@ -536,12 +567,25 @@ void DemoScene::DrawLookDevUI()
 void DemoScene::DrawMaterialsUI()
 {
 	ImGui::Combo("Material view", &m_materialView,
-		"Lit (normal)\0Normals\0Roughness (dark = glossy)\0Reflectance F0\0Diffuse only\0Sun highlight only\0Sky reflection only\0Rim only\0");
+		"Lit (normal)\0Normals\0Roughness (dark = glossy)\0Reflectance F0\0Diffuse only\0Sun highlight only\0Sky reflection only\0Rim only\0Shading model (grey default, orange skin, blue metal)\0");
 	ImGui::SliderFloat("Sky reflections", &m_envStrength, 0.0f, 3.0f);
 	ImGui::Checkbox("Flip normal map green", &m_flipNormalGreen);
-	if (m_playerPtr && ImGui::TreeNode("Player material")) { m_playerPtr->GetLookMaterial().DrawTuningUI(); ImGui::TreePop(); }
-	if (m_enemyPtr && ImGui::TreeNode("Enemy material")) { m_enemyPtr->GetLookMaterial().DrawTuningUI(); ImGui::TreePop(); }
-	if (m_arenaPtr && ImGui::TreeNode("Arena material")) { m_arenaPtr->GetLookMaterial().DrawTuningUI(); ImGui::TreePop(); }
+	// R07: one entry per material slot (each its own shading model)
+	auto slots = [](const char* who, MeshRenderer* mesh)
+	{
+		if (mesh == nullptr || !ImGui::TreeNode(who)) return;
+		for (int s = 0; s < mesh->GetSlotCount(); ++s)
+		{
+			Material& m = mesh->GetSlotMaterial(s);
+			ImGui::PushID(s);
+			if (ImGui::TreeNode("slot", "slot %d: %s", s, m.slotName.c_str())) { m.DrawTuningUI(); ImGui::TreePop(); }
+			ImGui::PopID();
+		}
+		ImGui::TreePop();
+	};
+	slots("Player", m_playerPtr ? m_playerPtr->GetLookMesh() : nullptr);
+	slots("Enemy", m_enemyPtr ? m_enemyPtr->GetLookMesh() : nullptr);
+	slots("Arena", m_arenaPtr ? m_arenaPtr->GetLookMesh() : nullptr);
 }
 
 void DemoScene::DrawShadowPass()
