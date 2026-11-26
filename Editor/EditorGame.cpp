@@ -191,7 +191,7 @@ private:
 		ImGui::Begin("##todo", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoBringToFrontOnFocus);
 		const ImVec2 card(560, 190);
 		ImGui::SetCursorPos(ImVec2((size.x - card.x) * 0.5f, (size.y - card.y) * 0.4f));
-		EditorStyle::BeginCard("##todo_card", card.y);
+		EditorStyle::BeginCard("##todo_card", card.y, card.x);
 		ImGui::PushFont(EditorStyle::GetFonts().title);
 		ImGui::TextUnformatted(kTabNames[m_tab]);
 		ImGui::PopFont();

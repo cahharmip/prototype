@@ -42,6 +42,6 @@ namespace EditorStyle
 	bool AccentButton(const char* label, ImVec2 size = ImVec2(0, 0)); // the main action of a row
 	bool QuietButton(const char* label, ImVec2 size = ImVec2(0, 0));  // secondary actions ("+ Add ...")
 	void Hint(const char* text);                        // muted one-line help
-	bool BeginCard(const char* id, float height = 0.0f); // a raised block that groups one section
+	bool BeginCard(const char* id, float height = 0.0f, float width = 0.0f); // a raised block that groups one section (0 = fill)
 	void EndCard();
 }

@@ -144,12 +144,12 @@ namespace EditorStyle
 		ImGui::PopStyleColor();
 	}
 
-	bool BeginCard(const char* id, float height)
+	bool BeginCard(const char* id, float height, float width)
 	{
 		ImGui::PushStyleColor(ImGuiCol_ChildBg, kPanelRaised);
 		ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(0, 0, 0, 0));
 		ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(14, 12));
-		const bool open = ImGui::BeginChild(id, ImVec2(0, height), ImGuiChildFlags_Border | (height <= 0.0f ? ImGuiChildFlags_AutoResizeY : 0) | ImGuiChildFlags_AlwaysUseWindowPadding);
+		const bool open = ImGui::BeginChild(id, ImVec2(width, height), ImGuiChildFlags_Border | (height <= 0.0f ? ImGuiChildFlags_AutoResizeY : 0) | ImGuiChildFlags_AlwaysUseWindowPadding);
 		return open;
 	}
 
