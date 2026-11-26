@@ -156,6 +156,11 @@ private:
 	float m_dodgeEased = 0.0f;
 	DirectX::XMFLOAT3 m_dodgeDir{ 0.0f, 0.0f, 1.0f };
 	float m_dodgeDistance = 3.0f;
+	// F02. The only dodge clip is a hop to the character's LEFT. Rather than play it sideways to its travel, the
+	// body turns at the start so its left = the dodge direction (the clip reads right for any direction).
+	bool m_dodgeFacesClip = true;     // TUNE: off = old look (keeps facing, clip may lean the wrong way)
+	bool m_neutralBackstep = true;    // TUNE: no stick = step AWAY from the target (Souls / DMC), off = hop left
+	DirectX::XMFLOAT3 NeutralDodgeDirection() const;
 
 	GameObject* m_lockTarget = nullptr;
 	std::unordered_map<const GameObject*, uint32_t> m_lastHitAttackId;

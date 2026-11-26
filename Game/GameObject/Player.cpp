@@ -336,15 +336,14 @@ void Player::SetupStateMachine()
 		{
 			ConsumeBuffer();
 			m_dodgeEased = 0.0f;
-			if (IsMoveHeld())
+			// the stick, already camera-relative (ReadInput): the dodge goes where the stick points on SCREEN
+			m_dodgeDir = IsMoveHeld() ? m_inputStatus.moveDir : NeutralDodgeDirection();
+			if (m_dodgeFacesClip)
 			{
-				m_dodgeDir = m_inputStatus.moveDir;
-			}
-			else
-			{
-				// no input: the player's left, the side the clip leans to (rot.y = 0 faces +Z)
-				float yawRad = DirectX::XMConvertToRadians(transform->GetRotation().y);
-				m_dodgeDir = { cosf(yawRad), 0.0f, -sinf(yawRad) };
+				// the character's left for yaw y is (cos y, 0, -sin y) (rot.y = 0 faces +Z): solve for y
+				DirectX::XMFLOAT3 rot = transform->GetRotation();
+				rot.y = DirectX::XMConvertToDegrees(atan2f(-m_dodgeDir.z, m_dodgeDir.x));
+				transform->SetRotation(rot);
 			}
 			// true: a dodge chained from the cancel window starts the timeline over
 			m_timeline_playlist->Play("dodge_left", true);
@@ -352,7 +351,7 @@ void Player::SetupStateMachine()
 	);
 	dodging.SetOnUpdate([this](float deltaTime)
 		{
-			TurnTowardLockTarget(deltaTime, m_turnSpeed);
+			if (!m_dodgeFacesClip) TurnTowardLockTarget(deltaTime, m_turnSpeed); // facing the clip: hold it, turn back after
 		}
 	);
 	dodging.AddTransition(State::Dodging, [this] { return IsBuffered(BufferedAction::Dodge) && m_actionStatus.inCancelWindow; });
@@ -515,6 +514,22 @@ void Player::TurnToward(float targetYawDeg, float deltaTime, float speed)
 	transform->SetRotation(rot);
 }
 
+DirectX::XMFLOAT3 Player::NeutralDodgeDirection() const
+{
+	DirectX::XMFLOAT3 pos = transform->GetPosition();
+	float yawRad = DirectX::XMConvertToRadians(transform->GetRotation().y);
+	if (!m_neutralBackstep) return { cosf(yawRad), 0.0f, -sinf(yawRad) }; // the old hop to the left
+	// backstep: away from the target if there is one, else away from where the body faces
+	DirectX::XMFLOAT3 away{ -sinf(yawRad), 0.0f, -cosf(yawRad) };
+	if (m_lockTarget != nullptr)
+	{
+		DirectX::XMFLOAT3 t = m_lockTarget->transform->GetPosition();
+		float dx = pos.x - t.x, dz = pos.z - t.z, len = sqrtf(dx * dx + dz * dz);
+		if (len > 1e-3f) away = { dx / len, 0.0f, dz / len };
+	}
+	return away;
+}
+
 void Player::TurnTowardLockTarget(float deltaTime, float speed)
 {
 	if (!m_characterStatus.isLockedOn || m_lockTarget == nullptr) return;
@@ -662,6 +677,9 @@ void Player::DrawTuningUI()
 	ImGui::SliderFloat("Fist radius", &m_fistBox.radius, 0.02f, 0.5f);
 	ImGui::SeparatorText("Turning (slerp)");
 	ImGui::SliderFloat("Turn speed", &m_turnSpeed, 1.0f, 40.0f);          // move / idle / dodge
+	ImGui::Checkbox("Dodge: body faces the clip", &m_dodgeFacesClip);
+	ImGui::SameLine();
+	ImGui::Checkbox("No stick = backstep", &m_neutralBackstep);
 	ImGui::SliderFloat("Action turn speed", &m_actionTurnSpeed, 1.0f, 60.0f); // attack / counter wind-up
 	if (m_strafeTrack != nullptr) ImGui::SliderFloat("Strafe direction smoothing", &m_strafeTrack->DirectionSmoothing(), 0.0f, 30.0f); // 0 = jumps with the input
 	ImGui::SeparatorText("Animation");
