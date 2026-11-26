@@ -736,6 +736,7 @@ bool DemoScene::KeepInsideWalls(GameObject* who, float radius)
 void DemoScene::ResolveWalls()
 {
 	ResolveBodyPush(m_playerPushShare);
+	if (!m_keepInsideWalls) return;
 	if (KeepInsideWalls(m_playerPtr, m_playerBodyRadius)) ResolveBodyPush(0.0f); // the wall holds him: the enemy moves
 	if (KeepInsideWalls(m_enemyPtr, m_enemyBodyRadius))
 	{
@@ -791,6 +792,7 @@ void DemoScene::DrawDebugUI()
 		ImGui::SliderFloat("Player body radius", &m_playerBodyRadius, 0.1f, 2.0f);
 		ImGui::SliderFloat("Enemy body radius", &m_enemyBodyRadius, 0.1f, 3.0f);
 		ImGui::SliderFloat("Player share of the push", &m_playerPushShare, 0.0f, 1.0f); // 1 = the enemy never moves
+		ImGui::Checkbox("Keep fighters inside the walls", &m_keepInsideWalls);
 		ImGui::SliderFloat("Wall probe low (m)", &m_wallProbeLow, 0.1f, 1.5f);   // R11b: the two spheres kept out of walls
 		ImGui::SliderFloat("Wall probe high (m)", &m_wallProbeHigh, 0.5f, 2.5f);
 		ImGui::SliderFloat("Player height (fade)", &m_playerHeight, 0.5f, 3.0f);

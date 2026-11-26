@@ -162,6 +162,10 @@ protected: // LookDevScene is a DemoScene in look-dev mode
 	float m_enemyHeight = 3.0f;
 	// R11b: the fighters are kept inside the arena walls (two spheres up the body, pushed out sideways). Before
 	// this they walked through walls and the camera arm started inside them.
+	// Off by default in S1: with proto/main's body radii (0.7 / 1.4 m) the enemy's spawn spot already touches the
+	// arena geometry and would be pushed 0.5 m on tick 0 (a gameplay change this slice must not make). The Director
+	// turns it on together with the pushbox he wants (R11 was tuned with 0.3 / 0.8 m).
+	bool m_keepInsideWalls = false; // TUNE in F1 > Body push
 	float m_wallProbeLow = 0.5f;  // m above the feet
 	float m_wallProbeHigh = 1.3f;
 	void ResolveWalls();
