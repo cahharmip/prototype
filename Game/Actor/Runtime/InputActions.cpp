@@ -8,6 +8,7 @@ void InputActionSet::SetDefs(std::vector<InputActionDef> defs)
 	m_pressed.assign(m_defs.size(), false);
 	m_held.assign(m_defs.size(), false);
 	m_heldLast = m_held;
+	m_axis.assign(m_defs.size(), InputAxisValue{});
 	Consume();
 }
 
@@ -28,6 +29,17 @@ void InputActionSet::Read(const InputManager& input)
 		for (int k : d.keys) { pressed |= input.IsKeyPressed(k); held |= input.IsKeyDown(k); }
 		for (int m : d.mouse) { pressed |= input.IsMousePressed((InputManager::MOUSEINPUT)m); held |= input.IsMouseDown((InputManager::MOUSEINPUT)m); }
 		for (int b : d.pad) { pressed |= pad.IsPressed((PadButton)b); held |= pad.IsDown((PadButton)b); }
+		if (d.isAxis)
+		{
+			InputAxisValue v;
+			for (int k : d.axis.up) v.y += input.IsKeyDown(k) ? 1.0f : 0.0f;
+			for (int k : d.axis.down) v.y -= input.IsKeyDown(k) ? 1.0f : 0.0f;
+			for (int k : d.axis.right) v.x += input.IsKeyDown(k) ? 1.0f : 0.0f;
+			for (int k : d.axis.left) v.x -= input.IsKeyDown(k) ? 1.0f : 0.0f;
+			if (d.axis.leftStick) { const DirectX::XMFLOAT2 s = pad.GetLeftStick(); v.x += s.x; v.y += s.y; }
+			m_axis[i] = v;
+			held = v.x * v.x + v.y * v.y > 1e-6f; // the legacy Player's "no direction" threshold
+		}
 		m_pressed[i] = pressed;
 		m_held[i] = held;
 	}
@@ -38,6 +50,7 @@ void InputActionSet::ClearThisTick()
 	m_heldLast = m_held;
 	std::fill(m_pressed.begin(), m_pressed.end(), false);
 	std::fill(m_held.begin(), m_held.end(), false);
+	std::fill(m_axis.begin(), m_axis.end(), InputAxisValue{});
 }
 
 void InputActionSet::Inject(const std::vector<bool>& pressed, const std::vector<bool>& held)
@@ -47,6 +60,13 @@ void InputActionSet::Inject(const std::vector<bool>& pressed, const std::vector<
 	m_held = held;
 	m_pressed.resize(m_defs.size(), false);
 	m_held.resize(m_defs.size(), false);
+}
+
+void InputActionSet::InjectAxis(int action, InputAxisValue value)
+{
+	if (action < 0 || action >= (int)m_defs.size()) return;
+	m_axis[action] = value;
+	m_held[action] = value.x * value.x + value.y * value.y > 0.0f;
 }
 
 void InputActionSet::TickBuffer(bool ownerFrozen)

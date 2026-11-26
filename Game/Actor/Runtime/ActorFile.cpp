@@ -91,7 +91,6 @@ namespace
 		Reader r;
 		ActorRuntime& actor;
 		const ActorLoadContext& ctx;
-		std::vector<Row*> currentRows; // filled with their per-state slots once every state is known
 
 		bool KnownEvent(const std::string& id) const
 		{
@@ -139,6 +138,11 @@ namespace
 				else if (is == "held") row.inputIs = Row::InputIs::Held;
 				else if (is == "released") row.inputIs = Row::InputIs::Released;
 				else { r.Bad(w, "\"is\" must be pressed / held / released"); return false; }
+				if (actor.input.Defs()[row.index].isAxis && row.inputIs != Row::InputIs::Held)
+				{
+					r.Bad(w, "\"" + id + "\" is an axis: a row can only ask whether it is held");
+					return false;
+				}
 				row.text = prefix + "input " + id + " is " + is;
 			}
 			else if (j.contains("attribute"))
@@ -400,23 +404,27 @@ namespace
 
 			// current-state rows: one slot per state of layer 0 (a candidate asks whatever state is current)
 			if (actor.behaviorDef.layers.empty()) return;
-			LayerDef& layer0 = actor.behaviorDef.layers[0];
-			auto collect = [&](std::vector<Row>& rows) { for (Row& row : rows) if (row.group == Row::Group::Current) currentRows.push_back(&row); };
-			for (StateDef& s : layer0.states)
+			for (StateDef& s : actor.behaviorDef.layers[0].states)
 			{
-				collect(s.require); collect(s.exit); collect(s.leaveWhen);
-				for (Reaction& re : s.reactions) collect(re.when);
+				BindCurrentRows(s.require); BindCurrentRows(s.exit); BindCurrentRows(s.leaveWhen);
+				for (Reaction& re : s.reactions) BindCurrentRows(re.when);
 			}
-			for (Row* row : currentRows)
+		}
+
+		void BindCurrentRows(std::vector<Row>& rows)
+		{
+			const LayerDef& layer0 = actor.behaviorDef.layers[0];
+			for (Row& row : rows)
 			{
+				if (row.group != Row::Group::Current) continue;
 				bool anywhere = false;
 				for (const StateDef& s : layer0.states)
 				{
-					int slot = ParamTable::FindIn(s.params, row->id);
-					row->currentSlot.push_back(slot);
+					int slot = ParamTable::FindIn(s.params, row.id);
+					row.currentSlot.push_back(slot);
 					anywhere |= slot >= 0;
 				}
-				if (!anywhere) r.Bad("behavior", "row \"" + row->text + "\": no state declares a param \"" + row->id + "\"");
+				if (!anywhere) r.Bad("behavior", "row \"" + row.text + "\": no state declares a param \"" + row.id + "\"");
 			}
 		}
 
@@ -450,7 +458,34 @@ namespace
 					InputActionDef d;
 					if (!a.is_object()) { r.Bad(w, "must be an object"); continue; }
 					bool ok = r.Str(a, "id", d.id, w) & r.Str(a, "name", d.name, w) & r.Int(a, "bufferFrames", d.bufferFrames, w, true, 0);
-					if (const json* buttons = r.Array(a, "buttons", w, true))
+					d.isAxis = a.is_object() && a.contains("axis");
+					if (d.isAxis)
+					{
+						// { "up": ["W"], "down": ["S"], "left": ["A"], "right": ["D"], "stick": "Left" }
+						const json& ax = a["axis"];
+						if (!ax.is_object()) { r.Bad(w, "\"axis\" must be an object"); ok = false; }
+						else
+						{
+							const std::pair<const char*, std::vector<int>*> sides[] = { { "up", &d.axis.up }, { "down", &d.axis.down }, { "left", &d.axis.left }, { "right", &d.axis.right } };
+							for (const auto& [key, out] : sides)
+								if (const json* list = r.Array(ax, key, w + ".axis"))
+									for (const json& kj : *list)
+									{
+										const int k = kj.is_string() ? InputKeyFromName(kj.get<std::string>()) : -1;
+										if (k < 0) { r.Bad(w + ".axis." + key, "unknown key " + kj.dump()); ok = false; }
+										else out->push_back(k);
+									}
+							std::string stick;
+							if (r.Str(ax, "stick", stick, w + ".axis", false))
+							{
+								if (stick == "Left") d.axis.leftStick = true;
+								else { r.Bad(w + ".axis", "\"stick\" must be \"Left\""); ok = false; }
+							}
+						}
+						if (d.bufferFrames != 0) { r.Bad(w, "an axis is never buffered (bufferFrames 0)"); ok = false; }
+						if (a.contains("buttons")) { r.Bad(w, "an axis has no \"buttons\" (it has \"axis\")"); ok = false; }
+					}
+					else if (const json* buttons = r.Array(a, "buttons", w, true))
 						for (const json& bj : *buttons)
 						{
 							const std::string b = bj.is_string() ? bj.get<std::string>() : std::string();
@@ -515,6 +550,31 @@ namespace
 				}
 
 			ReadBehavior(root);
+			ReadHitRules(root);
+		}
+
+		// "hitRules": [ { "when": [rows], "hitType": "PerfectDodge" } ]: how the body classifies a hit that reaches it
+		// (the victim's own business, S2a: pure, no attribute write). File order: the first rule that holds wins.
+		void ReadHitRules(const json& root)
+		{
+			const json* list = r.Array(root, "hitRules", "file");
+			if (list == nullptr) return;
+			static const char* kTypes[] = { "Absorbed", "PerfectDodge" }; // Normal is what no rule changes
+			for (size_t i = 0; i < list->size(); ++i)
+			{
+				const std::string w = "hitRules[" + std::to_string(i) + "]";
+				const json& h = (*list)[i];
+				if (!h.is_object()) { r.Bad(w, "must be an object"); continue; }
+				HitRule rule;
+				ReadRows(h, "when", rule.when, w);
+				if (rule.when.empty()) r.Bad(w, "a hit rule needs at least one \"when\" row");
+				if (!r.Str(h, "hitType", rule.hitType, w)) continue;
+				if (std::find_if(std::begin(kTypes), std::end(kTypes), [&](const char* t) { return rule.hitType == t; }) == std::end(kTypes))
+					r.Bad(w, "\"hitType\" must be Absorbed / PerfectDodge");
+				actor.hitRules.push_back(std::move(rule));
+			}
+			if (actor.behaviorDef.layers.empty()) return;
+			for (HitRule& rule : actor.hitRules) BindCurrentRows(rule.when);
 		}
 	};
 }
@@ -566,7 +626,7 @@ std::vector<std::unique_ptr<ActorRuntime>> LoadActorFolder(const std::string& fo
 			Debug::Log(msg);
 			continue;
 		}
-		actor->behavior.Start();
+		if (ctx.startBehavior) actor->behavior.Start();
 		actors.push_back(std::move(actor));
 	}
 	std::wstring list;

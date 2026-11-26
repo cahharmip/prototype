@@ -4,12 +4,21 @@
 #include "Effects.h"
 #include "Event.h"
 #include "InputActions.h"
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
 
 class GameObject;
 class InputManager;
+
+// One "hitRules" row of the actor file: when its rows hold, a hit that reaches the body is this type instead of
+// Normal (a dodge window -> PerfectDodge, armor -> Absorbed). The body asks; the rows read the current state.
+struct HitRule
+{
+	std::vector<Row> when;
+	std::string hitType;
+};
 
 // One actor (アクター): everything its file declares, in the three homes Q-01 allows
 //   attributes (hp ...)   + the effects on them
@@ -37,9 +46,13 @@ public:
 	InputActionSet input;
 	BehaviorDef behaviorDef;
 	Behavior behavior;
+	std::vector<HitRule> hitRules;
 
 	GameObject* body = nullptr;          // S2b: the GameObject that carries the model, colliders, timelines
 	EventBoard* directorInbox = nullptr; // Post(event, to: director) goes here
+	// the body's own step each tick, after the input is read and before the buffer and the behavior run: what the
+	// body does whatever the state (the lock-on toggle, a script overriding the brain). Null = none.
+	std::function<void(ActorRuntime&)> beforeBehavior;
 
 	// after the loader filled the parts: point them at each other
 	void Wire()
@@ -60,6 +73,7 @@ public:
 	{
 		if (behaviorDef.isReadInput && inputSource != nullptr) input.Read(*inputSource);
 		else input.ClearThisTick();
+		if (beforeBehavior) beforeBehavior(*this);
 		input.TickBuffer(ownerFrozen);
 		events.BeginTick();
 		behavior.Tick(deltaTime);

@@ -91,12 +91,13 @@ protected: // LookDevScene is a DemoScene in look-dev mode
 	static constexpr const char* kStatusPath = "Game/Assets/Tuning/status.json";
 	static constexpr const char* kDirectorPath = "Game/Assets/Tuning/director.json";
 	static constexpr const char* kActorsFolder = "Game/Assets/Actors/";
-	std::vector<std::unique_ptr<ActorRuntime>> m_actors; // S2a: 0 (D-34); S2b loads the player
+	static constexpr const char* kPlayerActorId = "player"; // the actor whose body the camera, HUD and flow follow
+	std::vector<std::unique_ptr<ActorRuntime>> m_actors; // every actor file; each has its body in m_objects
 	void UpdateActors(float realDeltaTime);
-	// S2a: the legacy Player left the scene (D-34). S2b's player actor gives its body here; until then the fight
-	// runs with the enemy alone and everything below tolerates "no player".
+	// the player actor's body (S2b); null when its file is missing or refused: then the fight runs with the enemy
+	// alone and everything below tolerates "no player".
 	GameObject* m_playerBody = nullptr;
-	// the intro's run-in drives the player's brain (scripted, move direction); S2b's actor fills it (was Player::SetScripted)
+	// the intro's run-in drives the player's brain (scripted, move direction) through its body's motor
 	std::function<void(bool scripted, DirectX::XMFLOAT3 move)> m_playerScript;
 	float PlayerHpRatio() const;
 	bool PlayerDead() const;

@@ -10,6 +10,8 @@
 #include "../../Engine/Core/GameTime.h"
 #include "../../Engine/Core/GpuProfiler.h"
 #include "../Actor/Runtime/ActorFile.h"
+#include "../Actor/Body/ActorBody.h"
+#include "../Actor/Body/BodyMotor.h"
 #include "../GameObject/HitMotion.h"
 #include "../GameObject/IHitReceiver.h"
 #include "EventResolver.h"
@@ -64,7 +66,8 @@ void DemoScene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Rendere
 	//int testloadbalance_player_amount = 1; //200 is the limit that make frame rate drop noticable.
 	//std::uniform_int_distribution<int> distr(0, testloadbalance_player_amount);
 
-	// S2a (D-34): no player. The actor list comes from the actor files (0 today); S2b's player actor sets m_playerBody.
+	// The actors come from the actor files; each gets a body from its file's "body" section (S2b). The behaviors start
+	// only after that, so a Task's Enter plays on a body that is there.
 	m_playerBody = nullptr;
 	m_playerScript = nullptr;
 	{
@@ -74,7 +77,37 @@ void DemoScene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Rendere
 	m_status.Load(kStatusPath);
 	ActorLoadContext actorContext;
 	actorContext.externalEvents = m_status.VerdictEventIds();
+	actorContext.startBehavior = false;
 	m_actors = LoadActorFolder(kActorsFolder, actorContext);
+	ActorBody* playerBody = nullptr;
+	for (std::unique_ptr<ActorRuntime>& actor : m_actors)
+	{
+		std::unique_ptr<ActorBody> body = std::make_unique<ActorBody>();
+		std::vector<std::string> problems;
+		if (!body->Load(actor->file, problems))
+		{
+			std::wstring msg = L"BODY REFUSED " + Debug::ToWideString(actor->file.c_str()) + L" (" + std::to_wstring(problems.size()) + L" problems, the actor has no body):\n";
+			for (const std::string& p : problems) msg += L"  - " + Debug::ToWideString(p.c_str()) + L"\n";
+			Debug::Log(msg);
+			continue;
+		}
+		body->Init(device);
+		body->transform->SetPosition(m_playerSpot.x, m_playerSpot.y, m_playerSpot.z);
+		const float scale = body->DefaultScale();
+		body->transform->SetScale(scale, scale, scale);
+		body->Motor()->SetCamera(m_camera);
+		body->AttachActor(actor.get());
+		actor->behavior.BindTasks();
+		actor->behavior.Start();
+		if (actor->id == kPlayerActorId) playerBody = body.get();
+		m_objects.push_back(std::move(body)); // before the enemy: the legacy update and hit-check order
+	}
+	m_playerBody = playerBody;
+	if (playerBody != nullptr)
+	{
+		BodyMotor* motor = playerBody->Motor();
+		m_playerScript = [motor](bool scripted, DirectX::XMFLOAT3 move) { motor->SetScripted(scripted, move); };
+	}
 
 	m_enemy = std::make_unique<Enemy>();
 	m_enemy->Init(device);
@@ -86,6 +119,12 @@ void DemoScene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Rendere
 	m_main_camera->SetTargets(m_playerBody, enemyPtr);
 	m_main_camera->SetCollisionWorld(&m_arenaPtr->GetCollision()); // R11 spring arm
 	m_main_camera->SetEnemyBody(m_enemyBodyRadius, m_enemyHeight);
+	if (playerBody != nullptr)
+	{
+		BodyMotor* motor = playerBody->Motor();
+		motor->SetLockTarget(enemyPtr);
+		m_main_camera->SetLockSource([motor] { return motor->IsLockedOn(); });
+	}
 	if (!m_lookDev) enemyPtr->SetTarget(m_playerBody); // no player / look-dev: no target -> the enemy stays in Idle
 	enemyPtr->SetParticles(&m_particles);
 	enemyPtr->SetDirectorInbox(&m_director.Inbox());
@@ -150,6 +189,10 @@ void DemoScene::Update(uint64_t deltaTime)
 	// Director (cues, with the verdict as context, then its inbox)
 	const std::vector<HitResult> hits = EventResolver::Resolve(GetComponents<Collider>());
 	const std::vector<StatusResult> verdict = m_status.Resolve(hits);
+	for (const StatusResult& v : verdict)
+		if (v.victim != nullptr && v.victim == m_playerBody)
+			Debug::Log(L"Status: player took " + std::to_wstring(v.damage) + L", hp " + std::to_wstring((int)v.hpBefore) + L" -> " + std::to_wstring((int)v.hpAfter) +
+				(v.died ? L", died" : L"") + L"\n");
 	m_director.Resolve(hits, verdict);
 	m_director.Update(dT_f);
 	// the bodies the Director told to move (pushback / knockback) move now, the moment the old resolver moved them
@@ -514,6 +557,8 @@ void DemoScene::DrawMaterialsUI()
 		if (ImGui::Button("Save material file")) status = save() ? std::string(who) + " materials saved" : std::string(who) + " materials save FAILED";
 		ImGui::TreePop();
 	};
+	if (ActorBody* player = dynamic_cast<ActorBody*>(m_playerBody))
+		slots("Player", player->GetLookMesh(), [player] { return player->SaveMaterials(); }, player->MaterialFileLoaded());
 	if (m_enemyPtr) slots("Enemy", m_enemyPtr->GetLookMesh(), [this] { return m_enemyPtr->SaveMaterials(); }, m_enemyPtr->MaterialFileLoaded());
 	if (m_arenaPtr) slots("Arena", m_arenaPtr->GetLookMesh(), [this] { return m_arenaPtr->SaveMaterials(); }, m_arenaPtr->MaterialFileLoaded());
 	if (!m_fileStatus.empty()) ImGui::TextDisabled("%s", m_fileStatus.c_str());

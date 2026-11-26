@@ -14,7 +14,11 @@
 //                     (file order = which one wins two presses on the same tick)
 //     "effects":      [ { "id": "rush", "name": "Adrenaline Rush", "tag": "Rush", "durationFrames": 600, "clock": "world",
 //                         "maxStacks": 3, "modifiers": [ { "attribute": "moveSpeed", "op": "multiplyPerStack", "amount": 0.25 } ] } ],
+//                     an axis: { "id": "move", "name": "Move", "axis": { "up": ["W"], "down": ["S"], "left": ["A"], "right": ["D"],
+//                                "stick": "Left" }, "bufferFrames": 0 }   (rows ask only "held")
 //     "events":       [ { "id": "PerfectDodged", "name": "Perfect dodge", "lifetime": "tick", "clock": "world" } ],
+//     "hitRules":     [ { "when": [rows], "hitType": "Absorbed|PerfectDodge" } ]   how the body classifies a hit (first wins)
+//     "body":         read by the body (ActorBody), not here: model, clips, colliders
 //     "behavior": { "isReadInput": true, "layers": [ { "id": "main", "name": "Main", "initial": "neutral", "fallback": "neutral",
 //         "states": [ { "id", "name", "parent", "group", "task", "tuning", "params": [ { "id", "name", "type", "default" } ],
 //                       "require": [rows], "leaveWhen": [rows] | "always" | "never", "forced", "restartable", "final",
@@ -28,6 +32,8 @@ struct ActorLoadContext
 {
 	// events other systems post to actor boards (the Status resolver's verdicts): rows may wait for them
 	std::vector<std::string> externalEvents;
+	// false: the caller starts the behaviors itself, after it gave each actor its body (a Task's Enter plays on it)
+	bool startBehavior = true;
 };
 
 std::unique_ptr<ActorRuntime> LoadActorText(const std::string& text, const std::string& fileLabel, const ActorLoadContext& ctx,

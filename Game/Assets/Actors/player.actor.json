@@ -1,0 +1,62 @@
+{
+  "version": 1,
+  "id": "player",
+  "name": "Player",
+  "body": {
+    "model": "Game/Assets/Model/fighter_model.model",
+    "materials": "Game/Assets/Materials/fighter.mat.json",
+    "vertexShader": "Engine/Shader/SkinnedVertexShader.hlsl",
+    "scale": 0.01,
+    "yaw": 180,
+    "clips": [
+      { "id": "jab", "file": "Game/Assets/Animations/Player/Fighter/BareFist/barefist_light1_jab.anim" },
+      { "id": "cross", "file": "Game/Assets/Animations/Player/Fighter/BareFist/barefist_light2_cross.anim" },
+      { "id": "hook", "file": "Game/Assets/Animations/Player/Fighter/BareFist/barefist_light3_hook.anim" },
+      { "id": "counter_prepare", "file": "Game/Assets/Animations/Player/Fighter/BareFist/barefist_counter_prepare.anim" },
+      { "id": "counter_knee", "file": "Game/Assets/Animations/Player/Fighter/BareFist/barefist_counter_knee.anim" },
+      { "id": "leap", "file": "Game/Assets/Animations/Player/Fighter/BareFist/barefist_heavy_leap_punch_inplace.anim" },
+      { "id": "run", "file": "Game/Assets/Animations/Player/Fighter/run_animation.anim" },
+      { "id": "idle", "file": "Game/Assets/Animations/Player/Fighter/standing_idle_animation.anim" },
+      { "id": "hurt", "file": "Game/Assets/Animations/Player/Fighter/standing_hurt_animation.anim" },
+      { "id": "death", "file": "Game/Assets/Animations/Player/Fighter/death_animation.anim" },
+      { "id": "dodge_left", "file": "Game/Assets/Animations/Player/Fighter/perfect_dodging_to_left_animation.anim" },
+      { "id": "strafe_left", "file": "Game/Assets/Animations/Player/Fighter/left_run_strafe.anim" },
+      { "id": "strafe_right", "file": "Game/Assets/Animations/Player/Fighter/right_run_strafe.anim" },
+      { "id": "strafe_back", "file": "Game/Assets/Animations/Player/Fighter/walking_backward.anim" }
+    ],
+    "standClip": "idle",
+    "lockOnAction": "lockOn",
+    "moveAction": "move",
+    "colliders": [
+      { "id": "leftFist", "shape": "capsule", "role": "attack", "enabled": false, "radius": 0.12,
+        "limb": { "from": "mixamorig:LeftForeArm", "joint": "mixamorig:LeftHand", "reach": 0.20, "back": 0.05 }, "strikeSide": -1 },
+      { "id": "rightFist", "shape": "capsule", "role": "attack", "enabled": false, "radius": 0.12,
+        "limb": { "from": "mixamorig:RightForeArm", "joint": "mixamorig:RightHand", "reach": 0.20, "back": 0.05 }, "strikeSide": 1 },
+      { "id": "rightKnee", "shape": "capsule", "role": "attack", "enabled": false, "radius": 0.15,
+        "limb": { "from": "mixamorig:RightUpLeg", "joint": "mixamorig:RightLeg", "reach": 0.12, "back": -0.05 }, "strikePoint": true },
+      { "id": "body", "shape": "capsule", "role": "hurt", "enabled": true, "radius": 0.3, "halfHeight": 0.5, "bone": "mixamorig:Spine1" },
+      { "id": "perfectDodge", "shape": "sphere", "role": "hurt", "enabled": false, "radius": 1.0, "bone": "mixamorig:Spine1", "offset": [0, 1, 0] }
+    ]
+  },
+  "attributes": [
+    { "id": "hp", "name": "HP", "base": 5, "min": 0, "max": 5 },
+    { "id": "moveSpeed", "name": "Move speed (m/s)", "base": 4, "min": 0, "max": 20 }
+  ],
+  "inputActions": [
+    { "id": "counter", "name": "Counter", "buttons": ["L", "Circle"], "bufferFrames": 10 },
+    { "id": "attack", "name": "Attack", "buttons": ["J", "MouseLeft", "R1"], "bufferFrames": 10 },
+    { "id": "dodge", "name": "Dodge", "buttons": ["Space", "Cross"], "bufferFrames": 10 },
+    { "id": "lockOn", "name": "Lock on", "buttons": ["F", "R3"], "bufferFrames": 0 },
+    { "id": "move", "name": "Move", "axis": { "up": ["W"], "down": ["S"], "left": ["A"], "right": ["D"], "stick": "Left" }, "bufferFrames": 0 }
+  ],
+  "effects": [],
+  "events": [],
+  "hitRules": [
+  ],
+  "behavior": { "isReadInput": true, "layers": [
+    { "id": "main", "name": "Main",
+      "states": [
+      ]
+    }
+  ] }
+}

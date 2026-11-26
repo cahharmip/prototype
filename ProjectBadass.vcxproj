@@ -119,7 +119,10 @@
     <ClCompile Include="Game\Actor\Runtime\Task.cpp" />
     <ClCompile Include="Game\Actor\Runtime\Behavior.cpp" />
     <ClCompile Include="Game\Actor\Runtime\ActorFile.cpp" />
-    <ClCompile Include="Game\Actor\Tasks\TaskList.cpp" />
+    <ClCompile Include="Game\Actor\Tasks\*.cpp" />
+    <ClCompile Include="Game\Actor\Body\ActorBody.cpp" />
+    <ClCompile Include="Game\Actor\Body\BodyMotor.cpp" />
+    <ClCompile Include="Game\Timeline\ClipTimeline.cpp" />
     <ClCompile Include="Game\Scene\StatusResolver.cpp" />
     <ClCompile Include="Game\Scene\ScenarioDirector.cpp" />
     <ClCompile Include="Game\Scene\HitSparks.cpp" />
@@ -167,6 +170,9 @@
     <ClInclude Include="Game\Actor\Runtime\Behavior.h" />
     <ClInclude Include="Game\Actor\Runtime\Actor.h" />
     <ClInclude Include="Game\Actor\Runtime\ActorFile.h" />
+    <ClInclude Include="Game\Actor\Body\ActorBody.h" />
+    <ClInclude Include="Game\Actor\Body\BodyMotor.h" />
+    <ClInclude Include="Game\Timeline\ClipTimeline.h" />
     <ClInclude Include="Game\GameObject\IHitReceiver.h" />
     <ClInclude Include="Game\GameObject\HitMotion.h" />
     <ClInclude Include="Game\Scene\StatusResolver.h" />

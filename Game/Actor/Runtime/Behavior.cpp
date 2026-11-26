@@ -28,6 +28,13 @@ namespace
 	}
 }
 
+void Behavior::BindTasks()
+{
+	if (m_def == nullptr || m_def->layers.empty()) return;
+	for (StateDef& s : Layer().states)
+		if (s.task) s.task->Bind(*m_actor);
+}
+
 bool Behavior::Start()
 {
 	if (m_def == nullptr || m_def->layers.empty()) return false;
@@ -41,6 +48,7 @@ bool Behavior::Start()
 		return false;
 	}
 	m_current = layer.initial;
+	m_previous = layer.initial;
 	m_instance.Reset(&s.params);
 	RunActions(s.onEnter);
 	TaskContext ctx{ *m_actor, m_instance, 0.0f };
@@ -230,6 +238,7 @@ void Behavior::Change(int to)
 		TaskContext ctx{ *m_actor, m_instance, m_deltaTime };
 		from.task->Exit(ctx);
 	}
+	m_previous = m_current;
 	m_current = to;
 	StateDef& next = layer.states[to];
 	Debug::Log(L"Behavior " + Wide(m_actor->id) + L": " + Wide(from.id) + L" -> " + Wide(next.id) + L"\n");

@@ -111,12 +111,16 @@ class Behavior
 {
 public:
 	void Bind(ActorRuntime* actor, BehaviorDef* def) { m_actor = actor; m_def = def; }
+	void BindTasks(); // every state's Task::Bind, once the actor has its body; before Start
 	bool Start(); // enters layer 0's initial state (false: no states, nothing runs, not an error in S2a)
 	void Tick(float deltaTime);
 
 	bool IsStarted() const { return m_current >= 0; }
 	const StateDef* Current() const { return m_current >= 0 ? &Layer().states[m_current] : nullptr; }
 	int CurrentIndex() const { return m_current; }
+	// the state left by the last change (the start state before any change): a Task's Enter asks whether it
+	// follows itself (a combo's next hit)
+	const StateDef* Previous() const { return m_previous >= 0 ? &Layer().states[m_previous] : nullptr; }
 	ParamTable& Instance() { return m_instance; }
 	int TickCount() const { return m_tick; }
 	void SetTrace(bool on) { m_trace = on; }
@@ -138,6 +142,7 @@ private:
 	BehaviorDef* m_def = nullptr;
 	ParamTable m_instance;
 	int m_current = -1;
+	int m_previous = -1;
 	int m_tick = 0;
 	bool m_trace = false;
 	std::vector<bool> m_todoReported; // "would enter" once per time it becomes the winner, not every tick

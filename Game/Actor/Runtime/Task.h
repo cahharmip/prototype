@@ -32,6 +32,8 @@ public:
 	// the loader collects them with the file's other problems and refuses the file once (Q-13).
 	virtual void Configure(const nlohmann::json& tuning, const std::vector<ParamDecl>& schema, ParamTable& instance,
 		std::vector<std::string>& problems) { (void)tuning; (void)schema; (void)instance; (void)problems; }
+	// once, when the actor has its body (before the behavior starts): build what the Task plays on it (timelines)
+	virtual void Bind(ActorRuntime& actor) { (void)actor; }
 	virtual void Enter(TaskContext& ctx) { (void)ctx; }
 	virtual void Update(TaskContext& ctx) { (void)ctx; }
 	virtual void Exit(TaskContext& ctx) { (void)ctx; }

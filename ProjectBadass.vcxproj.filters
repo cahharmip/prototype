@@ -114,8 +114,17 @@
     <ClCompile Include="Game\Actor\Runtime\ActorFile.cpp">
       <Filter>Source Files\Game\Actor</Filter>
     </ClCompile>
-    <ClCompile Include="Game\Actor\Tasks\TaskList.cpp">
+    <ClCompile Include="Game\Actor\Tasks\*.cpp">
       <Filter>Source Files\Game\Actor</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Actor\Body\ActorBody.cpp">
+      <Filter>Source Files\Game\Actor</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Actor\Body\BodyMotor.cpp">
+      <Filter>Source Files\Game\Actor</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Timeline\ClipTimeline.cpp">
+      <Filter>Source Files\Game\Timeline</Filter>
     </ClCompile>
     <ClCompile Include="Game\Scene\StatusResolver.cpp">
       <Filter>Source Files\Game\Scene</Filter>
@@ -238,6 +247,15 @@
     </ClInclude>
     <ClInclude Include="Game\Actor\Runtime\Actor.h">
       <Filter>Source Files\Game\Actor</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Actor\Body\ActorBody.h">
+      <Filter>Source Files\Game\Actor</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Actor\Body\BodyMotor.h">
+      <Filter>Source Files\Game\Actor</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Timeline\ClipTimeline.h">
+      <Filter>Source Files\Game\Timeline</Filter>
     </ClInclude>
     <ClInclude Include="Game\Actor\Runtime\ActorFile.h">
       <Filter>Source Files\Game\Actor</Filter>
