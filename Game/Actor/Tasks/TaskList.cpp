@@ -8,4 +8,5 @@ void TaskRegistry::RegisterGameTasks()
 {
 	{ std::unique_ptr<Task> MakeIdleTask(); TaskRegistry::Register("Idle", &MakeIdleTask); }
 	{ std::unique_ptr<Task> MakeLocomotionTask(); TaskRegistry::Register("Locomotion", &MakeLocomotionTask); }
+	{ std::unique_ptr<Task> MakeHurtTask(); TaskRegistry::Register("Hurt", &MakeHurtTask); }
 }

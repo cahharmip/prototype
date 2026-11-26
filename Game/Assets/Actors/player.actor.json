@@ -58,6 +58,11 @@
       "initial": "neutral",
       "fallback": "neutral",
       "states": [
+        { "id": "hurt", "name": "Hurt", "task": "Hurt", "forced": true, "leaveWhen": "never",
+          "require": [ { "event": "Damaged" } ],
+          "onEnter": [ { "do": "ClearInputBuffer" } ],
+          "exit": [ { "taskDone": true } ],
+          "tuning": { "clip": "hurt" } },
         { "id": "moving", "name": "Moving", "task": "Locomotion",
           "require": [ { "input": "move", "is": "held" } ],
           "exit": [ { "input": "move", "is": "held", "not": true } ],
