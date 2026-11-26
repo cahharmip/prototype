@@ -40,6 +40,12 @@ void MainCamera::DrawTuningUI()
 	InputManager::Get().GetPad().DrawDebugUI();
 	ImGui::SliderFloat("Pad look speed (deg/s)", &m_freeCameraProperties.padLookSpeed, 30.0f, 400.0f);
 	ImGui::SliderFloat("Stick dead zone", &InputManager::Get().GetPadForTuning().m_deadZone, 0.0f, 0.5f);
+	ImGui::SeparatorText("Follow damping (seconds, 0 = rigid)");
+	ImGui::SliderFloat("Pivot ground", &m_followDamping.pivotSmoothXZ, 0.0f, 1.0f);
+	ImGui::SliderFloat("Pivot height", &m_followDamping.pivotSmoothY, 0.0f, 1.0f);
+	ImGui::SliderFloat("Free look angles", &m_followDamping.angleSmooth, 0.0f, 0.5f);
+	ImGui::SliderFloat("Lock-on angles", &m_followDamping.lockAngleSmooth, 0.0f, 1.0f);
+	ImGui::SliderFloat("Distance", &m_followDamping.distanceSmooth, 0.0f, 1.0f);
 	ImGui::SeparatorText("Lock-on (shoulder)");
 	ImGui::SliderFloat("Lock side", &m_lockOnProperties.side, -2.0f, 2.0f);
 	ImGui::SliderFloat("Lock up", &m_lockOnProperties.up, 0.0f, 4.0f);
@@ -165,6 +171,44 @@ MainCamera::Orbit MainCamera::LerpOrbit(const Orbit& from, const Orbit& to, floa
 	return result;
 }
 
+float MainCamera::SmoothDamp(float current, float target, float& velocity, float smoothTime, float deltaTime)
+{
+	if (smoothTime <= 0.0f) { velocity = 0.0f; return target; }
+	// critically damped spring solved per step (GPG4 1.10): the polynomial approximates e^(-omega dt), so it stays
+	// stable at any frame time; dt = 0 (hit-stop) leaves it where it is
+	const float omega = 2.0f / smoothTime;
+	const float x = omega * deltaTime;
+	const float decay = 1.0f / (1.0f + x + 0.48f * x * x + 0.235f * x * x * x);
+	const float change = current - target;
+	const float temp = (velocity + omega * change) * deltaTime;
+	velocity = (velocity - omega * temp) * decay;
+	float result = target + (change + temp) * decay;
+	if ((target - current > 0.0f) == (result > target)) { result = target; velocity = 0.0f; } // never past the target (pitch limits hold)
+	return result;
+}
+
+MainCamera::Orbit MainCamera::DampOrbit(const Orbit& target, float angleSmooth, float deltaTime)
+{
+	OrbitDamper& d = m_damper;
+	if (!d.valid)
+	{
+		d.shown = target;
+		d.velocity = Orbit{};
+		d.velocity.distance = 0.0f;
+		d.valid = true;
+		return target;
+	}
+	const FollowDampingProperties& p = m_followDamping;
+	d.shown.pivot.x = SmoothDamp(d.shown.pivot.x, target.pivot.x, d.velocity.pivot.x, p.pivotSmoothXZ, deltaTime);
+	d.shown.pivot.z = SmoothDamp(d.shown.pivot.z, target.pivot.z, d.velocity.pivot.z, p.pivotSmoothXZ, deltaTime);
+	d.shown.pivot.y = SmoothDamp(d.shown.pivot.y, target.pivot.y, d.velocity.pivot.y, p.pivotSmoothY, deltaTime);
+	const float yawTarget = d.shown.yaw + ShortestAngle(d.shown.yaw, target.yaw); // never the long way round
+	d.shown.yaw = SmoothDamp(d.shown.yaw, yawTarget, d.velocity.yaw, angleSmooth, deltaTime);
+	d.shown.pitch = SmoothDamp(d.shown.pitch, target.pitch, d.velocity.pitch, angleSmooth, deltaTime);
+	d.shown.distance = SmoothDamp(d.shown.distance, target.distance, d.velocity.distance, p.distanceSmooth, deltaTime);
+	return d.shown;
+}
+
 MainCamera::Orbit MainCamera::OrbitFromLook(const DirectX::XMFLOAT3& eye, const DirectX::XMFLOAT3& look)
 {
 	// ApplyOrbit puts the camera at pivot - forward * distance. With pivot = look and forward = (look - eye) / length,
@@ -192,7 +236,7 @@ void MainCamera::SetupStateMachine()
 {
 	StateNode<State> freeCamera(L"FreeCamera");
 	freeCamera.AddTransition(State::LockOn, [this] { return IsLockedOn(); });
-	freeCamera.SetOnEnter([this] { BeginEnterBlend(); });
+	freeCamera.SetOnEnter([this] { BeginEnterBlend(); m_damper.valid = false; });
 	freeCamera.SetOnUpdate([this](float deltaTime)
 		{
 			if (m_player == nullptr) return; // SetTargets() not called yet
@@ -214,13 +258,14 @@ void MainCamera::SetupStateMachine()
 			target.yaw = m_camera->m_yaw;
 			target.pitch = m_camera->m_pitch;
 			target.distance = m_freeCameraProperties.orbitDistance;
-			ApplyWithEnterBlend(target, deltaTime);
+			// the input (m_yaw / m_pitch) and the player's move direction stay exact; only what is SHOWN is damped
+			ApplyWithEnterBlend(DampOrbit(target, m_followDamping.angleSmooth, deltaTime), deltaTime);
 		}
 	);
 
 	StateNode<State> lockOn(L"LockOn");
 	lockOn.AddTransition(State::FreeCamera, [this] { return !IsLockedOn(); });
-	lockOn.SetOnEnter([this] { BeginEnterBlend(); });
+	lockOn.SetOnEnter([this] { BeginEnterBlend(); m_damper.valid = false; });
 	lockOn.SetOnUpdate([this](float deltaTime)
 		{
 			if (m_player == nullptr) return;
@@ -234,7 +279,7 @@ void MainCamera::SetupStateMachine()
 				target.yaw = m_camera->m_yaw;
 				target.pitch = m_camera->m_pitch;
 				target.distance = m_freeCameraProperties.orbitDistance;
-				ApplyWithEnterBlend(target, deltaTime);
+				ApplyWithEnterBlend(DampOrbit(target, m_followDamping.angleSmooth, deltaTime), deltaTime);
 				return;
 			}
 
@@ -263,7 +308,7 @@ void MainCamera::SetupStateMachine()
 			// straight at the enemy and A/D circle it (the look yaw is a few degrees off because of `side`)
 			m_camera->m_yaw = DirectX::XMConvertToDegrees(axisYawRad);
 			m_camera->m_pitch = target.pitch;
-			ApplyWithEnterBlend(target, deltaTime);
+			ApplyWithEnterBlend(DampOrbit(target, m_followDamping.lockAngleSmooth, deltaTime), deltaTime);
 		}
 	);
 

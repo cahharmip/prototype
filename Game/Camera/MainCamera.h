@@ -73,6 +73,25 @@ private:
 		float enemyLookHeight = 1.2f; // the camera looks at the enemy's chest, not its feet
 	};
 
+	// R10 follow damping (スムースダンプ / critically damped spring, like Unity's SmoothDamp, from Game Programming
+	// Gems 4 "Critically Damped Ease-In/Ease-Out Smoothing"). The free + lock-on cameras chase their target with a
+	// spring instead of sitting on it: it starts and stops gently, keeps its speed when the target turns, and works
+	// the same at any frame time. Values = seconds to (about) catch up; 0 = rigid (the old behaviour).
+	struct FollowDampingProperties
+	{
+		float pivotSmoothXZ = 0.12f;   // ground plane: short, so the player never drifts far off centre
+		float pivotSmoothY = 0.25f;    // height: slower, so jumps and hit bounces don't jerk the view
+		float angleSmooth = 0.05f;     // free camera yaw / pitch: the mouse and stick still feel direct
+		float lockAngleSmooth = 0.15f; // lock-on: the axis swings smoothly when the enemy moves past
+		float distanceSmooth = 0.2f;
+	};
+	struct OrbitDamper
+	{
+		Orbit shown;     // the damped framing
+		Orbit velocity;  // per-field speed (units / s, degrees / s)
+		bool valid = false; // false = the next DampOrbit snaps to the target (set on state enter: the enter blend does the change)
+	};
+
 	struct CounterProperties
 	{
 		Orbit base;                      // the framing on screen when the counter started; never changed during the counter
@@ -165,6 +184,9 @@ private:
 	void BeginEnterBlend();
 	void ApplyWithEnterBlend(const Orbit& target, float deltaTime);
 	static Orbit LerpOrbit(const Orbit& from, const Orbit& to, float t);
+	// R10: the target framing, chased by the follow damper (yaw the short way round)
+	Orbit DampOrbit(const Orbit& target, float angleSmooth, float deltaTime);
+	static float SmoothDamp(float current, float target, float& velocity, float smoothTime, float deltaTime);
 	static float ShortestAngle(float fromDeg, float toDeg);
 	// Camera at `eye` looking at `look`, written as an Orbit (pivot = look), so blends and zooms keep working.
 	static Orbit OrbitFromLook(const DirectX::XMFLOAT3& eye, const DirectX::XMFLOAT3& look);
@@ -192,6 +214,8 @@ private:
 
 	FreeCameraProperties m_freeCameraProperties;
 	LockOnProperties m_lockOnProperties;
+	FollowDampingProperties m_followDamping;
+	OrbitDamper m_damper;
 	EventFocusProperties m_eventFocusProperties;
 	CounterProperties m_counterProperties;
 	DodgeZoomProperties m_dodgeZoomProperties;
