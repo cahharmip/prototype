@@ -1,0 +1,117 @@
+{
+  "envStrength": 0.7,
+  "fill": {
+    "color": [
+      0.8,
+      0.86,
+      1.0
+    ],
+    "pitch": 20.0,
+    "strength": 0.35,
+    "yaw": 180.0
+  },
+  "focusHeight": 1.2,
+  "fog": {
+    "color": [
+      0.55,
+      0.42,
+      0.3
+    ],
+    "density": 0.016,
+    "falloff": 0.1,
+    "maxOpacity": 0.8,
+    "on": true,
+    "start": 4.0,
+    "sunColor": [
+      2.4,
+      1.55,
+      0.75
+    ],
+    "sunPower": 3.5
+  },
+  "hemisphere": {
+    "ground": [
+      0.55,
+      0.38,
+      0.22
+    ],
+    "sky": [
+      0.5,
+      0.52,
+      0.58
+    ],
+    "strength": 0.195
+  },
+  "post": {
+    "bloom": {
+      "intensity": 0.12,
+      "on": true,
+      "radius": 1.0,
+      "threshold": 0.8
+    },
+    "chroma": 0.35,
+    "dof": {
+      "farBlurDistance": 40.0,
+      "focusRange": 6.0,
+      "maxBlurPx": 7.0,
+      "on": true
+    },
+    "exposureEV": -0.2,
+    "grade": {
+      "contrast": 1.35,
+      "highlightTint": [
+        1.1,
+        0.97,
+        0.82
+      ],
+      "on": true,
+      "saturation": 0.95,
+      "shadowTint": [
+        0.85,
+        0.97,
+        1.12
+      ],
+      "temperature": 0.12,
+      "vignette": 0.45
+    },
+    "grain": 0.035,
+    "shafts": {
+      "color": [
+        1.0,
+        0.78,
+        0.5
+      ],
+      "decay": 0.965,
+      "density": 0.85,
+      "intensity": 0.8,
+      "on": true,
+      "sourceDepth": 60.0,
+      "threshold": 0.3
+    },
+    "toneMap": 1
+  },
+  "shadow": {
+    "depthBias": 0.0008,
+    "depthRange": 80.0,
+    "enabled": true,
+    "halfSize": 9.0,
+    "normalOffset": 1.5,
+    "pcfRadius": 2,
+    "strength": 0.85
+  },
+  "sun": {
+    "ambient": [
+      0.15,
+      0.15,
+      0.15
+    ],
+    "color": [
+      1.0,
+      0.82,
+      0.6
+    ],
+    "intensity": 1.6,
+    "pitch": 26.0,
+    "yaw": -135.0
+  }
+}

@@ -1,0 +1,85 @@
+#include "FightTuning.h"
+#include "../../Engine/Core/JsonUtil.h"
+#include "../../Engine/Library/imgui/imgui.h"
+#include <fstream>
+
+using nlohmann::json;
+using namespace JsonUtil;
+
+
+bool FightTuning::Save(const std::string& path) const
+{
+	json j;
+	j["slowMo"] = { { "inFrames", clarityInFrames }, { "outFrames", clarityOutFrames }, { "saturation", slowSaturation },
+		{ "vignetteStrength", vignetteStrength }, { "vignetteWidth", vignetteWidth }, { "vignetteColor", Vec3(vignetteColor) } };
+	j["hurtFlash"] = { { "frames", hurtFlashFrames }, { "strength", hurtFlashStrength }, { "color", Vec3(hurtFlashColor) } };
+	j["embers"] = { { "on", embersOn }, { "perSecond", embersPerSecond }, { "radius", embersRadius }, { "rise", embersRise },
+		{ "color", Vec3(emberColor) }, { "length", emberLength }, { "width", emberWidth }, { "lifeMin", emberLifeMin },
+		{ "lifeMax", emberLifeMax }, { "heightMax", emberHeightMax } };
+	j["sparkEmissive"] = sparkEmissive;
+	j["blobWithShadows"] = blobWithShadows;
+	RoundAll(j);
+	std::ofstream out(path);
+	if (!out) return false;
+	out << j.dump(2);
+	return (bool)out;
+}
+
+bool FightTuning::Load(const std::string& path)
+{
+	std::ifstream in(path);
+	if (!in) return false;
+	json j = json::parse(in, nullptr, false);
+	if (j.is_discarded() || !j.is_object()) return false;
+	if (auto s = j.find("slowMo"); s != j.end())
+	{
+		Get(*s, "inFrames", clarityInFrames); Get(*s, "outFrames", clarityOutFrames); Get(*s, "saturation", slowSaturation);
+		Get(*s, "vignetteStrength", vignetteStrength); Get(*s, "vignetteWidth", vignetteWidth); Get(*s, "vignetteColor", vignetteColor);
+	}
+	if (auto h = j.find("hurtFlash"); h != j.end())
+	{
+		Get(*h, "frames", hurtFlashFrames); Get(*h, "strength", hurtFlashStrength); Get(*h, "color", hurtFlashColor);
+	}
+	if (auto e = j.find("embers"); e != j.end())
+	{
+		Get(*e, "on", embersOn); Get(*e, "perSecond", embersPerSecond); Get(*e, "radius", embersRadius); Get(*e, "rise", embersRise);
+		Get(*e, "color", emberColor); Get(*e, "length", emberLength); Get(*e, "width", emberWidth);
+		Get(*e, "lifeMin", emberLifeMin); Get(*e, "lifeMax", emberLifeMax); Get(*e, "heightMax", emberHeightMax);
+	}
+	Get(j, "sparkEmissive", sparkEmissive);
+	Get(j, "blobWithShadows", blobWithShadows);
+	return true;
+}
+
+void FightTuning::DrawFeedbackUI()
+{
+	ImGui::SeparatorText("Slow-mo clarity (F07)");
+	ImGui::SliderInt("In (ticks)", &clarityInFrames, 1, 30);
+	ImGui::SliderInt("Out (ticks)", &clarityOutFrames, 1, 60);
+	ImGui::SliderFloat("Saturation at full slow-mo", &slowSaturation, 0.0f, 1.0f);
+	ImGui::SliderFloat("Vignette strength", &vignetteStrength, 0.0f, 1.0f);
+	ImGui::SliderFloat("Vignette width", &vignetteWidth, 0.05f, 0.5f);
+	ImGui::ColorEdit3("Vignette colour", &vignetteColor.x);
+	ImGui::SeparatorText("Hurt flash (F10)");
+	ImGui::SliderInt("Flash ticks", &hurtFlashFrames, 1, 60);
+	ImGui::SliderFloat("Flash strength", &hurtFlashStrength, 0.0f, 1.0f);
+	ImGui::ColorEdit3("Flash colour", &hurtFlashColor.x);
+}
+
+void FightTuning::DrawAtmosphereUI()
+{
+	ImGui::SeparatorText("Embers (R08)");
+	ImGui::Checkbox("Embers", &embersOn);
+	ImGui::SliderFloat("Embers per second", &embersPerSecond, 0.0f, 80.0f);
+	ImGui::SliderFloat("Ember area radius (m)", &embersRadius, 2.0f, 40.0f);
+	ImGui::SliderFloat("Ember rise (m/s)", &embersRise, 0.0f, 3.0f);
+	ImGui::SliderFloat("Ember start height max (m)", &emberHeightMax, 0.5f, 10.0f);
+	ImGui::SliderFloat("Ember length", &emberLength, 0.05f, 1.0f);
+	ImGui::SliderFloat("Ember width", &emberWidth, 0.01f, 0.1f);
+	ImGui::SliderFloat("Ember life min (s)", &emberLifeMin, 0.5f, 6.0f);
+	ImGui::SliderFloat("Ember life max (s)", &emberLifeMax, 0.5f, 8.0f);
+	ImGui::ColorEdit3("Ember colour", &emberColor.x, ImGuiColorEditFlags_Float);
+	ImGui::SeparatorText("Sparks (R03)");
+	ImGui::SliderFloat("Spark brightness (HDR)", &sparkEmissive, 0.5f, 30.0f);
+	ImGui::Checkbox("Keep blob shadow with real shadows", &blobWithShadows);
+}

@@ -1,0 +1,106 @@
+{
+  "materialIdMap": "Game/Assets/Texture/Materials/fighter_material_id.png",
+  "normalMap": "Game/Assets/Texture/Materials/fighter_normal.png",
+  "slots": [
+    {
+      "flipNormalGreen": false,
+      "metalDiffuse": 0.3,
+      "model": "default",
+      "name": "cloth / leather / hair",
+      "reflectance": 0.04,
+      "rim": {
+        "color": [
+          1.0,
+          0.92,
+          0.82
+        ],
+        "followSun": 0.6,
+        "litSideOnly": 0.7,
+        "power": 5.0,
+        "strength": 0.5
+      },
+      "roughness": 0.75,
+      "roughnessShiny": 0.55,
+      "skin": {
+        "amount": 1.0,
+        "envScale": 0.35,
+        "f0": 0.028,
+        "normalBlur": 2.5,
+        "roughness": 0.5,
+        "wrap": [
+          0.55,
+          0.22,
+          0.14
+        ]
+      },
+      "specularIntensity": 1.0
+    },
+    {
+      "flipNormalGreen": false,
+      "metalDiffuse": 0.3,
+      "model": "skin",
+      "name": "skin",
+      "reflectance": 0.04,
+      "rim": {
+        "color": [
+          1.0,
+          0.92,
+          0.82
+        ],
+        "followSun": 0.6,
+        "litSideOnly": 0.7,
+        "power": 5.0,
+        "strength": 0.4
+      },
+      "roughness": 0.65,
+      "roughnessShiny": 0.25,
+      "skin": {
+        "amount": 1.0,
+        "envScale": 0.35,
+        "f0": 0.028,
+        "normalBlur": 2.5,
+        "roughness": 0.5,
+        "wrap": [
+          0.55,
+          0.22,
+          0.14
+        ]
+      },
+      "specularIntensity": 1.0
+    },
+    {
+      "flipNormalGreen": false,
+      "metalDiffuse": 0.3,
+      "model": "metal",
+      "name": "metal",
+      "reflectance": 0.04,
+      "rim": {
+        "color": [
+          1.0,
+          0.92,
+          0.82
+        ],
+        "followSun": 0.6,
+        "litSideOnly": 0.7,
+        "power": 5.0,
+        "strength": 0.6
+      },
+      "roughness": 0.35,
+      "roughnessShiny": 0.25,
+      "skin": {
+        "amount": 1.0,
+        "envScale": 0.35,
+        "f0": 0.028,
+        "normalBlur": 2.5,
+        "roughness": 0.5,
+        "wrap": [
+          0.55,
+          0.22,
+          0.14
+        ]
+      },
+      "specularIntensity": 1.0
+    }
+  ],
+  "specularMap": "Game/Assets/Texture/Materials/fighter_specular.png"
+}

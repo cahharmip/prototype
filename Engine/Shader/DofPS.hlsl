@@ -3,7 +3,7 @@
 // Jimenez, CoD: Advanced Warfare, SIGGRAPH 2014): a sharp fighter in front never smears onto the blurred arena.
 // Output: rgb blurred, a = this pixel's blur amount.
 #include "PostCommon.hlsli"
-Texture2D halfTex : register(t0); // rgb colour, a metres
+Texture2D halfTex : register(REG(t, SLOT_TEX_POST_IN0)); // rgb colour, a metres
 
 static const int kTaps = 32;
 static const float kGoldenAngle = 2.39996323f;

@@ -21,6 +21,16 @@ public:
 	bool LoadAnimation(std::string filepath, std::string setName, std::string bindMeshFilepath);
 
 	AnimationData& GetAnimationData(const char* name);
+
+	// R09 shader cache (シェーダーキャッシュ): a shader file is compiled once; every Material using it shares the
+	// objects. Vertex shaders come with the VERTEX input layout. nullptr = compile failed (a message box says which).
+	struct VertexShaderEntry
+	{
+		Microsoft::WRL::ComPtr<ID3D11VertexShader> shader;
+		Microsoft::WRL::ComPtr<ID3D11InputLayout> layout;
+	};
+	const VertexShaderEntry* GetVertexShader(const std::wstring& path);
+	ID3D11PixelShader* GetPixelShader(const std::wstring& path);
 private:
 	static ResourceManager* m_instance;
 	ID3D11Device* m_device;
@@ -28,4 +38,6 @@ private:
 	std::unordered_map<std::string, MeshData> m_model_data_dictionary;
 	MeshData m_temp_model_data{};
 	std::unordered_map<std::string, AnimationData> m_animation_data_dictionary;
+	std::unordered_map<std::wstring, VertexShaderEntry> m_vertexShaders;
+	std::unordered_map<std::wstring, Microsoft::WRL::ComPtr<ID3D11PixelShader>> m_pixelShaders;
 };

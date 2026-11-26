@@ -1,4 +1,5 @@
 #include "Player.h"
+#include "../../Engine/Core/MaterialFile.h"
 #include "../../Engine/Core/InputManager.h"
 #include "../../Game/Timeline/PlayerStrikeTimeline.h"
 #include "../../Game/Timeline/PlayerIdleTimeline.h"
@@ -53,8 +54,9 @@ void Player::LoadAssets()
 	{
 		MessageBox(nullptr, L"MeshRenderer: Model Load failed", L"Error", MB_OK);
 	}
-	// R07: 0 default (cloth, leather, hair), 1 skin (face, torso), 2 metal (plates) - Tools/make_material_ids.py
-	m_meshRenderer->SplitIntoSlots("Game/Assets/Texture/Materials/fighter_material_id.png", 3);
+	// R09: the material file names the maps + the material ID map (0 cloth/leather/hair, 1 skin, 2 metal)
+	if (ReadMaterialFile(m_materialPath, m_materials) && !m_materials.materialIdMap.empty())
+		m_meshRenderer->SplitIntoSlots(m_materials.materialIdMap, m_materials.SlotCount());
 
 	// The fighter's copies of the player clips (same names): retargeted from the paladin's clips offline,
 	// barefist_moveset/retarget.py (bone lengths, rest pose and foot contact fixed per frame). The paladin's
@@ -91,33 +93,9 @@ void Player::LoadAssets()
 
 void Player::SetupMaterial(ID3D11Device* device)
 {
-	const LPCWSTR vs = L"Engine/Shader/SkinnedVertexShader.hlsl";
-	// slot 0: cloth, leather, hair (Default)
-	Material& cloth = m_meshRenderer->GetMaterial();
-	cloth.Create(device, vs, L"Engine/Shader/LitDefaultPS.hlsl");
-	cloth.slotName = "cloth / leather / hair";
-	// R05: Ganfaul ships a diffuse only: these two are GENERATED from it (Tools/gen_fighter_maps.py), approximate
-	m_meshRenderer->LoadSurfaceMaps(device, "Game/Assets/Texture/Materials/fighter_normal.png", "Game/Assets/Texture/Materials/fighter_specular.png");
-	cloth.SetSpecularIntensity(1.0f);
-	cloth.roughness = 0.75f;
-	cloth.roughnessShiny = 0.55f;
-	cloth.rimStrength = 0.5f;
-	// R07 slot 1: face + torso (Skin)
-	Material& skin = m_meshRenderer->GetSlotMaterial(1);
-	skin.Create(device, vs, L"Engine/Shader/LitSkinPS.hlsl");
-	skin.shadingModel = Material::ShadingModel::Skin;
-	skin.slotName = "skin";
-	skin.skinRoughness = 0.5f;
-	skin.rimStrength = 0.4f;
-	// R07 slot 2: armour plates (Metal)
-	Material& metal = m_meshRenderer->GetSlotMaterial(2);
-	metal.Create(device, vs, L"Engine/Shader/LitMetalPS.hlsl");
-	metal.shadingModel = Material::ShadingModel::Metal;
-	metal.slotName = "metal";
-	metal.SetSpecularIntensity(1.0f);
-	metal.roughness = 0.35f;
-	metal.metalDiffuse = 0.3f;
-	metal.rimStrength = 0.6f;
+	// R09: every slot's shading model and parameters come from the material file (Game/Assets/Materials/).
+	// Ganfaul ships a diffuse only: the normal / specular maps it names are GENERATED (Tools/gen_fighter_maps.py)
+	ApplyMaterialFile(device, *m_meshRenderer, m_materials, L"Engine/Shader/SkinnedVertexShader.hlsl");
 }
 
 void Player::SetupCollider()

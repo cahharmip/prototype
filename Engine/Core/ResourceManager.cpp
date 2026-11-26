@@ -96,3 +96,48 @@ AnimationData& ResourceManager::GetAnimationData(const char* name)
 	assert(it != m_animation_data_dictionary.end());
 	return it->second;
 }
+
+const ResourceManager::VertexShaderEntry* ResourceManager::GetVertexShader(const std::wstring& path)
+{
+	if (auto it = m_vertexShaders.find(path); it != m_vertexShaders.end()) return &it->second;
+	Microsoft::WRL::ComPtr<ID3DBlob> blob, err;
+	if (FAILED(D3DCompileFromFile(path.c_str(), nullptr, D3D_COMPILE_STANDARD_FILE_INCLUDE, "main", "vs_5_0", 0, 0, &blob, &err)))
+	{
+		if (err) OutputDebugStringA((const char*)err->GetBufferPointer());
+		MessageBox(nullptr, path.c_str(), L"Shader cache: vertex shader compile failed", MB_OK);
+		return nullptr;
+	}
+	VertexShaderEntry entry;
+	// the layout of VERTEX (Types.h), the one vertex format of every mesh
+	const D3D11_INPUT_ELEMENT_DESC ied[] =
+	{
+		{"POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, 0, D3D11_INPUT_PER_VERTEX_DATA, 0},
+		{"TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA, 0},
+		{"COLOR", 0, DXGI_FORMAT_R32G32B32A32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA, 0},
+		{"NORMAL", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA, 0},
+		{"BONEINDICES", 0, DXGI_FORMAT_R32G32B32A32_SINT, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA, 0},
+		{"BONEWEIGHTS", 0, DXGI_FORMAT_R32G32B32A32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA, 0},
+	};
+	if (FAILED(m_device->CreateVertexShader(blob->GetBufferPointer(), blob->GetBufferSize(), nullptr, &entry.shader)) ||
+		FAILED(m_device->CreateInputLayout(ied, ARRAYSIZE(ied), blob->GetBufferPointer(), blob->GetBufferSize(), &entry.layout)))
+	{
+		MessageBox(nullptr, path.c_str(), L"Shader cache: vertex shader / input layout failed", MB_OK);
+		return nullptr;
+	}
+	return &(m_vertexShaders[path] = std::move(entry));
+}
+
+ID3D11PixelShader* ResourceManager::GetPixelShader(const std::wstring& path)
+{
+	if (auto it = m_pixelShaders.find(path); it != m_pixelShaders.end()) return it->second.Get();
+	Microsoft::WRL::ComPtr<ID3DBlob> blob, err;
+	if (FAILED(D3DCompileFromFile(path.c_str(), nullptr, D3D_COMPILE_STANDARD_FILE_INCLUDE, "main", "ps_5_0", 0, 0, &blob, &err)))
+	{
+		if (err) OutputDebugStringA((const char*)err->GetBufferPointer());
+		MessageBox(nullptr, path.c_str(), L"Shader cache: pixel shader compile failed", MB_OK);
+		return nullptr;
+	}
+	Microsoft::WRL::ComPtr<ID3D11PixelShader> ps;
+	if (FAILED(m_device->CreatePixelShader(blob->GetBufferPointer(), blob->GetBufferSize(), nullptr, &ps))) return nullptr;
+	return (m_pixelShaders[path] = ps).Get();
+}

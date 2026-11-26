@@ -1,0 +1,5 @@
+{
+  "sun": { "pitch": 14.0, "yaw": 60.0, "color": [1.0, 0.95, 0.88], "intensity": 1.0 },
+  "fog": { "density": 0.02, "maxOpacity": 0.8, "color": [0.55, 0.40, 0.30], "sunColor": [1.8, 1.0, 0.45] },
+  "post": { "exposureEV": 1.1, "grade": { "temperature": 0.22 } }
+}

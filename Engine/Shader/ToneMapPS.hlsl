@@ -1,9 +1,9 @@
 // R01/R03/R04: HDR scene + bloom -> exposure -> grade -> tone map -> sRGB-encoded 8-bit back buffer.
 #include "PostCommon.hlsli"
-Texture2D<float4> hdrScene : register(t0);
-Texture2D<float4> bloomTex : register(t1); // R03: half-res, already blurred wide (BloomDown/Up passes)
-Texture2D<float4> dofTex : register(t2);   // R08: half-res background blur (rgb), unbound = no depth of field
-Texture2D<float4> shaftsTex : register(t3);// R08: half-res light shafts, unbound = none
+Texture2D<float4> hdrScene : register(REG(t, SLOT_TEX_POST_IN0));
+Texture2D<float4> bloomTex : register(REG(t, SLOT_TEX_POST_IN1)); // R03: half-res, already blurred wide (BloomDown/Up passes)
+Texture2D<float4> dofTex : register(REG(t, SLOT_TEX_POST_IN2));   // R08: half-res background blur (rgb), unbound = no depth of field
+Texture2D<float4> shaftsTex : register(REG(t, SLOT_TEX_POST_IN3));// R08: half-res light shafts, unbound = none
 
 // ACES fitted by Stephen Hill (used in MJP's Baking Lab): sRGB -> ACES AP1-ish space, the RRT+ODT curve fit, back.
 // Filmic: a toe that deepens the darks and a shoulder that rolls highlights off; bright colours drift to white.

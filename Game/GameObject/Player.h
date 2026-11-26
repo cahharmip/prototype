@@ -1,4 +1,5 @@
 #pragma once
+#include "../../Engine/Core/MaterialFile.h"
 #include "../../Engine/Core/GameObject.h"
 #include "../../Engine/Component/MeshRenderer.h"
 #include "../../Engine/Component/Animator.h"
@@ -51,6 +52,7 @@ public:
 
 	void DrawTuningUI(); // F1 > Player: fist / knee hitbox size
 	MeshRenderer* GetLookMesh() { return m_meshRenderer; } // R05/R07: Materials panel (one material per slot)
+	bool SaveMaterials() { return SaveMaterialFile(m_materials, *m_meshRenderer); } // R09: the panel's Save
 
 private:
 	struct ActionStatus
@@ -175,4 +177,6 @@ private:
 	CharacterStatus m_characterStatus{};
 
 	const std::string m_modelPath = "Game/Assets/Model/fighter_model.model";
+	const std::string m_materialPath = "Game/Assets/Materials/fighter.mat.json"; // R09
+	MaterialFile m_materials;
 };

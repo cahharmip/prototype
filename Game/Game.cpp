@@ -1,4 +1,5 @@
 #include "Game.h"
+#include "../Engine/Core/Renderer.h"
 #include "../Engine/Core/SceneManager.h"
 #include "../Game/Scene/DemoScene.h"
 #include "../Game/Scene/TitleScene.h"
@@ -8,9 +9,12 @@
 void Game::Init(ID3D11Device* device, ID3D11DeviceContext* context, Renderer* renderer, UINT width, UINT height)
 {
 	SceneManager::Init(device, context, renderer, width, height);
-	SceneManager::GetInstance().RegisterScene("DemoScene", std::make_unique<DemoScene>());
+	// R09: the look profiles and the fight tuning are data files; missing files = the code defaults
+	renderer->SetLookFolder("Game/Assets/Look/");
+	m_fightTuning.Load("Game/Assets/Tuning/fight.json");
+	SceneManager::GetInstance().RegisterScene("DemoScene", std::make_unique<DemoScene>(m_fightTuning));
 	SceneManager::GetInstance().RegisterScene("TitleScene", std::make_unique<TitleScene>());
-	SceneManager::GetInstance().RegisterScene("LookDevScene", std::make_unique<LookDevScene>());
+	SceneManager::GetInstance().RegisterScene("LookDevScene", std::make_unique<LookDevScene>(m_fightTuning));
 	SceneManager::GetInstance().SetScene("TitleScene");
 }
 

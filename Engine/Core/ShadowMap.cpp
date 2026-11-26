@@ -1,4 +1,5 @@
 #include "ShadowMap.h"
+#include "../Shader/ShaderSlots.hlsli"
 #include "../Library/imgui/imgui.h"
 #include <cmath>
 
@@ -38,8 +39,10 @@ bool ShadowMap::Init(ID3D11Device* device, UINT size)
 	return SUCCEEDED(device->CreateBuffer(&cbd, nullptr, &m_cb));
 }
 
-void ShadowMap::Setup(XMFLOAT3 focus, XMFLOAT3 lightDir)
+void ShadowMap::Setup(XMFLOAT3 focus, XMFLOAT3 lightDir, const ShadowSettings& settings)
 {
+	m_halfSize = settings.halfSize;
+	const float depthRange = settings.depthRange;
 	XMVECTOR dir = XMVector3Normalize(XMLoadFloat3(&lightDir));
 	XMVECTOR up = std::fabs(XMVectorGetY(dir)) > 0.99f ? XMVectorSet(0, 0, 1, 0) : XMVectorSet(0, 1, 0, 0);
 	// the sun's view only depends on its direction (looking from the origin); the box moves instead of the eye
@@ -54,7 +57,7 @@ void ShadowMap::Setup(XMFLOAT3 focus, XMFLOAT3 lightDir)
 	f.y = std::floor(f.y / texelWorld) * texelWorld;
 
 	XMMATRIX proj = XMMatrixOrthographicOffCenterLH(f.x - m_halfSize, f.x + m_halfSize, f.y - m_halfSize, f.y + m_halfSize,
-		f.z - m_depthRange * 0.5f, f.z + m_depthRange * 0.5f);
+		f.z - depthRange * 0.5f, f.z + depthRange * 0.5f);
 	XMStoreFloat4x4(&m_view, view);
 	XMStoreFloat4x4(&m_proj, proj);
 }
@@ -71,7 +74,7 @@ void ShadowMap::Begin(ID3D11DeviceContext* context)
 	context->RSGetViewports(&n, &m_savedViewport);
 
 	ID3D11ShaderResourceView* none = nullptr;
-	context->PSSetShaderResources(1, 1, &none); // the map can't be read while it's written
+	context->PSSetShaderResources(SLOT_TEX_SHADOW, 1, &none); // the map can't be read while it's written
 	context->OMSetRenderTargets(0, nullptr, m_dsv.Get()); // depth only: no colour target
 	context->ClearDepthStencilView(m_dsv.Get(), D3D11_CLEAR_DEPTH, 1.0f, 0);
 	D3D11_VIEWPORT vp{ 0.0f, 0.0f, (float)m_size, (float)m_size, 0.0f, 1.0f };
@@ -87,7 +90,7 @@ void ShadowMap::End(ID3D11DeviceContext* context)
 	m_savedRtv.Reset(); m_savedDsv.Reset();
 }
 
-void ShadowMap::Bind(ID3D11DeviceContext* context)
+void ShadowMap::Upload(ID3D11DeviceContext* context, const ShadowSettings& settings, bool on)
 {
 	D3D11_MAPPED_SUBRESOURCE mapped;
 	if (SUCCEEDED(context->Map(m_cb.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped)))
@@ -95,32 +98,35 @@ void ShadowMap::Bind(ID3D11DeviceContext* context)
 		Constants* c = (Constants*)mapped.pData;
 		XMStoreFloat4x4(&c->lightViewProj, XMMatrixTranspose(XMLoadFloat4x4(&m_view) * XMLoadFloat4x4(&m_proj)));
 		c->texel = 1.0f / (float)m_size;
-		c->strength = m_enabled ? m_strength : 0.0f;
-		c->normalOffsetWorld = m_normalOffset * (2.0f * m_halfSize) / (float)m_size;
-		c->depthBias = m_depthBias;
-		c->pcfRadius = m_pcfRadius;
+		c->strength = on ? settings.strength : 0.0f;
+		c->normalOffsetWorld = settings.normalOffset * (2.0f * m_halfSize) / (float)m_size;
+		c->depthBias = settings.depthBias;
+		c->pcfRadius = settings.pcfRadius;
 		context->Unmap(m_cb.Get(), 0);
 	}
-	context->PSSetConstantBuffers(4, 1, m_cb.GetAddressOf());
-	context->PSSetShaderResources(1, 1, m_srv.GetAddressOf());
-	context->PSSetSamplers(1, 1, m_cmpSampler.GetAddressOf());
+	context->PSSetConstantBuffers(SLOT_CB_SHADOW, 1, m_cb.GetAddressOf());
+	ID3D11ShaderResourceView* srv = on ? m_srv.Get() : nullptr;
+	context->PSSetShaderResources(SLOT_TEX_SHADOW, 1, &srv);
+	context->PSSetSamplers(SLOT_SAMP_SHADOW, 1, m_cmpSampler.GetAddressOf());
 }
 
-void ShadowMap::Unbind(ID3D11DeviceContext* context)
+void ShadowMap::Bind(ID3D11DeviceContext* context, const ShadowSettings& settings)
 {
-	bool was = m_enabled;
-	m_enabled = false;
-	Bind(context); // strength 0: the shader skips the lookup
-	m_enabled = was;
+	Upload(context, settings, settings.enabled);
 }
 
-void ShadowMap::DrawTuningUI()
+void ShadowMap::BindNone(ID3D11DeviceContext* context)
 {
-	ImGui::Checkbox("Shadows", &m_enabled);
-	ImGui::SliderFloat("Area half size (m)", &m_halfSize, 3.0f, 40.0f);
-	ImGui::SliderFloat("Strength", &m_strength, 0.0f, 1.0f);
-	ImGui::SliderInt("Softness (PCF radius)", &m_pcfRadius, 0, 4);
-	ImGui::SliderFloat("Normal offset (texels)", &m_normalOffset, 0.0f, 5.0f);
-	ImGui::SliderFloat("Depth bias", &m_depthBias, 0.0f, 0.01f, "%.4f");
-	ImGui::TextDisabled("%u px map, %.1f cm per texel", m_size, 100.0f * 2.0f * m_halfSize / (float)m_size);
+	Upload(context, ShadowSettings{}, false);
+}
+
+void ShadowSettings::DrawTuningUI()
+{
+	ImGui::Checkbox("Shadows", &enabled);
+	ImGui::SliderFloat("Area half size (m)", &halfSize, 3.0f, 40.0f);
+	ImGui::SliderFloat("Strength", &strength, 0.0f, 1.0f);
+	ImGui::SliderInt("Softness (PCF radius)", &pcfRadius, 0, 4);
+	ImGui::SliderFloat("Normal offset (texels)", &normalOffset, 0.0f, 5.0f);
+	ImGui::SliderFloat("Depth bias", &depthBias, 0.0f, 0.01f, "%.4f");
+	ImGui::TextDisabled("2048 px map, %.1f cm per texel", 100.0f * 2.0f * halfSize / 2048.0f);
 }

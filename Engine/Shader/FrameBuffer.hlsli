@@ -1,28 +1,27 @@
 #ifndef FRAME_BUFFER_HLSLI
 #define FRAME_BUFFER_HLSLI
+#include "ShaderSlots.hlsli"
 
 // b0: uploaded once per frame by Renderer::UpdateFrame. Must match FrameBufferData in Types.h.
 // Its own file so shaders that can't include Common.hlsli (the skybox: its own t0) can still read it.
-cbuffer FrameBuffer : register(b0)
+cbuffer FrameBuffer : register(REG(b, SLOT_CB_FRAME))
 {
     matrix view;
     matrix projection;
     float3 lightDirection;
-    float padding;
+    float saturation; // 1 = normal colors, 0 = black and white
     float4 lightColor;
     float4 ambientColor;
     float3 cameraPos;
-    float saturation; // 1 = normal colors, 0 = black and white (Renderer::SetSaturation)
+    int debugView;    // material debug view (0 = lit)
     float4 skyColor;     // hemisphere ambient (0 = off): facing up
     float4 groundColor;  //                              facing down
     float3 fillDirection; // fill light (0 colour = off), diffuse only
-    float padding2;
+    float envStrength;    // sky reflections (0 = none)
     float4 fillColor;
     float4 fogColorDensity;    // R04: rgb fog colour (linear light), a density (0 = no fog)
     float4 fogSunColorFalloff; // rgb colour looking toward the sun, a how fast fog thins with height (1/m)
     float4 fogParams;          // x start distance (m), y max opacity, z sun glow sharpness
-    float4 rimColorEnv;        // R05: rgb rim light colour, a sky reflection strength
-    float4 materialParams;     // R05: x rim width (power), y 1 = flip the normal map's green channel
 };
 
 // Every pixel shader calls this last: drains color toward gray by the frame's saturation.

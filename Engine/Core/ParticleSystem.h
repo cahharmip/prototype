@@ -36,7 +36,7 @@ public:
 
 	float gravity = -9.8f; // TUNE
 	float drag = 3.0f;     // TUNE: how fast sparks lose speed (1/s)
-	static inline float emissive = 6.0f; // TUNE R03: sparks are light, brighter than any lit surface (HDR), so they bloom
+	float emissive = 6.0f; // TUNE R03: sparks are light, brighter than any lit surface (HDR), so they bloom
 
 private:
 	struct Particle

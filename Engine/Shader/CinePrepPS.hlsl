@@ -1,7 +1,7 @@
 // R08 half-res prep: the scene's colour (2x2 averaged by one bilinear tap) + its distance in metres in alpha.
 // Depth of field and light shafts both work on this smaller copy (a quarter of the pixels).
 #include "PostCommon.hlsli"
-Texture2D scene : register(t0);
+Texture2D scene : register(REG(t, SLOT_TEX_POST_IN0));
 
 float4 main(FullscreenOut i) : SV_Target
 {

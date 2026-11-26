@@ -1,21 +1,37 @@
 #pragma once
 #include "../pch.h"
 #include "../Types.h"
+#include "../Library/nlohmann/json_fwd.hpp" // the full header only in the .cpp files: it is 25k lines
 
+// One material = a shader pair + its parameters (SLOT_CB_MATERIAL). R07: the pixel shader is chosen by the
+// shading model (Default / Skin / Metal permutations of LitCommon.hlsli). R09: shaders come from the
+// ResourceManager's shader cache (compiled once per file), parameters load from / save to JSON (material files,
+// see MaterialFile.h).
 class Material
 {
 public:
-	// R07 which shading model (pixel shader) this material uses: LitDefaultPS / LitSkinPS / LitMetalPS
 	enum class ShadingModel { Default, Skin, Metal };
-	ShadingModel shadingModel = ShadingModel::Default; // for the UI; the shader file decides the actual model
-	std::string slotName = "base";
-	float metalDiffuse = 0.3f;    // Metal: diffuse kept for the painted scratches / dirt (0 = pure metal)
-	Material();
-	bool Create(ID3D11Device* device, LPCWSTR vsFilename, LPCWSTR psFilename); // compiles shader
-	void Bind(ID3D11DeviceContext* context) const;  // set shader
+	static const wchar_t* PixelShaderFor(ShadingModel model); // the ONE place a model maps to its shader file
+	static const char* ModelName(ShadingModel model);         // "default" / "skin" / "metal" (JSON + UI)
+	static ShadingModel ModelFromName(const std::string& name);
 
+	Material();
+	// a lit material: the shading model picks the pixel shader
+	bool Create(ID3D11Device* device, LPCWSTR vsFilename, ShadingModel model);
+	// any other shader pair (floor, blob shadow, skybox...)
+	bool Create(ID3D11Device* device, LPCWSTR vsFilename, LPCWSTR psFilename);
+	void Bind(ID3D11DeviceContext* context) const;
+
+	ShadingModel GetShadingModel() const { return m_shadingModel; }
 	void  SetSpecularIntensity(float s) { m_specularIntensity = s; }
 	float GetSpecularIntensity() const { return m_specularIntensity; }
+
+	// R09: every tunable below round-trips through JSON (missing keys keep their current value)
+	void ToJson(nlohmann::json& j) const;
+	void FromJson(const nlohmann::json& j);
+	void DrawTuningUI();
+
+	std::string slotName = "base";
 	std::string mtrlname;
 	std::string diffusetexturename;
 	DirectX::XMFLOAT4   ambient;
@@ -24,7 +40,7 @@ public:
 	DirectX::XMFLOAT4	emission;
 	bool textureEnable = false;
 	float shininess = 32.0f;
-	// R05 (TUNE per model: F1 > Materials)
+	// R05 (TUNE per slot: Materials panel)
 	float roughness = 0.65f;
 	float roughnessShiny = 0.25f;
 	float rimStrength = 0.0f;
@@ -33,6 +49,8 @@ public:
 	float rimPower = 5.0f;        // edge width: higher = thinner
 	float rimFollowSun = 0.6f;    // 0 = the rim comes from above, 1 = from the sun's side
 	float rimLitSideOnly = 0.7f;  // 0 = all round the silhouette (reads as plastic), 1 = only where the light is
+	float metalDiffuse = 0.3f;    // Metal: diffuse kept for the painted scratches / dirt (0 = pure metal)
+	bool flipNormalGreen = false; // the normal map's convention (OpenGL green-up vs DirectX)
 	// R06/R07 skin (the Skin shading model only)
 	float skinAmount = 1.0f;                           // scatter amount: 0 = plain Lambert edge, 1 = full wrap
 	DirectX::XMFLOAT3 skinWrap{ 0.55f, 0.22f, 0.14f }; // red wraps furthest: light travels under skin, red survives
@@ -42,11 +60,11 @@ public:
 	float skinF0 = 0.028f;        // measured skin reflectance (about 2.8 %)
 	bool hasNormalMap = false;
 	bool hasSpecularMap = false;
-	void DrawTuningUI();
 private:
-	Microsoft::WRL::ComPtr<ID3D11VertexShader> m_VS = nullptr; //vertex shader
-	Microsoft::WRL::ComPtr<ID3D11PixelShader> m_PS = nullptr; // pixel shader
-	Microsoft::WRL::ComPtr<ID3D11InputLayout> m_Layout = nullptr; // input layout
-	Microsoft::WRL::ComPtr<ID3D11Buffer> m_materialCBuffer; //b2
-	float m_specularIntensity = 1.0f; //(0-1)
+	ShadingModel m_shadingModel = ShadingModel::Default;
+	Microsoft::WRL::ComPtr<ID3D11VertexShader> m_VS;   // shared with every material using the same file (cache)
+	Microsoft::WRL::ComPtr<ID3D11PixelShader> m_PS;
+	Microsoft::WRL::ComPtr<ID3D11InputLayout> m_Layout;
+	Microsoft::WRL::ComPtr<ID3D11Buffer> m_materialCBuffer; // this material's own parameters
+	float m_specularIntensity = 1.0f;
 };

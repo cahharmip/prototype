@@ -6,6 +6,9 @@
 #include "MeshData.h"
 #include "Component.h"
 
+// which pass a mesh is drawn in (R09: an argument instead of a global flag)
+enum class RenderPass { Main, ShadowDepth };
+
 class MeshRenderer : public Component
 {
 public:
@@ -17,9 +20,6 @@ public:
 	void SetGeometry(const VERTEX* vertices, UINT vertexCount, const UINT* indices, UINT indexCount);
 	const MeshData* GetMeshData() const { return m_meshData; }
 	void SetAlphaBlend(bool enable) { m_useAlphaBlend = enable; }
-	// R02 shadow pass: Draw() writes depth only (no pixel shader, the shadow map's own rasterizer state) and skips
-	// see-through (alpha-blended) meshes, which shouldn't cast. Set around the depth pass by the scene.
-	static inline bool s_depthOnly = false;
 	void SetCastShadows(bool cast) { m_castShadows = cast; }
 	// R05: normal + specular maps from files next to the model's textures (the cooked .model keeps only the
 	// diffuse). A missing file = that map off; the shader falls back (vertex normal / flat reflectance).
@@ -31,7 +31,9 @@ public:
 	Material& GetSlotMaterial(int slot); // 0 = the base material (GetMaterial); others made on first use
 	int GetSlotCount() const { return (std::max)(1, (int)m_slotMaterials.size()); }
 	void Init(ID3D11Device* device);
-	void Draw(ID3D11DeviceContext* context);
+	// R02/R09: ShadowDepth writes depth only (no pixel shader, the shadow map's own rasterizer state) and skips
+	// see-through (alpha-blended) meshes and meshes that don't cast. The Renderer picks the pass.
+	void Draw(ID3D11DeviceContext* context, RenderPass pass = RenderPass::Main);
 private:
 	bool CreateBoneBuffer(ID3D11Device* device);
 

@@ -2,13 +2,13 @@
 #include "FrameBuffer.hlsli"
 
 //b1
-cbuffer ObjectBuffer : register(b1)
+cbuffer ObjectBuffer : register(REG(b, SLOT_CB_OBJECT))
 {
     matrix world;
 };
 
 //b.
-cbuffer BoneBuffer : register(b3)
+cbuffer BoneBuffer : register(REG(b, SLOT_CB_BONES))
 {
     matrix bones[128];
 }
@@ -47,8 +47,8 @@ struct PS_OUTPUT
 };
 
 //Texture registers - used in all PS files
-Texture2D tex : register(t0);
-SamplerState samp : register(s0);
+Texture2D tex : register(REG(t, SLOT_TEX_BASE));
+SamplerState samp : register(REG(s, SLOT_SAMP_BASE));
 
 //Return texture ambientColor, falls back to vertex color if texture slot is empty
 float4 SampleBaseColor(float2 uv, float4 vertexColor)

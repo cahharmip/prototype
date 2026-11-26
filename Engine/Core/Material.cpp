@@ -1,121 +1,76 @@
 #include "Material.h"
+#include "JsonUtil.h"
+#include "ResourceManager.h"
+#include "../Shader/ShaderSlots.hlsli"
 #include "../Library/imgui/imgui.h"
+
+using nlohmann::json;
+using namespace JsonUtil;
+
+const wchar_t* Material::PixelShaderFor(ShadingModel model)
+{
+	switch (model)
+	{
+	case ShadingModel::Skin: return L"Engine/Shader/LitSkinPS.hlsl";
+	case ShadingModel::Metal: return L"Engine/Shader/LitMetalPS.hlsl";
+	default: return L"Engine/Shader/LitDefaultPS.hlsl";
+	}
+}
+
+const char* Material::ModelName(ShadingModel model)
+{
+	switch (model)
+	{
+	case ShadingModel::Skin: return "skin";
+	case ShadingModel::Metal: return "metal";
+	default: return "default";
+	}
+}
+
+Material::ShadingModel Material::ModelFromName(const std::string& name)
+{
+	if (name == "skin") return ShadingModel::Skin;
+	if (name == "metal") return ShadingModel::Metal;
+	return ShadingModel::Default;
+}
 
 Material::Material()
 {
+}
 
+bool Material::Create(ID3D11Device* device, LPCWSTR vsFilename, ShadingModel model)
+{
+	m_shadingModel = model;
+	return Create(device, vsFilename, PixelShaderFor(model));
 }
 
 bool Material::Create(ID3D11Device* device, LPCWSTR vsFilename, LPCWSTR psFilename)
 {
-	HRESULT hr;
-	Microsoft::WRL::ComPtr<ID3D10Blob> VS;
-	Microsoft::WRL::ComPtr<ID3D10Blob> PS;
+	// R09 shader cache: a file is compiled once, every material using it shares the shader objects
+	// (before: 7 compiles at load for the two characters, one per material)
+	ResourceManager& resources = ResourceManager::GetInstance();
+	const ResourceManager::VertexShaderEntry* vs = resources.GetVertexShader(vsFilename);
+	ID3D11PixelShader* ps = resources.GetPixelShader(psFilename);
+	if (vs == nullptr || ps == nullptr) return false;
+	m_VS = vs->shader;
+	m_Layout = vs->layout;
+	m_PS = ps;
 
-	//load and complie shader
-	hr = D3DCompileFromFile(
-		vsFilename,
-		nullptr,
-		D3D_COMPILE_STANDARD_FILE_INCLUDE,
-		"main",
-		"vs_5_0",
-		0,
-		0,
-		&VS,
-		nullptr
-	);
-	if (FAILED(hr))
+	CD3D11_BUFFER_DESC matDesc(sizeof(MaterialBufferData), D3D11_BIND_CONSTANT_BUFFER);
+	if (FAILED(device->CreateBuffer(&matDesc, nullptr, &m_materialCBuffer)))
 	{
-		MessageBox(nullptr, L"Material: Complie vertex shaders  failed", L"Error", MB_OK);
+		MessageBox(nullptr, L"Material: CreateBuffer (material) failed", L"Error", MB_OK);
 		return false;
 	}
-
-	hr = D3DCompileFromFile(
-		psFilename,
-		nullptr,
-		D3D_COMPILE_STANDARD_FILE_INCLUDE,
-		"main",
-		"ps_5_0",
-		0,
-		0,
-		&PS,
-		nullptr
-	);
-	if (FAILED(hr))
-	{
-		MessageBox(nullptr, L"Material: Complie pixel shaders failed", L"Error", MB_OK);
-		return false;
-	}
-
-	// encapsulate both shaders into shader objects
-	hr = device->CreateVertexShader(
-		VS->GetBufferPointer(),
-		VS->GetBufferSize(),
-		NULL,
-		&m_VS
-	);
-	if (FAILED(hr))
-	{
-		MessageBox(nullptr, L"Material: CreateVertexShader failed", L"Error", MB_OK);
-		return false;
-	}
-
-	hr = device->CreatePixelShader(
-		PS->GetBufferPointer(),
-		PS->GetBufferSize(),
-		NULL,
-		&m_PS
-	);
-	if (FAILED(hr))
-	{
-		MessageBox(nullptr, L"Material: CreatePixelShader failed", L"Error", MB_OK);
-		return false;
-	}
-
-	//create input layout object ***It should up to the shader*** right now hard code
-	D3D11_INPUT_ELEMENT_DESC ied[] =
-	{
-		{"POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, 0, D3D11_INPUT_PER_VERTEX_DATA, 0},
-		{"TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA, 0},
-		{"COLOR", 0 , DXGI_FORMAT_R32G32B32A32_FLOAT, 0 , D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA, 0},
-		{"NORMAL", 0 , DXGI_FORMAT_R32G32B32_FLOAT, 0 , D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA, 0},
-		{"BONEINDICES", 0, DXGI_FORMAT_R32G32B32A32_SINT, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA, 0},
-		{"BONEWEIGHTS", 0, DXGI_FORMAT_R32G32B32A32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA},
-	};
-
-	hr = device->CreateInputLayout(ied, ARRAYSIZE(ied), VS->GetBufferPointer(), VS->GetBufferSize(), &m_Layout);
-	if (FAILED(hr))
-	{
-		MessageBox(nullptr, L"Material: CreateInputLayout failed", L"Error", MB_OK);
-		return false;
-	}
-
-	//
-	CD3D11_BUFFER_DESC matDesc = {};
-	ZeroMemory(&matDesc, sizeof(matDesc));
-	matDesc.Usage = D3D11_USAGE_DEFAULT;
-	matDesc.ByteWidth = sizeof(MaterialBufferData);
-	matDesc.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
-
-	hr = device->CreateBuffer(&matDesc, nullptr, &m_materialCBuffer);
-	if (FAILED(hr))
-	{
-		MessageBox(nullptr, L"Material: CreateBuffer (b2) failed", L"Error", MB_OK);
-		return false;
-	}
-
-
 	return true;
 }
 
 void Material::Bind(ID3D11DeviceContext* context) const
 {
-	// bind shader pair + input layout
 	context->IASetInputLayout(m_Layout.Get());
 	context->VSSetShader(m_VS.Get(), nullptr, 0);
 	context->PSSetShader(m_PS.Get(), nullptr, 0);
 
-	// update and bind b2 (material data) PS only
 	MaterialBufferData matData = {};
 	matData.shininess = shininess;
 	matData.specularIntensity = m_specularIntensity;
@@ -126,18 +81,59 @@ void Material::Bind(ID3D11DeviceContext* context) const
 	matData.hasSpecularMap = hasSpecularMap ? 1.0f : 0.0f;
 	matData.reflectance = reflectance;
 	matData.rimColorPower = { rimColor.x, rimColor.y, rimColor.z, rimPower };
-	matData.rimSide = { rimFollowSun, rimLitSideOnly, metalDiffuse, 0.0f };
+	matData.rimFollowSun = rimFollowSun;
+	matData.rimLitSideOnly = rimLitSideOnly;
+	matData.metalDiffuse = metalDiffuse;
+	matData.flipNormalGreen = flipNormalGreen ? 1.0f : 0.0f;
 	matData.skinWrap = { skinWrap.x, skinWrap.y, skinWrap.z, skinAmount };
 	matData.skinParams = { skinRoughness, skinNormalBlur, skinEnvScale, skinF0 };
 	context->UpdateSubresource(m_materialCBuffer.Get(), 0, nullptr, &matData, 0, 0);
-	context->PSSetConstantBuffers(2, 1, m_materialCBuffer.GetAddressOf());
-	return;
+	context->PSSetConstantBuffers(SLOT_CB_MATERIAL, 1, m_materialCBuffer.GetAddressOf());
 }
+
+
+void Material::ToJson(json& j) const
+{
+	j["name"] = slotName;
+	j["model"] = ModelName(m_shadingModel);
+	j["specularIntensity"] = m_specularIntensity;
+	j["roughness"] = roughness;
+	j["roughnessShiny"] = roughnessShiny;
+	j["reflectance"] = reflectance;
+	j["metalDiffuse"] = metalDiffuse;
+	j["flipNormalGreen"] = flipNormalGreen;
+	j["rim"] = { { "strength", rimStrength }, { "color", Vec3(rimColor) }, { "power", rimPower },
+		{ "followSun", rimFollowSun }, { "litSideOnly", rimLitSideOnly } };
+	j["skin"] = { { "amount", skinAmount }, { "wrap", Vec3(skinWrap) }, { "roughness", skinRoughness },
+		{ "normalBlur", skinNormalBlur }, { "envScale", skinEnvScale }, { "f0", skinF0 } };
+	RoundAll(j);
+}
+
+void Material::FromJson(const json& j)
+{
+	Get(j, "name", slotName);
+	Get(j, "specularIntensity", m_specularIntensity);
+	Get(j, "roughness", roughness);
+	Get(j, "roughnessShiny", roughnessShiny);
+	Get(j, "reflectance", reflectance);
+	Get(j, "metalDiffuse", metalDiffuse);
+	Get(j, "flipNormalGreen", flipNormalGreen);
+	if (auto r = j.find("rim"); r != j.end())
+	{
+		Get(*r, "strength", rimStrength); Get(*r, "color", rimColor); Get(*r, "power", rimPower);
+		Get(*r, "followSun", rimFollowSun); Get(*r, "litSideOnly", rimLitSideOnly);
+	}
+	if (auto s = j.find("skin"); s != j.end())
+	{
+		Get(*s, "amount", skinAmount); Get(*s, "wrap", skinWrap); Get(*s, "roughness", skinRoughness);
+		Get(*s, "normalBlur", skinNormalBlur); Get(*s, "envScale", skinEnvScale); Get(*s, "f0", skinF0);
+	}
+}
+
 void Material::DrawTuningUI()
 {
-	const char* models[] = { "Default (cloth / leather / bone)", "Skin", "Metal" };
-	ImGui::TextDisabled("shading model: %s", models[(int)shadingModel]);
-	switch (shadingModel)
+	ImGui::TextDisabled("shading model: %s", ModelName(m_shadingModel));
+	switch (m_shadingModel)
 	{
 	case ShadingModel::Skin:
 		ImGui::SliderFloat("Scatter amount", &skinAmount, 0.0f, 1.0f);
@@ -159,6 +155,7 @@ void Material::DrawTuningUI()
 		ImGui::SliderFloat("Reflectance (no spec map)", &reflectance, 0.0f, 0.2f, "%.3f");
 		break;
 	}
+	ImGui::Checkbox("Flip normal map green", &flipNormalGreen);
 	ImGui::SeparatorText("Rim light");
 	ImGui::SliderFloat("Rim strength", &rimStrength, 0.0f, 3.0f);
 	ImGui::ColorEdit3("Rim colour", &rimColor.x, ImGuiColorEditFlags_Float | ImGuiColorEditFlags_HDR);

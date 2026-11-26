@@ -124,7 +124,9 @@
     <ClCompile Include="Core\HitboxDebugRenderer.cpp" />
     <ClCompile Include="Core\ImGuiLayer.cpp" />
     <ClCompile Include="Core\InputManager.cpp" />
+    <ClCompile Include="Core\LookProfile.cpp" />
     <ClCompile Include="Core\Material.cpp" />
+    <ClCompile Include="Core\MaterialFile.cpp" />
     <ClCompile Include="Core\ModelLoader.cpp" />
     <ClCompile Include="Core\ParticleSystem.cpp" />
     <ClCompile Include="Core\Perlin1D.cpp" />
@@ -374,7 +376,10 @@
     <ClInclude Include="Core\ImGuiLayer.h" />
     <ClInclude Include="Core\InputManager.h" />
     <ClInclude Include="Core\IScene.h" />
+    <ClInclude Include="Core\JsonUtil.h" />
+    <ClInclude Include="Core\LookProfile.h" />
     <ClInclude Include="Core\Material.h" />
+    <ClInclude Include="Core\MaterialFile.h" />
     <ClInclude Include="Core\ModelLoader.h" />
     <ClInclude Include="Core\ParticleSystem.h" />
     <ClInclude Include="Core\Perlin1D.h" />
@@ -397,6 +402,8 @@
     <ClInclude Include="Library\imgui\imstb_rectpack.h" />
     <ClInclude Include="Library\imgui\imstb_textedit.h" />
     <ClInclude Include="Library\imgui\imstb_truetype.h" />
+    <ClInclude Include="Library\nlohmann\json.hpp" />
+    <ClInclude Include="Library\nlohmann\json_fwd.hpp" />
     <ClInclude Include="Library\stb_image.h" />
     <ClInclude Include="pch.h" />
     <ClInclude Include="Platform\GraphicDevice.h" />

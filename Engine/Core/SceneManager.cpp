@@ -45,3 +45,10 @@ void SceneManager::DisposeAllScene()
 {
 	//
 }
+
+void SceneManager::Resize(UINT width, UINT height)
+{
+	m_width = width;
+	m_height = height;
+	if (m_current_scene != "") m_scenes_list.at(m_current_scene)->Resize(width, height);
+}

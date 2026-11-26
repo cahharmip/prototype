@@ -1,6 +1,6 @@
 //include this in any PS that needs lighting
 
-cbuffer MaterialBuffer : register(b2) // must match MaterialBufferData (Types.h)
+cbuffer MaterialBuffer : register(REG(b, SLOT_CB_MATERIAL)) // must match MaterialBufferData (Types.h)
 {
     float shininess;
     float specularIntensity;
@@ -11,7 +11,10 @@ cbuffer MaterialBuffer : register(b2) // must match MaterialBufferData (Types.h)
     float hasSpecularMap;
     float reflectance;    // F0 without a specular map
     float4 rimColorPower; // rgb rim colour, a width power
-    float4 rimSide;       // x follow the sun, y light side only
+    float rimFollowSun;
+    float rimLitSideOnly;
+    float metalDiffuse;
+    float flipNormalGreen;
     float4 skinWrap;      // R06: rgb wrap per channel, a skin amount
     float4 skinParams;    // R06: x roughness, y diffuse normal blur (mips), z sky scale, w F0
 };
@@ -36,9 +39,9 @@ float4 BlinnPhong(float3 normal, float3 lightDir, float3 worldPos, float3 camPos
     return spec * specularIntensity * lightColor;
 };
 // R02 shadow map (ShadowMap.cpp): t1 depth from the sun, s1 comparison sampler, b4 its matrix + settings
-Texture2D shadowMap : register(t1);
-SamplerComparisonState shadowSamp : register(s1);
-cbuffer ShadowBuffer : register(b4)
+Texture2D shadowMap : register(REG(t, SLOT_TEX_SHADOW));
+SamplerComparisonState shadowSamp : register(REG(s, SLOT_SAMP_SHADOW));
+cbuffer ShadowBuffer : register(REG(b, SLOT_CB_SHADOW))
 {
     matrix lightViewProj;
     float shadowTexel;

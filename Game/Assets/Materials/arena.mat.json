@@ -1,0 +1,40 @@
+{
+  "materialIdMap": "",
+  "normalMap": "",
+  "slots": [
+    {
+      "flipNormalGreen": false,
+      "metalDiffuse": 0.3,
+      "model": "default",
+      "name": "stone / sand",
+      "reflectance": 0.04,
+      "rim": {
+        "color": [
+          1.0,
+          0.92,
+          0.82
+        ],
+        "followSun": 0.6,
+        "litSideOnly": 0.7,
+        "power": 5.0,
+        "strength": 0.0
+      },
+      "roughness": 0.85,
+      "roughnessShiny": 0.25,
+      "skin": {
+        "amount": 1.0,
+        "envScale": 0.35,
+        "f0": 0.028,
+        "normalBlur": 2.5,
+        "roughness": 0.5,
+        "wrap": [
+          0.55,
+          0.22,
+          0.14
+        ]
+      },
+      "specularIntensity": 0.5
+    }
+  ],
+  "specularMap": ""
+}

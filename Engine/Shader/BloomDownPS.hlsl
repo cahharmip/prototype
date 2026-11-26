@@ -1,7 +1,7 @@
 // R03 bloom, down: 13 taps in 5 overlapping 4x4 boxes (Jimenez, "Next Generation Post Processing in Call of Duty:
 // Advanced Warfare", SIGGRAPH 2014). Wider and smoother than a 2x2 average, so the glow doesn't flicker or go blocky.
 #include "PostCommon.hlsli"
-Texture2D src : register(t0);
+Texture2D src : register(REG(t, SLOT_TEX_POST_IN0));
 
 float3 S(float2 uv) { return src.SampleLevel(linearClamp, uv, 0).rgb; }
 

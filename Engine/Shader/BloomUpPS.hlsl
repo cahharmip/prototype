@@ -1,7 +1,7 @@
 // R03 bloom, up: a 3x3 tent blur of the smaller mip, ADDED onto the bigger one (blend state ONE + ONE).
 // Each mip adds a wider blur, so the final glow has a bright tight core and a long soft tail, like lens glare.
 #include "PostCommon.hlsli"
-Texture2D src : register(t0);
+Texture2D src : register(REG(t, SLOT_TEX_POST_IN0));
 
 float3 S(float2 uv) { return src.SampleLevel(linearClamp, uv, 0).rgb; }
 

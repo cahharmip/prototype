@@ -1,0 +1,8 @@
+{
+  "sun": { "pitch": 42.0, "yaw": 35.0, "color": [1.0, 0.95, 0.88], "intensity": 1.0 },
+  "fog": { "density": 0.012, "maxOpacity": 0.75, "color": [0.62, 0.56, 0.48], "sunColor": [1.3, 1.05, 0.75], "sunPower": 6.0, "start": 6.0, "falloff": 0.08 },
+  "hemisphere": { "sky": [0.55, 0.62, 0.75], "ground": [0.45, 0.36, 0.26] },
+  "post": { "exposureEV": 0.6,
+    "bloom": { "intensity": 0.08, "threshold": 1.0 },
+    "grade": { "temperature": 0.08, "contrast": 1.12, "saturation": 0.92, "shadowTint": [0.92, 0.97, 1.06], "highlightTint": [1.05, 1.0, 0.93], "vignette": 0.28 } }
+}

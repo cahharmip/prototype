@@ -1,4 +1,5 @@
 #include "Enemy.h"
+#include "../../Engine/Core/MaterialFile.h"
 #include "../Timeline/EnemyIdleTimeline.h"
 #include "../Timeline/EnemyHurtTimeline.h"
 #include "../Timeline/EnemyAttackTimeline.h"
@@ -166,8 +167,9 @@ void Enemy::LoadAssets()
 	{
 		MessageBox(nullptr, L"MeshRenderer: Model Load failed", L"Error", MB_OK);
 	}
-	// R07: 0 default (leather straps, horn, teeth, claws), 1 skin (the hide), 2 metal (spikes)
-	m_mesh->SplitIntoSlots("Game/Assets/Texture/Materials/monster_material_id.png", 3);
+	// R09: the material file names the maps + the material ID map (0 leather/horn/teeth, 1 hide, 2 spikes)
+	if (ReadMaterialFile(m_materialPath, m_materials) && !m_materials.materialIdMap.empty())
+		m_mesh->SplitIntoSlots(m_materials.materialIdMap, m_materials.SlotCount());
 
 	std::string animpath[] = {
 		"Game/Assets/Animations/Monster/monster_roar_animation.anim",
@@ -201,33 +203,9 @@ void Enemy::LoadAssets()
 
 void Enemy::SetupMaterial(ID3D11Device* device)
 {
-	const LPCWSTR vs = L"Engine/Shader/SkinnedVertexShader.hlsl";
-	// slot 0: leather straps, horn, teeth, claws (Default)
-	Material& leather = m_mesh->GetMaterial();
-	leather.Create(device, vs, L"Engine/Shader/LitDefaultPS.hlsl");
-	leather.slotName = "leather / horn / teeth";
-	// R05: the Mixamo bear's own normal + specular maps (side-car PNGs, see Game/Assets/Texture/Materials)
-	m_mesh->LoadSurfaceMaps(device, "Game/Assets/Texture/Materials/monster_normal.png", "Game/Assets/Texture/Materials/monster_specular.png");
-	leather.SetSpecularIntensity(0.8f);
-	leather.roughness = 0.7f;
-	leather.roughnessShiny = 0.35f; // teeth, claws
-	leather.rimStrength = 0.4f;
-	// R07 slot 1: the hide (Skin, thick)
-	Material& hide = m_mesh->GetSlotMaterial(1);
-	hide.Create(device, vs, L"Engine/Shader/LitSkinPS.hlsl");
-	hide.shadingModel = Material::ShadingModel::Skin;
-	hide.slotName = "hide";
-	hide.skinWrap = { 0.5f, 0.28f, 0.2f }; // thick hide: a little less red than human skin
-	hide.skinRoughness = 0.65f;
-	hide.skinEnvScale = 0.25f;
-	hide.rimStrength = 0.35f;
-	// R07 slot 2: the spikes on the straps (Metal)
-	Material& spikes = m_mesh->GetSlotMaterial(2);
-	spikes.Create(device, vs, L"Engine/Shader/LitMetalPS.hlsl");
-	spikes.shadingModel = Material::ShadingModel::Metal;
-	spikes.slotName = "metal spikes";
-	spikes.roughness = 0.3f;
-	spikes.rimStrength = 0.4f;
+	// R09: every slot's shading model and parameters come from the material file (Game/Assets/Materials/);
+	// the maps it names are the Mixamo bear's own (side-car PNGs, the cooked .model keeps only the diffuse)
+	ApplyMaterialFile(device, *m_mesh, m_materials, L"Engine/Shader/SkinnedVertexShader.hlsl");
 }
 
 void Enemy::SetupCollider()

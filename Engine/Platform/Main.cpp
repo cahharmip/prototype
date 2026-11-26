@@ -10,6 +10,8 @@
 #include "../Core/ImGuiLayer.h"
 #include "../Core/Sound.h"
 #include "../Core/GpuProfiler.h"
+#include "../Core/IScene.h" // SceneManager holds unique_ptr<IScene>: the full type is needed here
+#include "../Core/SceneManager.h"
 
 int WINAPI wWinMain(
     _In_     HINSTANCE hInstance,
@@ -35,15 +37,16 @@ int WINAPI wWinMain(
     GraphicDevice gd;
     gd.CreateDevice(window.GetHandle());
 
+    // R09: Main is where the platform (window, device, targets) meets the engine's renderer
     Renderer renderer;
-    renderer.SetupRenderPipeline(gd.GetDevice(), gd.GetContext());
+    if (!renderer.Init(gd.GetDevice(), gd.GetContext(), gd.GetWidth(), gd.GetHeight(), gd.GetSampleCount())) return -1;
 
     Sound::Init(); //before the game
 
     ResourceManager::GetInstance().Init(gd.GetDevice());
 
     IGame* game = CreateGame();
-    game->Init(gd.GetDevice(), gd.GetContext(), &renderer, WIDTH, HEIGHT);
+    game->Init(gd.GetDevice(), gd.GetContext(), &renderer, gd.GetWidth(), gd.GetHeight());
 
     InputManager::Get().Init(window.GetHandle());
     
@@ -56,10 +59,18 @@ int WINAPI wWinMain(
     while (!window.ShouldClose()) //Fixed Update Style
     {
         auto const now = std::chrono::steady_clock::now();
-        accumulator += std::chrono::duration_cast<std::chrono::microseconds>(now - prev).count();
+        // real time since the last frame: the sim's catch-up AND the post-process's real-time effects (grain)
+        long long elapsed = std::chrono::duration_cast<std::chrono::microseconds>(now - prev).count();
+        accumulator += elapsed;
         prev = now;
 
         window.InputUpdate();
+        UINT newWidth = 0, newHeight = 0;
+        if (window.ConsumeResize(newWidth, newHeight) && gd.Resize(newWidth, newHeight))
+        {
+            renderer.Resize(newWidth, newHeight);
+            SceneManager::GetInstance().Resize(newWidth, newHeight);
+        }
 
         int ticks = 0;
         while (accumulator >= kTickMicro && ticks < kMaxTicksPerFrame)
@@ -76,7 +87,10 @@ int WINAPI wWinMain(
         GpuProfiler::Get().BeginFrame(gd.GetContext()); // render debug: GPU time per pass (F1)
         ImGuiLayer::Get().BeginFrame();
         game->Draw(kTickMicro);
-        gd.ResolveAndToneMap(); // HDR scene -> back buffer; ImGui (HUD, F1) draws on top, after the tone map
+        gd.ResolveScene();
+        // post-process: HDR scene -> back buffer; ImGui (HUD, F1) draws on top, after it
+        renderer.FinishFrame(gd.GetSceneHdr(), gd.GetSceneDepth(), gd.GetBackBuffer(), (float)elapsed / 1000000.0f);
+        GpuProfiler::Get().Mark(gd.GetContext(), "Resolve + bloom + grade + tone map");
         ImGuiLayer::Get().EndFrame();
         GpuProfiler::Get().Mark(gd.GetContext(), "ImGui (HUD + F1)");
         GpuProfiler::Get().EndFrame(gd.GetContext());

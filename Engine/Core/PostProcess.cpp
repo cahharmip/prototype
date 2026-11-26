@@ -29,6 +29,7 @@ namespace
 
 bool PostProcess::Target::Create(ID3D11Device* device, DXGI_FORMAT format, UINT width, UINT height)
 {
+	tex.Reset(); rtv.Reset(); srv.Reset();
 	w = width; h = height;
 	CD3D11_TEXTURE2D_DESC td(format, w, h, 1, 1, D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE);
 	return SUCCEEDED(device->CreateTexture2D(&td, nullptr, &tex)) &&
@@ -38,7 +39,6 @@ bool PostProcess::Target::Create(ID3D11Device* device, DXGI_FORMAT format, UINT 
 
 bool PostProcess::Init(ID3D11Device* device, UINT width, UINT height, UINT depthSamples)
 {
-	m_width = width; m_height = height;
 	Microsoft::WRL::ComPtr<ID3DBlob> vsBlob;
 	if (!Compile(L"Engine/Shader/FullscreenVS.hlsl", "vs_5_0", &vsBlob)) return false;
 	device->CreateVertexShader(vsBlob->GetBufferPointer(), vsBlob->GetBufferSize(), nullptr, &m_vs);
@@ -53,19 +53,6 @@ bool PostProcess::Init(ID3D11Device* device, UINT width, UINT height, UINT depth
 
 	CD3D11_BUFFER_DESC cbDesc(sizeof(Constants), D3D11_BIND_CONSTANT_BUFFER, D3D11_USAGE_DYNAMIC, D3D11_CPU_ACCESS_WRITE);
 	if (FAILED(device->CreateBuffer(&cbDesc, nullptr, &m_cb))) return false;
-
-	// the bloom mip chain: half, quarter, ... of the screen. R11G11B10 float: HDR at half the memory of RGBA16F
-	UINT w = width, h = height;
-	for (Target& l : m_levels)
-	{
-		w = (std::max)(1u, w / 2); h = (std::max)(1u, h / 2);
-		if (!l.Create(device, DXGI_FORMAT_R11G11B10_FLOAT, w, h)) return false;
-	}
-	// R08 half-res work targets: prep (rgb + linear depth in a), depth of field (rgb + blur amount), shafts
-	const UINT hw = (std::max)(1u, width / 2), hh = (std::max)(1u, height / 2);
-	if (!m_half.Create(device, DXGI_FORMAT_R16G16B16A16_FLOAT, hw, hh)) return false;
-	if (!m_dof.Create(device, DXGI_FORMAT_R16G16B16A16_FLOAT, hw, hh)) return false;
-	if (!m_shafts.Create(device, DXGI_FORMAT_R11G11B10_FLOAT, hw, hh)) return false;
 
 	D3D11_SAMPLER_DESC sd = {};
 	sd.Filter = D3D11_FILTER_MIN_MAG_MIP_LINEAR; // each tap already averages 4 texels: half the fetches
@@ -82,21 +69,43 @@ bool PostProcess::Init(ID3D11Device* device, UINT width, UINT height, UINT depth
 	bd.RenderTarget[0].RenderTargetWriteMask = D3D11_COLOR_WRITE_ENABLE_ALL;
 	if (FAILED(device->CreateBlendState(&bd, &m_additive))) return false;
 
-	m_ready = true;
-	return true;
+	m_ready = CreateTargets(device, width, height);
+	return m_ready;
 }
 
-void PostProcess::SetFrameCamera(DirectX::FXMMATRIX viewProjCpu, DirectX::XMFLOAT3 camPos, DirectX::XMFLOAT3 lightDir,
-	float nearZ, float farZ, DirectX::XMFLOAT3 focusPoint)
+bool PostProcess::CreateTargets(ID3D11Device* device, UINT width, UINT height)
+{
+	m_width = width; m_height = height;
+	// the bloom mip chain: half, quarter, ... of the screen. R11G11B10 float: HDR at half the memory of RGBA16F
+	UINT w = width, h = height;
+	for (Target& l : m_levels)
+	{
+		w = (std::max)(1u, w / 2); h = (std::max)(1u, h / 2);
+		if (!l.Create(device, DXGI_FORMAT_R11G11B10_FLOAT, w, h)) return false;
+	}
+	// R08 half-res work targets: prep (rgb + linear depth in a), depth of field (rgb + blur amount), shafts
+	const UINT hw = (std::max)(1u, width / 2), hh = (std::max)(1u, height / 2);
+	return m_half.Create(device, DXGI_FORMAT_R16G16B16A16_FLOAT, hw, hh) &&
+		m_dof.Create(device, DXGI_FORMAT_R16G16B16A16_FLOAT, hw, hh) &&
+		m_shafts.Create(device, DXGI_FORMAT_R11G11B10_FLOAT, hw, hh);
+}
+
+bool PostProcess::Resize(ID3D11Device* device, UINT width, UINT height)
+{
+	m_ready = CreateTargets(device, width, height);
+	return m_ready;
+}
+
+void PostProcess::ComputeView(const PostView& view)
 {
 	using namespace DirectX;
-	m_haveCamera = true;
-	m_nearZ = nearZ; m_farZ = farZ;
-	XMVECTOR cam = XMLoadFloat3(&camPos);
-	m_focusDistance = XMVectorGetX(XMVector3Length(XMVectorSubtract(XMLoadFloat3(&focusPoint), cam)));
+	m_haveView = true;
+	m_nearZ = view.nearZ; m_farZ = view.farZ;
+	XMVECTOR cam = XMLoadFloat3(&view.cameraPos);
+	m_focusDistance = view.hasFocus ? XMVectorGetX(XMVector3Length(XMVectorSubtract(XMLoadFloat3(&view.focusPoint), cam))) : 1e6f;
 	// the sun on screen: a point far along the direction TO the sun (opposite to the way its light travels)
-	XMVECTOR toSun = XMVectorNegate(XMVector3Normalize(XMLoadFloat3(&lightDir)));
-	XMVECTOR clip = XMVector4Transform(XMVectorSetW(XMVectorAdd(cam, XMVectorScale(toSun, 1000.0f)), 1.0f), viewProjCpu);
+	XMVECTOR toSun = XMVectorNegate(XMVector3Normalize(XMLoadFloat3(&view.lightDir)));
+	XMVECTOR clip = XMVector4Transform(XMVectorSetW(XMVectorAdd(cam, XMVectorScale(toSun, 1000.0f)), 1.0f), XMLoadFloat4x4(&view.viewProjCpu));
 	const float wClip = XMVectorGetW(clip);
 	if (wClip <= 0.0f) { m_sunVisible = 0.0f; return; } // behind the camera: no rays
 	m_sunUv[0] = XMVectorGetX(clip) / wClip * 0.5f + 0.5f;
@@ -108,33 +117,34 @@ void PostProcess::SetFrameCamera(DirectX::FXMMATRIX viewProjCpu, DirectX::XMFLOA
 
 void PostProcess::WriteConstants(ID3D11DeviceContext* context, float srcTexelX, float srcTexelY, int firstPass)
 {
+	const PostSettings& s = *m_settings;
 	D3D11_MAPPED_SUBRESOURCE mapped;
 	if (FAILED(context->Map(m_cb.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped))) return;
 	Constants* c = (Constants*)mapped.pData;
 	*c = {};
-	c->exposure = std::exp2(m_exposureEV);
-	c->op = (int)m_operator;
-	c->bloomIntensity = m_bloomOn ? m_bloomIntensity : 0.0f;
-	c->bloomThreshold = m_bloomThreshold;
+	c->exposure = std::exp2(s.exposureEV);
+	c->op = (int)s.op;
+	c->bloomIntensity = s.bloomOn ? s.bloomIntensity : 0.0f;
+	c->bloomThreshold = s.bloomThreshold;
 	c->srcTexel[0] = srcTexelX; c->srcTexel[1] = srcTexelY;
-	c->bloomRadius = m_bloomRadius;
+	c->bloomRadius = s.bloomRadius;
 	c->firstPass = firstPass;
-	c->temperature = m_temperature; c->contrast = m_contrast; c->saturation = m_saturation; c->vignette = m_vignette;
-	c->shadowTint[0] = m_shadowTint.x; c->shadowTint[1] = m_shadowTint.y; c->shadowTint[2] = m_shadowTint.z;
-	c->highlightTint[0] = m_highlightTint.x; c->highlightTint[1] = m_highlightTint.y; c->highlightTint[2] = m_highlightTint.z;
-	c->gradeOn = m_gradeOn ? 1 : 0;
+	c->temperature = s.temperature; c->contrast = s.contrast; c->saturation = s.saturation; c->vignette = s.vignette;
+	c->shadowTint[0] = s.shadowTint.x; c->shadowTint[1] = s.shadowTint.y; c->shadowTint[2] = s.shadowTint.z;
+	c->highlightTint[0] = s.highlightTint.x; c->highlightTint[1] = s.highlightTint.y; c->highlightTint[2] = s.highlightTint.z;
+	c->gradeOn = s.gradeOn ? 1 : 0;
 	c->debugView = (int)m_view;
-	const bool cam = m_haveCamera && m_depth != nullptr;
+	const bool cam = m_haveView && m_depth != nullptr;
 	c->sunUv[0] = m_sunUv[0]; c->sunUv[1] = m_sunUv[1];
-	c->sunVisible = (cam && m_shaftsOn) ? m_sunVisible : 0.0f;
-	c->shaftIntensity = m_shaftIntensity; c->shaftDecay = m_shaftDecay; c->shaftDensity = m_shaftDensity;
-	c->shaftThreshold = m_shaftThreshold; c->shaftSourceDepth = m_shaftSourceDepth;
-	c->focusDistance = m_focusDistance; c->focusRange = m_focusRange;
-	c->shaftColor[0] = m_shaftColor.x; c->shaftColor[1] = m_shaftColor.y; c->shaftColor[2] = m_shaftColor.z;
-	c->farBlurDistance = (std::max)(1.0f, m_farBlurDistance); c->maxBlurPx = m_maxBlurPx;
+	c->sunVisible = (cam && s.shaftsOn) ? m_sunVisible : 0.0f;
+	c->shaftIntensity = s.shaftIntensity; c->shaftDecay = s.shaftDecay; c->shaftDensity = s.shaftDensity;
+	c->shaftThreshold = s.shaftThreshold; c->shaftSourceDepth = s.shaftSourceDepth;
+	c->focusDistance = m_focusDistance; c->focusRange = s.focusRange;
+	c->shaftColor[0] = s.shaftColor.x; c->shaftColor[1] = s.shaftColor.y; c->shaftColor[2] = s.shaftColor.z;
+	c->farBlurDistance = (std::max)(1.0f, s.farBlurDistance); c->maxBlurPx = s.maxBlurPx;
 	c->nearZ = m_nearZ; c->farZ = m_farZ;
-	c->grain = m_grain; c->chroma = m_chroma; c->time = m_time;
-	c->dofOn = (cam && m_dofOn) ? 1 : 0;
+	c->grain = s.grain; c->chroma = s.chroma; c->time = m_time;
+	c->dofOn = (cam && s.dofOn && m_focusDistance < 1e5f) ? 1 : 0;
 	c->halfTexel[0] = 1.0f / m_half.w; c->halfTexel[1] = 1.0f / m_half.h;
 	context->Unmap(m_cb.Get(), 0);
 }
@@ -144,47 +154,49 @@ void PostProcess::Fullscreen(ID3D11DeviceContext* context, ID3D11PixelShader* ps
 {
 	WriteConstants(context, srcTexelX, srcTexelY, firstPass);
 	ID3D11ShaderResourceView* srvs[4] = {};
-	context->PSSetShaderResources(0, 4, srvs); // dst may have been the input of the last pass
+	context->PSSetShaderResources(SLOT_TEX_POST_IN0, 4, srvs); // dst may have been the input of the last pass
 	context->OMSetRenderTargets(1, &dst, nullptr);
 	D3D11_VIEWPORT vp{ 0.0f, 0.0f, (float)w, (float)h, 0.0f, 1.0f };
 	context->RSSetViewports(1, &vp);
 	context->PSSetShader(ps, nullptr, 0);
 	int i = 0;
 	for (ID3D11ShaderResourceView* s : inputs) if (i < 4) srvs[i++] = s;
-	context->PSSetShaderResources(0, 4, srvs);
+	context->PSSetShaderResources(SLOT_TEX_POST_IN0, 4, srvs);
 	context->Draw(3, 0);
 }
 
 void PostProcess::Apply(ID3D11DeviceContext* context, ID3D11ShaderResourceView* hdr, ID3D11ShaderResourceView* depth,
-	ID3D11RenderTargetView* backBuffer)
+	ID3D11RenderTargetView* backBuffer, const PostSettings& settings, const PostView* view, float frameSeconds)
 {
 	if (!m_ready) return;
+	m_settings = &settings;
 	m_depth = depth;
-	m_time += 1.0f / 60.0f;
-	if (m_time > 1000.0f) m_time = 0.0f;
+	m_haveView = false;
+	if (view != nullptr) ComputeView(*view);
+	m_time = std::fmod(m_time + frameSeconds, 1000.0f); // R09: real frame time (grain moves at the display rate)
 
 	// one triangle that covers the target, made in the vertex shader from SV_VertexID: no vertex buffer
 	context->IASetInputLayout(nullptr);
 	context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 	context->VSSetShader(m_vs.Get(), nullptr, 0);
-	context->PSSetConstantBuffers(0, 1, m_cb.GetAddressOf());
-	context->PSSetSamplers(0, 1, m_linearClamp.GetAddressOf());
+	context->PSSetConstantBuffers(SLOT_CB_POST, 1, m_cb.GetAddressOf());
+	context->PSSetSamplers(SLOT_SAMP_POST, 1, m_linearClamp.GetAddressOf());
 	context->OMSetDepthStencilState(nullptr, 0);
 	context->RSSetState(nullptr);
 	context->OMSetBlendState(nullptr, nullptr, 0xffffffff);
 	context->OMSetRenderTargets(0, nullptr, nullptr); // the depth buffer leaves the output before it's read
-	context->PSSetShaderResources(4, 1, &m_depth);    // t4 for every pass
+	context->PSSetShaderResources(SLOT_TEX_POST_DEPTH, 1, &m_depth);
 
-	const bool cine = m_haveCamera && m_depth != nullptr;
-	if (cine && (m_dofOn || m_shaftsOn))
+	const bool cine = m_haveView && m_depth != nullptr;
+	if (cine && (settings.dofOn || settings.shaftsOn))
 	{
 		const float hx = 1.0f / m_half.w, hy = 1.0f / m_half.h;
 		Fullscreen(context, m_prepPs.Get(), m_half.rtv.Get(), m_half.w, m_half.h, 1.0f / m_width, 1.0f / m_height, 0, { hdr });
-		if (m_dofOn) Fullscreen(context, m_dofPs.Get(), m_dof.rtv.Get(), m_dof.w, m_dof.h, hx, hy, 0, { m_half.srv.Get() });
-		if (m_shaftsOn) Fullscreen(context, m_shaftsPs.Get(), m_shafts.rtv.Get(), m_shafts.w, m_shafts.h, hx, hy, 0, { m_half.srv.Get() });
+		if (settings.dofOn) Fullscreen(context, m_dofPs.Get(), m_dof.rtv.Get(), m_dof.w, m_dof.h, hx, hy, 0, { m_half.srv.Get() });
+		if (settings.shaftsOn) Fullscreen(context, m_shaftsPs.Get(), m_shafts.rtv.Get(), m_shafts.w, m_shafts.h, hx, hy, 0, { m_half.srv.Get() });
 	}
 
-	if (m_bloomOn)
+	if (settings.bloomOn)
 	{
 		// down: scene -> 1/2 -> 1/4 ... each a 13-tap filtered shrink (the first also tames single hot pixels)
 		ID3D11ShaderResourceView* src = hdr;
@@ -207,57 +219,59 @@ void PostProcess::Apply(ID3D11DeviceContext* context, ID3D11ShaderResourceView* 
 
 	// final: scene (+ fringing, + depth of field) + shafts + bloom -> exposure -> grade -> tone map -> sRGB -> grain
 	Fullscreen(context, m_ps.Get(), backBuffer, m_width, m_height, 1.0f / m_width, 1.0f / m_height, 0,
-		{ hdr, m_levels[0].srv.Get(), cine && m_dofOn ? m_dof.srv.Get() : nullptr, cine && m_shaftsOn ? m_shafts.srv.Get() : nullptr });
+		{ hdr, m_levels[0].srv.Get(), cine && settings.dofOn ? m_dof.srv.Get() : nullptr, cine && settings.shaftsOn ? m_shafts.srv.Get() : nullptr });
 
-	// unbind: next frame writes these textures again (and the depth buffer is a depth target again)
-	ID3D11ShaderResourceView* nulls[5] = {};
-	context->PSSetShaderResources(0, 5, nulls);
-	m_haveCamera = false; // the scene sets it again next frame (the title never does)
+	// R09: leave nothing of the post behind for the next frame's scene passes (textures, the post constants,
+	// the post sampler): the scene binds what it needs, nothing reads a stale slot
+	ID3D11ShaderResourceView* nulls[SLOT_TEX_POST_DEPTH + 1] = {};
+	context->PSSetShaderResources(0, SLOT_TEX_POST_DEPTH + 1, nulls);
+	ID3D11Buffer* noCb = nullptr;
+	context->PSSetConstantBuffers(SLOT_CB_POST, 1, &noCb);
 	m_depth = nullptr;
+	m_settings = nullptr;
 }
 
-void PostProcess::DrawTuningUI()
+void PostSettings::DrawTuningUI()
 {
-	ImGui::SliderFloat("Exposure (EV)", &m_exposureEV, -4.0f, 4.0f, "%.2f");
-	int op = (int)m_operator;
-	ImGui::Combo("Tone map", &op, "Clamp (no tone map)\0ACES (Hill fit)\0Khronos PBR Neutral\0");
-	m_operator = (Operator)op;
+	ImGui::SliderFloat("Exposure (EV)", &exposureEV, -4.0f, 4.0f, "%.2f");
+	int o = (int)op;
+	ImGui::Combo("Tone map", &o, "Clamp (no tone map)\0ACES (Hill fit)\0Khronos PBR Neutral\0");
+	op = (Operator)o;
 	ImGui::TextDisabled("Clamp = what 8-bit did before: bright values clip to flat white");
 
 	ImGui::SeparatorText("Bloom (R03)");
-	ImGui::Checkbox("Bloom", &m_bloomOn);
-	ImGui::SliderFloat("Bloom intensity", &m_bloomIntensity, 0.0f, 0.3f, "%.3f");
-	ImGui::SliderFloat("Bloom threshold", &m_bloomThreshold, 0.0f, 4.0f);
-	ImGui::SliderFloat("Bloom radius", &m_bloomRadius, 0.5f, 3.0f);
+	ImGui::Checkbox("Bloom", &bloomOn);
+	ImGui::SliderFloat("Bloom intensity", &bloomIntensity, 0.0f, 0.3f, "%.3f");
+	ImGui::SliderFloat("Bloom threshold", &bloomThreshold, 0.0f, 4.0f);
+	ImGui::SliderFloat("Bloom radius", &bloomRadius, 0.5f, 3.0f);
 
 	ImGui::SeparatorText("Grade (R04)");
-	ImGui::Checkbox("Grade", &m_gradeOn);
-	ImGui::SliderFloat("Temperature", &m_temperature, -0.5f, 0.5f);
-	ImGui::SliderFloat("Contrast", &m_contrast, 0.5f, 2.0f);
-	ImGui::SliderFloat("Saturation", &m_saturation, 0.0f, 2.0f);
-	ImGui::ColorEdit3("Shadow tint", &m_shadowTint.x, ImGuiColorEditFlags_Float | ImGuiColorEditFlags_HDR);
-	ImGui::ColorEdit3("Highlight tint", &m_highlightTint.x, ImGuiColorEditFlags_Float | ImGuiColorEditFlags_HDR);
-	ImGui::SliderFloat("Vignette", &m_vignette, 0.0f, 1.0f);
+	ImGui::Checkbox("Grade", &gradeOn);
+	ImGui::SliderFloat("Temperature", &temperature, -0.5f, 0.5f);
+	ImGui::SliderFloat("Contrast", &contrast, 0.5f, 2.0f);
+	ImGui::SliderFloat("Saturation", &saturation, 0.0f, 2.0f);
+	ImGui::ColorEdit3("Shadow tint", &shadowTint.x, ImGuiColorEditFlags_Float | ImGuiColorEditFlags_HDR);
+	ImGui::ColorEdit3("Highlight tint", &highlightTint.x, ImGuiColorEditFlags_Float | ImGuiColorEditFlags_HDR);
+	ImGui::SliderFloat("Vignette", &vignette, 0.0f, 1.0f);
 
 	ImGui::SeparatorText("Depth of field (R08)");
-	ImGui::Checkbox("Depth of field", &m_dofOn);
-	ImGui::SliderFloat("Sharp range past the fighters (m)", &m_focusRange, 0.0f, 40.0f);
-	ImGui::SliderFloat("Blur grows over (m)", &m_farBlurDistance, 1.0f, 150.0f);
-	ImGui::SliderFloat("Max blur (half-res px)", &m_maxBlurPx, 0.0f, 16.0f);
+	ImGui::Checkbox("Depth of field", &dofOn);
+	ImGui::SliderFloat("Sharp range past the fighters (m)", &focusRange, 0.0f, 40.0f);
+	ImGui::SliderFloat("Blur grows over (m)", &farBlurDistance, 1.0f, 150.0f);
+	ImGui::SliderFloat("Max blur (half-res px)", &maxBlurPx, 0.0f, 16.0f);
 
 	ImGui::SeparatorText("Light shafts (R08)");
-	ImGui::Checkbox("Light shafts", &m_shaftsOn);
-	ImGui::SliderFloat("Shaft strength", &m_shaftIntensity, 0.0f, 2.0f);
-	ImGui::SliderFloat("Shaft length (decay)", &m_shaftDecay, 0.85f, 0.995f, "%.3f");
-	ImGui::SliderFloat("Shaft reach", &m_shaftDensity, 0.1f, 1.5f);
-	ImGui::SliderFloat("Shaft source brightness", &m_shaftThreshold, 0.0f, 4.0f);
-	ImGui::SliderFloat("Shaft source distance (m)", &m_shaftSourceDepth, 5.0f, 300.0f);
-	ImGui::ColorEdit3("Shaft colour", &m_shaftColor.x, ImGuiColorEditFlags_Float | ImGuiColorEditFlags_HDR);
-	ImGui::TextDisabled("sun on screen: %.2f, %.2f  (strength %.2f)", m_sunUv[0], m_sunUv[1], m_sunVisible);
+	ImGui::Checkbox("Light shafts", &shaftsOn);
+	ImGui::SliderFloat("Shaft strength", &shaftIntensity, 0.0f, 2.0f);
+	ImGui::SliderFloat("Shaft length (decay)", &shaftDecay, 0.85f, 0.995f, "%.3f");
+	ImGui::SliderFloat("Shaft reach", &shaftDensity, 0.1f, 1.5f);
+	ImGui::SliderFloat("Shaft source brightness", &shaftThreshold, 0.0f, 4.0f);
+	ImGui::SliderFloat("Shaft source distance (m)", &shaftSourceDepth, 5.0f, 300.0f);
+	ImGui::ColorEdit3("Shaft colour", &shaftColor.x, ImGuiColorEditFlags_Float | ImGuiColorEditFlags_HDR);
 
 	ImGui::SeparatorText("Lens & film (R08)");
-	ImGui::SliderFloat("Film grain", &m_grain, 0.0f, 0.15f, "%.3f");
-	ImGui::SliderFloat("Colour fringing", &m_chroma, 0.0f, 2.0f);
+	ImGui::SliderFloat("Film grain", &grain, 0.0f, 0.15f, "%.3f");
+	ImGui::SliderFloat("Colour fringing", &chroma, 0.0f, 2.0f);
 }
 
 void PostProcess::DrawRenderDebugUI()
@@ -269,6 +283,7 @@ void PostProcess::DrawRenderDebugUI()
 	if (m_view == View::ExposureFalseColor)
 		ImGui::TextWrapped("False colour, in stops from middle grey after exposure: blue < -4 (crushed), "
 			"cyan -4..-2, grey normal, green = middle grey +-0.5 (faces / key subject), yellow +2..+3, red > +3 (blown)");
+	ImGui::TextDisabled("sun on screen: %.2f, %.2f  (shaft strength %.2f)", m_sunUv[0], m_sunUv[1], m_sunVisible);
 	ImGui::SeparatorText("GPU time per pass");
 	GpuProfiler::Get().DrawUI();
 }

@@ -7,5 +7,5 @@
 class LookDevScene : public DemoScene
 {
 public:
-	LookDevScene() { m_lookDev = true; }
+	explicit LookDevScene(FightTuning& tuning) : DemoScene(tuning) { m_lookDev = true; }
 };

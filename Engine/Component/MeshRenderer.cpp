@@ -2,6 +2,7 @@
 #include "../Core/ResourceManager.h"
 #include "../Core/GameObject.h"
 #include "Skeleton.h"
+#include "../Shader/ShaderSlots.hlsli"
 #include "../Library/stb_image.h"
 #include <numeric>
 #include <algorithm>
@@ -182,8 +183,9 @@ void MeshRenderer::Init(ID3D11Device* device)
 	m_material = std::make_unique<Material>();
 }
 
-void MeshRenderer::Draw(ID3D11DeviceContext* context)
+void MeshRenderer::Draw(ID3D11DeviceContext* context, RenderPass pass)
 {
+	const bool depthOnly = pass == RenderPass::ShadowDepth; // R09: the pass is an argument, not a global flag
 	static Microsoft::WRL::ComPtr<ID3D11RasterizerState> s_noCullState; //TODO: Bad design need a flag or something to make it activate or not.
 	if (!s_noCullState)
 	{
@@ -194,10 +196,10 @@ void MeshRenderer::Draw(ID3D11DeviceContext* context)
 		context->GetDevice(&device);
 		device->CreateRasterizerState(&rd, &s_noCullState);
 	}
-	if (s_depthOnly && (m_useAlphaBlend || !m_castShadows)) return; // R02: see-through meshes (floor, blob) cast no shadow
-	if (!s_depthOnly) context->RSSetState(s_noCullState.Get()); // the shadow pass keeps its biased state
+	if (depthOnly && (m_useAlphaBlend || !m_castShadows)) return; // R02: see-through meshes (floor, blob) cast no shadow
+	if (!depthOnly) context->RSSetState(s_noCullState.Get()); // the shadow pass keeps its biased state
 
-	if (s_depthOnly) {} // depth only: no blending to set
+	if (depthOnly) {} // depth only: no blending to set
 	else if (m_useAlphaBlend)
 	{
 		static Microsoft::WRL::ComPtr<ID3D11BlendState> s_alphaBlendState; //TODO: Bad design same as s_noCullState, should live somewhere shared.
@@ -260,18 +262,18 @@ void MeshRenderer::Draw(ID3D11DeviceContext* context)
 			context->Unmap(m_BoneBuffer.Get(), 0); 
 		}
 
-		context->VSSetConstantBuffers(3, 1, m_BoneBuffer.GetAddressOf());
+		context->VSSetConstantBuffers(SLOT_CB_BONES, 1, m_BoneBuffer.GetAddressOf());
 	}
 
 	// bind shader pair + b2 (shininess) from material
 	if (m_material) m_material->Bind(context);
-	if (s_depthOnly) context->PSSetShader(nullptr, nullptr, 0); // R02: depth is all the shadow map needs
+	if (depthOnly) context->PSSetShader(nullptr, nullptr, 0); // R02: depth is all the shadow map needs
 	else
 	{
 		// R05: t2 normal map, t3 specular map (nothing bound = the material's flags say off)
 		ID3D11ShaderResourceView* none = nullptr;
-		if (m_normalMap) m_normalMap->Bind(context, 2); else context->PSSetShaderResources(2, 1, &none);
-		if (m_specularMap) m_specularMap->Bind(context, 3); else context->PSSetShaderResources(3, 1, &none);
+		if (m_normalMap) m_normalMap->Bind(context, SLOT_TEX_NORMAL); else context->PSSetShaderResources(SLOT_TEX_NORMAL, 1, &none);
+		if (m_specularMap) m_specularMap->Bind(context, SLOT_TEX_SPECULAR); else context->PSSetShaderResources(SLOT_TEX_SPECULAR, 1, &none);
 	}
 
 	UINT stride = sizeof(VERTEX);
@@ -285,7 +287,7 @@ void MeshRenderer::Draw(ID3D11DeviceContext* context)
 	// SetGeometry meshes (floor, ...) have no submeshes: one draw, no texture
 	if (m_meshData->subMeshs.empty())
 	{
-		context->PSSetShaderResources(0, 1, &nullSRV);
+		context->PSSetShaderResources(SLOT_TEX_BASE, 1, &nullSRV);
 		context->DrawIndexed((UINT)m_meshData->indices.size(), 0, 0);
 		return;
 	}
@@ -299,12 +301,12 @@ void MeshRenderer::Draw(ID3D11DeviceContext* context)
 		// R07: the slot's material (its own shading model + params); depth-only keeps the base (same VS, no PS)
 		const Material* mat = (sub.slot > 0 && sub.slot < (int)m_slotMaterials.size() && m_slotMaterials[sub.slot])
 			? m_slotMaterials[sub.slot].get() : m_material.get();
-		if (!s_depthOnly && mat != bound && mat != nullptr) { mat->Bind(context); bound = mat; }
+		if (!depthOnly && mat != bound && mat != nullptr) { mat->Bind(context); bound = mat; }
 		const Texture* tex = nullptr;
 		if (sub.materialindex >= 0 && sub.materialindex < (int)m_meshData->texture.size()) tex = m_meshData->texture[sub.materialindex].get();
 
-		if (tex != nullptr) tex->Bind(context, 0);
-		else context->PSSetShaderResources(0, 1, &nullSRV);
+		if (tex != nullptr) tex->Bind(context, SLOT_TEX_BASE);
+		else context->PSSetShaderResources(SLOT_TEX_BASE, 1, &nullSRV);
 
 		// the merged index buffer already holds global vertex indices (CreateMeshData adds the base), so baseVertex = 0
 		context->DrawIndexed(sub.indexNum, sub.indexBase, 0);

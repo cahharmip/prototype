@@ -1,5 +1,6 @@
-// b0 of the post passes: must match PostProcess::Constants
-cbuffer PostBuffer : register(b0)
+// the post passes' constants: must match PostProcess::Constants (static_asserts there)
+#include "ShaderSlots.hlsli"
+cbuffer PostBuffer : register(REG(b, SLOT_CB_POST))
 {
     float exposure;      // 2^EV
     int op;              // tone map: 0 clamp, 1 ACES (Hill fit), 2 Khronos PBR Neutral
@@ -38,14 +39,14 @@ cbuffer PostBuffer : register(b0)
     float2 postPad;
 };
 
-SamplerState linearClamp : register(s0);
+SamplerState linearClamp : register(REG(s, SLOT_SAMP_POST));
 
 // R08: the scene's depth buffer, bound at t4 for every post pass (multisampled when MSAA is on: sample 0 read)
 #if DEPTH_MS
-Texture2DMS<float> sceneDepth : register(t4);
+Texture2DMS<float> sceneDepth : register(REG(t, SLOT_TEX_POST_DEPTH));
 float LoadDepth(int2 p) { return sceneDepth.Load(p, 0); }
 #else
-Texture2D<float> sceneDepth : register(t4);
+Texture2D<float> sceneDepth : register(REG(t, SLOT_TEX_POST_DEPTH));
 float LoadDepth(int2 p) { return sceneDepth.Load(int3(p, 0)); }
 #endif
 // depth buffer value (0..1, perspective) -> metres from the camera

@@ -7,6 +7,7 @@ class BaseScene : public IScene
 {
 public:
 	BaseScene() = default;
+	void Resize(UINT width, UINT height) override { m_width = width; m_height = height; } // R09: the projection follows
 
 	template <typename T, typename... Args>
 	T* AddObject(Args&&... args)

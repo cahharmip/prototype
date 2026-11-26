@@ -8,8 +8,8 @@
 #include "../../Engine/Core/ImGuiLayer.h"
 #include "../../Engine/Library/imgui/imgui.h"
 #include "../../Engine/Core/GameTime.h"
-#include "../../Engine/Core/PostProcess.h"
 #include "../../Engine/Core/GpuProfiler.h"
+#include <functional>
 #include <random>
 #include <algorithm>
 #include <cmath>
@@ -102,13 +102,10 @@ void DemoScene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Rendere
 	m_blobShadow->Init(device);
 	m_blobShadow->SetTarget(playerPtr);
 	m_blobPtr = m_blobShadow.get();
-	m_shadow.Init(device);
 	m_objects.push_back(std::move(m_blobShadow)); // pushed last so alpha-blended shadow draws over the opaque floor/player
 
-	// Directinal light
-	m_directional_light = std::make_unique<DirectionalLight>();
-	m_directional_light->Init(device);
-	m_light = m_directional_light->GetComponent<LightComponent>();
+	// R09: the look is data, shared with the look-dev scene through the renderer
+	m_look = &m_renderer->Look(kLookName);
 
 }
 
@@ -172,13 +169,14 @@ void DemoScene::Update(uint64_t deltaTime)
 	}
 
 	m_scenarioResolver.Update(dT_f);
+	m_particles.emissive = m_tune.sparkEmissive;
 	UpdateEmbers(gameDt); // R08
 	m_particles.Update(gameDt);
 	UpdateSlowClarity();
 	{
 		float hp = m_playerPtr->GetHpRatio();
 		if (hp < m_lastPlayerHp) m_hurtFlashAge = 0;           // a hit landed on the player this tick
-		else if (m_hurtFlashAge >= 0 && ++m_hurtFlashAge > m_hurtFlashFrames) m_hurtFlashAge = -1;
+		else if (m_hurtFlashAge >= 0 && ++m_hurtFlashAge > m_tune.hurtFlashFrames) m_hurtFlashAge = -1;
 		m_lastPlayerHp = hp;
 	}
 
@@ -349,87 +347,53 @@ void DemoScene::UpdateIntro(float deltaTime)
 
 void DemoScene::Draw(uint64_t deltaTime)
 {
-	DirectX::XMMATRIX view = m_camera->GetViewMatrix();
-	DirectX::XMMATRIX projection = m_camera->GetProjectionMatrix(m_width, m_height);
-	DirectX::XMFLOAT3 camPos = m_main_camera->transform->GetPosition();
-
+	// R09: the scene only describes the view; the Renderer runs the shadow pass, the frame constants, the sky and
+	// tells the post-process about the camera (in that fixed order, no "call before X" rules for the scene)
 	float drain = std::clamp(GetPlayerDownProgress() / m_drainEnd, 0.0f, 1.0f);
 	if (m_lookDev && m_lookDrain > 0.0f) drain = m_lookDrain;
-	float slowSaturation = 1.0f + (m_slowSaturation - 1.0f) * m_slowClarity;
-	m_renderer->SetSaturation((std::min)(1.0f - drain, slowSaturation)); // whichever takes more colour away
-	DrawShadowPass(); // R02: before the camera's b0 upload (it uploads the sun's own view as b0)
-	GpuProfiler::Get().Mark(m_context, "Clear + shadow map");
+	float slowSaturation = 1.0f + (m_tune.slowSaturation - 1.0f) * m_slowClarity;
 
-	// upload b0 once
-	{
-		// fill light: the main light's heading turned by m_fillYaw, tilted m_fillPitch down
-		DirectX::XMFLOAT3 k = m_light->GetDirection();
-		float yaw = atan2f(k.x, k.z) + DirectX::XMConvertToRadians(m_fillYaw);
-		float pitch = DirectX::XMConvertToRadians(m_fillPitch);
-		DirectX::XMFLOAT3 fillDir{ cosf(pitch) * sinf(yaw), -sinf(pitch), cosf(pitch) * cosf(yaw) };
-		float h = m_hemiStrength, f = m_fillStrength;
-		m_renderer->SetLightExtras({ m_skyColor.x * h, m_skyColor.y * h, m_skyColor.z * h, 1.0f },
-			{ m_groundColor.x * h, m_groundColor.y * h, m_groundColor.z * h, 1.0f },
-			fillDir, { m_fillColorRGB.x * f, m_fillColorRGB.y * f, m_fillColorRGB.z * f, 1.0f });
-	}
-	// R08: the post passes need the camera, the sun and the subject (depth of field focuses on the fighters)
+	FrameView view;
+	view.view = m_camera->GetViewMatrix();
+	view.projection = m_camera->GetProjectionMatrix(m_width, m_height);
+	view.cameraPos = m_main_camera->transform->GetPosition();
+	view.nearZ = m_camera->GetNearZ();
+	view.farZ = m_camera->GetFarZ();
+	view.look = m_look;
+	view.saturation = (std::min)(1.0f - drain, slowSaturation); // whichever takes more colour away
+	view.sky = m_skybox.get();
 	if (m_playerPtr && m_enemyPtr)
 	{
 		DirectX::XMFLOAT3 a = m_playerPtr->transform->GetPosition(), b = m_enemyPtr->transform->GetPosition();
-		PostProcess::Get().SetFrameCamera(DirectX::XMMatrixTranspose(view) * DirectX::XMMatrixTranspose(projection), camPos,
-			m_light->GetDirection(), m_camera->GetNearZ(), m_camera->GetFarZ(), { (a.x + b.x) * 0.5f, 1.2f, (a.z + b.z) * 0.5f });
+		view.hasFocus = true; // between the fighters: the shadow box's centre and the depth-of-field focus
+		view.focusPoint = { (a.x + b.x) * 0.5f, (a.y + b.y) * 0.5f + m_look->focusHeight, (a.z + b.z) * 0.5f };
 	}
-	m_renderer->SetMaterialGlobals({ 0.0f, 0.0f, 0.0f, m_envStrength },
-		{ 0.0f, m_flipNormalGreen ? 1.0f : 0.0f, (float)m_materialView, 0.0f }); // R05
-	if (m_fogOn) m_renderer->SetFog({ m_fogColor.x, m_fogColor.y, m_fogColor.z, m_fogDensity },
-		{ m_fogSunColor.x, m_fogSunColor.y, m_fogSunColor.z, m_fogFalloff }, { m_fogStart, m_fogMaxOpacity, m_fogSunPower, 0.0f });
-	m_renderer->UpdateFrame(m_context, view, projection, m_light->GetDirection(), m_light->GetColor(), m_light->GetAmbient(), camPos);
+	std::vector<GameObject*> casters;
+	casters.reserve(m_objects.size());
+	for (std::unique_ptr<GameObject>& obj : m_objects) casters.push_back(obj.get());
 
-	if (m_skybox)
-	{
-		DirectX::XMMATRIX skyboxWorld = DirectX::XMMatrixScaling(500.0f, 500.0f, 500.0f) *
-			DirectX::XMMatrixTranslation(camPos.x, camPos.y, camPos.z); // follows camera position only, never rotates
-		m_renderer->UpdateObject(m_context, skyboxWorld);
-		m_skybox->Draw(m_context);
-	}
-
-	if (m_skybox) m_skybox->GetCubemap().Bind(m_context, 4); // R05: t4/s4 the sky, for reflections
+	m_renderer->BeginView(view, casters);
+	const bool realShadows = m_look->shadow.enabled;
 	for (std::unique_ptr<GameObject>& obj : m_objects)
 	{
-		// R02: the real shadow replaces the fake blob (unless kept on purpose)
-		if (obj.get() == m_blobPtr && m_shadow.m_enabled && !m_blobWithShadows) continue;
-		m_renderer->UpdateObject(m_context, obj->transform->GetWorldMatrix()); //upload b1 per object
-
-		if (MeshRenderer* mesh = obj->GetComponent<MeshRenderer>())
-		{
-			mesh->Draw(m_context);
-		}
-
 		GameObject* o = obj.get();
+		// R02: the real shadow replaces the fake blob (unless kept on purpose)
+		if (o == m_blobPtr && realShadows && !m_tune.blobWithShadows) continue;
+		m_renderer->DrawObject(o);
+
 		bool isPlayer = o == m_playerPtr;
 		bool isEnemy = o == m_enemyPtr;
 		bool drawBoxes = m_showHitboxes && ((isPlayer && m_showPlayerBoxes) || (isEnemy && m_showEnemyBoxes) || (!isPlayer && !isEnemy));
-
 		if (drawBoxes)
 		{
-			if (BaseCollider* col = obj->GetComponent<BaseCollider>())
-			{
-				col->DrawDebug(m_HitboxDebugRenderer);
-			}
-
+			if (BaseCollider* col = obj->GetComponent<BaseCollider>()) col->DrawDebug(m_HitboxDebugRenderer);
 			if (Collider* col = obj->GetComponent<Collider>())
-			{
-				for (auto& subcol : col->GetAllCollider())
-				{
-					subcol->DrawDebug(m_HitboxDebugRenderer);
-				}
-			}
+				for (auto& subcol : col->GetAllCollider()) subcol->DrawDebug(m_HitboxDebugRenderer);
 		}
 	}
-
-	m_particles.Draw(m_context, camPos);
+	m_particles.Draw(m_context, view.cameraPos);
 	m_HitboxDebugRenderer.Flush(m_context);
-	GpuProfiler::Get().Mark(m_context, "Scene (sky, meshes, particles)");
+	m_renderer->EndView();
 
 	DrawHud();
 	DrawDebugUI();
@@ -480,35 +444,6 @@ void DemoScene::FireLookHit(int type)
 	if (type == 0) m_hurtFlashAge = 0; // the player's HP doesn't drop here, so start the F10 flash by hand
 }
 
-void DemoScene::ApplyLookPreset(int preset)
-{
-	PostProcess& pp = PostProcess::Get();
-	m_sunColor = { 1.0f, 0.95f, 0.88f }; m_sunIntensity = 1.0f; // the older presets: the pre-R08 sun
-	switch (preset)
-	{
-	case -1: // R08 gladiator dusk = the defaults: back-lit, golden haze, teal shadows, embers
-		m_sunPitch = 26.0f; m_sunYaw = -135.0f; m_sunColor = { 1.0f, 0.82f, 0.6f }; m_sunIntensity = 1.6f;
-		m_fogDensity = 0.016f; m_fogMaxOpacity = 0.8f; m_fogColor = { 0.55f, 0.42f, 0.30f }; m_fogSunColor = { 2.4f, 1.55f, 0.75f };
-		pp.m_exposureEV = -0.2f; pp.m_temperature = 0.12f; pp.m_contrast = 1.35f; pp.m_saturation = 0.95f; break;
-	case 0: // afternoon: the R01-R04 defaults
-		m_sunPitch = 42.0f; m_sunYaw = 35.0f; m_fogDensity = 0.012f; m_fogMaxOpacity = 0.75f;
-		m_fogColor = { 0.62f, 0.56f, 0.48f }; m_fogSunColor = { 1.30f, 1.05f, 0.75f };
-		pp.m_exposureEV = 0.6f; pp.m_temperature = 0.08f; break;
-	case 1: // golden hour: low sun, long shadows, orange haze
-		m_sunPitch = 14.0f; m_sunYaw = 60.0f; m_fogDensity = 0.02f; m_fogMaxOpacity = 0.8f;
-		m_fogColor = { 0.55f, 0.40f, 0.30f }; m_fogSunColor = { 1.8f, 1.0f, 0.45f };
-		pp.m_exposureEV = 1.1f; pp.m_temperature = 0.22f; break;
-	case 2: // high noon: short hard shadows, thin air
-		m_sunPitch = 80.0f; m_sunYaw = 10.0f; m_fogDensity = 0.005f; m_fogMaxOpacity = 0.5f;
-		m_fogColor = { 0.70f, 0.70f, 0.68f }; m_fogSunColor = { 1.1f, 1.05f, 0.95f };
-		pp.m_exposureEV = 0.3f; pp.m_temperature = 0.02f; break;
-	default: // dust storm: the far arena gone, the fight alone
-		m_sunPitch = 35.0f; m_sunYaw = 35.0f; m_fogDensity = 0.045f; m_fogMaxOpacity = 0.92f;
-		m_fogColor = { 0.60f, 0.48f, 0.36f }; m_fogSunColor = { 1.2f, 0.9f, 0.6f };
-		pp.m_exposureEV = 0.8f; pp.m_temperature = 0.12f; break;
-	}
-}
-
 void DemoScene::DrawLookDevUI()
 {
 	// its own window on the right: the F1 tuning panel stays on the left, the frame in the middle
@@ -547,13 +482,8 @@ void DemoScene::DrawLookDevUI()
 	ImGui::SliderFloat("scale", &m_lookSlowScale, 0.05f, 1.0f);
 	ImGui::SliderFloat("Player-down drain preview", &m_lookDrain, 0.0f, 1.0f);
 
-	ImGui::SeparatorText("Lighting presets (then fine-tune in Lighting)");
-	const char* names[] = { "Gladiator dusk", "Afternoon", "Golden hour", "High noon", "Dust storm" };
-	for (int i = 0; i < 5; ++i)
-	{
-		if (i > 0) ImGui::SameLine();
-		if (ImGui::Button(names[i])) ApplyLookPreset(i - 1); // -1 = the R08 default look
-	}
+	ImGui::SeparatorText("Look (presets, save)");
+	DrawLookFilesUI();
 
 	ImGui::SeparatorText("Camera");
 	ImGui::Checkbox("Orbit camera", &m_lookOrbit);
@@ -573,18 +503,14 @@ void DemoScene::DrawLookDevUI()
 	DrawMaterialsUI();
 
 	ImGui::SeparatorText("Render debug");
-	PostProcess::Get().DrawRenderDebugUI();
+	m_renderer->DrawRenderDebugUI();
 	ImGui::End();
 }
 
 void DemoScene::DrawMaterialsUI()
 {
-	ImGui::Combo("Material view", &m_materialView,
-		"Lit (normal)\0Normals\0Roughness (dark = glossy)\0Reflectance F0\0Diffuse only\0Sun highlight only\0Sky reflection only\0Rim only\0Shading model (grey default, orange skin, blue metal)\0");
-	ImGui::SliderFloat("Sky reflections", &m_envStrength, 0.0f, 3.0f);
-	ImGui::Checkbox("Flip normal map green", &m_flipNormalGreen);
-	// R07: one entry per material slot (each its own shading model)
-	auto slots = [](const char* who, MeshRenderer* mesh)
+	// R07: one entry per material slot (each its own shading model); R09: Save writes the character's material file
+	auto slots = [](const char* who, MeshRenderer* mesh, const std::function<bool()>& save)
 	{
 		if (mesh == nullptr || !ImGui::TreeNode(who)) return;
 		for (int s = 0; s < mesh->GetSlotCount(); ++s)
@@ -594,11 +520,32 @@ void DemoScene::DrawMaterialsUI()
 			if (ImGui::TreeNode("slot", "slot %d: %s", s, m.slotName.c_str())) { m.DrawTuningUI(); ImGui::TreePop(); }
 			ImGui::PopID();
 		}
+		if (ImGui::Button("Save material file")) ImGui::SetTooltip(save() ? "saved" : "save FAILED");
 		ImGui::TreePop();
 	};
-	slots("Player", m_playerPtr ? m_playerPtr->GetLookMesh() : nullptr);
-	slots("Enemy", m_enemyPtr ? m_enemyPtr->GetLookMesh() : nullptr);
-	slots("Arena", m_arenaPtr ? m_arenaPtr->GetLookMesh() : nullptr);
+	if (m_playerPtr) slots("Player", m_playerPtr->GetLookMesh(), [this] { return m_playerPtr->SaveMaterials(); });
+	if (m_enemyPtr) slots("Enemy", m_enemyPtr->GetLookMesh(), [this] { return m_enemyPtr->SaveMaterials(); });
+	if (m_arenaPtr) slots("Arena", m_arenaPtr->GetLookMesh(), [this] { return m_arenaPtr->SaveMaterials(); });
+	ImGui::TextDisabled("Material debug views: Render debug > Material view");
+}
+
+void DemoScene::DrawLookFilesUI()
+{
+	// R09: the look is a file. Presets REPLACE the shared profile (unsaved until Save); Reload drops the edits.
+	static std::vector<std::string> presets; // the folder listing, refreshed by the button
+	if (presets.empty() || ImGui::Button("Refresh presets")) presets = m_renderer->ListPresets();
+	for (size_t i = 0; i < presets.size(); ++i)
+	{
+		if (i > 0) ImGui::SameLine();
+		std::string label = presets[i].substr(0, presets[i].find('.'));
+		if (ImGui::Button(label.c_str())) m_renderer->LoadPresetInto(kLookName, presets[i]);
+	}
+	if (ImGui::Button("Save look (arena.look.json)")) m_renderer->SaveLook(kLookName);
+	ImGui::SameLine();
+	if (ImGui::Button("Reload look")) m_renderer->ReloadLook(kLookName);
+	if (ImGui::Button("Save fight tuning (fight.json)")) m_tune.Save(kTuningPath);
+	ImGui::SameLine();
+	if (ImGui::Button("Reload tuning")) m_tune.Load(kTuningPath);
 }
 
 void DemoScene::UpdateEmbers(float gameDt)
@@ -606,60 +553,28 @@ void DemoScene::UpdateEmbers(float gameDt)
 	// a steady trickle: N per second of GAME time (slow motion slows the trickle too), each one a tiny glowing
 	// streak rising slowly with a little sideways drift. The particle system's own spark shader + HDR + bloom
 	// make them glow; their own random generator keeps the fight's (replayed) randomness untouched.
-	if (!m_embersOn || m_playerPtr == nullptr || m_enemyPtr == nullptr) return;
-	m_emberDebt += m_embersPerSecond * gameDt;
+	if (!m_tune.embersOn || m_playerPtr == nullptr || m_enemyPtr == nullptr) return;
+	m_emberDebt += m_tune.embersPerSecond * gameDt;
 	std::uniform_real_distribution<float> u(0.0f, 1.0f);
 	DirectX::XMFLOAT3 a = m_playerPtr->transform->GetPosition(), b = m_enemyPtr->transform->GetPosition();
 	while (m_emberDebt >= 1.0f)
 	{
 		m_emberDebt -= 1.0f;
-		const float ang = u(m_emberRng) * 6.2831853f, r = sqrtf(u(m_emberRng)) * m_embersRadius;
+		const float ang = u(m_emberRng) * 6.2831853f, r = sqrtf(u(m_emberRng)) * m_tune.embersRadius;
 		SparkBurst e;
-		e.position = { (a.x + b.x) * 0.5f + cosf(ang) * r, 0.2f + u(m_emberRng) * 4.0f, (a.z + b.z) * 0.5f + sinf(ang) * r };
+		e.position = { (a.x + b.x) * 0.5f + cosf(ang) * r, 0.2f + u(m_emberRng) * m_tune.emberHeightMax, (a.z + b.z) * 0.5f + sinf(ang) * r };
 		e.direction = { u(m_emberRng) - 0.5f, 1.0f, u(m_emberRng) - 0.5f };
 		e.count = 1;
 		e.spread = 0.6f;
-		e.speedMin = m_embersRise * 0.5f; e.speedMax = m_embersRise * 1.5f;
-		e.lifeMin = 2.0f; e.lifeMax = 4.0f;
-		e.length = 0.3f;
-		e.width = 0.04f;
-		e.color = { m_emberColor.x, m_emberColor.y, m_emberColor.z, 0.8f };
+		e.speedMin = m_tune.embersRise * 0.5f; e.speedMax = m_tune.embersRise * 1.5f;
+		e.lifeMin = m_tune.emberLifeMin; e.lifeMax = m_tune.emberLifeMax;
+		e.length = m_tune.emberLength;
+		e.width = m_tune.emberWidth;
+		e.color = { m_tune.emberColor.x, m_tune.emberColor.y, m_tune.emberColor.z, 0.8f };
 		e.drag = 0.1f;
 		e.gravityScale = -0.02f; // hot: they rise, barely
 		m_particles.Emit(e);
 	}
-}
-
-void DemoScene::DrawShadowPass()
-{
-	// the sun from F1 pitch / yaw (the light object's own rotation is only its starting value)
-	const float p = DirectX::XMConvertToRadians(m_sunPitch), y = DirectX::XMConvertToRadians(m_sunYaw);
-	m_light->SetDirection({ cosf(p) * sinf(y), -sinf(p), cosf(p) * cosf(y) });
-	m_light->SetColor({ m_sunColor.x * m_sunIntensity, m_sunColor.y * m_sunIntensity, m_sunColor.z * m_sunIntensity, 1.0f }); // R08
-
-	if (m_shadow.m_enabled && m_playerPtr != nullptr && m_enemyPtr != nullptr)
-	{
-		// centre the map between the fighters: that's where the eye is, and where contact shadows matter
-		DirectX::XMFLOAT3 a = m_playerPtr->transform->GetPosition(), b = m_enemyPtr->transform->GetPosition();
-		m_shadow.Setup({ (a.x + b.x) * 0.5f, (a.y + b.y) * 0.5f, (a.z + b.z) * 0.5f }, m_light->GetDirection());
-
-		// the same draw as the main pass, seen from the sun, depth only
-		m_renderer->UpdateFrame(m_context, m_shadow.GetShaderView(), m_shadow.GetShaderProjection(),
-			m_light->GetDirection(), m_light->GetColor(), m_light->GetAmbient(), {});
-		m_shadow.Begin(m_context);
-		MeshRenderer::s_depthOnly = true;
-		for (std::unique_ptr<GameObject>& obj : m_objects)
-		{
-			if (MeshRenderer* mesh = obj->GetComponent<MeshRenderer>())
-			{
-				m_renderer->UpdateObject(m_context, obj->transform->GetWorldMatrix());
-				mesh->Draw(m_context);
-			}
-		}
-		MeshRenderer::s_depthOnly = false;
-		m_shadow.End(m_context);
-	}
-	m_shadow.Bind(m_context); // t1/s1/b4 for the lit shaders (strength 0 when off)
 }
 
 void DemoScene::DrawHud()
@@ -794,50 +709,14 @@ void DemoScene::DrawDebugUI()
 	}
 	if (ImGui::CollapsingHeader("Camera")) m_main_camera->DrawTuningUI();
 	if (!m_lookDev && ImGui::Button("Open look-dev scene (F2)")) m_pendingScene = "LookDevScene";
-	if (ImGui::CollapsingHeader("Render debug")) PostProcess::Get().DrawRenderDebugUI();
-	if (ImGui::CollapsingHeader("Materials & rim (R05)")) DrawMaterialsUI();
-	if (ImGui::CollapsingHeader("Lighting"))
+	if (ImGui::CollapsingHeader("Render debug")) m_renderer->DrawRenderDebugUI();
+	if (ImGui::CollapsingHeader("Materials & rim")) DrawMaterialsUI();
+	if (ImGui::CollapsingHeader("Look: light, fog, shadows, post (arena.look.json)"))
 	{
-		ImGui::SeparatorText("Exposure & tone map (R01)");
-		PostProcess::Get().DrawTuningUI();
-		ImGui::SeparatorText("Lights");
-		ImGui::SliderFloat("Sun pitch (down)", &m_sunPitch, 5.0f, 90.0f);
-		ImGui::SliderFloat("Sun yaw", &m_sunYaw, -180.0f, 180.0f);
-		ImGui::ColorEdit3("Sun colour", &m_sunColor.x, ImGuiColorEditFlags_Float);
-		ImGui::SliderFloat("Sun intensity", &m_sunIntensity, 0.0f, 4.0f);
-		ImGui::SeparatorText("Embers (R08)");
-		ImGui::Checkbox("Embers", &m_embersOn);
-		ImGui::SliderFloat("Embers per second", &m_embersPerSecond, 0.0f, 80.0f);
-		ImGui::SliderFloat("Ember area radius (m)", &m_embersRadius, 2.0f, 40.0f);
-		ImGui::SliderFloat("Ember rise (m/s)", &m_embersRise, 0.0f, 3.0f);
-		ImGui::ColorEdit3("Ember colour", &m_emberColor.x, ImGuiColorEditFlags_Float);
-		ImGui::SeparatorText("Shadow map (R02)");
-		m_shadow.DrawTuningUI();
-		if (ImGui::TreeNode("Shadow map texture (red = depth from the sun)"))
-		{
-			ImGui::Image((ImTextureID)(intptr_t)m_shadow.GetSrv(), ImVec2(256, 256));
-			ImGui::TreePop();
-		}
-		ImGui::Checkbox("Keep blob shadow too", &m_blobWithShadows);
-		ImGui::SeparatorText("Height fog (R04)");
-		ImGui::Checkbox("Fog", &m_fogOn);
-		ImGui::SliderFloat("Fog density", &m_fogDensity, 0.0f, 0.06f, "%.4f");
-		ImGui::SliderFloat("Fog height falloff", &m_fogFalloff, 0.0f, 0.5f);
-		ImGui::SliderFloat("Fog start (m)", &m_fogStart, 0.0f, 30.0f);
-		ImGui::SliderFloat("Fog max opacity", &m_fogMaxOpacity, 0.0f, 1.0f);
-		ImGui::ColorEdit3("Fog colour", &m_fogColor.x, ImGuiColorEditFlags_Float | ImGuiColorEditFlags_HDR);
-		ImGui::ColorEdit3("Fog colour toward sun", &m_fogSunColor.x, ImGuiColorEditFlags_Float | ImGuiColorEditFlags_HDR);
-		ImGui::SliderFloat("Fog sun glow sharpness", &m_fogSunPower, 1.0f, 32.0f);
-		ImGui::SliderFloat("Spark brightness (HDR)", &m_particles.emissive, 0.5f, 30.0f);
-		ImGui::SeparatorText("Sky & fill");
-		ImGui::SliderFloat("Hemisphere strength", &m_hemiStrength, 0.0f, 2.0f); // 0 = off (old look)
-		ImGui::ColorEdit3("Sky colour (from above)", &m_skyColor.x);
-		ImGui::ColorEdit3("Ground colour (from below)", &m_groundColor.x);
-		ImGui::SliderFloat("Fill strength", &m_fillStrength, 0.0f, 1.5f);      // 0 = off
-		ImGui::ColorEdit3("Fill colour", &m_fillColorRGB.x);
-		ImGui::SliderFloat("Fill yaw (from main light)", &m_fillYaw, -180.0f, 180.0f);
-		ImGui::SliderFloat("Fill pitch (down)", &m_fillPitch, -10.0f, 89.0f);
+		DrawLookFilesUI();
+		m_look->DrawTuningUI();
 	}
+	if (ImGui::CollapsingHeader("Atmosphere: embers, sparks (fight.json)")) m_tune.DrawAtmosphereUI();
 	if (ImGui::CollapsingHeader("Intro"))
 	{
 		ImGui::Checkbox("Play intro (next restart)", &m_playIntro);
@@ -855,19 +734,10 @@ void DemoScene::DrawDebugUI()
 		ImGui::SliderFloat("Back to normal seconds", &m_releaseSeconds, 0.1f, 3.0f);
 		if (ImGui::Button("Replay intro")) m_pendingScene = "DemoScene";
 	}
-	if (ImGui::CollapsingHeader("Slow-mo clarity & hurt flash"))
+	if (ImGui::CollapsingHeader("Feedback layers: slow-mo, hurt flash (fight.json)"))
 	{
-		ImGui::Text("now %.2f", m_slowClarity);
-		ImGui::SliderInt("In (ticks)", &m_clarityInFrames, 1, 30);
-		ImGui::SliderInt("Out (ticks)", &m_clarityOutFrames, 1, 60);
-		ImGui::SliderFloat("Saturation at full slow-mo", &m_slowSaturation, 0.0f, 1.0f);
-		ImGui::SliderFloat("Vignette strength", &m_vignetteStrength, 0.0f, 1.0f);
-		ImGui::SliderFloat("Vignette width", &m_vignetteWidth, 0.05f, 0.5f);
-		ImGui::ColorEdit3("Vignette colour", &m_vignetteColor.x);
-		ImGui::SeparatorText("Hurt flash (player hit)");
-		ImGui::SliderInt("Flash ticks", &m_hurtFlashFrames, 1, 60);
-		ImGui::SliderFloat("Flash strength", &m_hurtFlashStrength, 0.0f, 1.0f);
-		ImGui::ColorEdit3("Flash colour", &m_hurtFlashColor.x);
+		ImGui::Text("slow-mo clarity now %.2f", m_slowClarity);
+		m_tune.DrawFeedbackUI();
 	}
 	if (ImGui::CollapsingHeader("Body push"))
 	{
@@ -900,18 +770,18 @@ void DemoScene::UpdateSlowClarity()
 	const float slowScale = m_scenarioResolver.GetSlowMotionScale();
 	const float target = slowScale < 1.0f ? std::clamp((1.0f - GameTime::GetTimeScale()) / (1.0f - slowScale), 0.0f, 1.0f) : 0.0f;
 	// fixed steps per tick (frames, not seconds), fast in / slow out
-	const float step = 1.0f / (float)(std::max)(1, target > m_slowClarity ? m_clarityInFrames : m_clarityOutFrames);
+	const float step = 1.0f / (float)(std::max)(1, target > m_slowClarity ? m_tune.clarityInFrames : m_tune.clarityOutFrames);
 	m_slowClarity = target > m_slowClarity ? (std::min)(target, m_slowClarity + step) : (std::max)(target, m_slowClarity - step);
 }
 
 void DemoScene::DrawSlowVignette(ImDrawList* dl) const
 {
-	if (m_slowClarity > 0.0f) DrawEdgeBands(dl, m_vignetteColor, m_vignetteStrength * m_slowClarity);
+	if (m_slowClarity > 0.0f) DrawEdgeBands(dl, m_tune.vignetteColor, m_tune.vignetteStrength * m_slowClarity);
 	if (m_hurtFlashAge >= 0)
 	{
 		// sharp peak, then ease out: the hit is the instant, the fade is the after-image
-		float k = 1.0f - (float)m_hurtFlashAge / (float)(std::max)(1, m_hurtFlashFrames);
-		DrawEdgeBands(dl, m_hurtFlashColor, m_hurtFlashStrength * k * k);
+		float k = 1.0f - (float)m_hurtFlashAge / (float)(std::max)(1, m_tune.hurtFlashFrames);
+		DrawEdgeBands(dl, m_tune.hurtFlashColor, m_tune.hurtFlashStrength * k * k);
 	}
 }
 
@@ -919,7 +789,7 @@ void DemoScene::DrawEdgeBands(ImDrawList* dl, DirectX::XMFLOAT3 color, float alp
 {
 	// four edge bands, opaque at the edge -> clear inward (corners get both: a rounded-looking falloff)
 	const float W = (float)m_width, H = (float)m_height;
-	const float bw = W * m_vignetteWidth, bh = H * m_vignetteWidth;
+	const float bw = W * m_tune.vignetteWidth, bh = H * m_tune.vignetteWidth;
 	const int a = (int)(255.0f * std::clamp(alpha, 0.0f, 1.0f));
 	const ImU32 dark = IM_COL32((int)(color.x * 255), (int)(color.y * 255), (int)(color.z * 255), a);
 	const ImU32 clear = IM_COL32((int)(color.x * 255), (int)(color.y * 255), (int)(color.z * 255), 0);
@@ -941,9 +811,7 @@ void DemoScene::Dispose()
 	// Everything Init creates must go, so SetScene("DemoScene") (restart) starts clean, without duplicates.
 	m_objects.clear();
 	m_main_camera.reset();
-	m_directional_light.reset();
 	m_skybox.reset();
-	m_light = nullptr;
 	m_camera = nullptr;
 	m_playerPtr = nullptr;
 	m_enemyPtr = nullptr;
@@ -952,5 +820,4 @@ void DemoScene::Dispose()
 	m_scenarioResolver.SetParticle(nullptr);
 	m_particles.Clear();
 	m_scenarioResolver.Reset();
-	m_renderer->SetSaturation(1.0f);
 }

@@ -54,19 +54,18 @@ void TitleScene::Update(uint64_t deltaTime)
 
 void TitleScene::Draw(uint64_t deltaTime)
 {
-	DirectX::XMMATRIX view = m_camera->GetViewMatrix();
-	DirectX::XMMATRIX projection = m_camera->GetProjectionMatrix(m_width, m_height);
-	DirectX::XMFLOAT3 camPos = m_main_camera->transform->GetPosition();
-
-	// one hard key light from behind his front / above, little ambient: he stands out of the black
-	DirectX::XMFLOAT3 lightDir{ -0.55f, -0.55f, 0.63f };
-	m_renderer->UpdateFrame(m_context, view, projection, lightDir, { 1.0f, 0.93f, 0.85f, 1.0f }, { 0.12f, 0.12f, 0.15f, 1.0f }, camPos);
-
-	for (std::unique_ptr<GameObject>& obj : m_objects)
-	{
-		m_renderer->UpdateObject(m_context, obj->transform->GetWorldMatrix());
-		if (MeshRenderer* mesh = obj->GetComponent<MeshRenderer>()) mesh->Draw(m_context);
-	}
+	// R09: the same pipeline as the fight, with its own look (title.look.json: one hard key light from behind his
+	// front / above, little ambient, no fog, no shadows, no sky): he stands out of the black
+	FrameView view;
+	view.view = m_camera->GetViewMatrix();
+	view.projection = m_camera->GetProjectionMatrix(m_width, m_height);
+	view.cameraPos = m_main_camera->transform->GetPosition();
+	view.nearZ = m_camera->GetNearZ();
+	view.farZ = m_camera->GetFarZ();
+	view.look = &m_renderer->Look("title");
+	m_renderer->BeginView(view, {});
+	for (std::unique_ptr<GameObject>& obj : m_objects) m_renderer->DrawObject(obj.get());
+	m_renderer->EndView();
 	DrawTitleText();
 }
 

@@ -1,4 +1,5 @@
 #include "Arena.h"
+#include "../../Engine/Core/MaterialFile.h"
 #include "../../Engine/Library/imgui/imgui.h"
 
 void Arena::Init(ID3D11Device* device)
@@ -14,12 +15,12 @@ void Arena::Init(ID3D11Device* device)
 
 	GameObject::Init(device);
 
-	m_mesh->GetMaterial().Create(device, L"Engine/Shader/DefaultVertexShader.hlsl", L"Engine/Shader/LitDefaultPS.hlsl");
+	// R09: the material (shading model + parameters) from its file
+	if (ReadMaterialFile(m_materialPath, m_materials))
+		ApplyMaterialFile(device, *m_mesh, m_materials, L"Engine/Shader/DefaultVertexShader.hlsl");
 	// R02: the arena receives shadows but casts none: its roof ring would put the whole fight in shade, and the
 	// map only covers the fighters' area anyway (fighting-game arenas: only the characters cast in real time)
 	m_mesh->SetCastShadows(false);
-	m_mesh->GetMaterial().SetSpecularIntensity(0.5f);
-	m_mesh->GetMaterial().roughness = 0.85f; // R05: stone and sand: broad, dull highlights
 
 	transform->SetScale(m_scale, m_scale, m_scale);
 	transform->SetPosition(0.0f, m_height, 0.0f);

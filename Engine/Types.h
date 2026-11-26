@@ -1,5 +1,6 @@
 #pragma once
 #include "pch.h"
+#include <cstddef> // offsetof
 
 struct SubMesh {
 	std::string meshname;				
@@ -70,51 +71,64 @@ public:
 	}
 };
 
-//b0 - uploaded once per frame
+// The constant buffers shared with HLSL. Slots: Engine/Shader/ShaderSlots.hlsli. Each struct is mirrored by a
+// cbuffer; the static_asserts below pin the byte offsets the HLSL packing rules give (16-byte registers, a float3
+// followed by a float shares one register), so a field added on one side only stops the build.
+
+// SLOT_CB_FRAME - one per view (FrameBuffer.hlsli)
 struct FrameBufferData
 {
 	DirectX::XMFLOAT4X4 view;
 	DirectX::XMFLOAT4X4 projection;
 	DirectX::XMFLOAT3 lightDir;
-	float padding;
+	float saturation;              // 1 = normal colours, 0 = black and white (slow-mo, player down)
 	DirectX::XMFLOAT4 lightColor;
 	DirectX::XMFLOAT4 ambientColor;
 	DirectX::XMFLOAT3 cameraPos;
-	float saturation;
+	int debugView;                 // material debug view (0 = lit), see LitCommon.hlsli
 	DirectX::XMFLOAT4 skyColor;    // hemisphere ambient: what a surface facing up gets
 	DirectX::XMFLOAT4 groundColor; // ... facing down (in between: blended by the normal's height)
 	DirectX::XMFLOAT3 fillDir;     // a second, dimmer directional light (diffuse only)
-	float padding2;
+	float envStrength;             // sky reflections (0 = none: the title has no sky)
 	DirectX::XMFLOAT4 fillColor;
 	// R04 height fog (0 density = off): colour.rgb + density, sun-side colour.rgb + height falloff,
 	// x start distance, y max opacity, z sun glow sharpness
 	DirectX::XMFLOAT4 fogColorDensity;
 	DirectX::XMFLOAT4 fogSunColorFalloff;
 	DirectX::XMFLOAT4 fogParams;
-	// R05: rgb rim light colour, a sky reflection strength; x rim width (power), y normal map green flip
-	DirectX::XMFLOAT4 rimColorEnv;
-	DirectX::XMFLOAT4 materialParams;
 };
+static_assert(sizeof(FrameBufferData) % 16 == 0, "cbuffer size must be a multiple of 16");
+static_assert(offsetof(FrameBufferData, lightDir) == 128 && offsetof(FrameBufferData, saturation) == 140);
+static_assert(offsetof(FrameBufferData, cameraPos) == 176 && offsetof(FrameBufferData, debugView) == 188);
+static_assert(offsetof(FrameBufferData, fillDir) == 224 && offsetof(FrameBufferData, envStrength) == 236);
+static_assert(offsetof(FrameBufferData, fogParams) == 288 && sizeof(FrameBufferData) == 304);
 
-//b1 - uploaded once per object
+// SLOT_CB_OBJECT - one per object
 struct ObjectBufferData
 {
 	DirectX::XMFLOAT4X4 world;
 };
+static_assert(sizeof(ObjectBufferData) == 64);
 
-//b2 - uploaded per material switch (owned by Material)
+// SLOT_CB_MATERIAL - one per Material (Lighting.hlsli)
 struct MaterialBufferData
 {
 	float shininess;
 	float specularIntensity;
 	float roughness;        // R05: GGX roughness where the specular map is dark (or everywhere without one)
-	float roughnessShiny;   //      ... where the specular map is bright (polished metal)
+	float roughnessShiny;   //      ... where the specular map is bright (polished leather, teeth)
 	float rimStrength;      //      character rim light (0 = none: the arena)
-	float hasNormalMap;     //      1 = t2 holds a normal map
-	float hasSpecularMap;   //      1 = t3 holds a specular map
+	float hasNormalMap;     //      1 = SLOT_TEX_NORMAL holds a normal map
+	float hasSpecularMap;   //      1 = SLOT_TEX_SPECULAR holds a specular map
 	float reflectance;      //      F0 without a specular map (0.04 = most non-metals)
 	DirectX::XMFLOAT4 rimColorPower; // rgb rim colour (linear), a width power (higher = thinner)
-	DirectX::XMFLOAT4 rimSide;       // x follow the sun (0 = from above, 1 = the sun's side), y light side only, zw pad
-	DirectX::XMFLOAT4 skinWrap;      // R06: rgb how far light wraps past the terminator per channel (SSS), a skin amount
+	float rimFollowSun;     // 0 = the rim comes from above, 1 = from the sun's side
+	float rimLitSideOnly;   // 0 = all round the silhouette, 1 = only on the lit side
+	float metalDiffuse;     // Metal model: diffuse kept for painted scratches / dirt
+	float flipNormalGreen;  // 1 = the normal map is OpenGL-style (green up): flip it
+	DirectX::XMFLOAT4 skinWrap;      // R06: rgb how far light wraps past the terminator per channel (SSS), a amount
 	DirectX::XMFLOAT4 skinParams;    // R06: x roughness, y diffuse normal blur (mips), z sky reflection scale, w F0
 };
+static_assert(sizeof(MaterialBufferData) == 96);
+static_assert(offsetof(MaterialBufferData, rimColorPower) == 32 && offsetof(MaterialBufferData, rimFollowSun) == 48);
+static_assert(offsetof(MaterialBufferData, flipNormalGreen) == 60 && offsetof(MaterialBufferData, skinWrap) == 64);

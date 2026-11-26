@@ -1,0 +1,41 @@
+{
+  "blobWithShadows": false,
+  "embers": {
+    "color": [
+      1.0,
+      0.42,
+      0.12
+    ],
+    "heightMax": 4.0,
+    "length": 0.3,
+    "lifeMax": 4.0,
+    "lifeMin": 2.0,
+    "on": true,
+    "perSecond": 30.0,
+    "radius": 14.0,
+    "rise": 0.5,
+    "width": 0.04
+  },
+  "hurtFlash": {
+    "color": [
+      0.75,
+      0.02,
+      0.02
+    ],
+    "frames": 20,
+    "strength": 0.65
+  },
+  "slowMo": {
+    "inFrames": 4,
+    "outFrames": 12,
+    "saturation": 0.35,
+    "vignetteColor": [
+      0.18,
+      0.05,
+      0.28
+    ],
+    "vignetteStrength": 0.75,
+    "vignetteWidth": 0.22
+  },
+  "sparkEmissive": 6.0
+}

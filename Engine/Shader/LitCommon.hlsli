@@ -11,10 +11,10 @@
 #include "Common.hlsli"
 #include "Lighting.hlsli"
 
-Texture2D normalMap : register(t2);   // tangent-space normal map (linear data)
-Texture2D specularMap : register(t3); // specular colour (sRGB)
-TextureCube envMap : register(t4);    // the sky, with mips (blurrier = rougher)
-SamplerState envSamp : register(s4);
+Texture2D normalMap : register(REG(t, SLOT_TEX_NORMAL));   // tangent-space normal map (linear data)
+Texture2D specularMap : register(REG(t, SLOT_TEX_SPECULAR)); // specular colour (sRGB)
+TextureCube envMap : register(REG(t, SLOT_TEX_ENV));    // the sky, with mips (blurrier = rougher)
+SamplerState envSamp : register(REG(s, SLOT_SAMP_ENV));
 
 static const float PI = 3.14159265f;
 
@@ -24,7 +24,7 @@ static const float PI = 3.14159265f;
 float3 PerturbNormal(float3 N, float3 p, float2 uv, float mipBias)
 {
     float3 m = normalMap.SampleBias(samp, uv, mipBias).xyz * 2.0f - 1.0f;
-    if (materialParams.y > 0.5f) m.y = -m.y; // OpenGL vs DirectX green: Materials toggle
+    if (flipNormalGreen > 0.5f) m.y = -m.y; // OpenGL vs DirectX green: Materials toggle
     float3 dp1 = ddx(p), dp2 = ddy(p);
     float2 duv1 = ddx(uv), duv2 = ddy(uv);
     float3 dp2perp = cross(dp2, N);
@@ -101,7 +101,7 @@ PS_OUTPUT ShadeLit(PS_INPUT input)
     // the diffuse maps carry painted scratches and dirt that would vanish with zero diffuse.
     float3 f0 = spec * specularIntensity;
     float rough = roughness;
-    float kd = rimSide.z; // "Metal diffuse kept" (Material::metalDiffuse)
+    float kd = metalDiffuse; // "Diffuse kept" (Material::metalDiffuse)
     float3 Nd = N;
 #else
     // Default (dielectric): cloth, leather, wood, bone, stone. Reflectance ~4 %; the spec map's brightness
@@ -144,24 +144,24 @@ PS_OUTPUT ShadeLit(PS_INPUT input)
     envMap.GetDimensions(0, envW, envH, mips);
     float3 R = reflect(-V, N);
     float3 env = envMap.SampleLevel(envSamp, R, rough * (float)(mips - 1)).rgb;
-    float3 reflection = env * EnvBRDFApprox(f0, rough, NoV) * rimColorEnv.a * lerp(0.4f, 1.0f, sun);
+    float3 reflection = env * EnvBRDFApprox(f0, rough, NoV) * envStrength * lerp(0.4f, 1.0f, sun);
 #if defined(SHADING_SKIN)
     reflection *= skinParams.z; // skin reflects little sky
 #endif
 
     // ---- rim light (fighting-game character lighting): a thin edge FROM one side (above / the sun's side), on
     // the model's smooth normal: an even edge all round, or one on every bump, reads as plastic ----
-    float3 rimDir = normalize(lerp(float3(0.0f, 1.0f, 0.0f), L, rimSide.x));
+    float3 rimDir = normalize(lerp(float3(0.0f, 1.0f, 0.0f), L, rimFollowSun));
     float NoVg = max(dot(Ng, V), 1e-4f);
     float side = saturate(dot(Ng, rimDir) * 0.5f + 0.5f);
-    side = lerp(1.0f, side * side, rimSide.y);
+    side = lerp(1.0f, side * side, rimLitSideOnly);
     float3 rimLight = rimStrength * pow(1.0f - NoVg, rimColorPower.a) * side * rimColorPower.rgb;
 
     // R01: no saturate (HDR). Alpha stays the texture's.
     output.RGBColor = float4(diffuse + specular + reflection + rimLight, baseColor.a);
 
     // material debug view (Materials panel): one ingredient on its own, no fog
-    int view = (int)materialParams.z;
+    int view = debugView;
     if (view > 0)
     {
         float3 d = 0;

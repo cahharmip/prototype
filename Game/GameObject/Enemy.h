@@ -1,4 +1,5 @@
 #pragma once
+#include "../../Engine/Core/MaterialFile.h"
 #include "../../Engine/Core/GameObject.h"
 #include "../../Engine/Component/MeshRenderer.h"
 #include "../../Engine/Component/CapsuleCollider.h"
@@ -49,6 +50,7 @@ public:
 	float GetStaggerRatio() const { return (float)m_staggerPoints / m_staggerThreshold; }
 	void DrawTuningUI();
 	MeshRenderer* GetLookMesh() { return m_mesh; } // R05/R07: Materials panel (one material per slot)
+	bool SaveMaterials() { return SaveMaterialFile(m_materials, *m_mesh); } // R09: the panel's Save
 
 private:
 	struct ActionStatus
@@ -88,6 +90,8 @@ private:
 	void TakeDamage(int damage);
 
 	MeshRenderer* m_mesh = nullptr;
+	const std::string m_materialPath = "Game/Assets/Materials/monster.mat.json"; // R09
+	MaterialFile m_materials;
 	Collider* m_collider = nullptr;
 	struct HurtboxDef
 	{

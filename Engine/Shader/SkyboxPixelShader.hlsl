@@ -1,7 +1,7 @@
 #include "FrameBuffer.hlsli"
 
-TextureCube skyTex : register(t0);
-SamplerState skySamp : register(s0);
+TextureCube skyTex : register(REG(t, SLOT_TEX_BASE));
+SamplerState skySamp : register(REG(s, SLOT_SAMP_BASE));
 
 struct SKYBOX_PS_INPUT
 {

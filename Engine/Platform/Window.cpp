@@ -127,6 +127,15 @@ LRESULT CALLBACK Window::WndProc(HWND hwnd, UINT msg,
 
     switch (msg)
     {
+    case WM_SIZE: // R09: the swap chain + targets follow the window (Main.cpp asks ConsumeResize each frame)
+        if (self != nullptr && wp != SIZE_MINIMIZED)
+        {
+            self->m_width = LOWORD(lp);
+            self->m_height = HIWORD(lp);
+            self->m_resized = true;
+        }
+        break;
+
     case WM_DESTROY:
         PostQuitMessage(0);
         return 0;
@@ -168,4 +177,11 @@ LRESULT CALLBACK Window::WndProc(HWND hwnd, UINT msg,
     }
 
     return DefWindowProc(hwnd, msg, wp, lp);
+}
+bool Window::ConsumeResize(UINT& width, UINT& height)
+{
+    if (!m_resized) return false;
+    m_resized = false;
+    width = (UINT)m_width; height = (UINT)m_height;
+    return width > 0 && height > 0;
 }
