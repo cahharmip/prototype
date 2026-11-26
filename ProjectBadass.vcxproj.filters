@@ -54,17 +54,8 @@
     <ClCompile Include="Game\Scene\TitleScene.cpp">
       <Filter>Source Files\Game\Scene</Filter>
     </ClCompile>
-    <ClCompile Include="Game\GameObject\Player.cpp">
-      <Filter>Source Files\Game\GameObject</Filter>
-    </ClCompile>
     <ClCompile Include="Game\GameObject\Enemy.cpp">
       <Filter>Source Files\Game\GameObject</Filter>
-    </ClCompile>
-    <ClCompile Include="Game\Timeline\PlayerIdleTimeline.cpp">
-      <Filter>Source Files\Game\Timeline</Filter>
-    </ClCompile>
-    <ClCompile Include="Game\Timeline\PlayerRunTimeline.cpp">
-      <Filter>Source Files\Game\Timeline</Filter>
     </ClCompile>
     <ClCompile Include="Game\Timeline\PlayerStrikeTimeline.cpp">
       <Filter>Source Files\Game\Timeline</Filter>
@@ -78,16 +69,10 @@
     <ClCompile Include="Game\Timeline\EnemyIdleTimeline.cpp">
       <Filter>Source Files\Game\Timeline</Filter>
     </ClCompile>
-    <ClCompile Include="Game\Timeline\PlayerHurtTimeline.cpp">
-      <Filter>Source Files\Game\Timeline</Filter>
-    </ClCompile>
     <ClCompile Include="Game\Timeline\EnemyHurtTimeline.cpp">
       <Filter>Source Files\Game\Timeline</Filter>
     </ClCompile>
     <ClCompile Include="Game\Timeline\EnemyAttackTimeline.cpp">
-      <Filter>Source Files\Game\Timeline</Filter>
-    </ClCompile>
-    <ClCompile Include="Game\Timeline\PlayerCounterTimeline.cpp">
       <Filter>Source Files\Game\Timeline</Filter>
     </ClCompile>
     <ClCompile Include="Game\Timeline\EnemyCounterHurtTimeline.cpp">
@@ -156,9 +141,6 @@
     <ClCompile Include="Game\Timeline\PlayerNormalAttack.cpp">
       <Filter>Source Files\Game\Timeline</Filter>
     </ClCompile>
-    <ClCompile Include="Game\Timeline\PlayerDodge.cpp">
-      <Filter>Source Files\Game\Timeline</Filter>
-    </ClCompile>
     <ClCompile Include="Game\GameObject\Arena.cpp">
       <Filter>Source Files\Game\GameObject</Filter>
     </ClCompile>
@@ -182,17 +164,8 @@
     <ClInclude Include="Game\Scene\TitleScene.h">
       <Filter>Source Files\Game\Scene</Filter>
     </ClInclude>
-    <ClInclude Include="Game\GameObject\Player.h">
-      <Filter>Source Files\Game\GameObject</Filter>
-    </ClInclude>
     <ClInclude Include="Game\GameObject\Enemy.h">
       <Filter>Source Files\Game\GameObject</Filter>
-    </ClInclude>
-    <ClInclude Include="Game\Timeline\PlayerIdleTimeline.h">
-      <Filter>Source Files\Game\Timeline</Filter>
-    </ClInclude>
-    <ClInclude Include="Game\Timeline\PlayerRunTimeline.h">
-      <Filter>Source Files\Game\Timeline</Filter>
     </ClInclude>
     <ClInclude Include="Game\Timeline\PlayerStrikeTimeline.h">
       <Filter>Source Files\Game\Timeline</Filter>
@@ -206,9 +179,6 @@
     <ClInclude Include="Game\Timeline\EnemyIdleTimeline.h">
       <Filter>Source Files\Game\Timeline</Filter>
     </ClInclude>
-    <ClInclude Include="Game\Timeline\PlayerHurtTimeline.h">
-      <Filter>Source Files\Game\Timeline</Filter>
-    </ClInclude>
     <ClInclude Include="Game\GameObject\IAttacker.h">
       <Filter>Source Files\Game\GameObject</Filter>
     </ClInclude>
@@ -216,9 +186,6 @@
       <Filter>Source Files\Game\Timeline</Filter>
     </ClInclude>
     <ClInclude Include="Game\Timeline\EnemyAttackTimeline.h">
-      <Filter>Source Files\Game\Timeline</Filter>
-    </ClInclude>
-    <ClInclude Include="Game\Timeline\PlayerCounterTimeline.h">
       <Filter>Source Files\Game\Timeline</Filter>
     </ClInclude>
     <ClInclude Include="Game\Timeline\EnemyCounterHurtTimeline.h">
@@ -297,9 +264,6 @@
       <Filter>Source Files\Game\Timeline</Filter>
     </ClInclude>
     <ClInclude Include="Game\Timeline\PlayerNormalAttack.h">
-      <Filter>Source Files\Game\Timeline</Filter>
-    </ClInclude>
-    <ClInclude Include="Game\Timeline\PlayerDodge.h">
       <Filter>Source Files\Game\Timeline</Filter>
     </ClInclude>
     <ClInclude Include="Game\GameObject\Arena.h">

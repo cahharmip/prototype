@@ -4,7 +4,7 @@
 #include "../../Engine/Core/SceneManager.h"
 #include "../../Engine/Core/ImGuiLayer.h"
 #include "../../Engine/Library/imgui/imgui.h"
-#include "../GameObject/Player.h"
+#include "../Actor/Body/ActorBody.h"
 #include <algorithm>
 #include <cmath>
 
@@ -22,12 +22,21 @@ void TitleScene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Render
 	m_main_camera->Init(device);
 	m_camera = m_main_camera->GetComponent<CameraComponent>();
 
-	// the same Player as in the fight, scripted with no move: his own Neutral state plays the idle
-	m_fighter = AddObject<Player>();
+	// the same body as the player actor in the fight, on display: no actor, no states, it stands in its stand clip
+	std::unique_ptr<ActorBody> fighter = std::make_unique<ActorBody>();
+	std::vector<std::string> problems;
+	if (!fighter->Load(kFighterFile, problems))
+	{
+		std::wstring msg = L"TitleScene: the fighter's body is refused (" + std::to_wstring(problems.size()) + L" problems):\n";
+		for (const std::string& p : problems) msg += L"  - " + Debug::ToWideString(p.c_str()) + L"\n";
+		Debug::Log(msg);
+	}
+	fighter->Init(m_device);
+	m_fighter = fighter.get();
+	m_objects.push_back(std::move(fighter));
 	m_fighter->transform->SetPosition(2.5f, -12.0f, 0.0f);
 	m_fighter->transform->SetScale(0.08f, 0.08f, 0.08f);
 	m_fighter->transform->SetRotation(0.0f, m_fighterYaw, 0.0f);
-	m_fighter->SetScripted(true);
 }
 
 void TitleScene::Update(uint64_t deltaTime)

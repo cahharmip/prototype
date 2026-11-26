@@ -2,7 +2,7 @@
 #include "../../Engine/Core/BaseScene.h"
 #include "../Camera/MainCamera.h"
 
-class Player;
+class ActorBody;
 
 // Title: black, the fighter standing in his idle, seen side-on, left of centre; PRESS SPACE TO PLAY.
 // Space fades to black and starts the fight (DemoScene, which opens with its intro).
@@ -17,7 +17,8 @@ private:
 
 	std::unique_ptr<MainCamera> m_main_camera = nullptr;
 	CameraComponent* m_camera = nullptr; //cache camera
-	Player* m_fighter = nullptr;          // owned by m_objects
+	ActorBody* m_fighter = nullptr;       // owned by m_objects
+	static constexpr const char* kFighterFile = "Game/Assets/Actors/player.actor.json"; // its body section
 	float m_time = 0.0f;
 	float m_fadeTime = -1.0f;             // < 0 = not leaving yet
 
