@@ -20,6 +20,8 @@ public:
 	void SetLookAt(DirectX::XMFLOAT3 target) { m_at = target; } // overrides the yaw/pitch-derived look target computed in Update()
 	void SetFov(float degrees) { m_fovDegree = degrees; }
 	float GetFov() const { return m_fovDegree; }
+	float GetNearZ() const { return m_nearZ; }
+	float GetFarZ() const { return m_farZ; }
 	float m_yaw = 0.0f;
 	float m_pitch = 0.0f;
 

@@ -172,6 +172,7 @@ void DemoScene::Update(uint64_t deltaTime)
 	}
 
 	m_scenarioResolver.Update(dT_f);
+	UpdateEmbers(gameDt); // R08
 	m_particles.Update(gameDt);
 	UpdateSlowClarity();
 	{
@@ -371,6 +372,13 @@ void DemoScene::Draw(uint64_t deltaTime)
 			{ m_groundColor.x * h, m_groundColor.y * h, m_groundColor.z * h, 1.0f },
 			fillDir, { m_fillColorRGB.x * f, m_fillColorRGB.y * f, m_fillColorRGB.z * f, 1.0f });
 	}
+	// R08: the post passes need the camera, the sun and the subject (depth of field focuses on the fighters)
+	if (m_playerPtr && m_enemyPtr)
+	{
+		DirectX::XMFLOAT3 a = m_playerPtr->transform->GetPosition(), b = m_enemyPtr->transform->GetPosition();
+		PostProcess::Get().SetFrameCamera(DirectX::XMMatrixTranspose(view) * DirectX::XMMatrixTranspose(projection), camPos,
+			m_light->GetDirection(), m_camera->GetNearZ(), m_camera->GetFarZ(), { (a.x + b.x) * 0.5f, 1.2f, (a.z + b.z) * 0.5f });
+	}
 	m_renderer->SetMaterialGlobals({ 0.0f, 0.0f, 0.0f, m_envStrength },
 		{ 0.0f, m_flipNormalGreen ? 1.0f : 0.0f, (float)m_materialView, 0.0f }); // R05
 	if (m_fogOn) m_renderer->SetFog({ m_fogColor.x, m_fogColor.y, m_fogColor.z, m_fogDensity },
@@ -475,8 +483,13 @@ void DemoScene::FireLookHit(int type)
 void DemoScene::ApplyLookPreset(int preset)
 {
 	PostProcess& pp = PostProcess::Get();
+	m_sunColor = { 1.0f, 0.95f, 0.88f }; m_sunIntensity = 1.0f; // the older presets: the pre-R08 sun
 	switch (preset)
 	{
+	case -1: // R08 gladiator dusk = the defaults: back-lit, golden haze, teal shadows, embers
+		m_sunPitch = 26.0f; m_sunYaw = -135.0f; m_sunColor = { 1.0f, 0.82f, 0.6f }; m_sunIntensity = 1.6f;
+		m_fogDensity = 0.016f; m_fogMaxOpacity = 0.8f; m_fogColor = { 0.55f, 0.42f, 0.30f }; m_fogSunColor = { 2.4f, 1.55f, 0.75f };
+		pp.m_exposureEV = -0.2f; pp.m_temperature = 0.12f; pp.m_contrast = 1.35f; pp.m_saturation = 0.95f; break;
 	case 0: // afternoon: the R01-R04 defaults
 		m_sunPitch = 42.0f; m_sunYaw = 35.0f; m_fogDensity = 0.012f; m_fogMaxOpacity = 0.75f;
 		m_fogColor = { 0.62f, 0.56f, 0.48f }; m_fogSunColor = { 1.30f, 1.05f, 0.75f };
@@ -535,11 +548,11 @@ void DemoScene::DrawLookDevUI()
 	ImGui::SliderFloat("Player-down drain preview", &m_lookDrain, 0.0f, 1.0f);
 
 	ImGui::SeparatorText("Lighting presets (then fine-tune in Lighting)");
-	const char* names[] = { "Afternoon", "Golden hour", "High noon", "Dust storm" };
-	for (int i = 0; i < 4; ++i)
+	const char* names[] = { "Gladiator dusk", "Afternoon", "Golden hour", "High noon", "Dust storm" };
+	for (int i = 0; i < 5; ++i)
 	{
 		if (i > 0) ImGui::SameLine();
-		if (ImGui::Button(names[i])) ApplyLookPreset(i);
+		if (ImGui::Button(names[i])) ApplyLookPreset(i - 1); // -1 = the R08 default look
 	}
 
 	ImGui::SeparatorText("Camera");
@@ -588,11 +601,41 @@ void DemoScene::DrawMaterialsUI()
 	slots("Arena", m_arenaPtr ? m_arenaPtr->GetLookMesh() : nullptr);
 }
 
+void DemoScene::UpdateEmbers(float gameDt)
+{
+	// a steady trickle: N per second of GAME time (slow motion slows the trickle too), each one a tiny glowing
+	// streak rising slowly with a little sideways drift. The particle system's own spark shader + HDR + bloom
+	// make them glow; their own random generator keeps the fight's (replayed) randomness untouched.
+	if (!m_embersOn || m_playerPtr == nullptr || m_enemyPtr == nullptr) return;
+	m_emberDebt += m_embersPerSecond * gameDt;
+	std::uniform_real_distribution<float> u(0.0f, 1.0f);
+	DirectX::XMFLOAT3 a = m_playerPtr->transform->GetPosition(), b = m_enemyPtr->transform->GetPosition();
+	while (m_emberDebt >= 1.0f)
+	{
+		m_emberDebt -= 1.0f;
+		const float ang = u(m_emberRng) * 6.2831853f, r = sqrtf(u(m_emberRng)) * m_embersRadius;
+		SparkBurst e;
+		e.position = { (a.x + b.x) * 0.5f + cosf(ang) * r, 0.2f + u(m_emberRng) * 4.0f, (a.z + b.z) * 0.5f + sinf(ang) * r };
+		e.direction = { u(m_emberRng) - 0.5f, 1.0f, u(m_emberRng) - 0.5f };
+		e.count = 1;
+		e.spread = 0.6f;
+		e.speedMin = m_embersRise * 0.5f; e.speedMax = m_embersRise * 1.5f;
+		e.lifeMin = 2.0f; e.lifeMax = 4.0f;
+		e.length = 0.3f;
+		e.width = 0.04f;
+		e.color = { m_emberColor.x, m_emberColor.y, m_emberColor.z, 0.8f };
+		e.drag = 0.1f;
+		e.gravityScale = -0.02f; // hot: they rise, barely
+		m_particles.Emit(e);
+	}
+}
+
 void DemoScene::DrawShadowPass()
 {
 	// the sun from F1 pitch / yaw (the light object's own rotation is only its starting value)
 	const float p = DirectX::XMConvertToRadians(m_sunPitch), y = DirectX::XMConvertToRadians(m_sunYaw);
 	m_light->SetDirection({ cosf(p) * sinf(y), -sinf(p), cosf(p) * cosf(y) });
+	m_light->SetColor({ m_sunColor.x * m_sunIntensity, m_sunColor.y * m_sunIntensity, m_sunColor.z * m_sunIntensity, 1.0f }); // R08
 
 	if (m_shadow.m_enabled && m_playerPtr != nullptr && m_enemyPtr != nullptr)
 	{
@@ -760,6 +803,14 @@ void DemoScene::DrawDebugUI()
 		ImGui::SeparatorText("Lights");
 		ImGui::SliderFloat("Sun pitch (down)", &m_sunPitch, 5.0f, 90.0f);
 		ImGui::SliderFloat("Sun yaw", &m_sunYaw, -180.0f, 180.0f);
+		ImGui::ColorEdit3("Sun colour", &m_sunColor.x, ImGuiColorEditFlags_Float);
+		ImGui::SliderFloat("Sun intensity", &m_sunIntensity, 0.0f, 4.0f);
+		ImGui::SeparatorText("Embers (R08)");
+		ImGui::Checkbox("Embers", &m_embersOn);
+		ImGui::SliderFloat("Embers per second", &m_embersPerSecond, 0.0f, 80.0f);
+		ImGui::SliderFloat("Ember area radius (m)", &m_embersRadius, 2.0f, 40.0f);
+		ImGui::SliderFloat("Ember rise (m/s)", &m_embersRise, 0.0f, 3.0f);
+		ImGui::ColorEdit3("Ember colour", &m_emberColor.x, ImGuiColorEditFlags_Float);
 		ImGui::SeparatorText("Shadow map (R02)");
 		m_shadow.DrawTuningUI();
 		if (ImGui::TreeNode("Shadow map texture (red = depth from the sun)"))

@@ -14,6 +14,7 @@
 #include "../../Engine/Component/Timeline.h"
 #include "../../Engine/Core/ParticleSystem.h"
 #include "../../Engine/Core/ShadowMap.h"
+#include <random>
 #include "ScenarioResolver.h"
 
 class DemoScene : public BaseScene {
@@ -120,28 +121,41 @@ protected: // LookDevScene is a DemoScene in look-dev mode
 	void DrawSlowVignette(struct ImDrawList* dl) const;
 	// Extra lighting (TUNE in F1 > Lighting; strength 0 = the old single light)
 	static inline float m_hemiStrength = 0.195f;
-	static inline DirectX::XMFLOAT3 m_skyColor{ 0.55f, 0.62f, 0.75f };    // cool, from above
-	static inline DirectX::XMFLOAT3 m_groundColor{ 0.45f, 0.36f, 0.26f }; // warm, bounced off the sand
+	static inline DirectX::XMFLOAT3 m_skyColor{ 0.50f, 0.52f, 0.58f };    // cool, from above
+	static inline DirectX::XMFLOAT3 m_groundColor{ 0.55f, 0.38f, 0.22f }; // warm, bounced off the sand
 	static inline float m_fillStrength = 0.35f;
 	static inline DirectX::XMFLOAT3 m_fillColorRGB{ 0.80f, 0.86f, 1.0f };
 	static inline float m_fillYaw = 180.0f;   // degrees round from the main light (180 = from the other side)
 	static inline float m_fillPitch = 20.0f;  // degrees down from level
 	// R02 sun + shadow map (TUNE in F1 > Lighting). A lower sun = longer shadows, more shape on the bodies.
-	static inline float m_sunPitch = 42.0f;   // degrees down from level (90 = straight down; the old light was 70)
-	static inline float m_sunYaw = 35.0f;     // degrees round the arena
+	// R08 default look = gladiator dusk (the director's reference): a low warm sun BEHIND the action, toward the
+	// camera at the start, so the fighters are back-lit and the haze glows
+	static inline float m_sunPitch = 26.0f;   // degrees down from level (90 = straight down; the old light was 70)
+	static inline float m_sunYaw = -135.0f;   // degrees round the arena: from beyond the enemy's start spot
+	static inline DirectX::XMFLOAT3 m_sunColor{ 1.0f, 0.82f, 0.6f }; // R08: linear light: late-afternoon gold
+	static inline float m_sunIntensity = 1.6f;
 	static inline ShadowMap m_shadow;
 	GameObject* m_blobPtr = nullptr;
 	static inline bool m_blobWithShadows = false; // the fake blob under the player, kept or hidden when real shadows are on
 	void DrawShadowPass();
+	// R08 ambient embers: glowing flecks drifting up through the air around the fight (always, not on hits)
+	static inline bool m_embersOn = true;
+	static inline float m_embersPerSecond = 30.0f;
+	static inline float m_embersRadius = 14.0f;   // metres around the fighters
+	static inline float m_embersRise = 0.5f;      // metres per second, upward
+	static inline DirectX::XMFLOAT3 m_emberColor{ 1.0f, 0.42f, 0.12f };
+	float m_emberDebt = 0.0f;
+	std::mt19937 m_emberRng{ 7 };
+	void UpdateEmbers(float gameDt);
 	// R04 height fog (TUNE in F1 > Lighting): dusty air over the sand, sun-coloured toward the sun
 	static inline bool m_fogOn = true;
-	static inline float m_fogDensity = 0.012f;          // per metre at ground level
-	static inline float m_fogFalloff = 0.08f;           // 1/m: how fast it thins with height
-	static inline float m_fogStart = 6.0f;              // metres of clear air in front of the camera (the fighters stay crisp)
-	static inline float m_fogMaxOpacity = 0.75f;
-	static inline DirectX::XMFLOAT3 m_fogColor{ 0.62f, 0.56f, 0.48f };    // linear light: warm dust
-	static inline DirectX::XMFLOAT3 m_fogSunColor{ 1.30f, 1.05f, 0.75f }; // toward the sun: brighter, more golden
-	static inline float m_fogSunPower = 6.0f;           // sun glow sharpness
+	static inline float m_fogDensity = 0.016f;          // per metre at ground level
+	static inline float m_fogFalloff = 0.10f;           // 1/m: how fast it thins with height
+	static inline float m_fogStart = 4.0f;              // metres of clear air in front of the camera (the fighters stay crisp)
+	static inline float m_fogMaxOpacity = 0.8f;
+	static inline DirectX::XMFLOAT3 m_fogColor{ 0.55f, 0.42f, 0.30f };    // linear light: warm dust
+	static inline DirectX::XMFLOAT3 m_fogSunColor{ 2.4f, 1.55f, 0.75f }; // toward the sun: brighter, more golden
+	static inline float m_fogSunPower = 3.5f;           // sun glow sharpness
 	// R05 materials (TUNE in F1 > Materials): shared by every lit mesh
 	static inline float m_envStrength = 0.7f;           // sky reflections
 	static inline int m_materialView = 0;               // debug: 0 lit, 1 normals, 2 roughness, 3 F0, 4-7 one term

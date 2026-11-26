@@ -28,6 +28,7 @@ private:
 	static constexpr DXGI_FORMAT kSceneFormat = DXGI_FORMAT_R16G16B16A16_FLOAT;
 	Microsoft::WRL::ComPtr<ID3D11Texture2D>          m_hdr_resolved;
 	Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_hdr_srv;
+	Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_depth_srv;  // R08: the scene depth, read by the post passes
 	Microsoft::WRL::ComPtr<ID3D11RenderTargetView>   m_back_rtv;     // the back buffer: tone map + ImGui draw here
 	Microsoft::WRL::ComPtr<ID3D11BlendState>       m_blendState;
 };

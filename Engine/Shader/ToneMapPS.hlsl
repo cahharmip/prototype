@@ -2,6 +2,8 @@
 #include "PostCommon.hlsli"
 Texture2D<float4> hdrScene : register(t0);
 Texture2D<float4> bloomTex : register(t1); // R03: half-res, already blurred wide (BloomDown/Up passes)
+Texture2D<float4> dofTex : register(t2);   // R08: half-res background blur (rgb), unbound = no depth of field
+Texture2D<float4> shaftsTex : register(t3);// R08: half-res light shafts, unbound = none
 
 // ACES fitted by Stephen Hill (used in MJP's Baking Lab): sRGB -> ACES AP1-ish space, the RRT+ODT curve fit, back.
 // Filmic: a toe that deepens the darks and a shoulder that rolls highlights off; bright colours drift to white.
@@ -97,6 +99,22 @@ float3 FalseColor(float3 exposed, float3 finalImage)
 float4 main(FullscreenOut i) : SV_Target
 {
     float3 scene = hdrScene.Load(int3(i.pos.xy, 0)).rgb;
+    // R08 lens colour fringing (chromatic aberration): red and blue land slightly apart toward the screen edges,
+    // like a real lens. Small on purpose: past ~0.5 % it reads as a broken screen, not a camera.
+    if (chroma > 0.0f)
+    {
+        float2 d = (i.uv - 0.5f) * chroma * 0.01f;
+        scene.r = hdrScene.SampleLevel(linearClamp, i.uv + d, 0).r;
+        scene.b = hdrScene.SampleLevel(linearClamp, i.uv - d, 0).b;
+    }
+    // R08 depth of field: the full-res distance decides how much of the blurred copy to take (sharp edges on the
+    // fighters: the half-res blur only fills in behind them)
+    float blur = FarBlur(LinearDepth(LoadDepth(int2(i.pos.xy))));
+    if (dofOn) scene = lerp(scene, dofTex.SampleLevel(linearClamp, i.uv, 0).rgb, blur);
+    float3 shafts = shaftsTex.SampleLevel(linearClamp, i.uv, 0).rgb * shaftIntensity;
+    if (debugView == 5) return float4(blur.xxx, 1.0f);
+    if (debugView == 6) return float4(LinearToSrgb(AcesHill(shafts * exposure * 2.0f)), 1.0f);
+    scene += shafts; // R08: light scattered by the dusty air, toward the sun
     float3 bloom = bloomTex.SampleLevel(linearClamp, i.uv, 0).rgb * bloomIntensity;
     if (debugView == 1) return float4(LinearToSrgb(scene * exposure), 1.0f); // the old 8-bit look: clip, nothing else
     if (debugView == 2) return float4(LinearToSrgb(AcesHill(bloom * exposure * 4.0f)), 1.0f); // x4: visible on its own
@@ -108,5 +126,14 @@ float4 main(FullscreenOut i) : SV_Target
     else if (op == 2) c = KhronosNeutral(c);
     if (debugView == 3) c = FalseColor(exposed, c);
     if (debugView == 4) c = Luma(c).xxx;
-    return float4(LinearToSrgb(c), 1.0f);
+    float3 outColor = LinearToSrgb(c);
+    // R08 film grain: a little moving noise in the final image (stronger in the mid-tones, like film), so flat
+    // CG gradients read as photographed. Hash noise per pixel, new every frame.
+    if (grain > 0.0f && debugView == 0)
+    {
+        float n = frac(sin(dot(i.pos.xy + time * 61.7f, float2(12.9898f, 78.233f))) * 43758.5453f) - 0.5f;
+        float mid = 1.0f - abs(Luma(outColor) * 2.0f - 1.0f);
+        outColor += n * grain * (0.4f + 0.6f * mid);
+    }
+    return float4(saturate(outColor), 1.0f);
 }

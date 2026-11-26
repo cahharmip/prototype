@@ -103,17 +103,17 @@ bool GraphicDevice::CreateDevice(HWND hWnd)
         MessageBox(nullptr, L"Create HDR resolve target failed", L"Error", MB_OK);
         return false;
     }
-    if (!PostProcess::Get().Init(m_device.Get(), texture2D_desc.Width, texture2D_desc.Height)) return false;
     GpuProfiler::Get().Init(m_device.Get()); // render debug timings; without it the game still runs
 
     // the depth buffer must have the same sample count as the colour target
+    // R08: typeless, so the post passes can READ it (depth of field, light shafts) as R24 after the scene
     CD3D11_TEXTURE2D_DESC depthStencilDesc(
-        DXGI_FORMAT_D24_UNORM_S8_UINT,
+        DXGI_FORMAT_R24G8_TYPELESS,
         static_cast<UINT> (texture2D_desc.Width),
         static_cast<UINT> (texture2D_desc.Height),
         1,// This depth stencil view has only one texture.
         1,// Use a single mipmap level.
-        D3D11_BIND_DEPTH_STENCIL,
+        D3D11_BIND_DEPTH_STENCIL | D3D11_BIND_SHADER_RESOURCE,
         D3D11_USAGE_DEFAULT, 0,
         m_sampleCount, 0
     );
@@ -130,7 +130,8 @@ bool GraphicDevice::CreateDevice(HWND hWnd)
         return false;
     }
 
-    CD3D11_DEPTH_STENCIL_VIEW_DESC depthStencilViewDesc(m_sampleCount > 1 ? D3D11_DSV_DIMENSION_TEXTURE2DMS : D3D11_DSV_DIMENSION_TEXTURE2D);
+    CD3D11_DEPTH_STENCIL_VIEW_DESC depthStencilViewDesc(m_sampleCount > 1 ? D3D11_DSV_DIMENSION_TEXTURE2DMS : D3D11_DSV_DIMENSION_TEXTURE2D,
+        DXGI_FORMAT_D24_UNORM_S8_UINT);
 
     hr = m_device->CreateDepthStencilView(
         m_depth_stencil.Get(),
@@ -142,6 +143,14 @@ bool GraphicDevice::CreateDevice(HWND hWnd)
         MessageBox(nullptr, L"CreateDepthStencilView failed", L"Error", MB_OK);
         return false;
     }
+    CD3D11_SHADER_RESOURCE_VIEW_DESC depthSrvDesc(m_sampleCount > 1 ? D3D11_SRV_DIMENSION_TEXTURE2DMS : D3D11_SRV_DIMENSION_TEXTURE2D,
+        DXGI_FORMAT_R24_UNORM_X8_TYPELESS);
+    if (FAILED(m_device->CreateShaderResourceView(m_depth_stencil.Get(), &depthSrvDesc, &m_depth_srv)))
+    {
+        MessageBox(nullptr, L"Create depth SRV failed", L"Error", MB_OK);
+        return false;
+    }
+    if (!PostProcess::Get().Init(m_device.Get(), texture2D_desc.Width, texture2D_desc.Height, m_sampleCount)) return false;
 
     D3D11_VIEWPORT viewport;
     ZeroMemory(&viewport, sizeof(D3D11_VIEWPORT));
@@ -196,7 +205,7 @@ void GraphicDevice::ResolveAndToneMap()
     else m_context->CopyResource(m_hdr_resolved.Get(), m_msaa_color.Get()); // no MSAA: a resolve needs a multisampled source
 
     // bloom passes, then the final pass onto the back buffer; it stays bound: ImGui draws there next, no depth
-    PostProcess::Get().Apply(m_context.Get(), m_hdr_srv.Get(), m_back_rtv.Get());
+    PostProcess::Get().Apply(m_context.Get(), m_hdr_srv.Get(), m_depth_srv.Get(), m_back_rtv.Get());
     GpuProfiler::Get().Mark(m_context.Get(), "Resolve + bloom + grade + tone map");
 }
 
