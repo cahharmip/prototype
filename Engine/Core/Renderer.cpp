@@ -170,16 +170,19 @@ void Renderer::BeginView(const FrameView& v, const std::vector<GameObject*>& sha
 void Renderer::DrawObject(GameObject* object)
 {
 	if (object == nullptr) return;
-	UpdateObject(m_context, object->transform->GetWorldMatrix());
-	if (MeshRenderer* mesh = object->GetComponent<MeshRenderer>()) mesh->Draw(m_context, RenderPass::Main);
+	MeshRenderer* mesh = object->GetComponent<MeshRenderer>();
+	UpdateObject(m_context, object->transform->GetWorldMatrix(), mesh != nullptr ? mesh->GetFade() : 1.0f);
+	if (mesh != nullptr) mesh->Draw(m_context, RenderPass::Main);
 }
 
-void Renderer::UpdateObject(ID3D11DeviceContext* context, XMMATRIX world)
+void Renderer::UpdateObject(ID3D11DeviceContext* context, XMMATRIX world, float fade)
 {
 	ObjectBufferData data = {};
 	XMStoreFloat4x4(&data.world, XMMatrixTranspose(world));
+	data.fade = fade;
 	context->UpdateSubresource(m_objectBuffer.Get(), 0, nullptr, &data, 0, 0);
 	context->VSSetConstantBuffers(SLOT_CB_OBJECT, 1, m_objectBuffer.GetAddressOf());
+	context->PSSetConstantBuffers(SLOT_CB_OBJECT, 1, m_objectBuffer.GetAddressOf()); // R11b: the fade is read per pixel
 }
 
 void Renderer::EndView()

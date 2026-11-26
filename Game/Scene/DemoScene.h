@@ -153,9 +153,17 @@ protected: // LookDevScene is a DemoScene in look-dev mode
 	bool m_showEnemyBoxes = true;
 
 	// Pushbox (body circles on the floor), see ResolveBodyPush
-	void ResolveBodyPush();
+	void ResolveBodyPush(float playerShare);
 	float m_playerBodyRadius = 0.7f;
 	float m_enemyBodyRadius = 1.4f;
+	float m_playerHeight = 1.8f; // R11b: body heights for the camera fade
+	float m_enemyHeight = 3.0f;
+	// R11b: the fighters are kept inside the arena walls (two spheres up the body, pushed out sideways). Before
+	// this they walked through walls and the camera arm started inside them.
+	float m_wallProbeLow = 0.5f;  // m above the feet
+	float m_wallProbeHigh = 1.3f;
+	void ResolveWalls();
+	bool KeepInsideWalls(GameObject* who, float radius);
 	float m_playerPushShare = 0.9f; // the enemy is heavier: the player takes 90% of the overlap
 	// closest the two can get = 0.7 + 1.4 = 2.1 m. Enemy combo reaches below that are set to 2.15 (see Enemy.h)
 

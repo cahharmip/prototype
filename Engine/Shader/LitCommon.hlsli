@@ -71,6 +71,7 @@ float Luma709(float3 c) { return dot(c, float3(0.2126f, 0.7152f, 0.0722f)); }
 
 PS_OUTPUT ShadeLit(PS_INPUT input)
 {
+    DitherFade(input.position.xy);
     PS_OUTPUT output;
     float4 baseColor = SampleBaseColor(input.uv, input.color);
 

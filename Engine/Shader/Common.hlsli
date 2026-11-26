@@ -5,7 +5,21 @@
 cbuffer ObjectBuffer : register(REG(b, SLOT_CB_OBJECT))
 {
     matrix world;
+    float fade;          // R11b: 1 = solid (must match ObjectBufferData, Types.h)
+    float3 objectPadding;
 };
+
+// R11b screen-door fade (ディザ抜き / dithered transparency, as in Unreal's DitherTemporalAA and most action games):
+// a body right in front of the camera drops a 4x4 Bayer share of its pixels instead of blending. Opaque, no sorting,
+// the depth buffer stays right.
+void DitherFade(float2 pixel)
+{
+    if (fade >= 1.0)
+        return;
+    static const float bayer[16] = { 0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5 };
+    uint2 p = uint2(pixel) % 4;
+    clip(fade - (bayer[p.y * 4 + p.x] + 0.5) / 16.0);
+}
 
 //b.
 cbuffer BoneBuffer : register(REG(b, SLOT_CB_BONES))

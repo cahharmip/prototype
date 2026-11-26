@@ -6,6 +6,8 @@
 #include "../../Engine/Component/StateMachine.h"
 #include <functional>
 
+class StaticCollisionMesh;
+
 class MainCamera : public GameObject //!!We don't need to draw camera so don't put it in object_list!!
 {
 public:
@@ -19,10 +21,16 @@ public:
 	// Player/Enemy targets to orbit and, in lock mode, frame together. Raw pointers: DemoScene owns the lifetime.
 	void SetTargets(GameObject* player, GameObject* enemy) { m_player = player; m_enemy = enemy; }
 	void SetLockSource(LockSource source) { m_lockSource = source; }
+	// R11: what the camera arm collides with (nullptr = nothing) and the enemy's body radius (a vertical cylinder)
+	void SetCollisionWorld(const StaticCollisionMesh* world) { m_collisionWorld = world; }
+	void SetEnemyBody(float radius, float height) { m_collision.enemyRadius = radius; m_collision.enemyHeight = height; } // R11c: one source (the scene)
+	// R11b: 1 = solid .. 0 = gone, for a vertical body (feet position, radius, height) near this frame's eye
+	float OcclusionFade(const DirectX::XMFLOAT3& feet, float radius, float height) const;
 
 	void PlayCounterImpact() { m_counterProperties.impactTime = 0.0f; }
 
 	void PlayCounterEvent(GameObject* attacker, GameObject* victim, float holdSeconds);
+	// (Shake: the offset is added after the arm collision; above ~0.1 m it can reach past a wall outside cinematics)
 	void PlayDodgeZoom(float holdSeconds) { m_dodgeZoomProperties.time = 0.0f; m_dodgeZoomProperties.holdSeconds = holdSeconds; }
 	void FocusOn(GameObject* target);
 	void DrawTuningUI();
@@ -81,9 +89,48 @@ private:
 	{
 		float pivotSmoothXZ = 0.12f;   // ground plane: short, so the player never drifts far off centre
 		float pivotSmoothY = 0.25f;    // height: slower, so jumps and hit bounces don't jerk the view
-		float angleSmooth = 0.05f;     // free camera yaw / pitch: the mouse and stick still feel direct
-		float lockAngleSmooth = 0.15f; // lock-on: the axis swings smoothly when the enemy moves past
+		float angleSmooth = 0.0f;      // free camera yaw / pitch: 0 = mouse 1:1 (R10b: aim must match the move direction)
+		float lockEyeSmooth = 0.1f;    // lock-on: the eye point behind the shoulder
+		float lockLookSmooth = 0.12f;  // lock-on: the look point on the enemy
 		float distanceSmooth = 0.2f;
+	};
+	// R10b: lock-on damps the eye and look POINTS (review 5 N1): an orbit around the enemy damped by angle trails
+	// further sideways the further the player is, enough for the player to cover the enemy
+	struct LockDamper
+	{
+		DirectX::XMFLOAT3 eye{}, look{}, eyeVelocity{}, lookVelocity{};
+		bool valid = false;
+	};
+	// R11 camera collision (スプリングアーム / spring arm, like Unreal's USpringArmComponent): an arm from the
+	// player's chest to where the framing puts the camera. Geometry or the enemy's body in the way: the arm
+	// shortens AT ONCE (fast in: never see through a wall), then grows back slowly (slow out: no popping).
+	// R11b (review 6): the arm's root is the LOOK point (free, counter, focus: the camera slides along its own view
+	// line, like Unreal) or the player's chest (lock-on: the look point is the enemy). The wall limit is a damped
+	// CAP on the arm length, not "metres shorter": a zoom inside the cap plays 1:1, a blocked one stops at the wall.
+	struct CollisionProperties
+	{
+		bool enabled = true;
+		float probeRadius = 0.25f;   // the camera's size: keeps the near plane (corner 0.18 m at FOV 70) off the wall
+		float anchorHeight = 1.0f;   // the player's chest: lock-on root, and the start of the ray that checks the look point
+		float outSmooth = 0.35f;     // seconds to grow back (SmoothDamp)
+		bool enemyBlocks = false;    // review 6 N4: characters don't block the arm (they pop it); they fade instead
+		float enemyRadius = 0.8f;    // set by the scene every frame (its body-push radius)
+		float enemyHeight = 3.0f;
+		float cap = 1e9f;            // the longest arm allowed now
+		float capVelocity = 0.0f;
+		float lastLength = 0.0f;     // last frame's wanted arm (was the cap limiting it?)
+		DirectX::XMFLOAT3 lastRoot{};  // R11c: the cap is metres FROM the root: a new root needs a fresh cap
+		bool lastRootAtPlayer = false;
+		float rootJumpReset = 1.0f;  // m in one tick (= 60 m/s): a state switch, not a leap punch (~0.5 m/tick), restarts the cap
+		float lastFreeLength = 0.0f; // debug: how far the probe got
+		float probeMs = 0.0f;        // debug: the probe's cost this frame
+	};
+	// R11b occlusion fade (遮蔽フェード): a body the camera is nearly inside is dithered, from solid at fadeFar to
+	// gone at fadeNear (metres from the eye to the body's surface)
+	struct FadeProperties
+	{
+		float fadeNear = 0.15f;
+		float fadeFar = 0.6f;
 	};
 	struct OrbitDamper
 	{
@@ -179,14 +226,18 @@ private:
 	void UpdateShakeAndFov(float deltaTime);
 
 	// The only function that moves the camera. Also remembers the result, so the next state can start from it.
-	void ApplyOrbit(const Orbit& orbit);
+	void ApplyOrbit(const Orbit& orbit, bool rootAtPlayer = false);
 	// Short blend when a state is entered: from what was on screen to the new state's target.
 	void BeginEnterBlend();
-	void ApplyWithEnterBlend(const Orbit& target, float deltaTime);
+	void ApplyWithEnterBlend(const Orbit& target, float deltaTime, bool rootAtPlayer = false);
 	static Orbit LerpOrbit(const Orbit& from, const Orbit& to, float t);
 	// R10: the target framing, chased by the follow damper (yaw the short way round)
 	Orbit DampOrbit(const Orbit& target, float angleSmooth, float deltaTime);
 	static float SmoothDamp(float current, float target, float& velocity, float smoothTime, float deltaTime);
+	static void DampPoint(DirectX::XMFLOAT3& current, const DirectX::XMFLOAT3& target, DirectX::XMFLOAT3& velocity, float smoothTime, float deltaTime);
+	// R11: the eye moved toward the anchor until the probe fits (fast in, slow out)
+	DirectX::XMFLOAT3 ResolveCollision(const DirectX::XMFLOAT3& eye, const DirectX::XMFLOAT3& look, bool rootAtPlayer);
+	float ProbeArm(const DirectX::XMFLOAT3& root, const DirectX::XMFLOAT3& eye) const; // free length along root -> eye
 	static float ShortestAngle(float fromDeg, float toDeg);
 	// Camera at `eye` looking at `look`, written as an Orbit (pivot = look), so blends and zooms keep working.
 	static Orbit OrbitFromLook(const DirectX::XMFLOAT3& eye, const DirectX::XMFLOAT3& look);
@@ -216,6 +267,12 @@ private:
 	LockOnProperties m_lockOnProperties;
 	FollowDampingProperties m_followDamping;
 	OrbitDamper m_damper;
+	LockDamper m_lockDamper;
+	CollisionProperties m_collision;
+	FadeProperties m_fade;
+	DirectX::XMFLOAT3 m_shownEye{}; // R11b: where the camera really is this frame (for the fade)
+	const StaticCollisionMesh* m_collisionWorld = nullptr;
+	float m_frameDt = 0.0f; // this frame's time, for the arm spring inside ApplyOrbit
 	EventFocusProperties m_eventFocusProperties;
 	CounterProperties m_counterProperties;
 	DodgeZoomProperties m_dodgeZoomProperties;

@@ -50,7 +50,7 @@ public:
 	// ---- one view ----
 	void BeginView(const FrameView& view, const std::vector<GameObject*>& shadowCasters);
 	void DrawObject(GameObject* object);                                    // its world matrix + its MeshRenderer
-	void UpdateObject(ID3D11DeviceContext* context, DirectX::XMMATRIX world); // for extras drawn by hand
+	void UpdateObject(ID3D11DeviceContext* context, DirectX::XMMATRIX world, float fade = 1.0f); // for extras drawn by hand
 	void EndView();
 
 	// ---- end of frame (Main.cpp, after the MSAA resolve) ----

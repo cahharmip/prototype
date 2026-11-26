@@ -137,6 +137,7 @@
     <ClCompile Include="Core\ShadowMap.cpp" />
     <ClCompile Include="Core\Skybox.cpp" />
     <ClCompile Include="Core\Sound.cpp" />
+    <ClCompile Include="Core\StaticCollisionMesh.cpp" />
     <ClCompile Include="Core\Texture.cpp" />
     <ClCompile Include="Core\TextureCube.cpp" />
     <ClCompile Include="Library\imgui\imgui.cpp" />
@@ -392,6 +393,7 @@
     <ClInclude Include="Core\ShadowMap.h" />
     <ClInclude Include="Core\Skybox.h" />
     <ClInclude Include="Core\Sound.h" />
+    <ClInclude Include="Core\StaticCollisionMesh.h" />
     <ClInclude Include="Core\Texture.h" />
     <ClInclude Include="Core\TextureCube.h" />
     <ClInclude Include="Core\TimestepConfig.h" />

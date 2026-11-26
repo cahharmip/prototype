@@ -32,6 +32,9 @@ public:
 	// submesh per slot, voting per mesh piece (triangles sharing vertices = one UV shell) so a piece never ends up
 	// half one material, half another. Call after Load and BEFORE Init (Init uploads the index order).
 	bool SplitIntoSlots(const std::string& materialIdPath, int slotCount);
+	// R11b: 1 = solid; lower = dithered (a body too close to the camera). Set by the scene each frame.
+	void SetFade(float fade) { m_fade = fade; }
+	float GetFade() const { return m_fade; }
 	Material& GetSlotMaterial(int slot); // 0 = the base material (GetMaterial); a slot the set lacks = the base too
 	// R09b: use these (shared) materials, slot i = materials[i] (a material file's MaterialSet)
 	void SetSlotMaterials(const std::vector<std::shared_ptr<Material>>& materials);
@@ -53,6 +56,7 @@ private:
 	bool m_useAlphaBlend = false;
 	bool m_castShadows = true; // R02: drawn into the shadow map
 	std::shared_ptr<Texture> m_normalMap, m_specularMap; // R05 (owned by the material set)
+	float m_fade = 1.0f; // R11b
 	std::vector<std::shared_ptr<Material>> m_slotMaterials; // R07: [0] unused (= m_material)
 	// render states (R09b: members made in Init, not function statics; D3D hands out the same object for an
 	// identical description, so many meshes don't mean many states)

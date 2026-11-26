@@ -28,14 +28,27 @@ void Arena::Init(ID3D11Device* device)
 	transform->SetRotation(0.0f, m_yaw, 0.0f);
 
 	SetName(L"Arena");
+	BuildCollision();
+}
+
+void Arena::BuildCollision()
+{
+	const MeshData* data = m_mesh->GetMeshData();
+	if (data == nullptr) return;
+	m_collision.Build(*data, transform->GetWorldMatrix(), m_collisionRadius, m_collisionHeight, m_collisionCell);
+	Debug::Log(L"Arena collision: " + std::to_wstring(m_collision.TriangleCount()) + L" triangles\n");
 }
 
 void Arena::DrawTuningUI()
 {
-	bool changed = false;
+	bool changed = false, released = false;
 	changed |= ImGui::SliderFloat("Arena scale", &m_scale, 0.001f, 0.02f, "%.4f");
+	released |= ImGui::IsItemDeactivatedAfterEdit();
 	changed |= ImGui::SliderFloat("Arena height", &m_height, -10.0f, 10.0f);
+	released |= ImGui::IsItemDeactivatedAfterEdit();
 	changed |= ImGui::SliderFloat("Arena yaw", &m_yaw, -180.0f, 180.0f);
+	released |= ImGui::IsItemDeactivatedAfterEdit();
+	if (released) BuildCollision(); // R11b: once, when the drag ends (it takes a moment), not every frame of it
 	if (changed)
 	{
 		transform->SetScale(m_scale, m_scale, m_scale);

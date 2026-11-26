@@ -109,8 +109,11 @@ static_assert(offsetof(FrameBufferData, fogParams) == 288 && sizeof(FrameBufferD
 struct ObjectBufferData
 {
 	DirectX::XMFLOAT4X4 world;
+	float fade = 1.0f;          // R11b: 1 = solid, lower = that share of pixels dithered away (Common.hlsli DitherFade)
+	float objectPadding[3] = {};
 };
-static_assert(sizeof(ObjectBufferData) == 64);
+static_assert(sizeof(ObjectBufferData) == 80);
+static_assert(offsetof(ObjectBufferData, fade) == 64);
 
 // SLOT_CB_MATERIAL - one per Material (Lighting.hlsli)
 struct MaterialBufferData

@@ -3,6 +3,7 @@
 
 PS_OUTPUT main(PS_INPUT input)
 {
+    DitherFade(input.position.xy);
     PS_OUTPUT output;
     
     float4 baseColor = SampleBaseColor(input.uv, input.color);

@@ -1,8 +1,11 @@
 #include "MainCamera.h"
 #include "../../Engine/Core/InputManager.h"
 #include "../../Engine/Library/imgui/imgui.h"
+#include "../../Engine/Core/StaticCollisionMesh.h"
 #include <algorithm>
 #include <cmath>
+
+namespace { constexpr float kMinEyeGap = 0.05f; } // m: keeps the eye off the look point (LookAt needs a direction)
 
 void MainCamera::Init(ID3D11Device* device)
 {
@@ -20,6 +23,7 @@ void MainCamera::Init(ID3D11Device* device)
 
 void MainCamera::Update(float deltatime)
 {
+	m_frameDt = deltatime;
 	UpdateDodgeZoom(deltatime);
 	UpdateShakeAndFov(deltatime);
 	GameObject::Update(deltatime); // CameraComponent, then the state machine (see Init)
@@ -44,8 +48,21 @@ void MainCamera::DrawTuningUI()
 	ImGui::SliderFloat("Pivot ground", &m_followDamping.pivotSmoothXZ, 0.0f, 1.0f);
 	ImGui::SliderFloat("Pivot height", &m_followDamping.pivotSmoothY, 0.0f, 1.0f);
 	ImGui::SliderFloat("Free look angles", &m_followDamping.angleSmooth, 0.0f, 0.5f);
-	ImGui::SliderFloat("Lock-on angles", &m_followDamping.lockAngleSmooth, 0.0f, 1.0f);
+	ImGui::SliderFloat("Lock-on eye", &m_followDamping.lockEyeSmooth, 0.0f, 1.0f);
+	ImGui::SliderFloat("Lock-on look", &m_followDamping.lockLookSmooth, 0.0f, 1.0f);
 	ImGui::SliderFloat("Distance", &m_followDamping.distanceSmooth, 0.0f, 1.0f);
+	ImGui::SeparatorText("Collision (spring arm)");
+	ImGui::Checkbox("Arm collision", &m_collision.enabled);
+	ImGui::SliderFloat("Probe radius", &m_collision.probeRadius, 0.18f, 0.6f); // below 0.18 the near plane's corners clip
+	ImGui::SliderFloat("Chest height", &m_collision.anchorHeight, 0.3f, 2.0f);
+	ImGui::SliderFloat("Grow back (s)", &m_collision.outSmooth, 0.0f, 1.5f);
+	ImGui::Checkbox("Enemy body blocks (off: it fades)", &m_collision.enemyBlocks);
+	ImGui::SliderFloat("Root jump reset (m)", &m_collision.rootJumpReset, 0.05f, 3.0f);
+	ImGui::Text("arm cap %.2f m, probe %.3f ms (world: %s)", m_collision.cap > 1e8f ? -1.0f : m_collision.cap, m_collision.probeMs,
+		m_collisionWorld != nullptr ? "arena" : "none");
+	ImGui::SeparatorText("Occlusion fade (dither)");
+	ImGui::SliderFloat("Gone at (m)", &m_fade.fadeNear, 0.0f, 1.0f);
+	ImGui::SliderFloat("Solid from (m)", &m_fade.fadeFar, 0.05f, 2.0f);
 	ImGui::SeparatorText("Lock-on (shoulder)");
 	ImGui::SliderFloat("Lock side", &m_lockOnProperties.side, -2.0f, 2.0f);
 	ImGui::SliderFloat("Lock up", &m_lockOnProperties.up, 0.0f, 4.0f);
@@ -84,7 +101,7 @@ void MainCamera::DrawTuningUI()
 // Orbit helpers
 // ------------------------------------------------------------------------------------------------
 
-void MainCamera::ApplyOrbit(const Orbit& stateOrbit)
+void MainCamera::ApplyOrbit(const Orbit& stateOrbit, bool rootAtPlayer)
 {
 	Orbit orbit = stateOrbit;
 	if (m_dodgeZoomProperties.weight > 0.0f)
@@ -95,20 +112,19 @@ void MainCamera::ApplyOrbit(const Orbit& stateOrbit)
 
 	m_lastOrbit = orbit; // un-shaken: blends start from the framing, not from a shaken frame
 	m_hasLastOrbit = true;
+	// shake + kick: one offset added to the eye AND the look point at the end (same picture as moving the pivot),
+	// so the collision works on the steady framing and the shake stays sharp
+	DirectX::XMFLOAT3 offset = m_kick.offset;
 	if (m_shake.time >= 0.0f)
 	{
 		float k = m_shake.time / m_shake.seconds;
 		float envelope = k < m_shake.sustain ? 1.0f : 1.0f - (k - m_shake.sustain) / (std::max)(1.0f - m_shake.sustain, 0.001f);
 		if (m_shake.rampIn > 0.0f) envelope *= (std::min)(1.0f, m_shake.time / m_shake.rampIn);
 		float a = m_shake.amplitude * std::clamp(envelope, 0.0f, 1.0f);
-		orbit.pivot.x += m_shake.noise.octaveNoise(m_shake.time, m_shake.config) * a;
-		orbit.pivot.y += m_shake.noise.octaveNoise(m_shake.time + 1000.0f, m_shake.config) * a;
-		orbit.pivot.z += m_shake.noise.octaveNoise(m_shake.time + 2000.0f, m_shake.config) * a * 0.5f;
+		offset.x += m_shake.noise.octaveNoise(m_shake.time, m_shake.config) * a;
+		offset.y += m_shake.noise.octaveNoise(m_shake.time + 1000.0f, m_shake.config) * a;
+		offset.z += m_shake.noise.octaveNoise(m_shake.time + 2000.0f, m_shake.config) * a * 0.5f;
 	}
-
-	orbit.pivot.x += m_kick.offset.x;
-	orbit.pivot.y += m_kick.offset.y;
-	orbit.pivot.z += m_kick.offset.z;
 
 	float yawRad = DirectX::XMConvertToRadians(orbit.yaw);
 	float pitchRad = DirectX::XMConvertToRadians(orbit.pitch);
@@ -121,12 +137,130 @@ void MainCamera::ApplyOrbit(const Orbit& stateOrbit)
 		cosf(pitchRad) * cosf(yawRad)
 	};
 
-	transform->SetPosition(
+	DirectX::XMFLOAT3 eye{
 		orbit.pivot.x - forward.x * orbit.distance,
 		orbit.pivot.y - forward.y * orbit.distance,
 		orbit.pivot.z - forward.z * orbit.distance
-	);
-	m_camera->SetLookAt(orbit.pivot); // overrides the yaw/pitch-derived `m_at` that CameraComponent::Update() computed this frame
+	};
+	eye = ResolveCollision(eye, orbit.pivot, rootAtPlayer); // R11 spring arm
+	m_shownEye = { eye.x + offset.x, eye.y + offset.y, eye.z + offset.z };
+	transform->SetPosition(m_shownEye.x, m_shownEye.y, m_shownEye.z);
+	// overrides the yaw/pitch-derived `m_at` that CameraComponent::Update() computed this frame
+	m_camera->SetLookAt({ orbit.pivot.x + offset.x, orbit.pivot.y + offset.y, orbit.pivot.z + offset.z });
+}
+
+float MainCamera::ProbeArm(const DirectX::XMFLOAT3& root, const DirectX::XMFLOAT3& eye) const
+{
+	const DirectX::XMFLOAT3 d{ eye.x - root.x, eye.y - root.y, eye.z - root.z };
+	const float length = sqrtf(d.x * d.x + d.y * d.y + d.z * d.z);
+	if (length < 1e-4f) return length;
+	const float r = m_collision.probeRadius;
+	float freeLength = length;
+
+	if (m_collisionWorld != nullptr)
+	{
+		// sphere sweep approximated by a cone of 5 rays (中心 + 4 本): from the root to the eye and to 4 points
+		// `r` around it. Starting all at the root means no ray starts inside a wall the player is touching.
+		DirectX::XMFLOAT3 side{ d.z, 0.0f, -d.x };                 // horizontal, across the arm
+		float sideLength = sqrtf(side.x * side.x + side.z * side.z);
+		if (sideLength < 1e-4f) side = { 1.0f, 0.0f, 0.0f }; else { side.x /= sideLength; side.z /= sideLength; }
+		DirectX::XMFLOAT3 up{ side.y * d.z - side.z * d.y, side.z * d.x - side.x * d.z, side.x * d.y - side.y * d.x }; // across, the other way
+		const float upLength = sqrtf(up.x * up.x + up.y * up.y + up.z * up.z);
+		up = { up.x / upLength, up.y / upLength, up.z / upLength };
+		const DirectX::XMFLOAT3 offsets[5] = { { 0, 0, 0 }, { side.x * r, 0, side.z * r }, { -side.x * r, 0, -side.z * r },
+			{ up.x * r, up.y * r, up.z * r }, { -up.x * r, -up.y * r, -up.z * r } };
+		for (const DirectX::XMFLOAT3& o : offsets)
+		{
+			float f = 1.0f;
+			if (m_collisionWorld->Raycast(root, { eye.x + o.x, eye.y + o.y, eye.z + o.z }, f))
+				freeLength = (std::min)(freeLength, f * length - r); // the probe's centre stops r before the wall
+		}
+	}
+
+	if (m_collision.enemyBlocks && m_enemy != nullptr)
+	{
+		// vertical cylinder grown by the probe radius: ray vs circle on the ground plane, then the height range
+		const DirectX::XMFLOAT3 e = m_enemy->transform->GetPosition();
+		const float R = m_collision.enemyRadius + r;
+		const float px = root.x - e.x, pz = root.z - e.z;
+		const float a = d.x * d.x + d.z * d.z, b = 2.0f * (px * d.x + pz * d.z), c = px * px + pz * pz - R * R;
+		const float disc = b * b - 4.0f * a * c;
+		if (c > 0.0f && a > 1e-6f && disc >= 0.0f) // c <= 0: the root is inside it: nothing better to do
+		{
+			const float t = (-b - sqrtf(disc)) / (2.0f * a);
+			const float y = root.y + d.y * t;
+			if (t >= 0.0f && t <= 1.0f && y >= e.y - r && y <= e.y + m_collision.enemyHeight + r)
+				freeLength = (std::min)(freeLength, t * length);
+		}
+	}
+	// review 6 N6: a hit wins (no minimum arm pushing the eye back into the wall); the body fades instead. The
+	// small floor keeps the eye off the look point (a zero view direction asserts in LookAt).
+	return std::clamp(freeLength, (std::min)(kMinEyeGap, length), length);
+}
+
+DirectX::XMFLOAT3 MainCamera::ResolveCollision(const DirectX::XMFLOAT3& eye, const DirectX::XMFLOAT3& look, bool rootAtPlayer)
+{
+	CollisionProperties& c = m_collision;
+	// authored shots (the intro) place the camera on purpose; with no player there is no arm
+	if (!c.enabled || m_player == nullptr || m_cinematic.active)
+	{
+		c.cap = 1e9f;
+		c.capVelocity = 0.0f;
+		return eye;
+	}
+	LARGE_INTEGER t0, t1, freq;
+	QueryPerformanceCounter(&t0);
+
+	const DirectX::XMFLOAT3 p = m_player->transform->GetPosition();
+	const DirectX::XMFLOAT3 chest{ p.x, p.y + c.anchorHeight, p.z };
+	DirectX::XMFLOAT3 root = rootAtPlayer ? chest : look;
+	if (!rootAtPlayer && m_collisionWorld != nullptr)
+	{
+		// the look point (the damped pivot trails the player) must not be on the far side of a wall from him
+		const DirectX::XMFLOAT3 toLook{ look.x - chest.x, look.y - chest.y, look.z - chest.z };
+		const float lookLength = sqrtf(toLook.x * toLook.x + toLook.y * toLook.y + toLook.z * toLook.z);
+		float f = 1.0f;
+		if (lookLength > 1e-4f && m_collisionWorld->Raycast(chest, look, f))
+		{
+			const float k = (std::max)(0.0f, f - c.probeRadius / lookLength);
+			root = { chest.x + toLook.x * k, chest.y + toLook.y * k, chest.z + toLook.z * k };
+		}
+	}
+	const DirectX::XMFLOAT3 d{ eye.x - root.x, eye.y - root.y, eye.z - root.z };
+	const float length = sqrtf(d.x * d.x + d.y * d.y + d.z * d.z);
+	if (length < 1e-4f) return eye;
+
+	c.lastFreeLength = ProbeArm(root, eye);
+	const float jx = root.x - c.lastRoot.x, jy = root.y - c.lastRoot.y, jz = root.z - c.lastRoot.z;
+	if (rootAtPlayer != c.lastRootAtPlayer || jx * jx + jy * jy + jz * jz > c.rootJumpReset * c.rootJumpReset)
+	{
+		// review 7 R1: the old cap was measured from another point (a counter starting from lock-on at a wall put
+		// the eye between the fighters): start from this root's own free length
+		c.cap = c.lastFreeLength;
+		c.capVelocity = 0.0f;
+	}
+	c.lastRoot = root;
+	c.lastRootAtPlayer = rootAtPlayer;
+	if (c.lastFreeLength < c.cap) { c.cap = c.lastFreeLength; c.capVelocity = 0.0f; }               // fast in: at once
+	else if (c.cap >= c.lastLength - 1e-3f) { c.cap = c.lastFreeLength; c.capVelocity = 0.0f; }     // the cap wasn't limiting: follow exactly
+	else c.cap = SmoothDamp(c.cap, c.lastFreeLength, c.capVelocity, c.outSmooth, m_frameDt);        // slow out
+	c.lastLength = length;
+	const float k = (std::min)(length, c.cap) / length;
+
+	QueryPerformanceCounter(&t1);
+	QueryPerformanceFrequency(&freq);
+	c.probeMs = (float)((t1.QuadPart - t0.QuadPart) * 1000.0 / (double)freq.QuadPart);
+	return { root.x + d.x * k, root.y + d.y * k, root.z + d.z * k };
+}
+
+float MainCamera::OcclusionFade(const DirectX::XMFLOAT3& feet, float radius, float height) const
+{
+	// distance from the eye to the body (a vertical capsule-ish cylinder), minus its radius
+	const float y = std::clamp(m_shownEye.y, feet.y, feet.y + height);
+	const float dx = m_shownEye.x - feet.x, dy = m_shownEye.y - y, dz = m_shownEye.z - feet.z;
+	const float gap = sqrtf(dx * dx + dy * dy + dz * dz) - radius;
+	const float span = (std::max)(m_fade.fadeFar - m_fade.fadeNear, 1e-3f);
+	return std::clamp((gap - m_fade.fadeNear) / span, 0.0f, 1.0f);
 }
 
 void MainCamera::BeginEnterBlend()
@@ -138,15 +272,15 @@ void MainCamera::BeginEnterBlend()
 	m_nextEnterBlendSeconds = -1.0f;
 }
 
-void MainCamera::ApplyWithEnterBlend(const Orbit& target, float deltaTime)
+void MainCamera::ApplyWithEnterBlend(const Orbit& target, float deltaTime, bool rootAtPlayer)
 {
-	if (m_enterBlendTime < 0.0f) { ApplyOrbit(target); return; }
+	if (m_enterBlendTime < 0.0f) { ApplyOrbit(target, rootAtPlayer); return; }
 
 	m_enterBlendTime += deltaTime;
 	float t = std::clamp(m_enterBlendTime / m_activeEnterBlendSeconds, 0.0f, 1.0f);
 	if (t >= 1.0f) m_enterBlendTime = -1.0f;
 	t = t * t * (3.0f - 2.0f * t); // smoothstep: eases out of the old framing and into the new one
-	ApplyOrbit(LerpOrbit(m_enterFrom, target, t)); // blends pivot + angles + distance, so the camera swings around the arc instead of cutting through the player
+	ApplyOrbit(LerpOrbit(m_enterFrom, target, t), rootAtPlayer); // blends pivot + angles + distance, so the camera swings around the arc instead of cutting through the player
 }
 
 float MainCamera::ShortestAngle(float fromDeg, float toDeg)
@@ -175,7 +309,8 @@ float MainCamera::SmoothDamp(float current, float target, float& velocity, float
 {
 	if (smoothTime <= 0.0f) { velocity = 0.0f; return target; }
 	// critically damped spring solved per step (GPG4 1.10): the polynomial approximates e^(-omega dt), so it stays
-	// stable at any frame time; dt = 0 (hit-stop) leaves it where it is
+	// stable at any frame time. The camera gets REAL time (DemoScene), so it keeps settling through hit-stop and
+	// slow motion: the framing never freezes half-way
 	const float omega = 2.0f / smoothTime;
 	const float x = omega * deltaTime;
 	const float decay = 1.0f / (1.0f + x + 0.48f * x * x + 0.235f * x * x * x);
@@ -185,6 +320,13 @@ float MainCamera::SmoothDamp(float current, float target, float& velocity, float
 	float result = target + (change + temp) * decay;
 	if ((target - current > 0.0f) == (result > target)) { result = target; velocity = 0.0f; } // never past the target (pitch limits hold)
 	return result;
+}
+
+void MainCamera::DampPoint(DirectX::XMFLOAT3& current, const DirectX::XMFLOAT3& target, DirectX::XMFLOAT3& velocity, float smoothTime, float deltaTime)
+{
+	current.x = SmoothDamp(current.x, target.x, velocity.x, smoothTime, deltaTime);
+	current.y = SmoothDamp(current.y, target.y, velocity.y, smoothTime, deltaTime);
+	current.z = SmoothDamp(current.z, target.z, velocity.z, smoothTime, deltaTime);
 }
 
 MainCamera::Orbit MainCamera::DampOrbit(const Orbit& target, float angleSmooth, float deltaTime)
@@ -259,13 +401,16 @@ void MainCamera::SetupStateMachine()
 			target.pitch = m_camera->m_pitch;
 			target.distance = m_freeCameraProperties.orbitDistance;
 			// the input (m_yaw / m_pitch) and the player's move direction stay exact; only what is SHOWN is damped
-			ApplyWithEnterBlend(DampOrbit(target, m_followDamping.angleSmooth, deltaTime), deltaTime);
+			Orbit shown = DampOrbit(target, m_followDamping.angleSmooth, deltaTime);
+			shown.pitch = std::clamp(shown.pitch, m_freeCameraProperties.minPitch, m_freeCameraProperties.maxPitch); // a reversing target can't push it past
+			m_damper.shown.pitch = shown.pitch;
+			ApplyWithEnterBlend(shown, deltaTime);
 		}
 	);
 
 	StateNode<State> lockOn(L"LockOn");
 	lockOn.AddTransition(State::FreeCamera, [this] { return !IsLockedOn(); });
-	lockOn.SetOnEnter([this] { BeginEnterBlend(); m_damper.valid = false; });
+	lockOn.SetOnEnter([this] { BeginEnterBlend(); m_damper.valid = false; m_lockDamper.valid = false; });
 	lockOn.SetOnUpdate([this](float deltaTime)
 		{
 			if (m_player == nullptr) return;
@@ -279,6 +424,7 @@ void MainCamera::SetupStateMachine()
 				target.yaw = m_camera->m_yaw;
 				target.pitch = m_camera->m_pitch;
 				target.distance = m_freeCameraProperties.orbitDistance;
+				m_lockDamper.valid = false; // the enemy comes back: start from the screen, don't travel from an old framing
 				ApplyWithEnterBlend(DampOrbit(target, m_followDamping.angleSmooth, deltaTime), deltaTime);
 				return;
 			}
@@ -301,14 +447,29 @@ void MainCamera::SetupStateMachine()
 			// 2. Look: the enemy's chest
 			DirectX::XMFLOAT3 look{ enemyPos.x, enemyPos.y + lock.enemyLookHeight, enemyPos.z };
 
-			// 3. The same framing as an Orbit: the enter blend, dodge zoom and counter keep working unchanged
-			target = OrbitFromLook(eye, look);
+			// 3. R10b: damp the eye and look POINTS, then turn them into the same framing as an Orbit (the enter blend,
+			//    dodge zoom and counter keep working unchanged)
+			m_damper.valid = false; // the free damper restarts from the screen if lock-on loses its enemy
+			LockDamper& ld = m_lockDamper;
+			if (!ld.valid)
+			{
+				ld.eye = eye;
+				ld.look = look;
+				ld.eyeVelocity = ld.lookVelocity = {};
+				ld.valid = true;
+			}
+			else
+			{
+				DampPoint(ld.eye, eye, ld.eyeVelocity, m_followDamping.lockEyeSmooth, deltaTime);
+				DampPoint(ld.look, look, ld.lookVelocity, m_followDamping.lockLookSmooth, deltaTime);
+			}
+			target = OrbitFromLook(ld.eye, ld.look);
 
 			// m_yaw is also the player's move direction (Player::ReadInput): the player->enemy axis, so W walks
 			// straight at the enemy and A/D circle it (the look yaw is a few degrees off because of `side`)
 			m_camera->m_yaw = DirectX::XMConvertToDegrees(axisYawRad);
 			m_camera->m_pitch = target.pitch;
-			ApplyWithEnterBlend(DampOrbit(target, m_followDamping.lockAngleSmooth, deltaTime), deltaTime);
+			ApplyWithEnterBlend(target, deltaTime, true); // root = the chest: the look point is the enemy
 		}
 	);
 
@@ -424,7 +585,9 @@ void MainCamera::SetupStateMachine()
 	m_stateMachine->AddState(State::EventFocus, eventFocus);
 
 	m_stateMachine->AddAnyTransition(State::Counter, [this] { return m_counterProperties.impactTime >= 0.0f; });
-	m_stateMachine->AddAnyTransition(State::EventFocus, [this] { return m_eventFocusProperties.focusTarget != nullptr; });
+	// the victory focus waits for the counter to finish (both wanted at once flickered between them every frame)
+	m_stateMachine->AddAnyTransition(State::EventFocus, [this] { return m_eventFocusProperties.focusTarget != nullptr
+		&& m_counterProperties.impactTime < 0.0f && m_counterProperties.shotTime < 0.0f; });
 	m_stateMachine->AddAnyTransition(State::Cinematic, [this] { return m_cinematic.active && m_stateMachine->GetCurrentState() != State::Cinematic; });
 }
 
@@ -499,14 +662,15 @@ void MainCamera::BlendFov(float degrees, float seconds)
 
 void MainCamera::UpdateShakeAndFov(float deltaTime)
 {
-	// kick spring: a = -omega^2 x - 2 damping omega v, in 4 small steps so it stays stable. Real time: it plays
+	// kick spring: a = -omega^2 x - 2 damping omega v, in small steps (<= 1/240 s) so it stays stable. Real time: it plays
 	// through the hit stop.
 	{
 		float omega = 2.0f * DirectX::XM_PI * m_kick.frequency;
-		float h = deltaTime / 4.0f;
+		const int steps = (std::max)(4, (int)std::ceil(deltaTime * 240.0f)); // a long frame (loading hitch) gets more steps, so it can't blow up
+		float h = deltaTime / steps;
 		float* x[3] = { &m_kick.offset.x, &m_kick.offset.y, &m_kick.offset.z };
 		float* v[3] = { &m_kick.velocity.x, &m_kick.velocity.y, &m_kick.velocity.z };
-		for (int s = 0; s < 4; ++s)
+		for (int s = 0; s < steps; ++s)
 			for (int i = 0; i < 3; ++i)
 			{
 				*v[i] += (-omega * omega * *x[i] - 2.0f * m_kick.damping * omega * *v[i]) * h;

@@ -299,7 +299,9 @@ void PostSettings::Validate()
 {
 	using SettingsClamp::Clamp;
 	Clamp(exposureEV, -4.0f, 4.0f);
-	int o = (int)op; Clamp(o, 0, 2); op = (Operator)o;
+	int o = (int)op; // the enum goes through an int to be clamped
+	Clamp(o, 0, 2);
+	op = (Operator)o;
 	Clamp(bloomIntensity, 0.0f, 0.3f);
 	Clamp(bloomThreshold, 0.0f, 4.0f);
 	Clamp(bloomRadius, 0.5f, 3.0f);
