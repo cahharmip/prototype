@@ -12,6 +12,8 @@ struct SKYBOX_PS_INPUT
 float4 main(SKYBOX_PS_INPUT input) : SV_Target
 {
     float4 color = skyTex.Sample(skySamp, normalize(input.direction));
+    // R04: the sky as if 300 m away, so the horizon sinks into the same haze as the far stands
+    color.rgb = ApplyFog(color.rgb, cameraPos + normalize(input.direction) * 300.0f);
     color.rgb = ApplySaturation(color.rgb);
     return color;
 };

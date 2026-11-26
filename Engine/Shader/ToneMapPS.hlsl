@@ -1,12 +1,7 @@
-// R01: HDR scene -> exposure -> tone map -> sRGB-encoded 8-bit back buffer.
+// R01/R03/R04: HDR scene + bloom -> exposure -> grade -> tone map -> sRGB-encoded 8-bit back buffer.
+#include "PostCommon.hlsli"
 Texture2D<float4> hdrScene : register(t0);
-
-cbuffer PostBuffer : register(b0)
-{
-    float exposure; // 2^EV
-    int op;         // 0 clamp, 1 ACES (Hill fit), 2 Khronos PBR Neutral
-    float2 pad;
-};
+Texture2D<float4> bloomTex : register(t1); // R03: half-res, already blurred wide (BloomDown/Up passes)
 
 // ACES fitted by Stephen Hill (used in MJP's Baking Lab): sRGB -> ACES AP1-ish space, the RRT+ODT curve fit, back.
 // Filmic: a toe that deepens the darks and a shoulder that rolls highlights off; bright colours drift to white.
@@ -64,9 +59,33 @@ float3 LinearToSrgb(float3 c)
     return lerp(hi, lo, (float3)(c <= 0.0031308f)); // per channel: 1 = take the linear segment
 }
 
-float4 main(float4 pos : SV_POSITION, float2 uv : TEXCOORD) : SV_Target
+// R04 grade, in linear light before the tone map (the order film / ACES pipelines use: grade the scene, then
+// the display transform). Each step is one idea a colourist would name.
+float3 Grade(float3 c, float2 uv)
 {
-    float3 c = hdrScene.Load(int3(pos.xy, 0)).rgb * exposure;
+    // white balance: warm the whole frame toward the sun (+) or cool it (-)
+    c *= float3(1.0f + temperature, 1.0f, 1.0f - temperature);
+    // contrast around middle grey (0.18) in log space: darks go darker, lights lighter, grey stays put
+    c = 0.18f * pow(max(c, 0.0f) / 0.18f, contrast);
+    // split toning: tint the darks and the lights separately (cool shade, warm sun)
+    float l = Luma(c);
+    float t = smoothstep(0.0f, 1.0f, l / (l + 0.18f)); // 0 in deep shade .. 0.5 at mid grey .. ~1 in highlights
+    c *= lerp(shadowTint.rgb, highlightTint.rgb, t);
+    // saturation around the pixel's own brightness
+    c = lerp(Luma(c).xxx, c, saturation);
+    // vignette: corners lose a little light, like a real lens; pulls the eye to the fight in the middle
+    float2 q = uv - 0.5f;
+    q.x *= 16.0f / 9.0f * 0.75f; // a little wider than tall, not a circle squashed by the aspect
+    c *= lerp(1.0f, smoothstep(0.95f, 0.2f, length(q)), vignette);
+    return c;
+}
+
+float4 main(FullscreenOut i) : SV_Target
+{
+    float3 c = hdrScene.Load(int3(i.pos.xy, 0)).rgb;
+    c += bloomTex.SampleLevel(linearClamp, i.uv, 0).rgb * bloomIntensity; // R03: light bleeds around bright things
+    c *= exposure;
+    if (gradeOn) c = Grade(c, i.uv);
     if (op == 1) c = AcesHill(c);
     else if (op == 2) c = KhronosNeutral(c);
     return float4(LinearToSrgb(c), 1.0f);

@@ -1,10 +1,6 @@
 // One triangle bigger than the screen, built from the vertex index (0,1,2): no vertex buffer, no input layout.
 // The part outside the screen is clipped for free; one triangle avoids the seam a two-triangle quad has.
-struct FullscreenOut
-{
-    float4 pos : SV_POSITION;
-    float2 uv : TEXCOORD;
-};
+#include "PostCommon.hlsli"
 
 FullscreenOut main(uint id : SV_VertexID)
 {

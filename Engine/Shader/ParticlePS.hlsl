@@ -16,7 +16,8 @@ float4 main(ParticlePSIn input) : SV_Target
 
     float a = core * along * input.color.a;
     float3 rgb = input.color.rgb * a * 1.5f; // a bit over 1 so the core reads as glowing
-    rgb += float3(1.0f, 1.0f, 1.0f) * pow(core, 4.0f) * along * input.color.a * 0.6f; // white-hot center
+    float hot = max(input.color.r, max(input.color.g, input.color.b)); // R03: the core as bright as the spark
+    rgb += hot.xxx * pow(core, 4.0f) * along * input.color.a * 0.6f; // white-hot center
     rgb = ApplySaturation(rgb);
     return float4(rgb, a); // additive blend: premultiplied color
 }

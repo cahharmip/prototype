@@ -102,7 +102,7 @@ bool GraphicDevice::CreateDevice(HWND hWnd)
         MessageBox(nullptr, L"Create HDR resolve target failed", L"Error", MB_OK);
         return false;
     }
-    if (!PostProcess::Get().Init(m_device.Get())) return false;
+    if (!PostProcess::Get().Init(m_device.Get(), texture2D_desc.Width, texture2D_desc.Height)) return false;
 
     // the depth buffer must have the same sample count as the colour target
     CD3D11_TEXTURE2D_DESC depthStencilDesc(
@@ -193,8 +193,8 @@ void GraphicDevice::ResolveAndToneMap()
     if (m_sampleCount > 1) m_context->ResolveSubresource(m_hdr_resolved.Get(), 0, m_msaa_color.Get(), 0, kSceneFormat);
     else m_context->CopyResource(m_hdr_resolved.Get(), m_msaa_color.Get()); // no MSAA: a resolve needs a multisampled source
 
-    m_context->OMSetRenderTargets(1, m_back_rtv.GetAddressOf(), nullptr); // ImGui draws here next, no depth
-    PostProcess::Get().Apply(m_context.Get(), m_hdr_srv.Get());
+    // bloom passes, then the final pass onto the back buffer; it stays bound: ImGui draws there next, no depth
+    PostProcess::Get().Apply(m_context.Get(), m_hdr_srv.Get(), m_back_rtv.Get());
 }
 
 void GraphicDevice::EndFrame()

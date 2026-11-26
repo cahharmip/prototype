@@ -133,6 +133,15 @@ private:
 	GameObject* m_blobPtr = nullptr;
 	bool m_blobWithShadows = false; // the fake blob under the player, kept or hidden when real shadows are on
 	void DrawShadowPass();
+	// R04 height fog (TUNE in F1 > Lighting): dusty air over the sand, sun-coloured toward the sun
+	bool m_fogOn = true;
+	float m_fogDensity = 0.012f;          // per metre at ground level
+	float m_fogFalloff = 0.08f;           // 1/m: how fast it thins with height
+	float m_fogStart = 6.0f;              // metres of clear air in front of the camera (the fighters stay crisp)
+	float m_fogMaxOpacity = 0.75f;
+	DirectX::XMFLOAT3 m_fogColor{ 0.62f, 0.56f, 0.48f };    // linear light: warm dust
+	DirectX::XMFLOAT3 m_fogSunColor{ 1.30f, 1.05f, 0.75f }; // toward the sun: brighter, more golden
+	float m_fogSunPower = 6.0f;           // sun glow sharpness
 	bool m_showPlayerBoxes = true;
 	bool m_showEnemyBoxes = true;
 

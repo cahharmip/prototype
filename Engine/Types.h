@@ -85,6 +85,11 @@ struct FrameBufferData
 	DirectX::XMFLOAT3 fillDir;     // a second, dimmer directional light (diffuse only)
 	float padding2;
 	DirectX::XMFLOAT4 fillColor;
+	// R04 height fog (0 density = off): colour.rgb + density, sun-side colour.rgb + height falloff,
+	// x start distance, y max opacity, z sun glow sharpness
+	DirectX::XMFLOAT4 fogColorDensity;
+	DirectX::XMFLOAT4 fogSunColorFalloff;
+	DirectX::XMFLOAT4 fogParams;
 };
 
 //b1 - uploaded once per object

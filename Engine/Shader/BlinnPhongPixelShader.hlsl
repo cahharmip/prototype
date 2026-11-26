@@ -16,6 +16,7 @@ PS_OUTPUT main(PS_INPUT input)
     // R01: no saturate. The HDR target keeps light above 1.0 and the tone map rolls it off later.
     // Alpha stays the texture's: the light colours' alpha (1 each) used to add up past 1 and was only clamped away.
     output.RGBColor = float4((baseColor * (ambientColor + hemisphere + diffuse + fill) + specular).rgb, baseColor.a);
+    output.RGBColor.rgb = ApplyFog(output.RGBColor.rgb, input.worldPos); // R04
     output.RGBColor.rgb = ApplySaturation(output.RGBColor.rgb);
     return output;
 };

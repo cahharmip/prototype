@@ -166,6 +166,8 @@ void ParticleSystem::Draw(ID3D11DeviceContext* context, const DirectX::XMFLOAT3&
 
 		XMFLOAT4 c = p.color;
 		c.w *= t; //fade out
+		// R03: the colour is picked like a texture (sRGB) -> linear light, times the HDR brightness
+		c.x = powf(c.x, 2.2f) * emissive; c.y = powf(c.y, 2.2f) * emissive; c.z = powf(c.z, 2.2f) * emissive;
 
 		Vertex v[4];
 		XMStoreFloat3(&v[0].position, XMVectorSubtract(tail, side));
