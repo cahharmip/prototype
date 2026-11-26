@@ -160,4 +160,19 @@ namespace EditorStyle
 		ImGui::PopStyleColor(2);
 		ImGui::Dummy(ImVec2(0, 4));
 	}
+
+	float Chip(const char* text, ImVec4 colour, bool fill)
+	{
+		const ImVec2 pad(8, 2);
+		const ImVec2 ts = ImGui::CalcTextSize(text);
+		const ImVec2 size(ts.x + pad.x * 2, ts.y + pad.y * 2);
+		const ImVec2 p = ImGui::GetCursorScreenPos();
+		ImDrawList* dl = ImGui::GetWindowDrawList();
+		const ImVec4 back(colour.x, colour.y, colour.z, fill ? 0.9f : 0.16f);
+		dl->AddRectFilled(p, ImVec2(p.x + size.x, p.y + size.y), ImGui::GetColorU32(back), size.y * 0.5f);
+		if (!fill) dl->AddRect(p, ImVec2(p.x + size.x, p.y + size.y), ImGui::GetColorU32(ImVec4(colour.x, colour.y, colour.z, 0.45f)), size.y * 0.5f);
+		dl->AddText(ImVec2(p.x + pad.x, p.y + pad.y), ImGui::GetColorU32(fill ? kBackground : colour), text);
+		ImGui::Dummy(size);
+		return size.x;
+	}
 }

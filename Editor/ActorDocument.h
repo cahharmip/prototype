@@ -59,6 +59,7 @@ public:
 	// the model file (the preview's mesh cache), for the collider check.
 	using BoneLister = std::function<std::vector<std::string>(const std::string& modelFile)>;
 	void Configure(ActorLoadContext context, BoneLister bones) { m_context = std::move(context); m_bones = std::move(bones); }
+	const ActorLoadContext& Context() const { return m_context; } // the Behavior tab offers its verdict events as words
 
 	void LoadFolder(const std::string& folder); // every *.actor.json, sorted; drops unsaved changes and the undo history
 	const std::string& Folder() const { return m_folder; }

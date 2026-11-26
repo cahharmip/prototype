@@ -20,6 +20,14 @@ namespace EditorStyle
 	inline constexpr ImVec4 kGood{ 0.420f, 0.780f, 0.545f, 1.0f };
 	inline constexpr ImVec4 kWarn{ 0.957f, 0.722f, 0.290f, 1.0f };
 	inline constexpr ImVec4 kBad{ 0.937f, 0.384f, 0.380f, 1.0f };
+	// condition chips in the Behavior sheet: one hue per kind of condition, so a row reads at a glance
+	inline constexpr ImVec4 kChipInput{ 0.890f, 0.345f, 0.227f, 1.0f };     // a button (the accent: the player's hand)
+	inline constexpr ImVec4 kChipAttribute{ 0.400f, 0.620f, 0.950f, 1.0f }; // a value of the actor
+	inline constexpr ImVec4 kChipEffect{ 0.700f, 0.520f, 0.950f, 1.0f };    // an effect on the actor
+	inline constexpr ImVec4 kChipCurrent{ 0.330f, 0.780f, 0.740f, 1.0f };   // a value of the current state
+	inline constexpr ImVec4 kChipEvent{ 0.957f, 0.722f, 0.290f, 1.0f };     // something that happened
+	inline constexpr ImVec4 kChipTask{ 0.620f, 0.640f, 0.690f, 1.0f };      // the Task says it is done
+	inline constexpr ImVec4 kSheetGroup{ 1.0f, 1.0f, 1.0f, 0.035f };        // a group's row band in the sheet
 
 	// fonts (Segoe UI from the Windows fonts folder; ImGui's own font if a file is missing)
 	inline constexpr float kBodySize = 17.0f;
@@ -44,4 +52,6 @@ namespace EditorStyle
 	void Hint(const char* text);                        // muted one-line help
 	bool BeginCard(const char* id, float height = 0.0f, float width = 0.0f); // a raised block that groups one section (0 = fill)
 	void EndCard();
+	// a small rounded label drawn inline (a condition, a TODO badge); returns its width. `fill` = solid background
+	float Chip(const char* text, ImVec4 colour, bool fill = false);
 }
