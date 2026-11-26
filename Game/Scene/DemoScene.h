@@ -109,6 +109,13 @@ private:
 	float m_vignetteWidth = 0.22f;        // TUNE: share of the screen each edge band covers
 	DirectX::XMFLOAT3 m_vignetteColor{ 0.18f, 0.05f, 0.28f }; // TUNE: the HUD's purple, darkened
 	void UpdateSlowClarity();
+	// F10 damage feedback: the player's HP drops -> the screen edges flash red, peak then fade (frames)
+	float m_lastPlayerHp = 1.0f;
+	int m_hurtFlashAge = -1;              // ticks since the hit, -1 = none
+	int m_hurtFlashFrames = 20;           // TUNE
+	float m_hurtFlashStrength = 0.65f;    // TUNE: edge alpha at the peak
+	DirectX::XMFLOAT3 m_hurtFlashColor{ 0.75f, 0.02f, 0.02f }; // TUNE
+	void DrawEdgeBands(struct ImDrawList* dl, DirectX::XMFLOAT3 color, float alpha) const;
 	void DrawSlowVignette(struct ImDrawList* dl) const;
 	// Extra lighting (TUNE in F1 > Lighting; strength 0 = the old single light)
 	float m_hemiStrength = 0.195f;

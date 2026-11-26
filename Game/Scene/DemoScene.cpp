@@ -90,6 +90,8 @@ void DemoScene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Rendere
 	m_pendingScene.clear();
 	m_enemyWasRoaring = false;
 	m_slowClarity = 0.0f;
+	m_lastPlayerHp = 1.0f;
+	m_hurtFlashAge = -1;
 	if (m_playIntro) StartIntro();
 
 	m_blobShadow = std::make_unique<BlobShadow>();
@@ -165,6 +167,12 @@ void DemoScene::Update(uint64_t deltaTime)
 	m_scenarioResolver.Update(dT_f);
 	m_particles.Update(gameDt);
 	UpdateSlowClarity();
+	{
+		float hp = m_playerPtr->GetHpRatio();
+		if (hp < m_lastPlayerHp) m_hurtFlashAge = 0;           // a hit landed on the player this tick
+		else if (m_hurtFlashAge >= 0 && ++m_hurtFlashAge > m_hurtFlashFrames) m_hurtFlashAge = -1;
+		m_lastPlayerHp = hp;
+	}
 
 	if (InputManager::Get().IsKeyPressed(VK_F1)) ImGuiLayer::Get().ToggleDebug();
 	UpdateFlow(dT_f);
@@ -559,7 +567,7 @@ void DemoScene::DrawDebugUI()
 		ImGui::SliderFloat("Back to normal seconds", &m_releaseSeconds, 0.1f, 3.0f);
 		if (ImGui::Button("Replay intro")) m_pendingScene = "DemoScene";
 	}
-	if (ImGui::CollapsingHeader("Slow-mo clarity"))
+	if (ImGui::CollapsingHeader("Slow-mo clarity & hurt flash"))
 	{
 		ImGui::Text("now %.2f", m_slowClarity);
 		ImGui::SliderInt("In (ticks)", &m_clarityInFrames, 1, 30);
@@ -568,6 +576,10 @@ void DemoScene::DrawDebugUI()
 		ImGui::SliderFloat("Vignette strength", &m_vignetteStrength, 0.0f, 1.0f);
 		ImGui::SliderFloat("Vignette width", &m_vignetteWidth, 0.05f, 0.5f);
 		ImGui::ColorEdit3("Vignette colour", &m_vignetteColor.x);
+		ImGui::SeparatorText("Hurt flash (player hit)");
+		ImGui::SliderInt("Flash ticks", &m_hurtFlashFrames, 1, 60);
+		ImGui::SliderFloat("Flash strength", &m_hurtFlashStrength, 0.0f, 1.0f);
+		ImGui::ColorEdit3("Flash colour", &m_hurtFlashColor.x);
 	}
 	if (ImGui::CollapsingHeader("Body push"))
 	{
@@ -604,13 +616,23 @@ void DemoScene::UpdateSlowClarity()
 
 void DemoScene::DrawSlowVignette(ImDrawList* dl) const
 {
-	if (m_slowClarity <= 0.0f) return;
+	if (m_slowClarity > 0.0f) DrawEdgeBands(dl, m_vignetteColor, m_vignetteStrength * m_slowClarity);
+	if (m_hurtFlashAge >= 0)
+	{
+		// sharp peak, then ease out: the hit is the instant, the fade is the after-image
+		float k = 1.0f - (float)m_hurtFlashAge / (float)(std::max)(1, m_hurtFlashFrames);
+		DrawEdgeBands(dl, m_hurtFlashColor, m_hurtFlashStrength * k * k);
+	}
+}
+
+void DemoScene::DrawEdgeBands(ImDrawList* dl, DirectX::XMFLOAT3 color, float alpha) const
+{
 	// four edge bands, opaque at the edge -> clear inward (corners get both: a rounded-looking falloff)
 	const float W = (float)m_width, H = (float)m_height;
 	const float bw = W * m_vignetteWidth, bh = H * m_vignetteWidth;
-	const int a = (int)(255.0f * std::clamp(m_vignetteStrength * m_slowClarity, 0.0f, 1.0f));
-	const ImU32 dark = IM_COL32((int)(m_vignetteColor.x * 255), (int)(m_vignetteColor.y * 255), (int)(m_vignetteColor.z * 255), a);
-	const ImU32 clear = IM_COL32((int)(m_vignetteColor.x * 255), (int)(m_vignetteColor.y * 255), (int)(m_vignetteColor.z * 255), 0);
+	const int a = (int)(255.0f * std::clamp(alpha, 0.0f, 1.0f));
+	const ImU32 dark = IM_COL32((int)(color.x * 255), (int)(color.y * 255), (int)(color.z * 255), a);
+	const ImU32 clear = IM_COL32((int)(color.x * 255), (int)(color.y * 255), (int)(color.z * 255), 0);
 	dl->AddRectFilledMultiColor(ImVec2(0, 0), ImVec2(bw, H), dark, clear, clear, dark);          // left
 	dl->AddRectFilledMultiColor(ImVec2(W - bw, 0), ImVec2(W, H), clear, dark, dark, clear);      // right
 	dl->AddRectFilledMultiColor(ImVec2(0, 0), ImVec2(W, bh), dark, dark, clear, clear);          // top
