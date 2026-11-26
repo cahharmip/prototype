@@ -99,6 +99,17 @@ private:
 	float m_lidsHalfOpen = 0.4f;
 	float m_lidsEffectStart = 0.3f;
 	bool m_showHitboxes = false;
+	// F07 slow-mo clarity layer (Bayonetta's Witch Time idea): while the world is slowed, it loses colour and the
+	// screen edges darken to the game's purple, so slow motion reads as a deliberate reward, never as frame drops.
+	float m_slowClarity = 0.0f;           // 0..1, eased per tick toward how slowed the world is
+	int m_clarityInFrames = 4;            // TUNE: ticks to reach full (fast in: it has to land with the hit)
+	int m_clarityOutFrames = 12;          // TUNE: ticks to fade out (slow out: no pop back)
+	float m_slowSaturation = 0.35f;       // TUNE: colour left at full slow-mo (1 = no change)
+	float m_vignetteStrength = 0.75f;     // TUNE: edge darkness at full slow-mo
+	float m_vignetteWidth = 0.22f;        // TUNE: share of the screen each edge band covers
+	DirectX::XMFLOAT3 m_vignetteColor{ 0.18f, 0.05f, 0.28f }; // TUNE: the HUD's purple, darkened
+	void UpdateSlowClarity();
+	void DrawSlowVignette(struct ImDrawList* dl) const;
 	// Extra lighting (TUNE in F1 > Lighting; strength 0 = the old single light)
 	float m_hemiStrength = 0.195f;
 	DirectX::XMFLOAT3 m_skyColor{ 0.55f, 0.62f, 0.75f };    // cool, from above

@@ -89,6 +89,7 @@ void DemoScene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Rendere
 	m_flowTime = 0.0f;
 	m_pendingScene.clear();
 	m_enemyWasRoaring = false;
+	m_slowClarity = 0.0f;
 	if (m_playIntro) StartIntro();
 
 	m_blobShadow = std::make_unique<BlobShadow>();
@@ -163,6 +164,7 @@ void DemoScene::Update(uint64_t deltaTime)
 
 	m_scenarioResolver.Update(dT_f);
 	m_particles.Update(gameDt);
+	UpdateSlowClarity();
 
 	if (InputManager::Get().IsKeyPressed(VK_F1)) ImGuiLayer::Get().ToggleDebug();
 	UpdateFlow(dT_f);
@@ -336,7 +338,8 @@ void DemoScene::Draw(uint64_t deltaTime)
 	DirectX::XMFLOAT3 camPos = m_main_camera->transform->GetPosition();
 
 	float drain = std::clamp(GetPlayerDownProgress() / m_drainEnd, 0.0f, 1.0f);
-	m_renderer->SetSaturation(1.0f - drain);
+	float slowSaturation = 1.0f + (m_slowSaturation - 1.0f) * m_slowClarity;
+	m_renderer->SetSaturation((std::min)(1.0f - drain, slowSaturation)); // whichever takes more colour away
 
 	// upload b0 once
 	{
@@ -404,6 +407,7 @@ void DemoScene::DrawHud()
 	ImFont* font = ImGuiLayer::Get().GetHudFont() != nullptr ? ImGuiLayer::Get().GetHudFont() : ImGui::GetFont();
 	const float W = (float)m_width;
 	const float H = (float)m_height;
+	DrawSlowVignette(dl); // first: under the HP bars
 
 	auto centeredText = [&](const char* text, float size, float centerY, ImU32 color)
 		{
@@ -555,6 +559,16 @@ void DemoScene::DrawDebugUI()
 		ImGui::SliderFloat("Back to normal seconds", &m_releaseSeconds, 0.1f, 3.0f);
 		if (ImGui::Button("Replay intro")) m_pendingScene = "DemoScene";
 	}
+	if (ImGui::CollapsingHeader("Slow-mo clarity"))
+	{
+		ImGui::Text("now %.2f", m_slowClarity);
+		ImGui::SliderInt("In (ticks)", &m_clarityInFrames, 1, 30);
+		ImGui::SliderInt("Out (ticks)", &m_clarityOutFrames, 1, 60);
+		ImGui::SliderFloat("Saturation at full slow-mo", &m_slowSaturation, 0.0f, 1.0f);
+		ImGui::SliderFloat("Vignette strength", &m_vignetteStrength, 0.0f, 1.0f);
+		ImGui::SliderFloat("Vignette width", &m_vignetteWidth, 0.05f, 0.5f);
+		ImGui::ColorEdit3("Vignette colour", &m_vignetteColor.x);
+	}
 	if (ImGui::CollapsingHeader("Body push"))
 	{
 		ImGui::SliderFloat("Player body radius", &m_playerBodyRadius, 0.1f, 2.0f);
@@ -576,6 +590,31 @@ void DemoScene::DrawDebugUI()
 	}
 
 	ImGui::End();
+}
+
+void DemoScene::UpdateSlowClarity()
+{
+	// how slowed the world is: 0 at normal speed, 1 at the resolver's slow-motion scale (hitstop is 1x: no layer)
+	const float slowScale = m_scenarioResolver.GetSlowMotionScale();
+	const float target = slowScale < 1.0f ? std::clamp((1.0f - GameTime::GetTimeScale()) / (1.0f - slowScale), 0.0f, 1.0f) : 0.0f;
+	// fixed steps per tick (frames, not seconds), fast in / slow out
+	const float step = 1.0f / (float)(std::max)(1, target > m_slowClarity ? m_clarityInFrames : m_clarityOutFrames);
+	m_slowClarity = target > m_slowClarity ? (std::min)(target, m_slowClarity + step) : (std::max)(target, m_slowClarity - step);
+}
+
+void DemoScene::DrawSlowVignette(ImDrawList* dl) const
+{
+	if (m_slowClarity <= 0.0f) return;
+	// four edge bands, opaque at the edge -> clear inward (corners get both: a rounded-looking falloff)
+	const float W = (float)m_width, H = (float)m_height;
+	const float bw = W * m_vignetteWidth, bh = H * m_vignetteWidth;
+	const int a = (int)(255.0f * std::clamp(m_vignetteStrength * m_slowClarity, 0.0f, 1.0f));
+	const ImU32 dark = IM_COL32((int)(m_vignetteColor.x * 255), (int)(m_vignetteColor.y * 255), (int)(m_vignetteColor.z * 255), a);
+	const ImU32 clear = IM_COL32((int)(m_vignetteColor.x * 255), (int)(m_vignetteColor.y * 255), (int)(m_vignetteColor.z * 255), 0);
+	dl->AddRectFilledMultiColor(ImVec2(0, 0), ImVec2(bw, H), dark, clear, clear, dark);          // left
+	dl->AddRectFilledMultiColor(ImVec2(W - bw, 0), ImVec2(W, H), clear, dark, dark, clear);      // right
+	dl->AddRectFilledMultiColor(ImVec2(0, 0), ImVec2(W, bh), dark, dark, clear, clear);          // top
+	dl->AddRectFilledMultiColor(ImVec2(0, H - bh), ImVec2(W, H), clear, clear, dark, dark);      // bottom
 }
 
 float DemoScene::GetPlayerDownProgress() const

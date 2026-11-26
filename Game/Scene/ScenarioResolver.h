@@ -13,6 +13,7 @@ public:
 	void Update(float realDeltaTime); //run every tick
 	void Reset();
 	void SetParticle(ParticleSystem* particles) { m_particles = particles; }
+	float GetSlowMotionScale() const { return m_slowMotionScale; }
 	void DrawTuningUI();
 private:
 	void FreezeBoth(const HitResult& result, int frames);
