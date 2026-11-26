@@ -40,6 +40,33 @@
     <None Include="Shader\Common.hlsli">
       <Filter>Shader</Filter>
     </None>
+    <FxCompile Include="Shader\CinePrepPS.hlsl">
+      <Filter>Shader</Filter>
+    </FxCompile>
+    <FxCompile Include="Shader\DofPS.hlsl">
+      <Filter>Shader</Filter>
+    </FxCompile>
+    <FxCompile Include="Shader\ShaftsPS.hlsl">
+      <Filter>Shader</Filter>
+    </FxCompile>
+    <FxCompile Include="Shader\BloomDownPS.hlsl">
+      <Filter>Shader</Filter>
+    </FxCompile>
+    <FxCompile Include="Shader\BloomUpPS.hlsl">
+      <Filter>Shader</Filter>
+    </FxCompile>
+    <FxCompile Include="Shader\FullscreenVS.hlsl">
+      <Filter>Shader</Filter>
+    </FxCompile>
+    <FxCompile Include="Shader\ToneMapPS.hlsl">
+      <Filter>Shader</Filter>
+    </FxCompile>
+    <None Include="Shader\PostCommon.hlsli">
+      <Filter>Shader</Filter>
+    </None>
+    <None Include="Shader\ShaderSlots.hlsli">
+      <Filter>Shader</Filter>
+    </None>
     <FxCompile Include="Shader\DebugPS.hlsl">
       <Filter>Shader</Filter>
     </FxCompile>
