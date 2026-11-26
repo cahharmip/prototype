@@ -2,7 +2,6 @@
 
 cbuffer MaterialBuffer : register(REG(b, SLOT_CB_MATERIAL)) // must match MaterialBufferData (Types.h)
 {
-    float shininess;
     float specularIntensity;
     float roughness;      // R05: dull parts (or everywhere without a specular map)
     float roughnessShiny; // R05: where the specular map is bright
@@ -10,6 +9,7 @@ cbuffer MaterialBuffer : register(REG(b, SLOT_CB_MATERIAL)) // must match Materi
     float hasNormalMap;
     float hasSpecularMap;
     float reflectance;    // F0 without a specular map
+    float padding0;       // (was the Blinn-Phong shininess)
     float4 rimColorPower; // rgb rim colour, a width power
     float rimFollowSun;
     float rimLitSideOnly;
@@ -28,16 +28,7 @@ float4 Lambert(float3 normal, float3 lightDir, float4 lightColor)
     return diff * lightColor;
 };
 
-//Blinn-Phong specular
-float4 BlinnPhong(float3 normal, float3 lightDir, float3 worldPos, float3 camPos, float4 lightColor, float shininess, float specularIntensity)
-{
-    float3 n = normalize(normal);
-    float3 l = normalize(-lightDir);
-    float3 v = normalize(camPos - worldPos);
-    float3 h = normalize(l + v);
-    float spec = pow(max(dot(h, n), 0.0f), shininess);
-    return spec * specularIntensity * lightColor;
-};
+
 // R02 shadow map (ShadowMap.cpp): t1 depth from the sun, s1 comparison sampler, b4 its matrix + settings
 Texture2D shadowMap : register(REG(t, SLOT_TEX_SHADOW));
 SamplerComparisonState shadowSamp : register(REG(s, SLOT_SAMP_SHADOW));

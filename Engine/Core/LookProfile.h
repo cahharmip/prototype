@@ -37,7 +37,7 @@ struct LookProfile
 	float envStrength = 0.7f;
 	// R02 shadows, R08 subject focus
 	ShadowSettings shadow;
-	float focusHeight = 1.2f;               // metres above the fighters' feet: depth of field + shadow box centre
+	float focusHeight = 1.2f;               // metres above the fighters' feet: where the depth of field focuses
 	// R03/R04/R08 post
 	PostSettings post;
 
@@ -45,5 +45,6 @@ struct LookProfile
 	DirectX::XMFLOAT3 FillDirection() const;
 	bool Load(const std::string& path);     // false = file missing / broken: the profile keeps its values
 	bool Save(const std::string& path) const;
-	void DrawTuningUI();                    // the Lighting panel (sun, sky, fill, fog, shadows, post)
+	void DrawTuningUI(unsigned shadowMapSize = 2048); // the Lighting panel (sun, sky, fill, fog, shadows, post)
+	void Validate();                        // clamp everything to the slider ranges (called by Load)
 };

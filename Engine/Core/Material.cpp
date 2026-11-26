@@ -72,7 +72,6 @@ void Material::Bind(ID3D11DeviceContext* context) const
 	context->PSSetShader(m_PS.Get(), nullptr, 0);
 
 	MaterialBufferData matData = {};
-	matData.shininess = shininess;
 	matData.specularIntensity = m_specularIntensity;
 	matData.roughness = roughness;
 	matData.roughnessShiny = roughnessShiny;
@@ -128,6 +127,7 @@ void Material::FromJson(const json& j)
 		Get(*s, "amount", skinAmount); Get(*s, "wrap", skinWrap); Get(*s, "roughness", skinRoughness);
 		Get(*s, "normalBlur", skinNormalBlur); Get(*s, "envScale", skinEnvScale); Get(*s, "f0", skinF0);
 	}
+	Validate();
 }
 
 void Material::DrawTuningUI()
@@ -163,4 +163,24 @@ void Material::DrawTuningUI()
 	ImGui::SliderFloat("Rim follows the sun", &rimFollowSun, 0.0f, 1.0f);
 	ImGui::SliderFloat("Rim on lit side only", &rimLitSideOnly, 0.0f, 1.0f);
 	ImGui::Text("normal map: %s   specular map: %s", hasNormalMap ? "yes" : "no", hasSpecularMap ? "yes" : "no");
+}
+
+void Material::Validate()
+{
+	Clamp(m_specularIntensity, 0.0f, 2.0f);
+	Clamp(roughness, 0.05f, 1.0f);
+	Clamp(roughnessShiny, 0.05f, 1.0f);
+	Clamp(reflectance, 0.0f, 0.2f);
+	Clamp(metalDiffuse, 0.0f, 1.0f);
+	Clamp(rimStrength, 0.0f, 3.0f);
+	Clamp(rimColor, 0.0f, 8.0f);
+	Clamp(rimPower, 1.0f, 12.0f);
+	Clamp(rimFollowSun, 0.0f, 1.0f);
+	Clamp(rimLitSideOnly, 0.0f, 1.0f);
+	Clamp(skinAmount, 0.0f, 1.0f);
+	Clamp(skinWrap, 0.0f, 1.0f);
+	Clamp(skinRoughness, 0.2f, 0.9f);
+	Clamp(skinNormalBlur, 0.0f, 5.0f);
+	Clamp(skinEnvScale, 0.0f, 1.0f);
+	Clamp(skinF0, 0.0f, 0.08f);
 }

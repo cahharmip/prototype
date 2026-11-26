@@ -88,10 +88,11 @@ bool LookProfile::Load(const std::string& path)
 	Get(s, "on", p.shaftsOn); Get(s, "intensity", p.shaftIntensity); Get(s, "decay", p.shaftDecay); Get(s, "density", p.shaftDensity);
 	Get(s, "threshold", p.shaftThreshold); Get(s, "sourceDepth", p.shaftSourceDepth); Get(s, "color", p.shaftColor);
 	Get(pj, "grain", p.grain); Get(pj, "chroma", p.chroma);
+	Validate();
 	return true;
 }
 
-void LookProfile::DrawTuningUI()
+void LookProfile::DrawTuningUI(unsigned shadowMapSize)
 {
 	ImGui::SeparatorText("Sun");
 	ImGui::SliderFloat("Sun pitch (down)", &sunPitch, 5.0f, 90.0f);
@@ -100,7 +101,7 @@ void LookProfile::DrawTuningUI()
 	ImGui::SliderFloat("Sun intensity", &sunIntensity, 0.0f, 4.0f);
 	ImGui::ColorEdit3("Flat ambient", &ambient.x, ImGuiColorEditFlags_Float);
 	ImGui::SeparatorText("Shadow map (R02)");
-	shadow.DrawTuningUI();
+	shadow.DrawTuningUI(shadowMapSize);
 	ImGui::SliderFloat("Focus height (m)", &focusHeight, 0.0f, 3.0f);
 	ImGui::SeparatorText("Height fog (R04)");
 	ImGui::Checkbox("Fog", &fogOn);
@@ -122,4 +123,31 @@ void LookProfile::DrawTuningUI()
 	ImGui::SliderFloat("Sky reflections", &envStrength, 0.0f, 3.0f);
 	ImGui::SeparatorText("Exposure, bloom, grade, depth of field, shafts, lens");
 	post.DrawTuningUI();
+}
+
+void LookProfile::Validate()
+{
+	Clamp(sunPitch, 5.0f, 90.0f);
+	Clamp(sunYaw, -180.0f, 180.0f);
+	Clamp(sunColor, 0.0f, 1.0f);
+	Clamp(sunIntensity, 0.0f, 4.0f);
+	Clamp(ambient, 0.0f, 1.0f);
+	Clamp(hemiStrength, 0.0f, 2.0f);
+	Clamp(skyColor, 0.0f, 1.0f);
+	Clamp(groundColor, 0.0f, 1.0f);
+	Clamp(fillStrength, 0.0f, 1.5f);
+	Clamp(fillColor, 0.0f, 1.0f);
+	Clamp(fillYaw, -180.0f, 180.0f);
+	Clamp(fillPitch, -10.0f, 89.0f);
+	Clamp(fogDensity, 0.0f, 0.06f);
+	Clamp(fogFalloff, 0.0f, 0.5f);
+	Clamp(fogStart, 0.0f, 30.0f);
+	Clamp(fogMaxOpacity, 0.0f, 1.0f);
+	Clamp(fogColor, 0.0f, 8.0f);
+	Clamp(fogSunColor, 0.0f, 8.0f);
+	Clamp(fogSunPower, 1.0f, 32.0f);
+	Clamp(envStrength, 0.0f, 3.0f);
+	Clamp(focusHeight, 0.0f, 3.0f);
+	shadow.Validate();
+	post.Validate();
 }

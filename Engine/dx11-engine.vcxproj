@@ -166,6 +166,7 @@
     <ClInclude Include="Core\Renderer.h" />
     <ClInclude Include="Core\ResourceManager.h" />
     <ClInclude Include="Core\SceneManager.h" />
+    <ClInclude Include="Core\SettingsClamp.h" />
     <ClInclude Include="Core\ShadowMap.h" />
     <ClInclude Include="Core\Skybox.h" />
     <ClInclude Include="Core\Sound.h" />

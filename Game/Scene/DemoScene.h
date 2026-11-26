@@ -120,7 +120,9 @@ protected: // LookDevScene is a DemoScene in look-dev mode
 	LookProfile* m_look = nullptr;                    // the renderer's "arena" profile
 	static constexpr const char* kLookName = "arena"; // Game/Assets/Look/arena.look.json
 	static constexpr const char* kTuningPath = "Game/Assets/Tuning/fight.json";
-	int m_presetIndex = 0;
+	std::vector<std::string> m_presetFiles;           // the presets folder listing (UI)
+	std::string m_fileStatus;                         // the last save / load result, shown in the panels
+	bool m_lookSlowWasHolding = false;
 	void DrawLookFilesUI();                           // save / reload / presets of the look + the tuning
 	void DrawMaterialsUI();
 

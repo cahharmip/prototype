@@ -138,18 +138,29 @@ void GraphicDevice::ReleaseTargets()
     m_context->Flush();
 }
 
-bool GraphicDevice::Resize(UINT width, UINT height)
+GraphicDevice::ResizeResult GraphicDevice::Resize(UINT width, UINT height)
 {
-    if (width == 0 || height == 0 || (width == m_width && height == m_height)) return true; // minimised / unchanged
+    if (width == 0 || height == 0 || (width == m_width && height == m_height)) return ResizeResult::Unchanged; // minimised / same
+    const UINT oldWidth = m_width, oldHeight = m_height;
     ReleaseTargets();
     if (FAILED(m_swap_chain->ResizeBuffers(0, width, height, DXGI_FORMAT_UNKNOWN, 0)))
     {
-        MessageBox(nullptr, L"ResizeBuffers failed", L"Error", MB_OK);
-        return false;
+        // the buffers kept their old size: rebuild the views on them (nothing else has to follow)
+        const bool restored = CreateTargets(oldWidth, oldHeight);
+        m_context->OMSetBlendState(m_blendState.Get(), nullptr, 0xFFFFFFFF);
+        MessageBox(nullptr, restored ? L"ResizeBuffers failed: kept the old size" : L"ResizeBuffers failed and the old targets could not be rebuilt",
+            L"Error", MB_OK);
+        return ResizeResult::Failed;
     }
-    if (!CreateTargets(width, height)) return false;
     m_context->OMSetBlendState(m_blendState.Get(), nullptr, 0xFFFFFFFF); // ClearState reset it
-    return true;
+    // R09d: the swap chain IS the new size now. If its views could not be built, report Failed and forget the
+    // size, so the next WM_SIZE (even at the same size) retries instead of answering Unchanged
+    if (!CreateTargets(width, height))
+    {
+        m_width = m_height = 0;
+        return ResizeResult::Failed;
+    }
+    return ResizeResult::Resized;
 }
 
 void GraphicDevice::BeginFrame() //Clear previous scene view

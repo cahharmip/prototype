@@ -51,6 +51,7 @@ struct PostSettings
 	float grain = 0.035f;                 // film grain strength (in the final 8-bit image)
 	float chroma = 0.35f;                 // colour fringing at the screen edges (percent of the screen)
 	void DrawTuningUI();
+	void Validate(); // clamp to the slider ranges (a bad file can't break the image)
 };
 
 // R08/R09: what the post passes need from the scene's view, handed in with the call (not set beforehand)
@@ -133,7 +134,7 @@ private:
 	bool m_haveView = false;
 	float m_sunUv[2] = {};
 	float m_sunVisible = 0.0f;
-	float m_focusDistance = 1e6f;
+	float m_focusDistance = 0.0f;        // set every frame (kNoFocus without a subject)
 	float m_nearZ = 0.1f, m_farZ = 10000.0f;
 	float m_time = 0.0f;
 	ID3D11ShaderResourceView* m_depth = nullptr;

@@ -365,8 +365,9 @@ void DemoScene::Draw(uint64_t deltaTime)
 	if (m_playerPtr && m_enemyPtr)
 	{
 		DirectX::XMFLOAT3 a = m_playerPtr->transform->GetPosition(), b = m_enemyPtr->transform->GetPosition();
-		view.hasFocus = true; // between the fighters: the shadow box's centre and the depth-of-field focus
-		view.focusPoint = { (a.x + b.x) * 0.5f, (a.y + b.y) * 0.5f + m_look->focusHeight, (a.z + b.z) * 0.5f };
+		view.hasFocus = true; // between the fighters
+		view.shadowCenter = { (a.x + b.x) * 0.5f, (a.y + b.y) * 0.5f, (a.z + b.z) * 0.5f };
+		view.focusPoint = { view.shadowCenter.x, view.shadowCenter.y + m_look->focusHeight, view.shadowCenter.z };
 	}
 	std::vector<GameObject*> casters;
 	casters.reserve(m_objects.size());
@@ -403,10 +404,9 @@ void DemoScene::UpdateLookDev()
 {
 	++m_lookTick;
 	// slow-mo hold: what a counter's slow motion looks like, for as long as you want to study it
-	static bool s_wasHolding = false;
 	if (m_lookSlowHold) GameTime::SetTimeScale(m_lookSlowScale);
-	else if (s_wasHolding) GameTime::SetTimeScale(1.0f);
-	s_wasHolding = m_lookSlowHold;
+	else if (m_lookSlowWasHolding) GameTime::SetTimeScale(1.0f);
+	m_lookSlowWasHolding = m_lookSlowHold;
 	if (m_lookRepeat && m_lookRepeatTicks > 0 && m_lookTick % m_lookRepeatTicks == 0) FireLookHit(m_lookRepeatType);
 	UpdateLookOrbit();
 }
@@ -510,9 +510,11 @@ void DemoScene::DrawLookDevUI()
 void DemoScene::DrawMaterialsUI()
 {
 	// R07: one entry per material slot (each its own shading model); R09: Save writes the character's material file
-	auto slots = [](const char* who, MeshRenderer* mesh, const std::function<bool()>& save)
+	std::string& status = m_fileStatus;
+	auto slots = [&status](const char* who, MeshRenderer* mesh, const std::function<bool()>& save, bool fromFile)
 	{
 		if (mesh == nullptr || !ImGui::TreeNode(who)) return;
+		if (!fromFile) ImGui::TextColored(ImVec4(1.0f, 0.6f, 0.3f, 1.0f), "material file missing / broken: code defaults shown (Save writes them)");
 		for (int s = 0; s < mesh->GetSlotCount(); ++s)
 		{
 			Material& m = mesh->GetSlotMaterial(s);
@@ -520,32 +522,34 @@ void DemoScene::DrawMaterialsUI()
 			if (ImGui::TreeNode("slot", "slot %d: %s", s, m.slotName.c_str())) { m.DrawTuningUI(); ImGui::TreePop(); }
 			ImGui::PopID();
 		}
-		if (ImGui::Button("Save material file")) ImGui::SetTooltip(save() ? "saved" : "save FAILED");
+		if (ImGui::Button("Save material file")) status = save() ? std::string(who) + " materials saved" : std::string(who) + " materials save FAILED";
 		ImGui::TreePop();
 	};
-	if (m_playerPtr) slots("Player", m_playerPtr->GetLookMesh(), [this] { return m_playerPtr->SaveMaterials(); });
-	if (m_enemyPtr) slots("Enemy", m_enemyPtr->GetLookMesh(), [this] { return m_enemyPtr->SaveMaterials(); });
-	if (m_arenaPtr) slots("Arena", m_arenaPtr->GetLookMesh(), [this] { return m_arenaPtr->SaveMaterials(); });
+	if (m_playerPtr) slots("Player", m_playerPtr->GetLookMesh(), [this] { return m_playerPtr->SaveMaterials(); }, m_playerPtr->MaterialFileLoaded());
+	if (m_enemyPtr) slots("Enemy", m_enemyPtr->GetLookMesh(), [this] { return m_enemyPtr->SaveMaterials(); }, m_enemyPtr->MaterialFileLoaded());
+	if (m_arenaPtr) slots("Arena", m_arenaPtr->GetLookMesh(), [this] { return m_arenaPtr->SaveMaterials(); }, m_arenaPtr->MaterialFileLoaded());
+	if (!m_fileStatus.empty()) ImGui::TextDisabled("%s", m_fileStatus.c_str());
 	ImGui::TextDisabled("Material debug views: Render debug > Material view");
 }
 
 void DemoScene::DrawLookFilesUI()
 {
 	// R09: the look is a file. Presets REPLACE the shared profile (unsaved until Save); Reload drops the edits.
-	static std::vector<std::string> presets; // the folder listing, refreshed by the button
+	std::vector<std::string>& presets = m_presetFiles; // the folder listing, refreshed by the button
 	if (presets.empty() || ImGui::Button("Refresh presets")) presets = m_renderer->ListPresets();
 	for (size_t i = 0; i < presets.size(); ++i)
 	{
 		if (i > 0) ImGui::SameLine();
 		std::string label = presets[i].substr(0, presets[i].find('.'));
-		if (ImGui::Button(label.c_str())) m_renderer->LoadPresetInto(kLookName, presets[i]);
+		if (ImGui::Button(label.c_str())) m_fileStatus = m_renderer->LoadPresetInto(kLookName, presets[i]) ? "preset loaded (not saved)" : "preset FAILED to load";
 	}
-	if (ImGui::Button("Save look (arena.look.json)")) m_renderer->SaveLook(kLookName);
+	if (ImGui::Button("Save look (arena.look.json)")) m_fileStatus = m_renderer->SaveLook(kLookName) ? "look saved" : "look save FAILED";
 	ImGui::SameLine();
-	if (ImGui::Button("Reload look")) m_renderer->ReloadLook(kLookName);
-	if (ImGui::Button("Save fight tuning (fight.json)")) m_tune.Save(kTuningPath);
+	if (ImGui::Button("Reload look")) m_fileStatus = m_renderer->ReloadLook(kLookName) ? "look reloaded" : "look file missing / broken: edits kept";
+	if (ImGui::Button("Save fight tuning (fight.json)")) m_fileStatus = m_tune.Save(kTuningPath) ? "tuning saved" : "tuning save FAILED";
 	ImGui::SameLine();
-	if (ImGui::Button("Reload tuning")) m_tune.Load(kTuningPath);
+	if (ImGui::Button("Reload tuning")) m_fileStatus = m_tune.Load(kTuningPath) ? "tuning reloaded" : "tuning file missing / broken: kept";
+	if (!m_fileStatus.empty()) ImGui::TextDisabled("%s", m_fileStatus.c_str());
 }
 
 void DemoScene::UpdateEmbers(float gameDt)
@@ -714,7 +718,7 @@ void DemoScene::DrawDebugUI()
 	if (ImGui::CollapsingHeader("Look: light, fog, shadows, post (arena.look.json)"))
 	{
 		DrawLookFilesUI();
-		m_look->DrawTuningUI();
+		m_look->DrawTuningUI(m_renderer->GetShadowMapSize());
 	}
 	if (ImGui::CollapsingHeader("Atmosphere: embers, sparks (fight.json)")) m_tune.DrawAtmosphereUI();
 	if (ImGui::CollapsingHeader("Intro"))

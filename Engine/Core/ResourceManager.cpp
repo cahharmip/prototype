@@ -99,12 +99,13 @@ AnimationData& ResourceManager::GetAnimationData(const char* name)
 
 const ResourceManager::VertexShaderEntry* ResourceManager::GetVertexShader(const std::wstring& path)
 {
-	if (auto it = m_vertexShaders.find(path); it != m_vertexShaders.end()) return &it->second;
+	if (auto it = m_vertexShaders.find(path); it != m_vertexShaders.end()) return it->second.shader ? &it->second : nullptr;
 	Microsoft::WRL::ComPtr<ID3DBlob> blob, err;
 	if (FAILED(D3DCompileFromFile(path.c_str(), nullptr, D3D_COMPILE_STANDARD_FILE_INCLUDE, "main", "vs_5_0", 0, 0, &blob, &err)))
 	{
 		if (err) OutputDebugStringA((const char*)err->GetBufferPointer());
 		MessageBox(nullptr, path.c_str(), L"Shader cache: vertex shader compile failed", MB_OK);
+		m_vertexShaders[path] = {}; // remembered as failed: no second message box, no recompile
 		return nullptr;
 	}
 	VertexShaderEntry entry;
@@ -135,9 +136,19 @@ ID3D11PixelShader* ResourceManager::GetPixelShader(const std::wstring& path)
 	{
 		if (err) OutputDebugStringA((const char*)err->GetBufferPointer());
 		MessageBox(nullptr, path.c_str(), L"Shader cache: pixel shader compile failed", MB_OK);
+		m_pixelShaders[path] = nullptr; // remembered as failed
 		return nullptr;
 	}
 	Microsoft::WRL::ComPtr<ID3D11PixelShader> ps;
 	if (FAILED(m_device->CreatePixelShader(blob->GetBufferPointer(), blob->GetBufferSize(), nullptr, &ps))) return nullptr;
 	return (m_pixelShaders[path] = ps).Get();
+}
+
+MaterialSet& ResourceManager::GetMaterialSet(const std::string& path)
+{
+	auto it = m_materialSets.find(path);
+	if (it != m_materialSets.end()) return it->second;
+	MaterialSet& set = m_materialSets[path];
+	set.loaded = ReadMaterialFile(path, set.file);
+	return set;
 }

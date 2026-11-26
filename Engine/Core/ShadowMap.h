@@ -16,7 +16,8 @@ struct ShadowSettings
 	float normalOffset = 1.5f;    // in shadow-map texels: push the lookup off the surface (stops acne)
 	float depthBias = 0.0008f;    // constant depth bias in the 0..1 depth of the map
 	int pcfRadius = 2;            // 2 = 5x5 filtered taps: soft edge about 5 texels wide
-	void DrawTuningUI();
+	void DrawTuningUI(unsigned mapSize);
+	void Validate(); // clamp to the slider ranges (a 0 m box would make the sun's matrix NaN)
 };
 
 class ShadowMap

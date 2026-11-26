@@ -52,7 +52,8 @@ public:
 
 	void DrawTuningUI(); // F1 > Player: fist / knee hitbox size
 	MeshRenderer* GetLookMesh() { return m_meshRenderer; } // R05/R07: Materials panel (one material per slot)
-	bool SaveMaterials() { return SaveMaterialFile(m_materials, *m_meshRenderer); } // R09: the panel's Save
+	bool SaveMaterials() { return m_materials != nullptr && SaveMaterialSet(*m_materials); } // R09: the panel's Save
+	bool MaterialFileLoaded() const { return m_materials != nullptr && m_materials->loaded; } // R09c: false = defaults shown
 
 private:
 	struct ActionStatus
@@ -178,5 +179,5 @@ private:
 
 	const std::string m_modelPath = "Game/Assets/Model/fighter_model.model";
 	const std::string m_materialPath = "Game/Assets/Materials/fighter.mat.json"; // R09
-	MaterialFile m_materials;
+	MaterialSet* m_materials = nullptr; // R09b: the shared set (ResourceManager), same objects in every scene
 };

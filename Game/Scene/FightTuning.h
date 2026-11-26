@@ -37,4 +37,5 @@ struct FightTuning
 	bool Save(const std::string& path) const;
 	void DrawFeedbackUI();   // slow-mo + hurt flash
 	void DrawAtmosphereUI(); // embers + sparks + blob
+	void Validate();         // clamp to the slider ranges (called by Load)
 };

@@ -1,6 +1,7 @@
 #pragma once
 #include "pch.h"
 #include <cstddef> // offsetof
+#include "Shader/ShaderSlots.hlsli"
 
 struct SubMesh {
 	std::string meshname;				
@@ -50,12 +51,13 @@ struct BoneTransform
 	DirectX::XMFLOAT3 scale;
 };
 
-static constexpr int MAX_BONES = 300;
+static constexpr int MAX_BONES = MAX_SKIN_BONES; // R09b: ShaderSlots.hlsli, the same number the HLSL uses
 
 struct BoneConstantBufferData
 {
-	DirectX::XMFLOAT4X4 bones[MAX_BONES]; //TODO: 200 is max bones try to fix it later.
+	DirectX::XMFLOAT4X4 bones[MAX_BONES]; // is the guard (sizeof here can't see the HLSL side)
 };
+// the C++ array and Common.hlsli's BoneBuffer both use MAX_SKIN_BONES (ShaderSlots.hlsli): that shared #define
 
 class BoneNode
 {
@@ -113,7 +115,6 @@ static_assert(sizeof(ObjectBufferData) == 64);
 // SLOT_CB_MATERIAL - one per Material (Lighting.hlsli)
 struct MaterialBufferData
 {
-	float shininess;
 	float specularIntensity;
 	float roughness;        // R05: GGX roughness where the specular map is dark (or everywhere without one)
 	float roughnessShiny;   //      ... where the specular map is bright (polished leather, teeth)
@@ -121,6 +122,7 @@ struct MaterialBufferData
 	float hasNormalMap;     //      1 = SLOT_TEX_NORMAL holds a normal map
 	float hasSpecularMap;   //      1 = SLOT_TEX_SPECULAR holds a specular map
 	float reflectance;      //      F0 without a specular map (0.04 = most non-metals)
+	float padding0;         // R09b: was the Blinn-Phong shininess, read by nothing since R05
 	DirectX::XMFLOAT4 rimColorPower; // rgb rim colour (linear), a width power (higher = thinner)
 	float rimFollowSun;     // 0 = the rim comes from above, 1 = from the sun's side
 	float rimLitSideOnly;   // 0 = all round the silhouette, 1 = only on the lit side

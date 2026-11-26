@@ -14,28 +14,20 @@ bool MeshRenderer::Load(std::string filename, std::string texturedirectory)
 	return true;
 }
 
-void MeshRenderer::LoadSurfaceMaps(ID3D11Device* device, const std::string& normalPath, const std::string& specularPath)
-{
-	m_normalMap = std::make_unique<Texture>();
-	if (!m_normalMap->Load(device, normalPath, false)) m_normalMap.reset(); // data, not colour: no sRGB decode
-	m_specularMap = std::make_unique<Texture>();
-	if (!m_specularMap->Load(device, specularPath, true)) m_specularMap.reset();
-	m_material->hasNormalMap = m_normalMap != nullptr;
-	m_material->hasSpecularMap = m_specularMap != nullptr;
-	for (auto& m : m_slotMaterials) if (m) { m->hasNormalMap = m_material->hasNormalMap; m->hasSpecularMap = m_material->hasSpecularMap; }
-}
-
 Material& MeshRenderer::GetSlotMaterial(int slot)
 {
-	if (slot <= 0) return *m_material;
-	if ((int)m_slotMaterials.size() <= slot) m_slotMaterials.resize(slot + 1);
-	if (!m_slotMaterials[slot])
-	{
-		m_slotMaterials[slot] = std::make_unique<Material>();
-		m_slotMaterials[slot]->hasNormalMap = m_material->hasNormalMap; // the slots share the mesh's maps
-		m_slotMaterials[slot]->hasSpecularMap = m_material->hasSpecularMap;
-	}
+	// R09d: a slot the material set doesn't have draws with the base material (same as Draw does), instead of a
+	// per-mesh Material that nothing shares or saves
+	if (slot <= 0 || slot >= (int)m_slotMaterials.size() || !m_slotMaterials[slot]) return *m_material;
 	return *m_slotMaterials[slot];
+}
+
+void MeshRenderer::SetSlotMaterials(const std::vector<std::shared_ptr<Material>>& materials)
+{
+	if (materials.empty()) return;
+	m_material = materials[0];
+	m_slotMaterials.assign(materials.size(), nullptr);
+	for (size_t i = 1; i < materials.size(); ++i) m_slotMaterials[i] = materials[i];
 }
 
 bool MeshRenderer::SplitIntoSlots(const std::string& materialIdPath, int slotCount)
@@ -180,62 +172,45 @@ void MeshRenderer::Init(ID3D11Device* device)
 
 	CreateBoneBuffer(device);
 
-	m_material = std::make_unique<Material>();
+	if (!m_material) m_material = std::make_shared<Material>();
+	// render states for Draw
+	D3D11_RASTERIZER_DESC rd = {};
+	rd.FillMode = D3D11_FILL_SOLID;
+	rd.CullMode = D3D11_CULL_NONE; // the models' faces aren't all wound one way
+	// DepthClipEnable stays FALSE, as before R09b (the zeroed description)
+	device->CreateRasterizerState(&rd, &m_noCullState);
+	D3D11_BLEND_DESC bd = {};
+	bd.RenderTarget[0].BlendEnable = TRUE;
+	bd.RenderTarget[0].SrcBlend = D3D11_BLEND_SRC_ALPHA;
+	bd.RenderTarget[0].DestBlend = D3D11_BLEND_INV_SRC_ALPHA;
+	bd.RenderTarget[0].BlendOp = D3D11_BLEND_OP_ADD;
+	bd.RenderTarget[0].SrcBlendAlpha = D3D11_BLEND_ONE;
+	bd.RenderTarget[0].DestBlendAlpha = D3D11_BLEND_ZERO;
+	bd.RenderTarget[0].BlendOpAlpha = D3D11_BLEND_OP_ADD;
+	bd.RenderTarget[0].RenderTargetWriteMask = D3D11_COLOR_WRITE_ENABLE_ALL;
+	device->CreateBlendState(&bd, &m_alphaBlendState);
+	// blended objects don't write depth: an invisible / see-through surface must not hide or z-fight with things
+	// near it (e.g. the transparent floor vs. the blob shadow just above it)
+	D3D11_DEPTH_STENCIL_DESC dsd = {};
+	dsd.DepthEnable = TRUE;
+	dsd.DepthWriteMask = D3D11_DEPTH_WRITE_MASK_ZERO;
+	dsd.DepthFunc = D3D11_COMPARISON_LESS_EQUAL;
+	device->CreateDepthStencilState(&dsd, &m_noDepthWriteState);
 }
 
 void MeshRenderer::Draw(ID3D11DeviceContext* context, RenderPass pass)
 {
 	const bool depthOnly = pass == RenderPass::ShadowDepth; // R09: the pass is an argument, not a global flag
-	static Microsoft::WRL::ComPtr<ID3D11RasterizerState> s_noCullState; //TODO: Bad design need a flag or something to make it activate or not.
-	if (!s_noCullState)
-	{
-		D3D11_RASTERIZER_DESC rd = {};
-		rd.FillMode = D3D11_FILL_SOLID;
-		rd.CullMode = D3D11_CULL_NONE;
-		ID3D11Device* device;
-		context->GetDevice(&device);
-		device->CreateRasterizerState(&rd, &s_noCullState);
-	}
 	if (depthOnly && (m_useAlphaBlend || !m_castShadows)) return; // R02: see-through meshes (floor, blob) cast no shadow
-	if (!depthOnly) context->RSSetState(s_noCullState.Get()); // the shadow pass keeps its biased state
+	if (!depthOnly) context->RSSetState(m_noCullState.Get()); // the shadow pass keeps its biased state
 
 	if (depthOnly) {} // depth only: no blending to set
 	else if (m_useAlphaBlend)
 	{
-		static Microsoft::WRL::ComPtr<ID3D11BlendState> s_alphaBlendState; //TODO: Bad design same as s_noCullState, should live somewhere shared.
-		if (!s_alphaBlendState)
-		{
-			D3D11_BLEND_DESC bd = {};
-			bd.RenderTarget[0].BlendEnable = TRUE;
-			bd.RenderTarget[0].SrcBlend = D3D11_BLEND_SRC_ALPHA;
-			bd.RenderTarget[0].DestBlend = D3D11_BLEND_INV_SRC_ALPHA;
-			bd.RenderTarget[0].BlendOp = D3D11_BLEND_OP_ADD;
-			bd.RenderTarget[0].SrcBlendAlpha = D3D11_BLEND_ONE;
-			bd.RenderTarget[0].DestBlendAlpha = D3D11_BLEND_ZERO;
-			bd.RenderTarget[0].BlendOpAlpha = D3D11_BLEND_OP_ADD;
-			bd.RenderTarget[0].RenderTargetWriteMask = D3D11_COLOR_WRITE_ENABLE_ALL;
-			ID3D11Device* device;
-			context->GetDevice(&device);
-			device->CreateBlendState(&bd, &s_alphaBlendState);
-		}
 		float blendFactor[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
-		context->OMSetBlendState(s_alphaBlendState.Get(), blendFactor, 0xffffffff);
+		context->OMSetBlendState(m_alphaBlendState.Get(), blendFactor, 0xffffffff);
 
-		// blended objects shouldn't write depth either, or an invisible/translucent
-		// surface can still occlude/z-fight things drawn near it (e.g. a transparent
-		// floor vs. the shadow blob sitting just above it).
-		static Microsoft::WRL::ComPtr<ID3D11DepthStencilState> s_noDepthWriteState;
-		if (!s_noDepthWriteState)
-		{
-			D3D11_DEPTH_STENCIL_DESC dsd = {};
-			dsd.DepthEnable = TRUE;
-			dsd.DepthWriteMask = D3D11_DEPTH_WRITE_MASK_ZERO;
-			dsd.DepthFunc = D3D11_COMPARISON_LESS_EQUAL;
-			ID3D11Device* device;
-			context->GetDevice(&device);
-			device->CreateDepthStencilState(&dsd, &s_noDepthWriteState);
-		}
-		context->OMSetDepthStencilState(s_noDepthWriteState.Get(), 0);
+		context->OMSetDepthStencilState(m_noDepthWriteState.Get(), 0);
 	}
 	else
 	{
@@ -265,7 +240,7 @@ void MeshRenderer::Draw(ID3D11DeviceContext* context, RenderPass pass)
 		context->VSSetConstantBuffers(SLOT_CB_BONES, 1, m_BoneBuffer.GetAddressOf());
 	}
 
-	// bind shader pair + b2 (shininess) from material
+	// bind the base material's shader pair + parameters (slots rebind below)
 	if (m_material) m_material->Bind(context);
 	if (depthOnly) context->PSSetShader(nullptr, nullptr, 0); // R02: depth is all the shadow map needs
 	else

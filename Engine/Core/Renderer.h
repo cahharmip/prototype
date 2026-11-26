@@ -20,8 +20,9 @@ struct FrameView
 	float nearZ = 0.1f, farZ = 10000.0f;
 	const LookProfile* look = nullptr;  // required: sun, sky, fog, shadows, post
 	float saturation = 1.0f;            // per view: the slow-mo / player-down colour drain
-	bool hasFocus = false;              // a subject (the fighters): shadow box centre + depth of field focus
-	DirectX::XMFLOAT3 focusPoint{};
+	bool hasFocus = false;              // a subject (the fighters): the shadow box + depth of field follow it
+	DirectX::XMFLOAT3 focusPoint{};     // where the depth of field focuses (eye height on the fighters)
+	DirectX::XMFLOAT3 shadowCenter{};   // where the shadow box is centred (their feet: the shadows fall there)
 	Skybox* sky = nullptr;              // drawn first, and reflected by the lit materials (none = no reflections)
 };
 
@@ -59,9 +60,10 @@ public:
 	// ---- debug ----
 	int m_materialDebugView = 0;   // LitCommon.hlsli views (0 = lit); a debug toggle, not saved
 	void DrawRenderDebugUI();      // post views, material views, shadow map preview, GPU timings
+	unsigned GetShadowMapSize() const { return m_shadow.GetSize(); }
 
 private:
-	void UploadFrame(const FrameView& view, DirectX::XMMATRIX shaderView, DirectX::XMMATRIX shaderProjection,
+	void UploadFrame(const FrameView& view, const LookProfile& look, DirectX::XMMATRIX shaderView, DirectX::XMMATRIX shaderProjection,
 		DirectX::XMFLOAT3 cameraPos, bool cameraPass);
 
 	ID3D11Device* m_device = nullptr;
@@ -77,5 +79,6 @@ private:
 	const LookProfile* m_frameLook = nullptr; // the last view's look: its post settings finish the frame
 	PostView m_postView;
 	bool m_havePostView = false;
-	bool m_inView = false;
+	LookProfile m_defaultLook;   // a view without a look (a scene bug) still draws, with the defaults
+	bool m_saidNoLook = false;
 };

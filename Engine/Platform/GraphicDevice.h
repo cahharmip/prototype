@@ -8,7 +8,10 @@ class GraphicDevice
 {
 public:
 	bool CreateDevice(HWND hWnd);
-	bool Resize(UINT width, UINT height); // R09: the window changed size: every size-dependent target follows
+	// R09: the window changed size: every size-dependent target follows. Resized = the renderer and the scenes
+	// must follow; Unchanged = minimised / same size; Failed = said in a message box, the device kept a usable size.
+	enum class ResizeResult { Unchanged, Resized, Failed };
+	ResizeResult Resize(UINT width, UINT height);
 	ID3D11Device* GetDevice() const  { return m_device.Get(); }
 	ID3D11DeviceContext* GetContext() const { return m_context.Get(); }
 	UINT GetWidth() const { return m_width; }

@@ -66,9 +66,9 @@ int WINAPI wWinMain(
 
         window.InputUpdate();
         UINT newWidth = 0, newHeight = 0;
-        if (window.ConsumeResize(newWidth, newHeight) && gd.Resize(newWidth, newHeight))
+        if (window.ConsumeResize(newWidth, newHeight) && gd.Resize(newWidth, newHeight) == GraphicDevice::ResizeResult::Resized)
         {
-            renderer.Resize(newWidth, newHeight);
+            if (!renderer.Resize(newWidth, newHeight)) MessageBox(nullptr, L"Renderer: resize failed", L"Error", MB_OK);
             SceneManager::GetInstance().Resize(newWidth, newHeight);
         }
 

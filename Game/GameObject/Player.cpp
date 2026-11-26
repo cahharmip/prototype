@@ -1,5 +1,6 @@
 #include "Player.h"
 #include "../../Engine/Core/MaterialFile.h"
+#include "../../Engine/Core/ResourceManager.h"
 #include "../../Engine/Core/InputManager.h"
 #include "../../Game/Timeline/PlayerStrikeTimeline.h"
 #include "../../Game/Timeline/PlayerIdleTimeline.h"
@@ -55,8 +56,9 @@ void Player::LoadAssets()
 		MessageBox(nullptr, L"MeshRenderer: Model Load failed", L"Error", MB_OK);
 	}
 	// R09: the material file names the maps + the material ID map (0 cloth/leather/hair, 1 skin, 2 metal)
-	if (ReadMaterialFile(m_materialPath, m_materials) && !m_materials.materialIdMap.empty())
-		m_meshRenderer->SplitIntoSlots(m_materials.materialIdMap, m_materials.SlotCount());
+	m_materials = &ResourceManager::GetInstance().GetMaterialSet(m_materialPath);
+	if (!m_materials->file.materialIdMap.empty())
+		m_meshRenderer->SplitIntoSlots(m_materials->file.materialIdMap, m_materials->file.SlotCount());
 
 	// The fighter's copies of the player clips (same names): retargeted from the paladin's clips offline,
 	// barefist_moveset/retarget.py (bone lengths, rest pose and foot contact fixed per frame). The paladin's
@@ -95,7 +97,7 @@ void Player::SetupMaterial(ID3D11Device* device)
 {
 	// R09: every slot's shading model and parameters come from the material file (Game/Assets/Materials/).
 	// Ganfaul ships a diffuse only: the normal / specular maps it names are GENERATED (Tools/gen_fighter_maps.py)
-	ApplyMaterialFile(device, *m_meshRenderer, m_materials, L"Engine/Shader/SkinnedVertexShader.hlsl");
+	ApplyMaterialSet(device, *m_meshRenderer, *m_materials, L"Engine/Shader/SkinnedVertexShader.hlsl");
 }
 
 void Player::SetupCollider()

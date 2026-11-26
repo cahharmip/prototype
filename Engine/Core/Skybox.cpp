@@ -1,4 +1,5 @@
 #include "Skybox.h"
+#include "../Shader/ShaderSlots.hlsli"
 
 bool Skybox::Init(ID3D11Device* device, const std::string faces[6])
 {
@@ -71,7 +72,7 @@ void Skybox::Draw(ID3D11DeviceContext* context)
 	context->OMSetDepthStencilState(m_noWriteDepthState.Get(), 0);
 
 	m_material.Bind(context);
-	m_cubemap.Bind(context, 0);
+	m_cubemap.Bind(context, SLOT_TEX_BASE);
 
 	UINT stride = sizeof(VERTEX), offset = 0;
 	context->IASetVertexBuffers(0, 1, m_vBuffer.GetAddressOf(), &stride, &offset);

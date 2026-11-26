@@ -1,11 +1,18 @@
 #include "PostProcess.h"
 #include "../Library/imgui/imgui.h"
 #include "GpuProfiler.h"
+#include "SettingsClamp.h"
 #include <cmath>
 #include <algorithm>
 
 namespace
 {
+	// R09b named constants (not tuning: fixed facts of the method)
+	constexpr float kNoFocus = 1e6f;          // focus distance meaning "no subject": no depth of field
+	constexpr float kSunProjectDistance = 1000.0f; // the sun is placed this far along its direction to find it on screen
+	constexpr float kSunFadeMargin = 0.5f;    // rays fade out over half a screen past the edge (screen-UV units)
+	constexpr float kTimeWrap = 1000.0f;      // the grain's clock wraps (keeps float precision)
+
 	bool Compile(const wchar_t* path, const char* target, ID3DBlob** out, const D3D_SHADER_MACRO* defines = nullptr)
 	{
 		Microsoft::WRL::ComPtr<ID3DBlob> err;
@@ -102,17 +109,17 @@ void PostProcess::ComputeView(const PostView& view)
 	m_haveView = true;
 	m_nearZ = view.nearZ; m_farZ = view.farZ;
 	XMVECTOR cam = XMLoadFloat3(&view.cameraPos);
-	m_focusDistance = view.hasFocus ? XMVectorGetX(XMVector3Length(XMVectorSubtract(XMLoadFloat3(&view.focusPoint), cam))) : 1e6f;
+	m_focusDistance = view.hasFocus ? XMVectorGetX(XMVector3Length(XMVectorSubtract(XMLoadFloat3(&view.focusPoint), cam))) : kNoFocus;
 	// the sun on screen: a point far along the direction TO the sun (opposite to the way its light travels)
 	XMVECTOR toSun = XMVectorNegate(XMVector3Normalize(XMLoadFloat3(&view.lightDir)));
-	XMVECTOR clip = XMVector4Transform(XMVectorSetW(XMVectorAdd(cam, XMVectorScale(toSun, 1000.0f)), 1.0f), XMLoadFloat4x4(&view.viewProjCpu));
+	XMVECTOR clip = XMVector4Transform(XMVectorSetW(XMVectorAdd(cam, XMVectorScale(toSun, kSunProjectDistance)), 1.0f), XMLoadFloat4x4(&view.viewProjCpu));
 	const float wClip = XMVectorGetW(clip);
 	if (wClip <= 0.0f) { m_sunVisible = 0.0f; return; } // behind the camera: no rays
 	m_sunUv[0] = XMVectorGetX(clip) / wClip * 0.5f + 0.5f;
 	m_sunUv[1] = 0.5f - XMVectorGetY(clip) / wClip * 0.5f;
 	// full strength on screen, fading out to nothing half a screen past the edge (rays still come in from off-screen)
 	const float outside = (std::max)((std::max)(-m_sunUv[0], m_sunUv[0] - 1.0f), (std::max)(-m_sunUv[1], m_sunUv[1] - 1.0f));
-	m_sunVisible = std::clamp(1.0f - outside / 0.5f, 0.0f, 1.0f);
+	m_sunVisible = std::clamp(1.0f - outside / kSunFadeMargin, 0.0f, 1.0f);
 }
 
 void PostProcess::WriteConstants(ID3D11DeviceContext* context, float srcTexelX, float srcTexelY, int firstPass)
@@ -144,7 +151,7 @@ void PostProcess::WriteConstants(ID3D11DeviceContext* context, float srcTexelX, 
 	c->farBlurDistance = (std::max)(1.0f, s.farBlurDistance); c->maxBlurPx = s.maxBlurPx;
 	c->nearZ = m_nearZ; c->farZ = m_farZ;
 	c->grain = s.grain; c->chroma = s.chroma; c->time = m_time;
-	c->dofOn = (cam && s.dofOn && m_focusDistance < 1e5f) ? 1 : 0;
+	c->dofOn = (cam && s.dofOn && m_focusDistance < kNoFocus) ? 1 : 0;
 	c->halfTexel[0] = 1.0f / m_half.w; c->halfTexel[1] = 1.0f / m_half.h;
 	context->Unmap(m_cb.Get(), 0);
 }
@@ -173,7 +180,7 @@ void PostProcess::Apply(ID3D11DeviceContext* context, ID3D11ShaderResourceView* 
 	m_depth = depth;
 	m_haveView = false;
 	if (view != nullptr) ComputeView(*view);
-	m_time = std::fmod(m_time + frameSeconds, 1000.0f); // R09: real frame time (grain moves at the display rate)
+	m_time = std::fmod(m_time + frameSeconds, kTimeWrap); // R09: real frame time (grain moves at the display rate)
 
 	// one triangle that covers the target, made in the vertex shader from SV_VertexID: no vertex buffer
 	context->IASetInputLayout(nullptr);
@@ -286,4 +293,31 @@ void PostProcess::DrawRenderDebugUI()
 	ImGui::TextDisabled("sun on screen: %.2f, %.2f  (shaft strength %.2f)", m_sunUv[0], m_sunUv[1], m_sunVisible);
 	ImGui::SeparatorText("GPU time per pass");
 	GpuProfiler::Get().DrawUI();
+}
+
+void PostSettings::Validate()
+{
+	using SettingsClamp::Clamp;
+	Clamp(exposureEV, -4.0f, 4.0f);
+	int o = (int)op; Clamp(o, 0, 2); op = (Operator)o;
+	Clamp(bloomIntensity, 0.0f, 0.3f);
+	Clamp(bloomThreshold, 0.0f, 4.0f);
+	Clamp(bloomRadius, 0.5f, 3.0f);
+	Clamp(temperature, -0.5f, 0.5f);
+	Clamp(contrast, 0.5f, 2.0f);
+	Clamp(saturation, 0.0f, 2.0f);
+	Clamp(shadowTint, 0.0f, 4.0f);
+	Clamp(highlightTint, 0.0f, 4.0f);
+	Clamp(vignette, 0.0f, 1.0f);
+	Clamp(focusRange, 0.0f, 40.0f);
+	Clamp(farBlurDistance, 1.0f, 150.0f);
+	Clamp(maxBlurPx, 0.0f, 16.0f);
+	Clamp(shaftIntensity, 0.0f, 2.0f);
+	Clamp(shaftDecay, 0.85f, 0.995f);
+	Clamp(shaftDensity, 0.1f, 1.5f);
+	Clamp(shaftThreshold, 0.0f, 4.0f);
+	Clamp(shaftSourceDepth, 5.0f, 300.0f);
+	Clamp(shaftColor, 0.0f, 8.0f);
+	Clamp(grain, 0.0f, 0.15f);
+	Clamp(chroma, 0.0f, 2.0f);
 }

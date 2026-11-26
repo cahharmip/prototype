@@ -1,5 +1,6 @@
 #include "Enemy.h"
 #include "../../Engine/Core/MaterialFile.h"
+#include "../../Engine/Core/ResourceManager.h"
 #include "../Timeline/EnemyIdleTimeline.h"
 #include "../Timeline/EnemyHurtTimeline.h"
 #include "../Timeline/EnemyAttackTimeline.h"
@@ -168,8 +169,9 @@ void Enemy::LoadAssets()
 		MessageBox(nullptr, L"MeshRenderer: Model Load failed", L"Error", MB_OK);
 	}
 	// R09: the material file names the maps + the material ID map (0 leather/horn/teeth, 1 hide, 2 spikes)
-	if (ReadMaterialFile(m_materialPath, m_materials) && !m_materials.materialIdMap.empty())
-		m_mesh->SplitIntoSlots(m_materials.materialIdMap, m_materials.SlotCount());
+	m_materials = &ResourceManager::GetInstance().GetMaterialSet(m_materialPath);
+	if (!m_materials->file.materialIdMap.empty())
+		m_mesh->SplitIntoSlots(m_materials->file.materialIdMap, m_materials->file.SlotCount());
 
 	std::string animpath[] = {
 		"Game/Assets/Animations/Monster/monster_roar_animation.anim",
@@ -205,7 +207,7 @@ void Enemy::SetupMaterial(ID3D11Device* device)
 {
 	// R09: every slot's shading model and parameters come from the material file (Game/Assets/Materials/);
 	// the maps it names are the Mixamo bear's own (side-car PNGs, the cooked .model keeps only the diffuse)
-	ApplyMaterialFile(device, *m_mesh, m_materials, L"Engine/Shader/SkinnedVertexShader.hlsl");
+	ApplyMaterialSet(device, *m_mesh, *m_materials, L"Engine/Shader/SkinnedVertexShader.hlsl");
 }
 
 void Enemy::SetupCollider()

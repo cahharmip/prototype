@@ -10,7 +10,7 @@ cbuffer ObjectBuffer : register(REG(b, SLOT_CB_OBJECT))
 //b.
 cbuffer BoneBuffer : register(REG(b, SLOT_CB_BONES))
 {
-    matrix bones[128];
+    matrix bones[MAX_SKIN_BONES]; // R09b: was 128 here vs 300 in C++; one number now (ShaderSlots.hlsli)
 }
 
 struct VS_INPUT

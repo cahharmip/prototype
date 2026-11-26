@@ -22,6 +22,9 @@
 #define SLOT_SAMP_SHADOW   1   // comparison sampler (hardware PCF)
 #define SLOT_SAMP_ENV      4   // the sky cube's sampler (trilinear)
 
+// the skinning palette size, shared: the C++ array (Types.h BoneConstantBufferData) and the HLSL cbuffer
+#define MAX_SKIN_BONES     300
+
 // ---- post passes (full-screen) ----
 #define SLOT_CB_POST       0   // PostProcess::Constants
 #define SLOT_TEX_POST_IN0  0   // a pass's inputs, in the order PostProcess::Fullscreen binds them

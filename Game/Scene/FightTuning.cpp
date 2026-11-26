@@ -48,6 +48,7 @@ bool FightTuning::Load(const std::string& path)
 	}
 	Get(j, "sparkEmissive", sparkEmissive);
 	Get(j, "blobWithShadows", blobWithShadows);
+	Validate();
 	return true;
 }
 
@@ -82,4 +83,28 @@ void FightTuning::DrawAtmosphereUI()
 	ImGui::SeparatorText("Sparks (R03)");
 	ImGui::SliderFloat("Spark brightness (HDR)", &sparkEmissive, 0.5f, 30.0f);
 	ImGui::Checkbox("Keep blob shadow with real shadows", &blobWithShadows);
+}
+
+void FightTuning::Validate()
+{
+	using SettingsClamp::Clamp;
+	Clamp(clarityInFrames, 1, 30);
+	Clamp(clarityOutFrames, 1, 60);
+	Clamp(slowSaturation, 0.0f, 1.0f);
+	Clamp(vignetteStrength, 0.0f, 1.0f);
+	Clamp(vignetteWidth, 0.05f, 0.5f);
+	Clamp(vignetteColor, 0.0f, 1.0f);
+	Clamp(hurtFlashFrames, 1, 60);
+	Clamp(hurtFlashStrength, 0.0f, 1.0f);
+	Clamp(hurtFlashColor, 0.0f, 1.0f);
+	Clamp(embersPerSecond, 0.0f, 80.0f);
+	Clamp(embersRadius, 2.0f, 40.0f);
+	Clamp(embersRise, 0.0f, 3.0f);
+	Clamp(emberColor, 0.0f, 1.0f);
+	Clamp(emberLength, 0.05f, 1.0f);
+	Clamp(emberWidth, 0.01f, 0.1f);
+	Clamp(emberLifeMin, 0.5f, 6.0f);
+	Clamp(emberLifeMax, 0.5f, 8.0f); // max < min is harmless (a lerp), like the sliders allow
+	Clamp(emberHeightMax, 0.5f, 10.0f);
+	Clamp(sparkEmissive, 0.5f, 30.0f);
 }

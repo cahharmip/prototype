@@ -10,6 +10,11 @@
 
 using namespace DirectX;
 
+namespace
+{
+	constexpr float kSkyboxScale = 500.0f; // the sky cube's size around the camera (inside the far plane)
+}
+
 bool Renderer::Init(ID3D11Device* device, ID3D11DeviceContext* context, UINT width, UINT height, UINT depthSamples)
 {
 	m_device = device;
@@ -52,9 +57,9 @@ bool Renderer::SaveLook(const std::string& name)
 bool Renderer::ReloadLook(const std::string& name)
 {
 	LookProfile fresh;
-	bool ok = fresh.Load(m_lookFolder + name + ".look.json");
+	if (!fresh.Load(m_lookFolder + name + ".look.json")) return false; // missing / broken: keep the edits
 	Look(name) = fresh;
-	return ok;
+	return true;
 }
 
 bool Renderer::LoadPresetInto(const std::string& name, const std::string& presetFile)
@@ -76,9 +81,9 @@ std::vector<std::string> Renderer::ListPresets() const
 
 // ---------------- one view ----------------
 
-void Renderer::UploadFrame(const FrameView& v, XMMATRIX shaderView, XMMATRIX shaderProjection, XMFLOAT3 cameraPos, bool cameraPass)
+void Renderer::UploadFrame(const FrameView& v, const LookProfile& L, XMMATRIX shaderView, XMMATRIX shaderProjection,
+	XMFLOAT3 cameraPos, bool cameraPass)
 {
-	const LookProfile& L = *v.look;
 	FrameBufferData f = {};
 	XMStoreFloat4x4(&f.view, shaderView);
 	XMStoreFloat4x4(&f.projection, shaderProjection);
@@ -107,16 +112,19 @@ void Renderer::UploadFrame(const FrameView& v, XMMATRIX shaderView, XMMATRIX sha
 
 void Renderer::BeginView(const FrameView& v, const std::vector<GameObject*>& shadowCasters)
 {
-	if (v.look == nullptr) { MessageBox(nullptr, L"Renderer::BeginView: a view needs a look profile", L"Error", MB_OK); return; }
-	m_inView = true;
-	const LookProfile& L = *v.look;
+	if (v.look == nullptr && !m_saidNoLook)
+	{
+		Debug::Log(L"Renderer::BeginView: a view without a look profile: the default look is used\n");
+		m_saidNoLook = true;
+	}
+	const LookProfile& L = v.look ? *v.look : m_defaultLook;
 
 	// 1. the shadow map, from the sun, centred on the subject. No subject or shadows off = explicitly NONE, so a
 	//    previous scene's shadow settings can never leak into this one.
 	if (L.shadow.enabled && v.hasFocus)
 	{
-		m_shadow.Setup(v.focusPoint, L.SunDirection(), L.shadow);
-		UploadFrame(v, m_shadow.GetShaderView(), m_shadow.GetShaderProjection(), {}, false);
+		m_shadow.Setup(v.shadowCenter, L.SunDirection(), L.shadow);
+		UploadFrame(v, L, m_shadow.GetShaderView(), m_shadow.GetShaderProjection(), {}, false);
 		m_shadow.Begin(m_context);
 		for (GameObject* caster : shadowCasters)
 		{
@@ -134,13 +142,13 @@ void Renderer::BeginView(const FrameView& v, const std::vector<GameObject*>& sha
 	GpuProfiler::Get().Mark(m_context, "Clear + shadow map");
 
 	// 2. the camera's frame constants (lights, fog, per-view settings)
-	UploadFrame(v, v.view, v.projection, v.cameraPos, true);
+	UploadFrame(v, L, v.view, v.projection, v.cameraPos, true);
 
 	// 3. the sky: drawn first (no depth write), then bound for the lit materials' reflections
 	ID3D11ShaderResourceView* none = nullptr;
 	if (v.sky)
 	{
-		UpdateObject(m_context, XMMatrixScaling(500.0f, 500.0f, 500.0f) *
+		UpdateObject(m_context, XMMatrixScaling(kSkyboxScale, kSkyboxScale, kSkyboxScale) *
 			XMMatrixTranslation(v.cameraPos.x, v.cameraPos.y, v.cameraPos.z)); // follows the camera, never rotates
 		v.sky->Draw(m_context);
 		v.sky->GetCubemap().Bind(m_context, SLOT_TEX_ENV);
@@ -176,7 +184,6 @@ void Renderer::UpdateObject(ID3D11DeviceContext* context, XMMATRIX world)
 
 void Renderer::EndView()
 {
-	m_inView = false;
 	GpuProfiler::Get().Mark(m_context, "Scene (sky, meshes, particles)");
 }
 

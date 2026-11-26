@@ -1,4 +1,5 @@
 #include "ShadowMap.h"
+#include "SettingsClamp.h"
 #include "../Shader/ShaderSlots.hlsli"
 #include "../Library/imgui/imgui.h"
 #include <cmath>
@@ -120,13 +121,24 @@ void ShadowMap::BindNone(ID3D11DeviceContext* context)
 	Upload(context, ShadowSettings{}, false);
 }
 
-void ShadowSettings::DrawTuningUI()
+void ShadowSettings::DrawTuningUI(unsigned mapSize)
 {
 	ImGui::Checkbox("Shadows", &enabled);
 	ImGui::SliderFloat("Area half size (m)", &halfSize, 3.0f, 40.0f);
+	ImGui::SliderFloat("Depth range along the sun (m)", &depthRange, 10.0f, 400.0f);
 	ImGui::SliderFloat("Strength", &strength, 0.0f, 1.0f);
 	ImGui::SliderInt("Softness (PCF radius)", &pcfRadius, 0, 4);
 	ImGui::SliderFloat("Normal offset (texels)", &normalOffset, 0.0f, 5.0f);
 	ImGui::SliderFloat("Depth bias", &depthBias, 0.0f, 0.01f, "%.4f");
-	ImGui::TextDisabled("2048 px map, %.1f cm per texel", 100.0f * 2.0f * halfSize / 2048.0f);
+	ImGui::TextDisabled("%u px map, %.1f cm per texel", mapSize, 100.0f * 2.0f * halfSize / (float)mapSize);
+}
+
+void ShadowSettings::Validate()
+{
+	SettingsClamp::Clamp(halfSize, 3.0f, 40.0f);
+	SettingsClamp::Clamp(depthRange, 10.0f, 400.0f);
+	SettingsClamp::Clamp(strength, 0.0f, 1.0f);
+	SettingsClamp::Clamp(normalOffset, 0.0f, 5.0f);
+	SettingsClamp::Clamp(depthBias, 0.0f, 0.01f);
+	SettingsClamp::Clamp(pcfRadius, 0, 4); // (2r+1)^2 taps per pixel: a big radius would stall the GPU
 }

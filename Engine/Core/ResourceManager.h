@@ -5,6 +5,7 @@
 #include "../Types.h"
 #include "../Component/MeshData.h"
 #include "../Component/AnimationData.h"
+#include "MaterialFile.h"
 
 class ResourceManager
 {
@@ -31,6 +32,10 @@ public:
 	};
 	const VertexShaderEntry* GetVertexShader(const std::wstring& path);
 	ID3D11PixelShader* GetPixelShader(const std::wstring& path);
+
+	// R09b material registry: one MaterialSet per material file, read once and shared by every mesh using it
+	// (a missing / broken file = one default slot, logged once)
+	MaterialSet& GetMaterialSet(const std::string& path);
 private:
 	static ResourceManager* m_instance;
 	ID3D11Device* m_device;
@@ -40,4 +45,5 @@ private:
 	std::unordered_map<std::string, AnimationData> m_animation_data_dictionary;
 	std::unordered_map<std::wstring, VertexShaderEntry> m_vertexShaders;
 	std::unordered_map<std::wstring, Microsoft::WRL::ComPtr<ID3D11PixelShader>> m_pixelShaders;
+	std::unordered_map<std::string, MaterialSet> m_materialSets;
 };

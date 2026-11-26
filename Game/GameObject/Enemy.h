@@ -50,7 +50,8 @@ public:
 	float GetStaggerRatio() const { return (float)m_staggerPoints / m_staggerThreshold; }
 	void DrawTuningUI();
 	MeshRenderer* GetLookMesh() { return m_mesh; } // R05/R07: Materials panel (one material per slot)
-	bool SaveMaterials() { return SaveMaterialFile(m_materials, *m_mesh); } // R09: the panel's Save
+	bool SaveMaterials() { return m_materials != nullptr && SaveMaterialSet(*m_materials); } // R09: the panel's Save
+	bool MaterialFileLoaded() const { return m_materials != nullptr && m_materials->loaded; } // R09c: false = defaults shown
 
 private:
 	struct ActionStatus
@@ -91,7 +92,7 @@ private:
 
 	MeshRenderer* m_mesh = nullptr;
 	const std::string m_materialPath = "Game/Assets/Materials/monster.mat.json"; // R09
-	MaterialFile m_materials;
+	MaterialSet* m_materials = nullptr; // R09b: the shared set (ResourceManager), same objects in every scene
 	Collider* m_collider = nullptr;
 	struct HurtboxDef
 	{

@@ -28,7 +28,8 @@ public:
 
 	// R09: every tunable below round-trips through JSON (missing keys keep their current value)
 	void ToJson(nlohmann::json& j) const;
-	void FromJson(const nlohmann::json& j);
+	void FromJson(const nlohmann::json& j); // ends with Validate()
+	void Validate();                        // clamp to the slider ranges
 	void DrawTuningUI();
 
 	std::string slotName = "base";
@@ -39,7 +40,7 @@ public:
 	DirectX::XMFLOAT4	specular;
 	DirectX::XMFLOAT4	emission;
 	bool textureEnable = false;
-	float shininess = 32.0f;
+	float shininess = 32.0f; // imported from the model file; not used by the shaders since R05
 	// R05 (TUNE per slot: Materials panel)
 	float roughness = 0.65f;
 	float roughnessShiny = 0.25f;
