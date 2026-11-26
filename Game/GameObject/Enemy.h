@@ -9,23 +9,29 @@
 #include "../../Engine/Component/TimelinePlaylist.h"
 #include "../../Engine/Component/StateMachine.h"
 #include "IAttacker.h"
+#include "IHitReceiver.h"
+#include "../Actor/Runtime/Attributes.h"
+#include "../Actor/Runtime/Event.h"
 #include <unordered_map>
 #include <random>
 
 class ParticleSystem;
 
-class Enemy : public GameObject, public IAttacker
+class Enemy : public GameObject, public IAttacker, public IHitReceiver
 {
 public:
 	// Strafing (cooldown) -> far: Approaching (run in) -> Attacking (the hooks)
 	//                     -> in range: Roaring -> Attacking (the cycle)
 	enum class State { Idle, Strafing, Approaching, Roaring, Attacking, Hurt, Countered, Dead };
 
+	// S2a: its starting attributes (the enemy is not an actor file yet; enemy tuning JSON is out of tonight's scope)
 	static constexpr int kMaxHp = 40;
+	static constexpr int kStaggerMax = 14; // a full gauge (this many staggering hits) -> Hurt
 
+	// no target (no player in the scene, the intro, look-dev): its states stay in Idle, nothing reads a target
 	void SetTarget(GameObject* target) { m_target = target; }
 	void SetParticles(ParticleSystem* particles) { m_particles = particles; }
-	void SetVfx(class VfxLibrary* vfx) { m_vfx = vfx; } // VFX: slam_dust
+	void SetDirectorInbox(EventBoard* inbox) { m_directorInbox = inbox; } // SlamLanded goes here (the Director plays its dust)
 	// Intro (DemoScene drives it; the enemy has no target yet, so its state machine stays in Idle):
 	void PlayIntroHold();     // the roar's first loud frame, held: the pose while it falls
 	void PlayIntroRoar();     // the roar (cut, see m_roarClipIn / Out)
@@ -33,9 +39,15 @@ public:
 	bool IsTimelineFinished() const;
 	bool IsRoaring() const { return m_stateMachine->GetCurrentState() == State::Roaring; }
 	// Countered: the enemy holds its attacking frame (timeline frozen, attack boxes off) through the hit stop and
-	// the slow motion; ScenarioResolver calls this when the knockback starts, and it goes into Countered (hurt).
-	void ReleaseCounterHold();
-	DirectX::XMFLOAT3 BodyCenter() const; // the chest (Spine2), world
+	// the slow motion; the Director tells it when the knockback starts, and it goes into Countered (hurt).
+	void ReleaseCounterHold() override;
+	DirectX::XMFLOAT3 BodyCenter() const override; // the chest (Spine2), world
+
+	// IHitReceiver: only the Status resolver writes these attributes (Q-06); the enemy reads its verdicts from its board
+	AttributeSet* Attributes() override { return &m_attributes; }
+	EventBoard* Events() override { return &m_events; }
+	const char* StateName() const override;
+	std::string AttackTag() const override { return std::string("enemy.") + m_pendingAttack; }
 
 	uint32_t GetAttackId() const override { return m_actionStatus.attackId; }
 	bool IsAttackCollider(const BaseCollider* collider) const override {
@@ -46,9 +58,9 @@ public:
 
 	void Init(ID3D11Device* device) override;
 	void Update(float deltaTime) override;
-	bool IsDead() const { return m_characterStatus.hp <= 0; }
-	float GetHpRatio() const { return (float)m_characterStatus.hp / kMaxHp; }
-	float GetStaggerRatio() const { return (float)m_staggerPoints / m_staggerThreshold; }
+	bool IsDead() const { return m_attributes.Value(m_hpSlot) <= 0.0f; }
+	float GetHpRatio() const { return m_attributes.Value(m_hpSlot) / m_attributes.Max(m_hpSlot); }
+	float GetStaggerRatio() const { return m_attributes.Value(m_staggerSlot) / m_attributes.Value(m_staggerMaxSlot); }
 	void DrawTuningUI();
 	MeshRenderer* GetLookMesh() { return m_mesh; } // R05/R07: Materials panel (one material per slot)
 	bool SaveMaterials() { return m_materials != nullptr && SaveMaterialSet(*m_materials); } // R09: the panel's Save
@@ -64,7 +76,6 @@ private:
 	{
 		bool isHurt = false;
 		bool isCountered = false;
-		int hp = kMaxHp;
 	};
 
 
@@ -89,7 +100,7 @@ private:
 	void StartFlinch();
 	void UpdateFlinch(float deltaTime);
 	void ApplyModelBend(float progress, float peakAngleDeg);
-	void TakeDamage(int damage);
+	void ReadVerdicts(); // its board: what the Status resolver decided last tick -> its own reactions
 
 	MeshRenderer* m_mesh = nullptr;
 	const std::string m_materialPath = "Game/Assets/Materials/monster.mat.json"; // R09
@@ -128,6 +139,10 @@ private:
 
 	ActionStatus m_actionStatus;
 	CharacterStatus m_characterStatus;
+	AttributeSet m_attributes; // hp, stagger, staggerMax (declared in the constructor)
+	int m_hpSlot = -1, m_staggerSlot = -1, m_staggerMaxSlot = -1;
+	EventBoard m_events;
+	EventBoard* m_directorInbox = nullptr;
 
 	float m_moveSpeed = 1.0f;
 	float m_attackRange = 4.0f;
@@ -149,8 +164,6 @@ private:
 	float m_landMaxStep = 0.2f;  // world units per frame cap while landing on a reach
 	float m_slamRadius = 1.2f;
 	ParticleSystem* m_particles = nullptr;
-	class VfxLibrary* m_vfx = nullptr;
-	float m_slamDustLift = 0.06f; // TUNE: m above the feet the slam's ground ring sits (no z-fight with the sand)
 	int m_slamRingPoints = 16;   // bursts around the edge: the ring shows the slam radius
 	int m_nextAttack = 0;        // cycles through the attacks
 	int m_forcedAttack = -1;     // F1 -> Enemy -> Next attack: -1 = cycle, else always this one (for recording)
@@ -166,13 +179,11 @@ private:
 	int m_roarClipIn = 40;          // TUNE: the roar clip is 324 frames (5.4 s); this plays 40..160 (2 s) before an attack
 	int m_roarClipOut = 160;
 
-	// Stagger: hits fill the gauge; full -> Hurt state. Below that a hit only bends the spine (flinch).
-	int m_staggerPoints = 0;
-	int m_staggerThreshold = 14;    // TUNE: HP is 15, so it staggers once near the end of a fight
+	// Stagger: hits fill the gauge (the stagger attribute, written by the Status resolver); full -> Hurt state.
+	// Below that a hit only bends the spine (flinch).
 	float m_flinchTime = -1.0f;     // game seconds since the flinch started; < 0 = none
 	float m_flinchSeconds = 0.25f;
 	float m_flinchPeakAngleDeg = -15.0f;
-	int m_counterMultiplier = 3; // damage taken from a counter hit (TakeDamage in SetupCollider)
 
 	// Strike distance warp (wind-up only). The swipe clip has a baked forward lunge: the hand lands
 	// ~150-175 cm (file units) in front of the origin = ~3.0-3.5 world units at scale 0.02 (anim_probe, 10/25).

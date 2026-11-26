@@ -27,4 +27,6 @@ struct HitResult
 	GameObject* attacker;
 	GameObject* victim;
 	HitType type = HitType::None;
+	// victim's classification (S2a): false = it is already reacting (hurt, countered), so the hit adds no stagger
+	bool staggerable = true;
 };

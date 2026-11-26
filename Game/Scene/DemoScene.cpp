@@ -9,6 +9,10 @@
 #include "../../Engine/Library/imgui/imgui.h"
 #include "../../Engine/Core/GameTime.h"
 #include "../../Engine/Core/GpuProfiler.h"
+#include "../Actor/Runtime/ActorFile.h"
+#include "../GameObject/HitMotion.h"
+#include "../GameObject/IHitReceiver.h"
+#include "EventResolver.h"
 #include <functional>
 #include <random>
 #include <algorithm>
@@ -60,14 +64,17 @@ void DemoScene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Rendere
 	//int testloadbalance_player_amount = 1; //200 is the limit that make frame rate drop noticable.
 	//std::uniform_int_distribution<int> distr(0, testloadbalance_player_amount);
 
-	Player* playerPtr = nullptr;
-	m_player = std::make_unique<Player>();
-	m_player->Init(device);
-	m_player->transform->SetPosition(0.0f, 0.0f, 0.0f);
-	m_player->transform->SetScale(0.01f, 0.01f, 0.01f);
-	m_player->SetCamera(m_camera);
-	playerPtr = m_player.get();
-	m_objects.push_back(std::move(m_player));
+	// S2a (D-34): no player. The actor list comes from the actor files (0 today); S2b's player actor sets m_playerBody.
+	m_playerBody = nullptr;
+	m_playerScript = nullptr;
+	{
+		static bool s_tasksRegistered = false; // the registry outlives scene restarts
+		if (!s_tasksRegistered) { TaskRegistry::RegisterGameTasks(); s_tasksRegistered = true; }
+	}
+	m_status.Load(kStatusPath);
+	ActorLoadContext actorContext;
+	actorContext.externalEvents = m_status.VerdictEventIds();
+	m_actors = LoadActorFolder(kActorsFolder, actorContext);
 
 	m_enemy = std::make_unique<Enemy>();
 	m_enemy->Init(device);
@@ -76,22 +83,21 @@ void DemoScene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Rendere
 	Enemy* enemyPtr = m_enemy.get();
 	m_objects.push_back(std::move(m_enemy));
 
-	m_main_camera->SetTargets(playerPtr, enemyPtr);
-	m_main_camera->SetLockSource([playerPtr] { return playerPtr->IsLockedOn(); });
+	m_main_camera->SetTargets(m_playerBody, enemyPtr);
 	m_main_camera->SetCollisionWorld(&m_arenaPtr->GetCollision()); // R11 spring arm
 	m_main_camera->SetEnemyBody(m_enemyBodyRadius, m_enemyHeight);
-	playerPtr->SetLockTarget(enemyPtr);
-	if (!m_lookDev) enemyPtr->SetTarget(playerPtr); // look-dev: no target -> the enemy stays in Idle
+	if (!m_lookDev) enemyPtr->SetTarget(m_playerBody); // no player / look-dev: no target -> the enemy stays in Idle
 	enemyPtr->SetParticles(&m_particles);
-	enemyPtr->SetVfx(&m_vfx);
+	enemyPtr->SetDirectorInbox(&m_director.Inbox());
 	m_vfx.StopAll(); // a restarted run starts with no delayed / looped spawns from the last one
 
-	m_scenarioResolver.SetCamera(m_main_camera.get());
-	m_scenarioResolver.SetParticle(&m_particles);
-	m_scenarioResolver.SetVfx(&m_vfx, &m_tune);
-	m_scenarioResolver.Reset();
+	m_director.SetCamera(m_main_camera.get());
+	m_director.SetParticles(&m_particles);
+	m_director.SetVfx(&m_vfx, &m_tune);
+	m_director.Load(kDirectorPath);
+	m_director.Reset();
+	for (auto& actor : m_actors) actor->directorInbox = &m_director.Inbox();
 
-	m_playerPtr = playerPtr;
 	m_enemyPtr = enemyPtr;
 	m_flow = Flow::Playing;
 	m_flowTime = 0.0f;
@@ -100,13 +106,19 @@ void DemoScene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Rendere
 	m_slowClarity = 0.0f;
 	m_lastPlayerHp = 1.0f;
 	m_hurtFlashAge = -1;
-	if (m_playIntro && !m_lookDev) StartIntro();
+	if (m_playIntro && !m_lookDev && m_playerBody != nullptr) StartIntro(); // the intro is the player's run-in
+	else if (m_playerBody == nullptr)
+	{
+		// no player to follow: the camera stands where the player would and watches the enemy
+		m_main_camera->BeginCinematic();
+		m_main_camera->SetCinematicShot({ m_playerSpot.x, m_playerSpot.y + m_playerHeight, m_playerSpot.z }, enemyPtr, m_enemyHeight * 0.5f, 0.0f);
+	}
 	m_lookTick = 0;
 	if (m_lookDev && !ImGuiLayer::Get().IsDebugVisible()) ImGuiLayer::Get().ToggleDebug(); // the panel is the point
 
 	m_blobShadow = std::make_unique<BlobShadow>();
 	m_blobShadow->Init(device);
-	m_blobShadow->SetTarget(playerPtr);
+	m_blobShadow->SetTarget(m_playerBody);
 	m_blobPtr = m_blobShadow.get();
 	m_objects.push_back(std::move(m_blobShadow)); // pushed last so alpha-blended shadow draws over the opaque floor/player
 
@@ -120,6 +132,7 @@ void DemoScene::Update(uint64_t deltaTime)
 	float dT_f = deltaTime / 1000000.0f;
 	if (m_lookDev) UpdateLookDev(); // before gameDt: the slow-mo hold sets the time scale for this tick
 	float gameDt = dT_f * GameTime::GetTimeScale();
+	UpdateActors(dT_f); // D-02: input -> actor behavior, before the timelines (UpdateObjects)
 	UpdateObjects(gameDt);
 	ResolveWalls(); // R11b/c: body push + walls, after everyone moved, before the camera and the hit checks read the positions
 	bool roaring = m_enemyPtr->IsRoaring();
@@ -129,63 +142,26 @@ void DemoScene::Update(uint64_t deltaTime)
 	m_main_camera->SetEnemyBody(m_enemyBodyRadius, m_enemyHeight); // every frame: the sliders can change them
 	m_main_camera->Update(dT_f); // must run after UpdateObjects so it orbits the player's position for THIS frame, not last frame's
 	// R11b: a body the camera is nearly inside is dithered away, not drawn over the whole screen
-	if (m_playerPtr->GetLookMesh()) m_playerPtr->GetLookMesh()->SetFade(m_main_camera->OcclusionFade(m_playerPtr->transform->GetPosition(), m_playerBodyRadius, m_playerHeight));
+	if (MeshRenderer* mesh = m_playerBody != nullptr ? m_playerBody->GetComponent<MeshRenderer>() : nullptr)
+		mesh->SetFade(m_main_camera->OcclusionFade(m_playerBody->transform->GetPosition(), m_playerBodyRadius, m_playerHeight));
 	if (m_enemyPtr->GetLookMesh()) m_enemyPtr->GetLookMesh()->SetFade(m_main_camera->OcclusionFade(m_enemyPtr->transform->GetPosition(), m_enemyBodyRadius, m_enemyHeight));
 
-	//check combat 
-	std::vector<Collider*> allCollider = GetComponents<Collider>();
-
-	if (allCollider.size() != 0)
-	{
-		for (int i = 0; i < allCollider.size() - 1; ++i)
-		{
-			for (int j = i + 1; j < allCollider.size(); ++j)
-			{
-				auto& colGroup1 = allCollider[i]->GetAllCollider();
-				auto& colGroup2 = allCollider[j]->GetAllCollider();
-				for (int x = 0; x < colGroup1.size(); ++x)
-				{
-					BaseCollider* col1 = colGroup1[x].get();
-					for (int y = 0; y < colGroup2.size(); ++y)
-					{
-						BaseCollider* col2 = colGroup2[y].get();
-						if (CollisionResolver::ResolveCollision(col1, col2))
-						{
-							col1->GetContactTracker().OnCollide(col2);
-							col2->GetContactTracker().OnCollide(col1);
-						}
-					}
-				}
-			}
-		}
-
-		for (auto& collider : allCollider)
-		{
-			for (auto& subcollider : collider->GetAllCollider())
-			{
-				subcollider->GetContactTracker().UpdateCollideInfo();
-			}
-		}
-
-		std::vector<HitResult> result{};
-		for (auto& collider : allCollider)
-		{
-			if (!collider->IsHitNow()) continue;
-
-			result.push_back(collider->ProcessHitInfo());
-		}
-
-		m_scenarioResolver.Resolve(result);
-	}
-
-	m_scenarioResolver.Update(dT_f);
+	// D-02: Event resolver (collisions -> HitResult) -> Status resolver (the verdict, the only HP writer) ->
+	// Director (cues, with the verdict as context, then its inbox)
+	const std::vector<HitResult> hits = EventResolver::Resolve(GetComponents<Collider>());
+	const std::vector<StatusResult> verdict = m_status.Resolve(hits);
+	m_director.Resolve(hits, verdict);
+	m_director.Update(dT_f);
+	// the bodies the Director told to move (pushback / knockback) move now, the moment the old resolver moved them
+	for (std::unique_ptr<GameObject>& obj : m_objects)
+		if (HitMotion* motion = obj->GetComponent<HitMotion>()) motion->Advance(dT_f, dT_f * GameTime::GetTimeScale());
 	m_particles.emissive = m_tune.sparkEmissive;
 	UpdateEmbers(gameDt); // R08
 	m_vfx.Update(gameDt); // delayed / looped emitters + its file watch, before the particles move
 	m_particles.Update(gameDt, dT_f); // each on its look's clock (flashes on real time, dust on the world's)
 	UpdateSlowClarity();
 	{
-		float hp = m_playerPtr->GetHpRatio();
+		float hp = PlayerHpRatio();
 		if (hp < m_lastPlayerHp) m_hurtFlashAge = 0;           // a hit landed on the player this tick
 		else if (m_hurtFlashAge >= 0 && ++m_hurtFlashAge > m_tune.hurtFlashFrames) m_hurtFlashAge = -1;
 		m_lastPlayerHp = hp;
@@ -211,7 +187,7 @@ void DemoScene::UpdateFlow(float deltaTime) //TODO: Change it into coroutine/seq
 		UpdateIntro(deltaTime);
 		break;
 	case Flow::Playing:
-		if (m_playerPtr->IsDead())
+		if (PlayerDead())
 		{
 			ChangeFlow(Flow::PlayerDown);
 			m_enemyPtr->SetTarget(nullptr);
@@ -265,10 +241,9 @@ void DemoScene::StartIntro()
 	float dx = m_enemySpot.x - m_playerSpot.x, dz = m_enemySpot.z - m_playerSpot.z;
 	float len = sqrtf(dx * dx + dz * dz);
 	float nx = len > 0.001f ? dx / len : 0.0f, nz = len > 0.001f ? dz / len : 1.0f;
-	m_playerPtr->transform->SetPosition(m_playerSpot.x - nx * m_playerEnterDistance, 0.0f, m_playerSpot.z - nz * m_playerEnterDistance);
-	m_playerPtr->transform->SetRotation(0.0f, DirectX::XMConvertToDegrees(atan2f(nx, nz)), 0.0f);
-	m_playerPtr->SetScripted(true);
-	m_playerPtr->SetScriptedMove({ nx, 0.0f, nz });
+	m_playerBody->transform->SetPosition(m_playerSpot.x - nx * m_playerEnterDistance, 0.0f, m_playerSpot.z - nz * m_playerEnterDistance);
+	m_playerBody->transform->SetRotation(0.0f, DirectX::XMConvertToDegrees(atan2f(nx, nz)), 0.0f);
+	if (m_playerScript) m_playerScript(true, { nx, 0.0f, nz });
 
 	// enemy: high above its spot, no target, held pose, hidden until it drops (far out of view up there)
 	m_enemyPtr->SetTarget(nullptr);
@@ -281,13 +256,13 @@ void DemoScene::StartIntro()
 	m_main_camera->BeginCinematic();
 	float sx = -nz, sz = nx; // the side, perpendicular to the player -> enemy line
 	m_main_camera->SetCinematicShot({ m_playerSpot.x + nx * 2.5f + sx * 2.0f, 0.8f, m_playerSpot.z + nz * 2.5f + sz * 2.0f },
-		m_playerPtr, 1.1f, 0.0f);
+		m_playerBody, 1.1f, 0.0f);
 }
 
 void DemoScene::UpdateIntro(float deltaTime)
 {
 	m_introTime += deltaTime;
-	DirectX::XMFLOAT3 p = m_playerPtr->transform->GetPosition();
+	DirectX::XMFLOAT3 p = m_playerBody->transform->GetPosition();
 	float dx = m_enemySpot.x - m_playerSpot.x, dz = m_enemySpot.z - m_playerSpot.z;
 	float len = sqrtf(dx * dx + dz * dz);
 	float nx = len > 0.001f ? dx / len : 0.0f, nz = len > 0.001f ? dz / len : 1.0f;
@@ -300,7 +275,7 @@ void DemoScene::UpdateIntro(float deltaTime)
 		float along = (p.x - m_playerSpot.x) * nx + (p.z - m_playerSpot.z) * nz;
 		if (along >= 0.0f || m_introTime > 4.0f)
 		{
-			m_playerPtr->SetScriptedMove({ 0.0f, 0.0f, 0.0f });
+			if (m_playerScript) m_playerScript(true, { 0.0f, 0.0f, 0.0f });
 			SetIntroStep(IntroStep::PlayerSettle);
 		}
 		break;
@@ -345,8 +320,8 @@ void DemoScene::UpdateIntro(float deltaTime)
 			m_main_camera->BlendFov(m_main_camera->BaseFov(), m_releaseSeconds);
 			DirectX::XMFLOAT3 e = m_enemyPtr->transform->GetPosition();
 			m_main_camera->EndCinematic(m_releaseSeconds, DirectX::XMConvertToDegrees(atan2f(e.x - p.x, e.z - p.z)));
-			m_playerPtr->SetScripted(false);
-			m_enemyPtr->SetTarget(m_playerPtr);
+			if (m_playerScript) m_playerScript(false, { 0.0f, 0.0f, 0.0f });
+			m_enemyPtr->SetTarget(m_playerBody);
 			SetIntroStep(IntroStep::Release);
 		}
 		break;
@@ -373,11 +348,10 @@ void DemoScene::Draw(uint64_t deltaTime)
 	view.look = m_look;
 	view.saturation = (std::min)(1.0f - drain, slowSaturation); // whichever takes more colour away
 	view.sky = m_skybox.get();
-	if (m_playerPtr && m_enemyPtr)
+	if (DirectX::XMFLOAT3 center{}; FightCenter(center))
 	{
-		DirectX::XMFLOAT3 a = m_playerPtr->transform->GetPosition(), b = m_enemyPtr->transform->GetPosition();
 		view.hasFocus = true; // between the fighters
-		view.shadowCenter = { (a.x + b.x) * 0.5f, (a.y + b.y) * 0.5f, (a.z + b.z) * 0.5f };
+		view.shadowCenter = center;
 		view.focusPoint = { view.shadowCenter.x, view.shadowCenter.y + m_look->focusHeight, view.shadowCenter.z };
 	}
 	std::vector<GameObject*> casters;
@@ -393,7 +367,7 @@ void DemoScene::Draw(uint64_t deltaTime)
 		if (o == m_blobPtr && realShadows && !m_tune.blobWithShadows) continue;
 		m_renderer->DrawObject(o);
 
-		bool isPlayer = o == m_playerPtr;
+		bool isPlayer = o == m_playerBody;
 		bool isEnemy = o == m_enemyPtr;
 		bool drawBoxes = m_showHitboxes && ((isPlayer && m_showPlayerBoxes) || (isEnemy && m_showEnemyBoxes) || (!isPlayer && !isEnemy));
 		if (drawBoxes)
@@ -429,7 +403,7 @@ void DemoScene::UpdateLookDev()
 
 void DemoScene::UpdateLookOrbit()
 {
-	GameObject* target = m_lookOrbitTarget == 0 ? (GameObject*)m_playerPtr : (GameObject*)m_enemyPtr;
+	GameObject* target = m_lookOrbitTarget == 0 ? m_playerBody : (GameObject*)m_enemyPtr;
 	if (m_lookOrbit && target != nullptr)
 	{
 		DirectX::XMFLOAT3 t = target->transform->GetPosition();
@@ -445,18 +419,18 @@ void DemoScene::UpdateLookOrbit()
 
 void DemoScene::FireLookHit(int type)
 {
-	if (m_playerPtr == nullptr || m_enemyPtr == nullptr) return;
-	// through the real resolver: hit stop, push back, sparks, camera, slow motion, exactly as in the fight
+	if (m_playerBody == nullptr || m_enemyPtr == nullptr) return;
+	// through the real Director: hit stop, push back, sparks, camera, slow motion, exactly as in the fight
 	HitResult r{};
 	switch (type)
 	{
-	case 0: r = { m_enemyPtr, m_playerPtr, HitType::Normal }; break;
-	case 1: r = { m_playerPtr, m_enemyPtr, HitType::Normal }; break;
-	case 2: r = { m_playerPtr, m_enemyPtr, HitType::Counter }; break;
-	case 3: r = { m_enemyPtr, m_playerPtr, HitType::PerfectDodge }; break;
-	default: r = { m_playerPtr, m_enemyPtr, HitType::Absorbed }; break;
+	case 0: r = { m_enemyPtr, m_playerBody, HitType::Normal }; break;
+	case 1: r = { m_playerBody, m_enemyPtr, HitType::Normal }; break;
+	case 2: r = { m_playerBody, m_enemyPtr, HitType::Counter }; break;
+	case 3: r = { m_enemyPtr, m_playerBody, HitType::PerfectDodge }; break;
+	default: r = { m_playerBody, m_enemyPtr, HitType::Absorbed }; break;
 	}
-	m_scenarioResolver.Resolve({ r });
+	m_director.Resolve({ r }, {}); // presentation only: no verdict, so the look-dev fighters never lose HP
 	if (type == 0) m_hurtFlashAge = 0; // the player's HP doesn't drop here, so start the F10 flash by hand
 }
 
@@ -540,7 +514,6 @@ void DemoScene::DrawMaterialsUI()
 		if (ImGui::Button("Save material file")) status = save() ? std::string(who) + " materials saved" : std::string(who) + " materials save FAILED";
 		ImGui::TreePop();
 	};
-	if (m_playerPtr) slots("Player", m_playerPtr->GetLookMesh(), [this] { return m_playerPtr->SaveMaterials(); }, m_playerPtr->MaterialFileLoaded());
 	if (m_enemyPtr) slots("Enemy", m_enemyPtr->GetLookMesh(), [this] { return m_enemyPtr->SaveMaterials(); }, m_enemyPtr->MaterialFileLoaded());
 	if (m_arenaPtr) slots("Arena", m_arenaPtr->GetLookMesh(), [this] { return m_arenaPtr->SaveMaterials(); }, m_arenaPtr->MaterialFileLoaded());
 	if (!m_fileStatus.empty()) ImGui::TextDisabled("%s", m_fileStatus.c_str());
@@ -572,16 +545,16 @@ void DemoScene::UpdateEmbers(float gameDt)
 	// a steady trickle: N per second of GAME time (slow motion slows the trickle too), each one a tiny glowing
 	// streak rising slowly with a little sideways drift. The particle system's own spark shader + HDR + bloom
 	// make them glow; their own random generator keeps the fight's (replayed) randomness untouched.
-	if (!m_tune.embersOn || m_playerPtr == nullptr || m_enemyPtr == nullptr) return;
+	DirectX::XMFLOAT3 center{};
+	if (!m_tune.embersOn || !FightCenter(center)) return;
 	m_emberDebt += m_tune.embersPerSecond * gameDt;
 	std::uniform_real_distribution<float> u(0.0f, 1.0f);
-	DirectX::XMFLOAT3 a = m_playerPtr->transform->GetPosition(), b = m_enemyPtr->transform->GetPosition();
 	while (m_emberDebt >= 1.0f)
 	{
 		m_emberDebt -= 1.0f;
 		const float ang = u(m_emberRng) * 6.2831853f, r = sqrtf(u(m_emberRng)) * m_tune.embersRadius;
 		SparkBurst e;
-		e.position = { (a.x + b.x) * 0.5f + cosf(ang) * r, 0.2f + u(m_emberRng) * m_tune.emberHeightMax, (a.z + b.z) * 0.5f + sinf(ang) * r };
+		e.position = { center.x + cosf(ang) * r, 0.2f + u(m_emberRng) * m_tune.emberHeightMax, center.z + sinf(ang) * r };
 		e.direction = { u(m_emberRng) - 0.5f, 1.0f, u(m_emberRng) - 0.5f };
 		e.count = 1;
 		e.spread = 0.6f;
@@ -621,7 +594,7 @@ void DemoScene::DrawHud()
 	{
 		bar(W * 0.2f, 40.0f, W * 0.6f, 14.0f, m_enemyPtr->GetHpRatio(), IM_COL32(170, 30, 40, 255));  // enemy: wide, top
 		//bar(W * 0.2f, 60.0f, W * 0.6f, 5.0f, m_enemyPtr->GetStaggerRatio(), IM_COL32(235, 175, 50, 255)); // enemy stagger: full = Hurt
-		bar(40.0f, H - 60.0f, W * 0.3f, 12.0f, m_playerPtr->GetHpRatio(), IM_COL32(150, 90, 220, 255)); // player: bottom-left
+		if (m_playerBody != nullptr) bar(40.0f, H - 60.0f, W * 0.3f, 12.0f, PlayerHpRatio(), IM_COL32(150, 90, 220, 255)); // player: bottom-left
 	}
 
 	switch (m_flow)
@@ -688,10 +661,10 @@ void DemoScene::DrawHud()
 // angle into the enemy slides around it instead of stopping dead. The player is lighter, so it takes most of it.
 void DemoScene::ResolveBodyPush(float playerShare)
 {
-	if (m_playerPtr == nullptr || m_enemyPtr == nullptr) return;
-	if (m_playerPtr->IsDead() || m_enemyPtr->IsDead()) return; // a body on the floor does not block
+	if (m_playerBody == nullptr || m_enemyPtr == nullptr) return;
+	if (PlayerDead() || m_enemyPtr->IsDead()) return; // a body on the floor does not block
 
-	DirectX::XMFLOAT3 p = m_playerPtr->transform->GetPosition();
+	DirectX::XMFLOAT3 p = m_playerBody->transform->GetPosition();
 	DirectX::XMFLOAT3 e = m_enemyPtr->transform->GetPosition();
 	float dx = p.x - e.x; // enemy -> player
 	float dz = p.z - e.z;
@@ -712,7 +685,7 @@ void DemoScene::ResolveBodyPush(float playerShare)
 	float enemyPush = overlap - playerPush;
 	p.x += nx * playerPush; p.z += nz * playerPush;
 	e.x -= nx * enemyPush;  e.z -= nz * enemyPush;
-	m_playerPtr->transform->SetPosition(p);
+	m_playerBody->transform->SetPosition(p);
 	m_enemyPtr->transform->SetPosition(e);
 }
 
@@ -737,11 +710,11 @@ void DemoScene::ResolveWalls()
 {
 	ResolveBodyPush(m_playerPushShare);
 	if (!m_keepInsideWalls) return;
-	if (KeepInsideWalls(m_playerPtr, m_playerBodyRadius)) ResolveBodyPush(0.0f); // the wall holds him: the enemy moves
+	if (KeepInsideWalls(m_playerBody, m_playerBodyRadius)) ResolveBodyPush(0.0f); // the wall holds him: the enemy moves
 	if (KeepInsideWalls(m_enemyPtr, m_enemyBodyRadius))
 	{
 		ResolveBodyPush(1.0f);                                                     // the wall holds it: the player moves
-		KeepInsideWalls(m_playerPtr, m_playerBodyRadius);                          // both walled (a corner): the walls win
+		KeepInsideWalls(m_playerBody, m_playerBodyRadius);                          // both walled (a corner): the walls win
 	}
 }
 
@@ -753,7 +726,7 @@ void DemoScene::DrawDebugUI()
 	ImGui::SetNextWindowPos(ImVec2(10, 10), ImGuiCond_FirstUseEver);
 	if (ImGui::Begin("Tuning (F1)"))
 	{
-		m_scenarioResolver.DrawTuningUI();
+		m_director.DrawTuningUI();
 	}
 	if (ImGui::CollapsingHeader("Camera")) m_main_camera->DrawTuningUI();
 	if (!m_lookDev && ImGui::Button("Open look-dev scene (F2)")) m_pendingScene = "LookDevScene";
@@ -798,20 +771,19 @@ void DemoScene::DrawDebugUI()
 		ImGui::SliderFloat("Player height (fade)", &m_playerHeight, 0.5f, 3.0f);
 		ImGui::SliderFloat("Enemy height (fade)", &m_enemyHeight, 0.5f, 6.0f);
 	}
-	if (ImGui::CollapsingHeader("VFX effects") && m_playerPtr && m_enemyPtr)
+	if (ImGui::CollapsingHeader("VFX effects") && m_playerBody && m_enemyPtr)
 	{
 		m_vfx.DrawDebugUI([this]
 			{
 				// at the player's chest, toward the enemy (a test hit / a test fire at his feet)
 				VfxContext ctx;
-				const DirectX::XMFLOAT3 p = m_playerPtr->transform->GetPosition(), e = m_enemyPtr->transform->GetPosition();
+				const DirectX::XMFLOAT3 p = m_playerBody->transform->GetPosition(), e = m_enemyPtr->transform->GetPosition();
 				const float dx = e.x - p.x, dz = e.z - p.z, len = sqrtf(dx * dx + dz * dz);
 				ctx.position = { p.x + (len > 1e-4f ? dx / len : 0.0f) * 0.8f, p.y + 1.3f, p.z + (len > 1e-4f ? dz / len : 0.0f) * 0.8f };
 				ctx.direction = len > 1e-4f ? DirectX::XMFLOAT3{ dx / len, 0.0f, dz / len } : DirectX::XMFLOAT3{ 0, 0, 1 };
 				return ctx;
 			});
 	}
-	if (ImGui::CollapsingHeader("Player") && m_playerPtr != nullptr) m_playerPtr->DrawTuningUI();
 	if (ImGui::CollapsingHeader("Enemy") && m_enemyPtr != nullptr) m_enemyPtr->DrawTuningUI();
 	if (ImGui::CollapsingHeader("Arena") && m_arenaPtr != nullptr) m_arenaPtr->DrawTuningUI();
 
@@ -833,7 +805,7 @@ void DemoScene::DrawDebugUI()
 void DemoScene::UpdateSlowClarity()
 {
 	// how slowed the world is: 0 at normal speed, 1 at the resolver's slow-motion scale (hitstop is 1x: no layer)
-	const float slowScale = m_scenarioResolver.GetSlowMotionScale();
+	const float slowScale = m_director.GetSlowMotionScale();
 	const float target = slowScale < 1.0f ? std::clamp((1.0f - GameTime::GetTimeScale()) / (1.0f - slowScale), 0.0f, 1.0f) : 0.0f;
 	// fixed steps per tick (frames, not seconds), fast in / slow out
 	const float step = 1.0f / (float)(std::max)(1, target > m_slowClarity ? m_tune.clarityInFrames : m_tune.clarityOutFrames);
@@ -879,13 +851,56 @@ void DemoScene::Dispose()
 	m_main_camera.reset();
 	m_skybox.reset();
 	m_camera = nullptr;
-	m_playerPtr = nullptr;
+	m_playerBody = nullptr;
+	m_playerScript = nullptr;
+	m_actors.clear();
 	m_enemyPtr = nullptr;
 	m_arenaPtr = nullptr;
-	m_scenarioResolver.SetCamera(nullptr);
-	m_scenarioResolver.SetParticle(nullptr);
-	m_scenarioResolver.SetVfx(nullptr, nullptr);
+	m_director.SetCamera(nullptr);
+	m_director.SetParticles(nullptr);
+	m_director.SetVfx(nullptr, nullptr);
 	m_vfx.StopAll();
 	m_particles.Clear();
-	m_scenarioResolver.Reset();
+	m_director.Reset();
+}
+
+// D-02: input -> each actor's behavior, before the timelines run. ClockSteps: frames each clock advanced this tick
+// (owner = world until S3b gives actors their own channel).
+void DemoScene::UpdateActors(float realDeltaTime)
+{
+	const float scale = GameTime::GetTimeScale();
+	const ClockSteps steps{ 1.0f, scale, scale };
+	for (std::unique_ptr<ActorRuntime>& actor : m_actors)
+	{
+		const TimelinePlaylist* playlist = actor->body != nullptr ? actor->body->GetComponent<TimelinePlaylist>() : nullptr;
+		actor->Tick(&InputManager::Get(), playlist != nullptr && playlist->IsFrozen(), steps, realDeltaTime * scale);
+	}
+}
+
+// the player's numbers come from its attributes (the Status resolver writes them); no player = full, alive
+float DemoScene::PlayerHpRatio() const
+{
+	IHitReceiver* body = dynamic_cast<IHitReceiver*>(m_playerBody);
+	AttributeSet* attrs = body != nullptr ? body->Attributes() : nullptr;
+	const int hp = attrs != nullptr ? attrs->Find("hp") : -1;
+	return hp >= 0 && attrs->Max(hp) > 0.0f ? attrs->Value(hp) / attrs->Max(hp) : 1.0f;
+}
+
+bool DemoScene::PlayerDead() const
+{
+	return m_playerBody != nullptr && PlayerHpRatio() <= 0.0f;
+}
+
+bool DemoScene::FightCenter(DirectX::XMFLOAT3& out) const
+{
+	if (m_playerBody != nullptr && m_enemyPtr != nullptr)
+	{
+		const DirectX::XMFLOAT3 a = m_playerBody->transform->GetPosition(), b = m_enemyPtr->transform->GetPosition();
+		out = { (a.x + b.x) * 0.5f, (a.y + b.y) * 0.5f, (a.z + b.z) * 0.5f };
+		return true;
+	}
+	GameObject* one = m_playerBody != nullptr ? m_playerBody : (GameObject*)m_enemyPtr;
+	if (one == nullptr) return false;
+	out = one->transform->GetPosition();
+	return true;
 }

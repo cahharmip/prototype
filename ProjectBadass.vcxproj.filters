@@ -117,8 +117,20 @@
     <ClCompile Include="Game\Actor\Tasks\TaskList.cpp">
       <Filter>Source Files\Game\Actor</Filter>
     </ClCompile>
-    <ClCompile Include="Game\Scene\ScenarioResolver.cpp">
+    <ClCompile Include="Game\Scene\StatusResolver.cpp">
       <Filter>Source Files\Game\Scene</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Scene\ScenarioDirector.cpp">
+      <Filter>Source Files\Game\Scene</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Scene\HitSparks.cpp">
+      <Filter>Source Files\Game\Scene</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Scene\EventResolver.cpp">
+      <Filter>Source Files\Game\Scene</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\GameObject\HitMotion.cpp">
+      <Filter>Source Files\Game\GameObject</Filter>
     </ClCompile>
     <ClCompile Include="Game\Timeline\EnemyAttackBasic.cpp">
       <Filter>Source Files\Game\Timeline</Filter>
@@ -230,7 +242,22 @@
     <ClInclude Include="Game\Actor\Runtime\ActorFile.h">
       <Filter>Source Files\Game\Actor</Filter>
     </ClInclude>
-    <ClInclude Include="Game\Scene\ScenarioResolver.h">
+    <ClInclude Include="Game\GameObject\IHitReceiver.h">
+      <Filter>Source Files\Game\GameObject</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\GameObject\HitMotion.h">
+      <Filter>Source Files\Game\GameObject</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Scene\StatusResolver.h">
+      <Filter>Source Files\Game\Scene</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Scene\ScenarioDirector.h">
+      <Filter>Source Files\Game\Scene</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Scene\HitSparks.h">
+      <Filter>Source Files\Game\Scene</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Scene\EventResolver.h">
       <Filter>Source Files\Game\Scene</Filter>
     </ClInclude>
     <ClInclude Include="Game\Scene\CombatResolver.h">

@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "attributes": { "hp": "hp", "stagger": "stagger", "staggerMax": "staggerMax", "damageDealt": "damageDealt", "damageTaken": "damageTaken" },
+  "attacks": [
+    { "tag": "*", "damage": 1, "stagger": 1 }
+  ],
+  "hitTypes": {
+    "Normal": { "damageScale": 1, "addsStagger": true },
+    "Counter": { "damageScale": 3, "addsStagger": false },
+    "Absorbed": { "damageScale": 0, "addsStagger": false },
+    "PerfectDodge": { "damageScale": 0, "addsStagger": false }
+  },
+  "verdictEvents": [
+    { "id": "Damaged", "name": "Took damage", "lifetime": "tick", "clock": "world" },
+    { "id": "Died", "name": "Died", "lifetime": "tick", "clock": "world" },
+    { "id": "StaggerBroke", "name": "Stagger gauge broke", "lifetime": "tick", "clock": "world" },
+    { "id": "Flinched", "name": "Flinched (gauge not full)", "lifetime": "tick", "clock": "world" },
+    { "id": "Countered", "name": "Was countered", "lifetime": "tick", "clock": "world" },
+    { "id": "CounterLanded", "name": "Landed a counter", "lifetime": "tick", "clock": "world" },
+    { "id": "PerfectDodged", "name": "Perfect dodge", "lifetime": "tick", "clock": "world" },
+    { "id": "Absorbed", "name": "Armor took the hit", "lifetime": "tick", "clock": "world" },
+    { "id": "HitLanded", "name": "Landed a hit", "lifetime": "tick", "clock": "world" }
+  ]
+}

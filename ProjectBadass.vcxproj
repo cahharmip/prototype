@@ -120,7 +120,11 @@
     <ClCompile Include="Game\Actor\Runtime\Behavior.cpp" />
     <ClCompile Include="Game\Actor\Runtime\ActorFile.cpp" />
     <ClCompile Include="Game\Actor\Tasks\TaskList.cpp" />
-    <ClCompile Include="Game\Scene\ScenarioResolver.cpp" />
+    <ClCompile Include="Game\Scene\StatusResolver.cpp" />
+    <ClCompile Include="Game\Scene\ScenarioDirector.cpp" />
+    <ClCompile Include="Game\Scene\HitSparks.cpp" />
+    <ClCompile Include="Game\Scene\EventResolver.cpp" />
+    <ClCompile Include="Game\GameObject\HitMotion.cpp" />
     <ClCompile Include="Game\Scene\TitleScene.cpp" />
     <ClCompile Include="Game\Timeline\EnemyAttackBasic.cpp" />
     <ClCompile Include="Game\Timeline\EnemyAttackPattern1.cpp" />
@@ -163,7 +167,12 @@
     <ClInclude Include="Game\Actor\Runtime\Behavior.h" />
     <ClInclude Include="Game\Actor\Runtime\Actor.h" />
     <ClInclude Include="Game\Actor\Runtime\ActorFile.h" />
-    <ClInclude Include="Game\Scene\ScenarioResolver.h" />
+    <ClInclude Include="Game\GameObject\IHitReceiver.h" />
+    <ClInclude Include="Game\GameObject\HitMotion.h" />
+    <ClInclude Include="Game\Scene\StatusResolver.h" />
+    <ClInclude Include="Game\Scene\ScenarioDirector.h" />
+    <ClInclude Include="Game\Scene\HitSparks.h" />
+    <ClInclude Include="Game\Scene\EventResolver.h" />
     <ClInclude Include="Game\Scene\TitleScene.h" />
     <ClInclude Include="Game\Timeline\EnemyAttackBasic.h" />
     <ClInclude Include="Game\Timeline\EnemyAttackPattern1.h" />

@@ -5,7 +5,6 @@
 #include "../Camera/MainCamera.h"
 #include "../GameObject/DirectionalLight.h"
 #include "../../Engine/Core/HitboxDebugRenderer.h"
-#include "../GameObject/Player.h"
 #include "../GameObject/Enemy.h"
 #include "../GameObject/Floor.h"
 #include "../GameObject/Arena.h"
@@ -16,8 +15,11 @@
 #include "../../Engine/Core/VfxLibrary.h"
 #include "../../Engine/Core/LookProfile.h"
 #include "FightTuning.h"
+#include <functional>
 #include <random>
-#include "ScenarioResolver.h"
+#include "ScenarioDirector.h"
+#include "StatusResolver.h"
+#include "../Actor/Runtime/Actor.h"
 
 class DemoScene : public BaseScene {
 public:
@@ -73,7 +75,6 @@ protected: // LookDevScene is a DemoScene in look-dev mode
 	float GetPlayerDownProgress() const;
 
 	std::unique_ptr<MainCamera>				 m_main_camera = nullptr;
-	std::unique_ptr<Player>					 m_player = nullptr;
 	std::unique_ptr<Enemy>					 m_enemy = nullptr;
 	std::unique_ptr<Floor>					 m_floor = nullptr;
 	std::unique_ptr<Arena>					 m_arena = nullptr;
@@ -84,8 +85,22 @@ protected: // LookDevScene is a DemoScene in look-dev mode
 	HitboxDebugRenderer m_HitboxDebugRenderer;
 	ParticleSystem m_particles;
 	VfxLibrary m_vfx; // VFX: textured effects by name (Game/Assets/Vfx/*.vfx.json), drawn by m_particles
-	ScenarioResolver m_scenarioResolver;
-	Player* m_playerPtr = nullptr;
+	// D-02 frame flow after the actors moved: Event resolver (hits) -> Status resolver (verdict) -> Director (cues)
+	StatusResolver m_status;
+	ScenarioDirector m_director;
+	static constexpr const char* kStatusPath = "Game/Assets/Tuning/status.json";
+	static constexpr const char* kDirectorPath = "Game/Assets/Tuning/director.json";
+	static constexpr const char* kActorsFolder = "Game/Assets/Actors/";
+	std::vector<std::unique_ptr<ActorRuntime>> m_actors; // S2a: 0 (D-34); S2b loads the player
+	void UpdateActors(float realDeltaTime);
+	// S2a: the legacy Player left the scene (D-34). S2b's player actor gives its body here; until then the fight
+	// runs with the enemy alone and everything below tolerates "no player".
+	GameObject* m_playerBody = nullptr;
+	// the intro's run-in drives the player's brain (scripted, move direction); S2b's actor fills it (was Player::SetScripted)
+	std::function<void(bool scripted, DirectX::XMFLOAT3 move)> m_playerScript;
+	float PlayerHpRatio() const;
+	bool PlayerDead() const;
+	bool FightCenter(DirectX::XMFLOAT3& out) const; // between the fighters, or the one that is there
 	Enemy* m_enemyPtr = nullptr;
 	Arena* m_arenaPtr = nullptr;
 	Flow m_flow = Flow::Playing;

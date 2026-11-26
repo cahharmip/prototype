@@ -1,0 +1,509 @@
+#include "ScenarioDirector.h"
+#include "../../Engine/Core/JsonUtil.h"
+#include "../../Engine/Library/imgui/imgui.h"
+#include "../../Engine/Core/GameObject.h"
+#include "../../Engine/Component/TimelinePlaylist.h"
+#include "../../Engine/Core/TimestepConfig.h"
+#include "../../Engine/Core/GameTime.h"
+#include "../../Engine/Core/Sound.h"
+#include "../../Engine/Core/VfxLibrary.h"
+#include "../Actor/Runtime/Effects.h"
+#include "../Camera/MainCamera.h"
+#include "../GameObject/HitMotion.h"
+#include "../GameObject/HitWeight.h"
+#include "../GameObject/IAttacker.h"
+#include "../GameObject/IHitReceiver.h"
+#include <algorithm>
+#include <fstream>
+#include <initializer_list>
+#include <sstream>
+#include <unordered_set>
+
+using nlohmann::json;
+
+namespace
+{
+	const char* kHitTypeNames[] = { "None", "Normal", "Absorbed", "Counter", "PerfectDodge" }; // HitType order
+	const char* kWeightNames[] = { "Light", "Medium", "Heavy", "Counter", "Finisher" };       // HitWeight order
+
+	// every verb a cue may call, with the numbers and texts it needs (a cue with a typo is refused at load)
+	struct VerbSpec
+	{
+		const char* verb;
+		std::initializer_list<const char*> numbers;
+		std::initializer_list<const char*> texts;
+		bool forHits;   // needs an attacker and a victim
+		bool forEvents; // needs an inbox event (its payload position)
+	};
+	const VerbSpec kVerbs[] = {
+		{ "time.HitStop", { "frames" }, {}, true, false },
+		{ "sequence.Counter", { "knockbackDistance", "knockbackSeconds" }, {}, true, false },
+		{ "sequence.PerfectDodge", {}, {}, true, false },
+		{ "motion.Pushback", { "distance", "seconds" }, {}, true, false },
+		{ "camera.Shake", { "seconds", "amplitude" }, {}, true, true },
+		{ "camera.KickSideways", { "amount", "sideSign" }, {}, true, false },
+		{ "sparks.Burst", { "count", "speed", "speedMinShare", "spread", "length" }, {}, true, false },
+		{ "sparks.KneePressure", { "scale", "jetCount", "ringCount", "bodyRingBack" }, {}, true, false },
+		{ "vfx.PlayHit", {}, { "weight" }, true, false },
+		{ "vfx.PlayAtEvent", { "offsetY" }, { "effect" }, false, true },
+		{ "sound.Play", {}, { "file" }, true, true },
+	};
+	const VerbSpec* FindSpec(const std::string& verb)
+	{
+		for (const VerbSpec& s : kVerbs) if (verb == s.verb) return &s;
+		return nullptr;
+	}
+	bool TagMatches(const std::string& pattern, const std::string& tag)
+	{
+		if (pattern.empty() || pattern == "*") return true;
+		if (pattern.back() == '*') return tag.compare(0, pattern.size() - 1, pattern, 0, pattern.size() - 1) == 0;
+		return pattern == tag;
+	}
+	DirectX::XMFLOAT3 FlatDirection(DirectX::XMFLOAT3 from, DirectX::XMFLOAT3 to)
+	{
+		const float dx = to.x - from.x, dz = to.z - from.z, len = sqrtf(dx * dx + dz * dz);
+		return len > FLT_EPSILON ? DirectX::XMFLOAT3{ dx / len, 0.0f, dz / len } : DirectX::XMFLOAT3{ 0.0f, 0.0f, 1.0f };
+	}
+}
+
+float ScenarioDirector::Verb::Num(const char* key) const
+{
+	for (const auto& [k, v] : numbers) if (k == key) return v;
+	return 0.0f; // never: the loader refused a verb without its numbers
+}
+
+const std::string& ScenarioDirector::Verb::Text(const char* key) const
+{
+	static const std::string none;
+	for (const auto& [k, v] : texts) if (k == key) return v;
+	return none;
+}
+
+bool ScenarioDirector::Load(const std::string& path)
+{
+	m_path = path;
+	m_loaded = false;
+	std::vector<std::string> problems;
+	json root;
+	{
+		std::ifstream f(path, std::ios::binary);
+		if (!f) problems.push_back("cannot open the file");
+		else
+		{
+			std::stringstream ss;
+			ss << f.rdbuf();
+			root = json::parse(ss.str(), nullptr, false);
+			if (root.is_discarded() || !root.is_object()) problems.push_back("not a valid JSON object");
+		}
+	}
+	Slow slow;
+	Contact contact;
+	std::vector<Cue> cues;
+	auto number = [&](const json& j, const char* key, float& out, const std::string& where)
+	{
+		auto it = j.find(key);
+		if (it == j.end() || !it->is_number()) { problems.push_back(where + ": \"" + key + "\" must be a number"); return false; }
+		out = it->get<float>();
+		return true;
+	};
+	if (problems.empty())
+	{
+		if (root.value("version", 0) != 1) problems.push_back("file: \"version\" must be 1");
+		const json& s = JsonUtil::Section(root, "slowMotion");
+		number(s, "scale", slow.scale, "slowMotion");
+		number(s, "seconds", slow.seconds, "slowMotion");
+		number(s, "releaseSeconds", slow.releaseSeconds, "slowMotion");
+		if (slow.scale <= 0.0f || slow.scale > 1.0f) problems.push_back("slowMotion.scale must be in (0, 1]");
+		if (slow.releaseSeconds <= 0.0f) problems.push_back("slowMotion.releaseSeconds must be > 0 (real seconds)");
+		const json& c = JsonUtil::Section(root, "contact");
+		number(c, "along", contact.along, "contact");
+		number(c, "height", contact.height, "contact");
+
+		auto list = root.find("cues");
+		if (list == root.end() || !list->is_array()) problems.push_back("file: \"cues\" must be a list");
+		else
+			for (size_t i = 0; i < list->size(); ++i)
+			{
+				const json& cj = (*list)[i];
+				std::string where = "cues[" + std::to_string(i) + "]";
+				Cue cue;
+				if (!cj.is_object()) { problems.push_back(where + ": must be an object"); continue; }
+				cue.id = cj.value("id", std::string());
+				cue.name = cj.value("name", std::string());
+				if (cue.id.empty() || cue.name.empty()) problems.push_back(where + ": needs an \"id\" and a \"name\"");
+				where += " (" + cue.id + ")";
+				for (const Cue& other : cues) if (other.id == cue.id && !cue.id.empty()) problems.push_back(where + ": the id is used twice");
+				const json& w = JsonUtil::Section(cj, "when");
+				for (auto it = w.begin(); it != w.end(); ++it)
+				{
+					const std::string& k = it.key();
+					if (k == "victimEffects")
+					{
+						if (!it->is_array()) { problems.push_back(where + ".when.victimEffects must be a list of effect tags"); continue; }
+						for (const json& e : *it) if (e.is_string()) cue.victimEffects.push_back(e.get<std::string>());
+						continue;
+					}
+					if (!it->is_string()) { problems.push_back(where + ".when." + k + " must be text"); continue; }
+					const std::string v = it->get<std::string>();
+					if (k == "hitType")
+					{
+						int t = 1;
+						while (t < 5 && v != kHitTypeNames[t]) ++t;
+						if (t == 5) problems.push_back(where + ": unknown hitType \"" + v + "\" (Normal Absorbed Counter PerfectDodge)");
+						else cue.hitType = (HitType)t;
+					}
+					else if (k == "attackTag") cue.attackTag = v;
+					else if (k == "victimState") cue.victimState = v;
+					else if (k == "verdict")
+					{
+						if (v != "died" && v != "staggerBroke" && v != "flinched") problems.push_back(where + ": verdict must be died / staggerBroke / flinched");
+						cue.verdict = v;
+					}
+					else if (k == "event") cue.event = v;
+					else problems.push_back(where + ": unknown \"when\" key \"" + k + "\"");
+				}
+				const bool isEvent = !cue.event.empty();
+				if (isEvent == (cue.hitType != HitType::None)) problems.push_back(where + ": \"when\" names either a hitType or an event (exactly one)");
+				auto verbs = cj.find("do");
+				if (verbs == cj.end() || !verbs->is_array() || verbs->empty()) { problems.push_back(where + ": \"do\" needs at least one verb"); continue; }
+				for (size_t vi = 0; vi < verbs->size(); ++vi)
+				{
+					const json& vj = (*verbs)[vi];
+					const std::string vw = where + ".do[" + std::to_string(vi) + "]";
+					Verb verb;
+					verb.verb = vj.is_object() ? vj.value("verb", std::string()) : std::string();
+					const VerbSpec* spec = FindSpec(verb.verb);
+					if (spec == nullptr) { problems.push_back(vw + ": unknown verb \"" + verb.verb + "\""); continue; }
+					if (isEvent ? !spec->forEvents : !spec->forHits)
+						problems.push_back(vw + ": \"" + verb.verb + (isEvent ? "\" needs a hit (attacker + victim)" : "\" needs an inbox event"));
+					for (const char* n : spec->numbers)
+					{
+						float x = 0.0f;
+						if (number(vj, n, x, vw)) verb.numbers.push_back({ n, x });
+					}
+					for (const char* t : spec->texts)
+					{
+						auto it = vj.find(t);
+						if (it == vj.end() || !it->is_string()) problems.push_back(vw + ": \"" + t + "\" must be text");
+						else verb.texts.push_back({ t, it->get<std::string>() });
+					}
+					for (auto it = vj.begin(); it != vj.end(); ++it)
+					{
+						bool known = it.key() == "verb";
+						for (const char* n : spec->numbers) known |= it.key() == n;
+						for (const char* t : spec->texts) known |= it.key() == t;
+						if (!known) problems.push_back(vw + ": \"" + verb.verb + "\" has no \"" + it.key() + "\"");
+					}
+					if (verb.verb == "vfx.PlayHit")
+					{
+						const std::string& wname = verb.Text("weight");
+						if (std::none_of(std::begin(kWeightNames), std::end(kWeightNames), [&](const char* n) { return wname == n; }))
+							problems.push_back(vw + ": weight must be Light / Medium / Heavy / Counter / Finisher");
+					}
+					cue.verbs.push_back(std::move(verb));
+				}
+				cues.push_back(std::move(cue));
+			}
+	}
+
+	if (!problems.empty())
+	{
+		std::wstring msg = L"DIRECTOR REFUSED " + Debug::ToWideString(path.c_str()) + L" (" + std::to_wstring(problems.size()) + L" problems, no cue plays):\n";
+		for (const std::string& p : problems) msg += L"  - " + Debug::ToWideString(p.c_str()) + L"\n";
+		Debug::Log(msg);
+		m_fileStatus = "director.json REFUSED (see the log)";
+		return false;
+	}
+	m_slow = slow;
+	m_contact = contact;
+	m_cues = std::move(cues);
+	m_loaded = true;
+	m_fileStatus = "director.json loaded";
+	Debug::Log(L"Director: " + std::to_wstring(m_cues.size()) + L" cues from " + Debug::ToWideString(path.c_str()) + L"\n");
+	return true;
+}
+
+bool ScenarioDirector::Save(const std::string& path) const
+{
+	json root;
+	root["version"] = 1;
+	root["slowMotion"] = { { "scale", m_slow.scale }, { "seconds", m_slow.seconds }, { "releaseSeconds", m_slow.releaseSeconds } };
+	root["contact"] = { { "along", m_contact.along }, { "height", m_contact.height } };
+	json cues = json::array();
+	for (const Cue& c : m_cues)
+	{
+		json when = json::object();
+		if (c.hitType != HitType::None) when["hitType"] = kHitTypeNames[(int)c.hitType];
+		if (!c.attackTag.empty()) when["attackTag"] = c.attackTag;
+		if (!c.victimState.empty()) when["victimState"] = c.victimState;
+		if (!c.victimEffects.empty()) when["victimEffects"] = c.victimEffects;
+		if (!c.verdict.empty()) when["verdict"] = c.verdict;
+		if (!c.event.empty()) when["event"] = c.event;
+		json verbs = json::array();
+		for (const Verb& v : c.verbs)
+		{
+			json vj = { { "verb", v.verb } };
+			for (const auto& [k, x] : v.numbers) vj[k] = x;
+			for (const auto& [k, t] : v.texts) vj[k] = t;
+			verbs.push_back(vj);
+		}
+		cues.push_back({ { "id", c.id }, { "name", c.name }, { "when", when }, { "do", verbs } });
+	}
+	root["cues"] = cues;
+	JsonUtil::RoundAll(root);
+	std::ofstream f(path, std::ios::binary);
+	if (!f) return false;
+	f << root.dump(2) << "\n";
+	return (bool)f;
+}
+
+// ------------------------------------------------------------------------------------------------
+// the one way time is asked for
+// ------------------------------------------------------------------------------------------------
+void ScenarioDirector::RequestTimeScale(float scale) { GameTime::SetTimeScale(scale); }
+
+void ScenarioDirector::RequestHitStop(GameObject* who, int frames)
+{
+	if (who == nullptr) return;
+	if (TimelinePlaylist* playlist = who->GetComponent<TimelinePlaylist>()) playlist->Freeze(frames);
+}
+
+// ------------------------------------------------------------------------------------------------
+bool ScenarioDirector::Matches(const Cue& cue, const HitResult& hit, const StatusResult* verdict) const
+{
+	if (cue.hitType != hit.type) return false;
+	if (!cue.attackTag.empty())
+	{
+		const IAttacker* attacker = dynamic_cast<const IAttacker*>(hit.attacker);
+		if (!TagMatches(cue.attackTag, attacker != nullptr ? attacker->AttackTag() : std::string())) return false;
+	}
+	IHitReceiver* victim = dynamic_cast<IHitReceiver*>(hit.victim);
+	if (!cue.victimState.empty() && (victim == nullptr || cue.victimState != victim->StateName())) return false;
+	for (const std::string& tag : cue.victimEffects)
+		if (victim == nullptr || victim->Effects() == nullptr || !victim->Effects()->HasTag(tag)) return false;
+	if (!cue.verdict.empty())
+	{
+		if (verdict == nullptr) return false;
+		if (cue.verdict == "died" && !verdict->died) return false;
+		if (cue.verdict == "staggerBroke" && !verdict->staggerBroke) return false;
+		if (cue.verdict == "flinched" && !verdict->flinched) return false;
+	}
+	return true;
+}
+
+void ScenarioDirector::Resolve(const std::vector<HitResult>& hits, const std::vector<StatusResult>& verdict)
+{
+	if (!m_loaded) return;
+	for (const HitResult& hit : hits)
+	{
+		if (hit.type == HitType::None) continue;
+		const StatusResult* v = nullptr;
+		for (const StatusResult& s : verdict) if (s.attacker == hit.attacker && s.victim == hit.victim && s.type == hit.type) v = &s;
+		for (const Cue& cue : m_cues)
+		{
+			if (!Matches(cue, hit, v)) continue;
+			Context ctx{ hit.attacker, hit.victim, nullptr, 0 };
+			Play(cue, ctx);
+			break;
+		}
+	}
+
+	// the inbox: everything actors posted before this point of the tick (D-08)
+	m_inbox.BeginTick();
+	for (const Event* e : m_inbox.Visible())
+		for (const Cue& cue : m_cues)
+		{
+			if (cue.event != e->id) continue;
+			Context ctx{ e->payload.source, e->payload.other, e, 0 };
+			Play(cue, ctx);
+			break;
+		}
+	m_inbox.EndTick(ClockSteps{ 1.0f, GameTime::GetTimeScale(), GameTime::GetTimeScale() });
+}
+
+void ScenarioDirector::Play(const Cue& cue, Context& ctx)
+{
+	for (const Verb& v : cue.verbs) PlayVerb(v, ctx);
+}
+
+DirectX::XMFLOAT3 ScenarioDirector::ContactPoint(GameObject* attacker, GameObject* victim) const
+{
+	// TODO(contact point): HitInfo has no real contact point yet; between the two, at chest height
+	const DirectX::XMFLOAT3 a = attacker->transform->GetPosition(), v = victim->transform->GetPosition();
+	const float k = m_contact.along;
+	return { a.x + (v.x - a.x) * k, a.y + (v.y - a.y) * k + m_contact.height, a.z + (v.z - a.z) * k };
+}
+
+void ScenarioDirector::PlayVerb(const Verb& v, Context& ctx)
+{
+	const std::string& name = v.verb;
+	const bool hasPair = ctx.attacker != nullptr && ctx.victim != nullptr;
+	if (name == "time.HitStop")
+	{
+		ctx.hitStopFrames = (int)v.Num("frames");
+		RequestHitStop(ctx.attacker, ctx.hitStopFrames);
+		RequestHitStop(ctx.victim, ctx.hitStopFrames);
+	}
+	else if (name == "sequence.Counter") { if (hasPair) StartCounter(ctx, v); }
+	else if (name == "sequence.PerfectDodge") StartPerfectDodge();
+	else if (name == "motion.Pushback")
+	{
+		if (!hasPair) return;
+		HitMotion* motion = ctx.victim->GetComponent<HitMotion>();
+		if (motion == nullptr) return; // a body that can't be pushed (none today)
+		const float delay = ctx.hitStopFrames * (float)TimestepConfig::kSecondsPerUpdate; // waits out this cue's freeze
+		motion->PlayPushback(FlatDirection(ctx.attacker->transform->GetPosition(), ctx.victim->transform->GetPosition()), v.Num("distance"), v.Num("seconds"), delay);
+	}
+	else if (name == "camera.Shake") { if (m_camera) m_camera->Shake(v.Num("seconds"), v.Num("amplitude")); }
+	else if (name == "camera.KickSideways")
+	{
+		const IAttacker* attacker = dynamic_cast<const IAttacker*>(ctx.attacker);
+		if (m_camera && attacker) m_camera->KickSideways(attacker->StrikeSide() * v.Num("sideSign"), v.Num("amount"));
+	}
+	else if (name == "sparks.Burst")
+	{
+		if (!hasPair) return;
+		HitSparks::BurstArgs args{ (int)v.Num("count"), v.Num("speed"), v.Num("speedMinShare"), v.Num("spread"), v.Num("length") };
+		m_sparks.Burst(ContactPoint(ctx.attacker, ctx.victim), ctx.attacker->transform->GetPosition(), ctx.victim->transform->GetPosition(), args);
+	}
+	else if (name == "sparks.KneePressure")
+	{
+		const IAttacker* attacker = dynamic_cast<const IAttacker*>(ctx.attacker);
+		const IHitReceiver* victim = dynamic_cast<const IHitReceiver*>(ctx.victim);
+		DirectX::XMFLOAT3 knee{};
+		if (attacker == nullptr || victim == nullptr || !attacker->StrikePoint(knee)) return;
+		m_sparks.KneePressure(knee, victim->BodyCenter(), { v.Num("scale"), (int)v.Num("jetCount"), (int)v.Num("ringCount"), v.Num("bodyRingBack") });
+	}
+	else if (name == "vfx.PlayHit")
+	{
+		if (m_vfx == nullptr || m_tune == nullptr || !hasPair) return;
+		int weight = 0;
+		while (weight < HitWeight::kCount && v.Text("weight") != kWeightNames[weight]) ++weight;
+		const FightTuning::HitVfx& row = m_tune->hitVfx[std::clamp(weight, 0, HitWeight::kCount - 1)];
+		if (row.effect.empty()) return;
+		if (!m_vfx->Has(row.effect))
+		{
+			static std::unordered_set<std::string> reported; // each missing name once, however many are misspelled
+			if (reported.insert(row.effect).second) Debug::Log(L"VFX: no effect \"" + Debug::ToWideString(row.effect.c_str()) + L"\" (fight.json hitVfx names it): nothing played\n");
+			return;
+		}
+		VfxContext vc;
+		vc.scale = row.scale;
+		vc.position = ContactPoint(ctx.attacker, ctx.victim); // the same spot as the sparks
+		vc.direction = FlatDirection(ctx.attacker->transform->GetPosition(), ctx.victim->transform->GetPosition());
+		m_vfx->Play(row.effect, vc);
+	}
+	else if (name == "vfx.PlayAtEvent")
+	{
+		if (m_vfx == nullptr || ctx.event == nullptr) return;
+		VfxContext vc;
+		vc.position = ctx.event->payload.position;
+		vc.position.y += v.Num("offsetY"); // e.g. the slam dust sits a little above the sand (no z-fight)
+		vc.direction = { 0.0f, 0.0f, 1.0f };
+		m_vfx->Play(v.Text("effect"), vc);
+	}
+	else if (name == "sound.Play") Sound::PlaySe(Debug::ToWideString(v.Text("file").c_str()));
+}
+
+void ScenarioDirector::StartCounter(Context& ctx, const Verb& v)
+{
+	m_counter = CounterRun{};
+	m_counter.active = true;
+	m_counter.attacker = ctx.attacker;
+	m_counter.victim = ctx.victim;
+	m_counter.impactSeconds = ctx.hitStopFrames * (float)TimestepConfig::kSecondsPerUpdate; // the freeze of this cue
+	m_counter.knockbackDir = FlatDirection(ctx.attacker->transform->GetPosition(), ctx.victim->transform->GetPosition());
+	m_counter.knockbackDistance = v.Num("knockbackDistance");
+	m_counter.knockbackSeconds = v.Num("knockbackSeconds");
+	if (m_camera != nullptr)
+	{
+		m_camera->PlayCounterImpact();
+		m_camera->PlayCounterEvent(ctx.attacker, ctx.victim, m_counter.impactSeconds + m_slow.seconds);
+	}
+}
+
+void ScenarioDirector::StartPerfectDodge()
+{
+	m_dodge = DodgeRun{ true, 0.0f };
+	if (m_camera != nullptr) m_camera->PlayDodgeZoom(m_slow.seconds); // once: the zoom stays in as long as the slow-mo
+}
+
+void ScenarioDirector::Update(float realDeltaTime)
+{
+	if (m_counter.active)
+	{
+		// real seconds: impact (1x, the hit stop holds both) -> slow -> release back to 1x
+		m_counter.time += realDeltaTime;
+		const float impactEnd = m_counter.impactSeconds;
+		const float slowEnd = impactEnd + m_slow.seconds;
+		const float releaseEnd = slowEnd + m_slow.releaseSeconds;
+		const float t = m_counter.time;
+		if (t < impactEnd)       RequestTimeScale(1.0f);
+		else if (t < slowEnd)    RequestTimeScale(m_slow.scale);
+		else if (t < releaseEnd) RequestTimeScale(m_slow.scale + (1.0f - m_slow.scale) * ((t - slowEnd) / m_slow.releaseSeconds));
+		else                     RequestTimeScale(1.0f);
+
+		if (t >= slowEnd && m_counter.victim != nullptr && !m_counter.knockbackTold)
+		{
+			m_counter.knockbackTold = true;
+			// it held its attacking frame until now: tell it the hold is over, and push it (its HitMotion moves it)
+			if (IHitReceiver* victim = dynamic_cast<IHitReceiver*>(m_counter.victim)) victim->ReleaseCounterHold();
+			if (HitMotion* motion = m_counter.victim->GetComponent<HitMotion>())
+				motion->PlayKnockback(m_counter.knockbackDir, m_counter.knockbackDistance, m_counter.knockbackSeconds, t - slowEnd);
+		}
+		if (t >= releaseEnd && t >= slowEnd + m_counter.knockbackSeconds)
+		{
+			m_counter.active = false;
+			RequestTimeScale(1.0f);
+		}
+	}
+	if (m_dodge.active)
+	{
+		m_dodge.time += realDeltaTime;
+		RequestTimeScale(m_slow.scale);
+		if (m_dodge.time >= m_slow.seconds)
+		{
+			m_dodge.active = false;
+			RequestTimeScale(1.0f);
+		}
+	}
+}
+
+void ScenarioDirector::Reset()
+{
+	m_counter = CounterRun{};
+	m_dodge = DodgeRun{};
+	m_inbox.Clear();
+	RequestTimeScale(1.0f);
+}
+
+void ScenarioDirector::DrawTuningUI()
+{
+	ImGui::TextDisabled("Cue table: %s", m_path.c_str());
+	if (ImGui::Button("Save director.json")) m_fileStatus = Save(m_path) ? "director.json saved" : "director.json save FAILED";
+	ImGui::SameLine();
+	if (ImGui::Button("Reload director.json")) Load(m_path);
+	if (!m_fileStatus.empty()) ImGui::TextDisabled("%s", m_fileStatus.c_str());
+	ImGui::SeparatorText("Slow motion (counter, perfect dodge)");
+	ImGui::SliderFloat("Slow-mo speed", &m_slow.scale, 0.05f, 1.0f);
+	ImGui::SliderFloat("Slow-mo seconds (real)", &m_slow.seconds, 0.0f, 2.0f);
+	ImGui::SliderFloat("Release seconds (real)", &m_slow.releaseSeconds, 0.01f, 1.0f);
+	ImGui::SeparatorText("Contact point (sparks, hit VFX)");
+	ImGui::SliderFloat("Along (0 attacker, 1 victim)", &m_contact.along, 0.0f, 1.0f);
+	ImGui::SliderFloat("Height (m)", &m_contact.height, 0.0f, 3.0f);
+	ImGui::SeparatorText("Cues");
+	for (Cue& cue : m_cues)
+	{
+		if (!ImGui::TreeNode(cue.id.c_str(), "%s", cue.name.c_str())) continue;
+		for (size_t i = 0; i < cue.verbs.size(); ++i)
+		{
+			Verb& v = cue.verbs[i];
+			ImGui::PushID((int)i);
+			ImGui::TextUnformatted(v.verb.c_str());
+			for (auto& [k, x] : v.numbers) ImGui::DragFloat(k.c_str(), &x, 0.01f);
+			for (auto& [k, t] : v.texts) ImGui::TextDisabled("%s: %s", k.c_str(), t.c_str());
+			ImGui::PopID();
+		}
+		ImGui::TreePop();
+	}
+}

@@ -1,0 +1,111 @@
+#pragma once
+#include "../../Engine/Component/HitData.h"
+#include "../Actor/Runtime/Event.h"
+#include "FightTuning.h"
+#include "HitSparks.h"
+#include "StatusResolver.h"
+#include <string>
+#include <utility>
+#include <vector>
+
+class MainCamera;
+class ParticleSystem;
+class VfxLibrary;
+
+// The Scenario Director (D-02, D-07): the last step of the frame flow. It gets this tick's HitResults + the Status
+// resolver's verdict (context) and reads its inbox (events actors posted), and plays CUES. Its cases are DATA:
+// Game/Assets/Tuning/director.json, a cue table
+//     when { hitType, attackTag, victimState, victimEffects, verdict }  or  when { event }   ->   do [ verbs ]
+// first matching row wins (file order). No presentation number is a C++ member (D-07).
+// D-04 / Q-05: it TELLS, it never puppeteers. Every verb is a synchronous call on a receiver whose body decides how:
+//   camera.*  (MainCamera)   sparks.* (HitSparks)   vfx.* (VfxLibrary)   sound.Play   motion.* (the body's HitMotion)
+//   time.HitStop / sequence.* go through RequestTimeScale / RequestHitStop: the ONE place time is asked for, so S3b
+//   swaps GameTime's implementation without touching a cue.
+// Replaces ScenarioResolver (S2a).
+class ScenarioDirector
+{
+public:
+	bool Load(const std::string& path); // false = refused with every problem listed; it then plays nothing
+	bool Save(const std::string& path) const;
+	void SetCamera(MainCamera* camera) { m_camera = camera; }
+	void SetParticles(ParticleSystem* particles) { m_sparks.SetParticles(particles); }
+	void SetVfx(VfxLibrary* vfx, const FightTuning* tuning) { m_vfx = vfx; m_tune = tuning; }
+
+	EventBoard& Inbox() { return m_inbox; } // actors post here (D-08)
+	// once per tick, after the Status resolver: the hit cues, then the inbox (events posted earlier this tick)
+	void Resolve(const std::vector<HitResult>& hits, const std::vector<StatusResult>& verdict);
+	void Update(float realDeltaTime); // the running sequences (counter, perfect dodge), every tick
+	void Reset();
+	float GetSlowMotionScale() const { return m_slow.scale; } // the slow-mo clarity layer's "fully slowed"
+	void DrawTuningUI();
+
+private:
+	struct Verb
+	{
+		std::string verb;
+		std::vector<std::pair<std::string, float>> numbers;
+		std::vector<std::pair<std::string, std::string>> texts;
+		float Num(const char* key) const;
+		const std::string& Text(const char* key) const;
+	};
+	struct Cue
+	{
+		std::string id, name;
+		HitType hitType = HitType::None; // None + event set = an inbox cue
+		std::string attackTag;           // "" = any, "player.*" = prefix
+		std::string victimState;         // "" = any
+		std::vector<std::string> victimEffects; // effect tags the victim must have
+		std::string verdict;             // "" / died / staggerBroke / flinched
+		std::string event;               // inbox event id
+		std::vector<Verb> verbs;
+	};
+	struct Context
+	{
+		GameObject* attacker = nullptr;
+		GameObject* victim = nullptr;
+		const Event* event = nullptr;
+		int hitStopFrames = 0; // what this cue's time.HitStop asked for: the pushback and the counter wait it out
+	};
+
+	bool Matches(const Cue& cue, const HitResult& hit, const StatusResult* verdict) const;
+	void Play(const Cue& cue, Context& ctx);
+	void PlayVerb(const Verb& v, Context& ctx);
+	DirectX::XMFLOAT3 ContactPoint(GameObject* attacker, GameObject* victim) const;
+
+	// the one way time is asked for (S3b: GameTime's curve + per-actor channels replace these bodies)
+	void RequestTimeScale(float scale);
+	void RequestHitStop(GameObject* who, int frames);
+
+	void StartCounter(Context& ctx, const Verb& v);
+	void StartPerfectDodge();
+
+	struct Slow { float scale = 1.0f; float seconds = 0.0f; float releaseSeconds = 0.0f; };
+	struct Contact { float along = 0.0f; float height = 0.0f; };
+	struct CounterRun
+	{
+		bool active = false;
+		float time = 0.0f;  // real seconds since the hit
+		float impactSeconds = 0.0f;
+		GameObject* attacker = nullptr;
+		GameObject* victim = nullptr;
+		DirectX::XMFLOAT3 knockbackDir{};
+		float knockbackDistance = 0.0f;
+		float knockbackSeconds = 0.0f;
+		bool knockbackTold = false;
+	};
+	struct DodgeRun { bool active = false; float time = 0.0f; };
+
+	bool m_loaded = false;
+	std::vector<Cue> m_cues;
+	Slow m_slow;
+	Contact m_contact;
+	CounterRun m_counter;
+	DodgeRun m_dodge;
+	EventBoard m_inbox;
+	MainCamera* m_camera = nullptr;
+	HitSparks m_sparks;
+	VfxLibrary* m_vfx = nullptr;
+	const FightTuning* m_tune = nullptr;
+	std::string m_path;
+	std::string m_fileStatus;
+};

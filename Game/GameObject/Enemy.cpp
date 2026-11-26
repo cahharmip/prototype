@@ -13,7 +13,9 @@
 #include "IAttacker.h"
 #include "../../Engine/Library/imgui/imgui.h"
 #include "../../Engine/Core/ParticleSystem.h"
-#include "../../Engine/Core/VfxLibrary.h"
+#include "../../Engine/Core/GameTime.h"
+#include "../Scene/StatusResolver.h"
+#include "HitMotion.h"
 
 namespace
 {
@@ -34,7 +36,15 @@ Enemy::Enemy()
 	m_animator = AddComponent<Animator>();
 	m_stateMachine = AddComponent<StateMachine<State>>();
 	m_timeline_playlist = AddComponent<TimelinePlaylist>();
+	AddComponent<HitMotion>(); // the Director's pushback / knockback verbs move it through this
 	SetName(L"Enemy");
+	// S2a: an attribute set, written only by the Status resolver (Q-06)
+	m_attributes.Declare({ "hp", "HP", (float)kMaxHp, 0.0f, (float)kMaxHp });
+	m_attributes.Declare({ "stagger", "Stagger", 0.0f, 0.0f, (float)kStaggerMax });
+	m_attributes.Declare({ "staggerMax", "Stagger gauge", (float)kStaggerMax, 1.0f, (float)kStaggerMax });
+	m_hpSlot = m_attributes.Find("hp");
+	m_staggerSlot = m_attributes.Find("stagger");
+	m_staggerMaxSlot = m_attributes.Find("staggerMax");
 }
 
 void Enemy::Init(ID3D11Device* device)
@@ -52,6 +62,7 @@ void Enemy::Init(ID3D11Device* device)
 
 void Enemy::Update(float deltaTime)
 {
+	ReadVerdicts(); // before its state machine: last tick's verdict is acted on this tick, as the old hit flags were
 	GameObject::Update(deltaTime);
 	if (m_counterHold)
 	{
@@ -112,8 +123,8 @@ void Enemy::DrawTuningUI()
 	ImGui::SliderFloat("Counter box half height", &m_counterBoxHalfHeight, 0.0f, 2.0f);
 	ImGui::Text("Counter box: %s", m_counterBox != nullptr && m_counterBox->IsEnabled() ? "on" : "off");
 	ImGui::SeparatorText("Stagger");
-	ImGui::Text("Points %d / %d", m_staggerPoints, m_staggerThreshold);
-	ImGui::SliderInt("Stagger threshold", &m_staggerThreshold, 1, 40);
+	// read-only: the gauge is an attribute, and only the Status resolver writes attributes (Q-06)
+	ImGui::Text("Points %.0f / %.0f", m_attributes.Value(m_staggerSlot), m_attributes.Value(m_staggerMaxSlot));
 	ImGui::SliderFloat("Flinch seconds", &m_flinchSeconds, 0.05f, 1.0f);
 	ImGui::SliderFloat("Flinch peak deg", &m_flinchPeakAngleDeg, -60.0f, 60.0f);
 	ImGui::SliderFloat("Hurt peak deg", &m_hurtPeakAngleDeg, -90.0f, 90.0f);
@@ -256,37 +267,18 @@ void Enemy::SetupCollider()
 			result.attacker = hitBy;
 			result.victim = this;
 
+			// pure classification (S2a): what KIND of hit this is for this body. The damage, the stagger gauge and
+			// what follows are the Status resolver's verdict, read back in ReadVerdicts.
 			if (hitbyCounterMove && m_stateMachine->GetCurrentState() == State::Attacking)
 			{
 				result.type = HitType::Counter;
-				// not Countered yet: hold the attacking frame until the knockback starts (ReleaseCounterHold)
-				m_counterHold = true;
-				m_counterHoldFrames = 0;
-				m_timeline_playlist->Freeze(kCounterHoldMaxFrames + 10);
-				TakeDamage(m_counterMultiplier);
-				Debug::Log(L"Enemy : Counter! damage x" + std::to_wstring(m_counterMultiplier) + L"\n");
 				return result;
 			}
 			result.type = HitType::Normal;
-			TakeDamage(1);
-
 			// Stagger gauge: only a FULL gauge sends it to Hurt (even out of an attack: that's the reward).
-			// Below that, the hit is a spine flinch and whatever it was doing goes on.
+			// Already reacting (Hurt / Countered): the hit does damage only.
 			State current = m_stateMachine->GetCurrentState();
-			if (current == State::Hurt || current == State::Countered) return result; // already reacting: damage only
-
-			++m_staggerPoints;
-			if (m_staggerPoints >= m_staggerThreshold)
-			{
-				m_staggerPoints = 0;
-				m_characterStatus.isHurt = true;
-				Debug::Log(L"Enemy : staggered\n");
-			}
-			else
-			{
-				StartFlinch();
-			}
-
+			result.staggerable = current != State::Hurt && current != State::Countered;
 			return result;
 		}
 	);
@@ -670,13 +662,16 @@ void Enemy::EmitSlamRing(DirectX::XMFLOAT3 center)
 
 	const float groundY = transform->GetPosition().y + 0.05f; // the sphere center is up at the hands; the dust starts at the feet
 	const DirectX::XMFLOAT4 dustColor{ 1.0f, 0.55f, 0.2f, 1.0f }; // TUNE
-	if (m_vfx != nullptr)
+	// the textured dust rolling out + the flat ring on the sand is the Director's cue (director.json "slam_landed");
+	// the enemy only reports where it landed (D-08: actors post to the Director's inbox)
+	if (m_directorInbox != nullptr)
 	{
-		// VFX: textured dust rolling out + a flat ring on the sand, under the glowing grit below. S2a: becomes a Director cue
-		VfxContext ctx;
-		ctx.position = { center.x, groundY + m_slamDustLift, center.z };
-		ctx.direction = { 0.0f, 0.0f, 1.0f };
-		m_vfx->Play("slam_dust", ctx);
+		Event landed;
+		landed.id = "SlamLanded";
+		landed.lifetime = EventLifetime::Tick;
+		landed.clock = DurationClock::World;
+		landed.payload = { this, nullptr, { center.x, groundY, center.z }, 0.0f };
+		m_directorInbox->Post(landed);
 	}
 
 	SparkBurst middle;
@@ -868,9 +863,35 @@ void Enemy::ApplyModelBend(float progress, float peakAngleDeg)
 	m_skeleton->SetBoneOffset(m_bendBoneName, offset);
 }
 
-void Enemy::TakeDamage(int damage)
+const char* Enemy::StateName() const
 {
-	m_characterStatus.hp = (std::max)(0, m_characterStatus.hp - damage);
-	Debug::Log(L"Enemy : HP " + std::to_wstring(m_characterStatus.hp) + L"/" + std::to_wstring(kMaxHp) + L"\n");
-	if (m_characterStatus.hp == 0) Debug::Log(L"Enemy : dead\n");
+	static const char* kNames[] = { "Idle", "Strafing", "Approaching", "Roaring", "Attacking", "Hurt", "Countered", "Dead" }; // State order
+	return kNames[(int)m_stateMachine->GetCurrentState()];
+}
+
+// The Status resolver's verdict on last tick's hits (D-03: the verdict enters no state; the enemy's own transitions
+// read the flags set here). Same tick order as before S2a: the hit lambda used to set these flags while the hits
+// were checked, and the state machine read them on the next update; now the board carries them there.
+void Enemy::ReadVerdicts()
+{
+	m_events.BeginTick();
+	if (const Event* damaged = m_events.Find(StatusResolver::kDamaged))
+		Debug::Log(L"Enemy : HP " + std::to_wstring((int)m_attributes.Value(m_hpSlot)) + L"/" + std::to_wstring(kMaxHp) +
+			L" (-" + std::to_wstring((int)damaged->payload.value) + L")\n");
+	if (m_events.Has(StatusResolver::kDied)) Debug::Log(L"Enemy : dead\n");
+	if (m_events.Has(StatusResolver::kCountered))
+	{
+		// not Countered yet: hold the attacking frame until the knockback starts (ReleaseCounterHold)
+		m_counterHold = true;
+		m_counterHoldFrames = 0;
+		m_timeline_playlist->Freeze(kCounterHoldMaxFrames + 10);
+		Debug::Log(L"Enemy : Counter!\n");
+	}
+	if (m_events.Has(StatusResolver::kStaggerBroke))
+	{
+		m_characterStatus.isHurt = true;
+		Debug::Log(L"Enemy : staggered\n");
+	}
+	if (m_events.Has(StatusResolver::kFlinched)) StartFlinch();
+	m_events.EndTick(ClockSteps{ 1.0f, GameTime::GetTimeScale(), GameTime::GetTimeScale() });
 }

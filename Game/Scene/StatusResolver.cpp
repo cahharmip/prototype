@@ -1,0 +1,220 @@
+#include "StatusResolver.h"
+#include "../../Engine/Library/nlohmann/json.hpp"
+#include "../../Engine/Core/GameObject.h"
+#include "../Actor/Runtime/Attributes.h"
+#include "../GameObject/IAttacker.h"
+#include "../GameObject/IHitReceiver.h"
+#include <fstream>
+#include <sstream>
+
+using nlohmann::json;
+
+namespace
+{
+	const char* kHitTypeNames[] = { "None", "Normal", "Absorbed", "Counter", "PerfectDodge" }; // HitType order
+}
+
+bool StatusResolver::Load(const std::string& path)
+{
+	m_loaded = false;
+	std::vector<std::string> problems;
+	std::ifstream f(path, std::ios::binary);
+	json root;
+	if (!f) problems.push_back("cannot open the file");
+	else
+	{
+		std::stringstream ss;
+		ss << f.rdbuf();
+		root = json::parse(ss.str(), nullptr, false);
+		if (root.is_discarded() || !root.is_object()) problems.push_back("not a valid JSON object");
+	}
+
+	std::vector<AttackRow> attacks;
+	HitTypeRow hitTypes[5] = {};
+	std::vector<EventDecl> verdicts;
+	if (problems.empty())
+	{
+		auto text = [&](const json& j, const char* key, std::string& out, const std::string& where)
+		{
+			auto it = j.find(key);
+			if (it == j.end() || !it->is_string() || it->get<std::string>().empty()) { problems.push_back(where + ": \"" + key + "\" must be non-empty text"); return false; }
+			out = it->get<std::string>();
+			return true;
+		};
+		auto number = [&](const json& j, const char* key, float& out, const std::string& where)
+		{
+			auto it = j.find(key);
+			if (it == j.end() || !it->is_number()) { problems.push_back(where + ": \"" + key + "\" must be a number"); return false; }
+			out = it->get<float>();
+			return true;
+		};
+		if (root.value("version", 0) != 1) problems.push_back("file: \"version\" must be 1");
+		auto attrs = root.find("attributes");
+		if (attrs == root.end() || !attrs->is_object()) problems.push_back("file: \"attributes\" (which attribute ids hold hp, stagger ...) is missing");
+		else
+		{
+			text(*attrs, "hp", m_hp, "attributes");
+			text(*attrs, "stagger", m_stagger, "attributes");
+			text(*attrs, "staggerMax", m_staggerMax, "attributes");
+			text(*attrs, "damageDealt", m_damageDealt, "attributes");
+			text(*attrs, "damageTaken", m_damageTaken, "attributes");
+		}
+		auto list = root.find("attacks");
+		if (list == root.end() || !list->is_array() || list->empty()) problems.push_back("file: \"attacks\" needs at least one row (tag \"*\" = any attack)");
+		else
+			for (size_t i = 0; i < list->size(); ++i)
+			{
+				const std::string w = "attacks[" + std::to_string(i) + "]";
+				AttackRow row;
+				if (text((*list)[i], "tag", row.tag, w) & number((*list)[i], "damage", row.damage, w) & number((*list)[i], "stagger", row.stagger, w)) attacks.push_back(row);
+			}
+		auto types = root.find("hitTypes");
+		if (types == root.end() || !types->is_object()) problems.push_back("file: \"hitTypes\" is missing");
+		else
+			for (int t = 1; t < 5; ++t)
+			{
+				auto it = types->find(kHitTypeNames[t]);
+				const std::string w = std::string("hitTypes.") + kHitTypeNames[t];
+				if (it == types->end() || !it->is_object()) { problems.push_back(w + " is missing"); continue; }
+				number(*it, "damageScale", hitTypes[t].damageScale, w);
+				auto s = it->find("addsStagger");
+				if (s == it->end() || !s->is_boolean()) problems.push_back(w + ": \"addsStagger\" must be true / false");
+				else hitTypes[t].addsStagger = s->get<bool>();
+			}
+		auto events = root.find("verdictEvents");
+		if (events == root.end() || !events->is_array()) problems.push_back("file: \"verdictEvents\" is missing");
+		else
+			for (size_t i = 0; i < events->size(); ++i)
+			{
+				const std::string w = "verdictEvents[" + std::to_string(i) + "]";
+				const json& e = (*events)[i];
+				EventDecl d;
+				std::string lifetime, clock;
+				if (!(text(e, "id", d.id, w) & text(e, "name", d.name, w) & text(e, "lifetime", lifetime, w) & text(e, "clock", clock, w))) continue;
+				if (!ParseLifetime(lifetime, d.lifetime) || d.lifetime == EventLifetime::DurationFrames)
+					problems.push_back(w + ": a verdict lives \"tick\" or \"untilConsumed\"");
+				if (!ParseClock(clock, d.clock)) problems.push_back(w + ": \"clock\" must be real / world / owner");
+				verdicts.push_back(d);
+			}
+		for (const char* id : { kDamaged, kDied, kStaggerBroke, kFlinched, kCountered, kCounterLanded, kPerfectDodged, kAbsorbed, kHitLanded })
+		{
+			bool found = false;
+			for (const EventDecl& d : verdicts) found |= d.id == id;
+			if (!found) problems.push_back(std::string("verdictEvents: \"") + id + "\" is missing (the resolver posts it)");
+		}
+	}
+
+	if (!problems.empty())
+	{
+		std::wstring msg = L"STATUS REFUSED " + Debug::ToWideString(path.c_str()) + L" (" + std::to_wstring(problems.size()) + L" problems, no damage is applied):\n";
+		for (const std::string& p : problems) msg += L"  - " + Debug::ToWideString(p.c_str()) + L"\n";
+		Debug::Log(msg);
+		return false;
+	}
+	m_attacks = attacks;
+	for (int t = 0; t < 5; ++t) m_hitTypes[t] = hitTypes[t];
+	m_verdicts = verdicts;
+	m_loaded = true;
+	return true;
+}
+
+std::vector<std::string> StatusResolver::VerdictEventIds() const
+{
+	std::vector<std::string> ids;
+	for (const EventDecl& d : m_verdicts) ids.push_back(d.id);
+	return ids;
+}
+
+const StatusResolver::AttackRow* StatusResolver::FindAttack(const std::string& tag) const
+{
+	// the first row that matches, in file order: put exact tags before "enemy.*" before "*"
+	for (const AttackRow& row : m_attacks)
+	{
+		if (row.tag == "*" || row.tag == tag) return &row;
+		if (row.tag.size() > 1 && row.tag.back() == '*' && tag.compare(0, row.tag.size() - 1, row.tag, 0, row.tag.size() - 1) == 0) return &row;
+	}
+	return nullptr;
+}
+
+void StatusResolver::Post(GameObject* who, const char* eventId, const EventPayload& payload) const
+{
+	IHitReceiver* receiver = dynamic_cast<IHitReceiver*>(who);
+	if (receiver == nullptr || receiver->Events() == nullptr) return;
+	for (const EventDecl& d : m_verdicts)
+		if (d.id == eventId) { receiver->Events()->Post(d.Make(payload)); return; }
+}
+
+std::vector<StatusResult> StatusResolver::Resolve(const std::vector<HitResult>& hits)
+{
+	std::vector<StatusResult> results;
+	if (!m_loaded) return results;
+	const AttributeWriteKey key;
+
+	// 1. snapshot: hp before this tick, per victim (two hits on one victim: both computed from the same start)
+	struct Snapshot { AttributeSet* attrs; float hp; };
+	std::vector<std::pair<GameObject*, Snapshot>> snapshots;
+	for (const HitResult& hit : hits)
+	{
+		IHitReceiver* victim = dynamic_cast<IHitReceiver*>(hit.victim);
+		if (hit.type == HitType::None || victim == nullptr || victim->Attributes() == nullptr) continue;
+		bool known = false;
+		for (auto& s : snapshots) known |= s.first == hit.victim;
+		if (!known) snapshots.push_back({ hit.victim, { victim->Attributes(), victim->Attributes()->ValueOr(m_hp, 0.0f) } });
+	}
+
+	for (const HitResult& hit : hits)
+	{
+		IHitReceiver* victim = dynamic_cast<IHitReceiver*>(hit.victim);
+		if (hit.type == HitType::None || victim == nullptr || victim->Attributes() == nullptr) continue;
+		AttributeSet& attrs = *victim->Attributes();
+		StatusResult r;
+		r.attacker = hit.attacker;
+		r.victim = hit.victim;
+		r.type = hit.type;
+
+		// 3. damage: attack data x hit type x modifiers (attributes with the effects on them; missing = 1)
+		const IAttacker* attacker = dynamic_cast<const IAttacker*>(hit.attacker);
+		const AttackRow* attack = FindAttack(attacker != nullptr ? attacker->AttackTag() : std::string("unknown"));
+		const HitTypeRow& type = m_hitTypes[(int)hit.type];
+		IHitReceiver* attackerBody = dynamic_cast<IHitReceiver*>(hit.attacker);
+		const float dealt = attackerBody != nullptr && attackerBody->Attributes() != nullptr ? attackerBody->Attributes()->ValueOr(m_damageDealt, 1.0f) : 1.0f;
+		r.damage = attack != nullptr ? attack->damage * type.damageScale * dealt * attrs.ValueOr(m_damageTaken, 1.0f) : 0.0f;
+
+		// 4. apply
+		for (auto& s : snapshots) if (s.first == hit.victim) r.hpBefore = s.second.hp;
+		const int hpSlot = attrs.Find(m_hp);
+		const float hpJustBefore = hpSlot >= 0 ? attrs.Value(hpSlot) : 0.0f; // a second hit on a dead victim is no second death
+		if (hpSlot >= 0 && r.damage > 0.0f) attrs.SetBase(key, hpSlot, attrs.Base(hpSlot) - r.damage);
+		r.hpAfter = hpSlot >= 0 ? attrs.Value(hpSlot) : 0.0f;
+
+		// stagger: only a hit type that adds it, only on a victim not already reacting (its classification)
+		const int staggerSlot = attrs.Find(m_stagger);
+		if (type.addsStagger && hit.staggerable && staggerSlot >= 0 && attack != nullptr)
+		{
+			const float next = attrs.Base(staggerSlot) + attack->stagger;
+			const float limit = attrs.ValueOr(m_staggerMax, attrs.Max(staggerSlot));
+			// 5. flags
+			if (next >= limit) { r.staggerBroke = true; attrs.SetBase(key, staggerSlot, 0.0f); }
+			else { r.flinched = true; attrs.SetBase(key, staggerSlot, next); }
+		}
+		r.died = hpSlot >= 0 && hpJustBefore > 0.0f && r.hpAfter <= 0.0f;
+
+		// 6. verdict events
+		const EventPayload toVictim{ hit.attacker, hit.victim, victim->BodyCenter(), r.damage };
+		const EventPayload toAttacker{ hit.victim, hit.attacker, victim->BodyCenter(), r.damage };
+		if (r.damage > 0.0f) Post(hit.victim, kDamaged, toVictim);
+		if (r.died) Post(hit.victim, kDied, toVictim);
+		if (r.staggerBroke) Post(hit.victim, kStaggerBroke, toVictim);
+		if (r.flinched) Post(hit.victim, kFlinched, toVictim);
+		switch (hit.type)
+		{
+		case HitType::Counter: Post(hit.victim, kCountered, toVictim); Post(hit.attacker, kCounterLanded, toAttacker); break;
+		case HitType::PerfectDodge: Post(hit.victim, kPerfectDodged, toVictim); break;
+		case HitType::Absorbed: Post(hit.victim, kAbsorbed, toVictim); break;
+		case HitType::Normal: Post(hit.attacker, kHitLanded, toAttacker); break;
+		default: break;
+		}
+		results.push_back(r);
+	}
+	return results;
+}
