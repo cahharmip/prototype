@@ -1,10 +1,15 @@
 //include this in any PS that needs lighting
 
-cbuffer MaterialBuffer : register(b2)
+cbuffer MaterialBuffer : register(b2) // must match MaterialBufferData (Types.h)
 {
     float shininess;
     float specularIntensity;
-    float3 matPadding;
+    float roughness;      // R05: dull parts (or everywhere without a specular map)
+    float roughnessShiny; // R05: where the specular map is bright
+    float rimStrength;
+    float hasNormalMap;
+    float hasSpecularMap;
+    float reflectance;    // F0 without a specular map
 };
 
 //Lambert diffuse

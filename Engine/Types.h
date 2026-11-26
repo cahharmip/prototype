@@ -90,6 +90,9 @@ struct FrameBufferData
 	DirectX::XMFLOAT4 fogColorDensity;
 	DirectX::XMFLOAT4 fogSunColorFalloff;
 	DirectX::XMFLOAT4 fogParams;
+	// R05: rgb rim light colour, a sky reflection strength; x rim width (power), y normal map green flip
+	DirectX::XMFLOAT4 rimColorEnv;
+	DirectX::XMFLOAT4 materialParams;
 };
 
 //b1 - uploaded once per object
@@ -103,5 +106,10 @@ struct MaterialBufferData
 {
 	float shininess;
 	float specularIntensity;
-	float pad0, pad1; //cbuffer must be 16 byte aligned  (1 float is 4byte)
+	float roughness;        // R05: GGX roughness where the specular map is dark (or everywhere without one)
+	float roughnessShiny;   //      ... where the specular map is bright (polished metal)
+	float rimStrength;      //      character rim light (0 = none: the arena)
+	float hasNormalMap;     //      1 = t2 holds a normal map
+	float hasSpecularMap;   //      1 = t3 holds a specular map
+	float reflectance;      //      F0 without a specular map (0.04 = most non-metals)
 };

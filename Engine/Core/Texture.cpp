@@ -3,13 +3,13 @@
 #include "../Library/stb_image.h"
 #include "Texture.h"
 
-bool Texture::Load(ID3D11Device* device, const std::string& filepath)
+bool Texture::Load(ID3D11Device* device, const std::string& filepath, bool srgb)
 {
 	int width, height, channels;
 	unsigned char* pixels = stbi_load(filepath.c_str(), &width, &height, &channels, 4);
 	if (!pixels) return false;
 
-	bool status = UploadPixels(device, pixels, width, height);
+	bool status = UploadPixels(device, pixels, width, height, srgb);
 	stbi_image_free(pixels); // CPU copy already no Longer needed
 
 	return status;
@@ -31,7 +31,7 @@ void Texture::Bind(ID3D11DeviceContext* context, UINT slot) const
 	context->PSSetSamplers(slot, 1, m_sampler.GetAddressOf());
 }
 
-bool Texture::UploadPixels(ID3D11Device* device, const unsigned char* pixels, int width, int height)
+bool Texture::UploadPixels(ID3D11Device* device, const unsigned char* pixels, int width, int height, bool srgb)
 {
 	D3D11_TEXTURE2D_DESC desc = {};
 	desc.Width = width;
@@ -42,7 +42,7 @@ bool Texture::UploadPixels(ID3D11Device* device, const unsigned char* pixels, in
 	desc.ArraySize = 1;
 	// R01 linear workflow: the file stores sRGB-encoded colour; the _SRGB view makes the GPU decode it to linear
 	// light on every sample, so lighting maths adds and multiplies real light amounts
-	desc.Format = DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
+	desc.Format = srgb ? DXGI_FORMAT_R8G8B8A8_UNORM_SRGB : DXGI_FORMAT_R8G8B8A8_UNORM; // R05: normal maps are data
 	desc.SampleDesc.Count = 1;
 	desc.SampleDesc.Quality = 0;
 	desc.Usage = D3D11_USAGE_DEFAULT;

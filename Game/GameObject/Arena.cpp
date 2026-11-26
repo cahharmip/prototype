@@ -18,7 +18,8 @@ void Arena::Init(ID3D11Device* device)
 	// R02: the arena receives shadows but casts none: its roof ring would put the whole fight in shade, and the
 	// map only covers the fighters' area anyway (fighting-game arenas: only the characters cast in real time)
 	m_mesh->SetCastShadows(false);
-	m_mesh->GetMaterial().SetSpecularIntensity(0.0f);
+	m_mesh->GetMaterial().SetSpecularIntensity(0.5f);
+	m_mesh->GetMaterial().roughness = 0.85f; // R05: stone and sand: broad, dull highlights
 
 	transform->SetScale(m_scale, m_scale, m_scale);
 	transform->SetPosition(0.0f, m_height, 0.0f);

@@ -21,6 +21,9 @@ public:
 	// see-through (alpha-blended) meshes, which shouldn't cast. Set around the depth pass by the scene.
 	static inline bool s_depthOnly = false;
 	void SetCastShadows(bool cast) { m_castShadows = cast; }
+	// R05: normal + specular maps from files next to the model's textures (the cooked .model keeps only the
+	// diffuse). A missing file = that map off; the shader falls back (vertex normal / flat reflectance).
+	void LoadSurfaceMaps(ID3D11Device* device, const std::string& normalPath, const std::string& specularPath);
 	void Init(ID3D11Device* device);
 	void Draw(ID3D11DeviceContext* context);
 private:
@@ -35,4 +38,5 @@ private:
 	MeshData* m_meshData = nullptr;
 	bool m_useAlphaBlend = false;
 	bool m_castShadows = true; // R02: drawn into the shadow map
+	std::unique_ptr<Texture> m_normalMap, m_specularMap; // R05
 };

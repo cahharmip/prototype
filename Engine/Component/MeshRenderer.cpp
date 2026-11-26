@@ -10,6 +10,16 @@ bool MeshRenderer::Load(std::string filename, std::string texturedirectory)
 	return true;
 }
 
+void MeshRenderer::LoadSurfaceMaps(ID3D11Device* device, const std::string& normalPath, const std::string& specularPath)
+{
+	m_normalMap = std::make_unique<Texture>();
+	if (!m_normalMap->Load(device, normalPath, false)) m_normalMap.reset(); // data, not colour: no sRGB decode
+	m_specularMap = std::make_unique<Texture>();
+	if (!m_specularMap->Load(device, specularPath, true)) m_specularMap.reset();
+	m_material->hasNormalMap = m_normalMap != nullptr;
+	m_material->hasSpecularMap = m_specularMap != nullptr;
+}
+
 void MeshRenderer::SetGeometry(const VERTEX* vertices, UINT vertexCount, const UINT* indices, UINT indexCount)
 {
 	m_ownedMeshData = std::make_unique<MeshData>();
@@ -151,6 +161,13 @@ void MeshRenderer::Draw(ID3D11DeviceContext* context)
 	// bind shader pair + b2 (shininess) from material
 	if (m_material) m_material->Bind(context);
 	if (s_depthOnly) context->PSSetShader(nullptr, nullptr, 0); // R02: depth is all the shadow map needs
+	else
+	{
+		// R05: t2 normal map, t3 specular map (nothing bound = the material's flags say off)
+		ID3D11ShaderResourceView* none = nullptr;
+		if (m_normalMap) m_normalMap->Bind(context, 2); else context->PSSetShaderResources(2, 1, &none);
+		if (m_specularMap) m_specularMap->Bind(context, 3); else context->PSSetShaderResources(3, 1, &none);
+	}
 
 	UINT stride = sizeof(VERTEX);
 	UINT offset = 0;

@@ -1,4 +1,5 @@
 #include "Material.h"
+#include "../Library/imgui/imgui.h"
 
 Material::Material()
 {
@@ -118,7 +119,22 @@ void Material::Bind(ID3D11DeviceContext* context) const
 	MaterialBufferData matData = {};
 	matData.shininess = shininess;
 	matData.specularIntensity = m_specularIntensity;
+	matData.roughness = roughness;
+	matData.roughnessShiny = roughnessShiny;
+	matData.rimStrength = rimStrength;
+	matData.hasNormalMap = hasNormalMap ? 1.0f : 0.0f;
+	matData.hasSpecularMap = hasSpecularMap ? 1.0f : 0.0f;
+	matData.reflectance = reflectance;
 	context->UpdateSubresource(m_materialCBuffer.Get(), 0, nullptr, &matData, 0, 0);
 	context->PSSetConstantBuffers(2, 1, m_materialCBuffer.GetAddressOf());
 	return;
+}
+void Material::DrawTuningUI()
+{
+	ImGui::SliderFloat("Specular strength", &m_specularIntensity, 0.0f, 2.0f);
+	ImGui::SliderFloat("Roughness (dull parts)", &roughness, 0.05f, 1.0f);
+	ImGui::SliderFloat("Roughness (shiny parts)", &roughnessShiny, 0.05f, 1.0f);
+	ImGui::SliderFloat("Reflectance (no spec map)", &reflectance, 0.0f, 0.2f, "%.3f");
+	ImGui::SliderFloat("Rim light", &rimStrength, 0.0f, 2.0f);
+	ImGui::Text("normal map: %s   specular map: %s", hasNormalMap ? "yes" : "no", hasSpecularMap ? "yes" : "no");
 }

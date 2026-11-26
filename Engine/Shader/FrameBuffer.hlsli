@@ -21,6 +21,8 @@ cbuffer FrameBuffer : register(b0)
     float4 fogColorDensity;    // R04: rgb fog colour (linear light), a density (0 = no fog)
     float4 fogSunColorFalloff; // rgb colour looking toward the sun, a how fast fog thins with height (1/m)
     float4 fogParams;          // x start distance (m), y max opacity, z sun glow sharpness
+    float4 rimColorEnv;        // R05: rgb rim light colour, a sky reflection strength
+    float4 materialParams;     // R05: x rim width (power), y 1 = flip the normal map's green channel
 };
 
 // Every pixel shader calls this last: drains color toward gray by the frame's saturation.

@@ -371,6 +371,8 @@ void DemoScene::Draw(uint64_t deltaTime)
 			{ m_groundColor.x * h, m_groundColor.y * h, m_groundColor.z * h, 1.0f },
 			fillDir, { m_fillColorRGB.x * f, m_fillColorRGB.y * f, m_fillColorRGB.z * f, 1.0f });
 	}
+	m_renderer->SetMaterialGlobals({ m_rimColor.x, m_rimColor.y, m_rimColor.z, m_envStrength },
+		{ m_rimPower, m_flipNormalGreen ? 1.0f : 0.0f, 0.0f, 0.0f }); // R05
 	if (m_fogOn) m_renderer->SetFog({ m_fogColor.x, m_fogColor.y, m_fogColor.z, m_fogDensity },
 		{ m_fogSunColor.x, m_fogSunColor.y, m_fogSunColor.z, m_fogFalloff }, { m_fogStart, m_fogMaxOpacity, m_fogSunPower, 0.0f });
 	m_renderer->UpdateFrame(m_context, view, projection, m_light->GetDirection(), m_light->GetColor(), m_light->GetAmbient(), camPos);
@@ -383,6 +385,7 @@ void DemoScene::Draw(uint64_t deltaTime)
 		m_skybox->Draw(m_context);
 	}
 
+	if (m_skybox) m_skybox->GetCubemap().Bind(m_context, 4); // R05: t4/s4 the sky, for reflections
 	for (std::unique_ptr<GameObject>& obj : m_objects)
 	{
 		// R02: the real shadow replaces the fake blob (unless kept on purpose)
@@ -691,6 +694,16 @@ void DemoScene::DrawDebugUI()
 	if (ImGui::CollapsingHeader("Camera")) m_main_camera->DrawTuningUI();
 	if (!m_lookDev && ImGui::Button("Open look-dev scene (F2)")) m_pendingScene = "LookDevScene";
 	if (ImGui::CollapsingHeader("Render debug")) PostProcess::Get().DrawRenderDebugUI();
+	if (ImGui::CollapsingHeader("Materials (R05)"))
+	{
+		ImGui::SliderFloat("Sky reflections", &m_envStrength, 0.0f, 3.0f);
+		ImGui::ColorEdit3("Rim colour", &m_rimColor.x, ImGuiColorEditFlags_Float | ImGuiColorEditFlags_HDR);
+		ImGui::SliderFloat("Rim width (power)", &m_rimPower, 1.0f, 12.0f);
+		ImGui::Checkbox("Flip normal map green", &m_flipNormalGreen);
+		if (m_playerPtr && ImGui::TreeNode("Player material")) { m_playerPtr->GetLookMaterial().DrawTuningUI(); ImGui::TreePop(); }
+		if (m_enemyPtr && ImGui::TreeNode("Enemy material")) { m_enemyPtr->GetLookMaterial().DrawTuningUI(); ImGui::TreePop(); }
+		if (m_arenaPtr && ImGui::TreeNode("Arena material")) { m_arenaPtr->GetLookMaterial().DrawTuningUI(); ImGui::TreePop(); }
+	}
 	if (ImGui::CollapsingHeader("Lighting"))
 	{
 		ImGui::SeparatorText("Exposure & tone map (R01)");

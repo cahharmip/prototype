@@ -65,6 +65,9 @@ void Renderer::UpdateFrame(ID3D11DeviceContext* context, DirectX::XMMATRIX view,
 	frameData.fogParams = m_fogParams;
 	m_sky = m_ground = m_fillColor = {}; // used once: set again every frame by the scene that wants it
 	m_fogColorDensity = m_fogSunColorFalloff = m_fogParams = {};
+	frameData.rimColorEnv = m_rimColorEnv;
+	frameData.materialParams = m_materialParams;
+	m_rimColorEnv = m_materialParams = {};
 
 
 	//Send to GPU

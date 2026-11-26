@@ -19,6 +19,14 @@ public:
 	DirectX::XMFLOAT4	emission;
 	bool textureEnable = false;
 	float shininess = 32.0f;
+	// R05 (TUNE per model: F1 > Materials)
+	float roughness = 0.65f;
+	float roughnessShiny = 0.25f;
+	float rimStrength = 0.0f;
+	float reflectance = 0.04f;
+	bool hasNormalMap = false;
+	bool hasSpecularMap = false;
+	void DrawTuningUI();
 private:
 	Microsoft::WRL::ComPtr<ID3D11VertexShader> m_VS = nullptr; //vertex shader
 	Microsoft::WRL::ComPtr<ID3D11PixelShader> m_PS = nullptr; // pixel shader
