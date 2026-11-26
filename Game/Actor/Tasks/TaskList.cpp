@@ -6,4 +6,6 @@
 // (no shared header to edit: a new Task file in this folder is compiled by the project's Tasks\*.cpp wildcard)
 void TaskRegistry::RegisterGameTasks()
 {
+	{ std::unique_ptr<Task> MakeIdleTask(); TaskRegistry::Register("Idle", &MakeIdleTask); }
+	{ std::unique_ptr<Task> MakeLocomotionTask(); TaskRegistry::Register("Locomotion", &MakeLocomotionTask); }
 }
