@@ -12,6 +12,7 @@
 #include "../Game/Scene/StatusResolver.h"
 #include "ActorDocument.h"
 #include "ActorTab.h"
+#include "BehaviorTab.h"
 #include "EditorStyle.h"
 #include "ModelPreview.h"
 #include <string>
@@ -27,12 +28,12 @@ namespace
 
 	enum Tab { kActor, kAnimation, kTimeline, kBehavior, kScenario, kPlayground, kTabCount };
 	const char* kTabNames[kTabCount] = { "Actor Editor", "Animation Editor", "Timeline Editor", "Behavior Editor", "Scenario Editor", "Playground (For Test)" };
-	// what an unbuilt tab says it will do (D-50 lists the tabs; S6 builds Behavior, S7 Scenario + Playground)
+	// what an unbuilt tab says it will do (D-50 lists the tabs; S7 builds Scenario + Playground)
 	const char* kTabTodo[kTabCount] = {
 		"",
 		"Animation Editor: preview clips, bend and trim them, mark events on the clip.",
 		"Timeline Editor: tracks that turn hitboxes, sounds and effects on and off per frame.",
-		"Behavior Editor: pick an actor, then its states, rules and reactions (the next slice, S6).",
+		"",
 		"Scenario Editor: what the Director tells the camera, time and effects when something happens.",
 		"Playground: run an actor in a test arena with fake input and watch its rules decide.",
 	};
@@ -57,6 +58,7 @@ public:
 		m_preview.Init(device, context, renderer);
 		m_workspace.LoadFolder(kActorsFolder);
 		m_actorTab.Init(&m_workspace, &m_preview);
+		m_behaviorTab.Init(&m_workspace);
 		m_message = "Loaded " + std::to_string(m_workspace.Count()) + " actor" + (m_workspace.Count() == 1 ? "" : "s") + " from " + kActorsFolder;
 	}
 
@@ -90,10 +92,11 @@ public:
 			switch (m_actorTab.Draw(bodyPos, bodySize))
 			{
 			case ActorTab::Goto::Timeline: Open(kTimeline); break;
-			case ActorTab::Goto::Behavior: Open(kBehavior); break;
+			case ActorTab::Goto::Behavior: m_behaviorTab.SelectActor(m_actorTab.SelectedId()); Open(kBehavior); break;
 			default: break;
 			}
 		}
+		else if (m_tab == kBehavior) m_behaviorTab.Draw(bodyPos, bodySize);
 		else DrawTodoTab(bodyPos, bodySize);
 		DrawFooter();
 		DrawDialogs();
@@ -260,6 +263,7 @@ private:
 	ActorWorkspace m_workspace;
 	ModelPreview m_preview;
 	ActorTab m_actorTab;
+	BehaviorTab m_behaviorTab;
 	std::string m_message;
 	std::string m_refusal;
 	bool m_showRefusal = false;
