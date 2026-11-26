@@ -17,6 +17,10 @@ public:
 	void SetGeometry(const VERTEX* vertices, UINT vertexCount, const UINT* indices, UINT indexCount);
 	const MeshData* GetMeshData() const { return m_meshData; }
 	void SetAlphaBlend(bool enable) { m_useAlphaBlend = enable; }
+	// R02 shadow pass: Draw() writes depth only (no pixel shader, the shadow map's own rasterizer state) and skips
+	// see-through (alpha-blended) meshes, which shouldn't cast. Set around the depth pass by the scene.
+	static inline bool s_depthOnly = false;
+	void SetCastShadows(bool cast) { m_castShadows = cast; }
 	void Init(ID3D11Device* device);
 	void Draw(ID3D11DeviceContext* context);
 private:
@@ -30,4 +34,5 @@ private:
 	std::unique_ptr<MeshData> m_ownedMeshData;
 	MeshData* m_meshData = nullptr;
 	bool m_useAlphaBlend = false;
+	bool m_castShadows = true; // R02: drawn into the shadow map
 };

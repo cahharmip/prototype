@@ -26,3 +26,36 @@ float4 BlinnPhong(float3 normal, float3 lightDir, float3 worldPos, float3 camPos
     float spec = pow(max(dot(h, n), 0.0f), shininess);
     return spec * specularIntensity * lightColor;
 };
+// R02 shadow map (ShadowMap.cpp): t1 depth from the sun, s1 comparison sampler, b4 its matrix + settings
+Texture2D shadowMap : register(t1);
+SamplerComparisonState shadowSamp : register(s1);
+cbuffer ShadowBuffer : register(b4)
+{
+    matrix lightViewProj;
+    float shadowTexel;
+    float shadowStrength;     // 0 = no shadow map this frame (title scene: the buffer is never set -> 0)
+    float shadowNormalOffset; // world units
+    float shadowDepthBias;
+    int shadowPcfRadius;
+    float3 shadowPad;
+};
+
+// 1 = fully lit by the sun, 0 = fully blocked. (2r+1)^2 hardware-filtered taps: a soft penumbra (PCF).
+float SunVisibility(float3 worldPos, float3 normal)
+{
+    if (shadowStrength <= 0.0f) return 1.0f;
+    float3 n = normalize(normal);
+    // normal offset: look the depth up a little off the surface, so it doesn't shadow itself (acne)
+    float4 lp = mul(float4(worldPos + n * shadowNormalOffset, 1.0f), lightViewProj);
+    float2 uv = lp.xy * float2(0.5f, -0.5f) + 0.5f;
+    float depth = lp.z - shadowDepthBias;
+    if (depth > 1.0f) return 1.0f; // past the far end of the sun's box
+
+    float sum = 0.0f;
+    [loop] for (int y = -shadowPcfRadius; y <= shadowPcfRadius; ++y)
+        [loop] for (int x = -shadowPcfRadius; x <= shadowPcfRadius; ++x)
+            sum += shadowMap.SampleCmpLevelZero(shadowSamp, uv + float2(x, y) * shadowTexel, depth);
+    float side = 2.0f * shadowPcfRadius + 1.0f;
+    float lit = sum / (side * side);
+    return lerp(1.0f, lit, shadowStrength);
+}

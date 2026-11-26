@@ -100,6 +100,7 @@
     <ClCompile Include="Core\Renderer.cpp" />
     <ClCompile Include="Core\ResourceManager.cpp" />
     <ClCompile Include="Core\SceneManager.cpp" />
+    <ClCompile Include="Core\ShadowMap.cpp" />
     <ClCompile Include="Core\Skybox.cpp" />
     <ClCompile Include="Core\Sound.cpp" />
     <ClCompile Include="Core\Texture.cpp" />
@@ -158,6 +159,7 @@
     <ClInclude Include="Core\Renderer.h" />
     <ClInclude Include="Core\ResourceManager.h" />
     <ClInclude Include="Core\SceneManager.h" />
+    <ClInclude Include="Core\ShadowMap.h" />
     <ClInclude Include="Core\Skybox.h" />
     <ClInclude Include="Core\Sound.h" />
     <ClInclude Include="Core\Texture.h" />

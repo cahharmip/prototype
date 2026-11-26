@@ -13,6 +13,7 @@
 #include "../../Engine/Core/Skybox.h"
 #include "../../Engine/Component/Timeline.h"
 #include "../../Engine/Core/ParticleSystem.h"
+#include "../../Engine/Core/ShadowMap.h"
 #include "ScenarioResolver.h"
 
 class DemoScene : public BaseScene {
@@ -125,6 +126,13 @@ private:
 	DirectX::XMFLOAT3 m_fillColorRGB{ 0.80f, 0.86f, 1.0f };
 	float m_fillYaw = 180.0f;   // degrees round from the main light (180 = from the other side)
 	float m_fillPitch = 20.0f;  // degrees down from level
+	// R02 sun + shadow map (TUNE in F1 > Lighting). A lower sun = longer shadows, more shape on the bodies.
+	float m_sunPitch = 42.0f;   // degrees down from level (90 = straight down; the old light was 70)
+	float m_sunYaw = 35.0f;     // degrees round the arena
+	ShadowMap m_shadow;
+	GameObject* m_blobPtr = nullptr;
+	bool m_blobWithShadows = false; // the fake blob under the player, kept or hidden when real shadows are on
+	void DrawShadowPass();
 	bool m_showPlayerBoxes = true;
 	bool m_showEnemyBoxes = true;
 

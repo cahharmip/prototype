@@ -98,6 +98,8 @@ void DemoScene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Rendere
 	m_blobShadow = std::make_unique<BlobShadow>();
 	m_blobShadow->Init(device);
 	m_blobShadow->SetTarget(playerPtr);
+	m_blobPtr = m_blobShadow.get();
+	m_shadow.Init(device);
 	m_objects.push_back(std::move(m_blobShadow)); // pushed last so alpha-blended shadow draws over the opaque floor/player
 
 	// Directinal light
@@ -349,6 +351,7 @@ void DemoScene::Draw(uint64_t deltaTime)
 	float drain = std::clamp(GetPlayerDownProgress() / m_drainEnd, 0.0f, 1.0f);
 	float slowSaturation = 1.0f + (m_slowSaturation - 1.0f) * m_slowClarity;
 	m_renderer->SetSaturation((std::min)(1.0f - drain, slowSaturation)); // whichever takes more colour away
+	DrawShadowPass(); // R02: before the camera's b0 upload (it uploads the sun's own view as b0)
 
 	// upload b0 once
 	{
@@ -374,6 +377,8 @@ void DemoScene::Draw(uint64_t deltaTime)
 
 	for (std::unique_ptr<GameObject>& obj : m_objects)
 	{
+		// R02: the real shadow replaces the fake blob (unless kept on purpose)
+		if (obj.get() == m_blobPtr && m_shadow.m_enabled && !m_blobWithShadows) continue;
 		m_renderer->UpdateObject(m_context, obj->transform->GetWorldMatrix()); //upload b1 per object
 
 		if (MeshRenderer* mesh = obj->GetComponent<MeshRenderer>())
@@ -408,6 +413,37 @@ void DemoScene::Draw(uint64_t deltaTime)
 
 	DrawHud();
 	DrawDebugUI();
+}
+
+void DemoScene::DrawShadowPass()
+{
+	// the sun from F1 pitch / yaw (the light object's own rotation is only its starting value)
+	const float p = DirectX::XMConvertToRadians(m_sunPitch), y = DirectX::XMConvertToRadians(m_sunYaw);
+	m_light->SetDirection({ cosf(p) * sinf(y), -sinf(p), cosf(p) * cosf(y) });
+
+	if (m_shadow.m_enabled && m_playerPtr != nullptr && m_enemyPtr != nullptr)
+	{
+		// centre the map between the fighters: that's where the eye is, and where contact shadows matter
+		DirectX::XMFLOAT3 a = m_playerPtr->transform->GetPosition(), b = m_enemyPtr->transform->GetPosition();
+		m_shadow.Setup({ (a.x + b.x) * 0.5f, (a.y + b.y) * 0.5f, (a.z + b.z) * 0.5f }, m_light->GetDirection());
+
+		// the same draw as the main pass, seen from the sun, depth only
+		m_renderer->UpdateFrame(m_context, m_shadow.GetShaderView(), m_shadow.GetShaderProjection(),
+			m_light->GetDirection(), m_light->GetColor(), m_light->GetAmbient(), {});
+		m_shadow.Begin(m_context);
+		MeshRenderer::s_depthOnly = true;
+		for (std::unique_ptr<GameObject>& obj : m_objects)
+		{
+			if (MeshRenderer* mesh = obj->GetComponent<MeshRenderer>())
+			{
+				m_renderer->UpdateObject(m_context, obj->transform->GetWorldMatrix());
+				mesh->Draw(m_context);
+			}
+		}
+		MeshRenderer::s_depthOnly = false;
+		m_shadow.End(m_context);
+	}
+	m_shadow.Bind(m_context); // t1/s1/b4 for the lit shaders (strength 0 when off)
 }
 
 void DemoScene::DrawHud()
@@ -546,6 +582,12 @@ void DemoScene::DrawDebugUI()
 		ImGui::SeparatorText("Exposure & tone map (R01)");
 		PostProcess::Get().DrawTuningUI();
 		ImGui::SeparatorText("Lights");
+		ImGui::SliderFloat("Sun pitch (down)", &m_sunPitch, 5.0f, 90.0f);
+		ImGui::SliderFloat("Sun yaw", &m_sunYaw, -180.0f, 180.0f);
+		ImGui::SeparatorText("Shadow map (R02)");
+		m_shadow.DrawTuningUI();
+		ImGui::Checkbox("Keep blob shadow too", &m_blobWithShadows);
+		ImGui::SeparatorText("Sky & fill");
 		ImGui::SliderFloat("Hemisphere strength", &m_hemiStrength, 0.0f, 2.0f); // 0 = off (old look)
 		ImGui::ColorEdit3("Sky colour (from above)", &m_skyColor.x);
 		ImGui::ColorEdit3("Ground colour (from below)", &m_groundColor.x);

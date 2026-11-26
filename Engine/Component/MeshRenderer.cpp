@@ -79,9 +79,11 @@ void MeshRenderer::Draw(ID3D11DeviceContext* context)
 		context->GetDevice(&device);
 		device->CreateRasterizerState(&rd, &s_noCullState);
 	}
-	context->RSSetState(s_noCullState.Get());
+	if (s_depthOnly && (m_useAlphaBlend || !m_castShadows)) return; // R02: see-through meshes (floor, blob) cast no shadow
+	if (!s_depthOnly) context->RSSetState(s_noCullState.Get()); // the shadow pass keeps its biased state
 
-	if (m_useAlphaBlend)
+	if (s_depthOnly) {} // depth only: no blending to set
+	else if (m_useAlphaBlend)
 	{
 		static Microsoft::WRL::ComPtr<ID3D11BlendState> s_alphaBlendState; //TODO: Bad design same as s_noCullState, should live somewhere shared.
 		if (!s_alphaBlendState)
@@ -148,7 +150,8 @@ void MeshRenderer::Draw(ID3D11DeviceContext* context)
 
 	// bind shader pair + b2 (shininess) from material
 	if (m_material) m_material->Bind(context);
-	
+	if (s_depthOnly) context->PSSetShader(nullptr, nullptr, 0); // R02: depth is all the shadow map needs
+
 	UINT stride = sizeof(VERTEX);
 	UINT offset = 0;
 	context->IASetVertexBuffers(0, 1, m_pVBuffer.GetAddressOf(), &stride, &offset);
