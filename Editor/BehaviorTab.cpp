@@ -344,9 +344,22 @@ void BehaviorTab::Draw(ImVec2 origin, ImVec2 size)
 	else if (m_ws->At(a).refused)
 	{
 		const ActorDocument& d = m_ws->At(a);
+		ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0.30f, 0.09f, 0.09f, 0.55f));
+		ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(16, 14));
+		ImGui::BeginChild("##refused", ImVec2(0, 0), ImGuiChildFlags_Border | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysUseWindowPadding);
+		ImGui::PushFont(EditorStyle::GetFonts().heading);
 		ImGui::TextColored(EditorStyle::kBad, "This actor file is refused (%d problem%s)", (int)d.problems.size(), d.problems.size() == 1 ? "" : "s");
+		ImGui::PopFont();
 		EditorStyle::Hint("The game would refuse it too, so its behavior can't be edited. Fix the file, then press Reload.");
-		for (const std::string& p : d.problems) ImGui::BulletText("%s", p.c_str());
+		ImGui::Separator();
+		for (const std::string& p : d.problems)
+		{
+			ImGui::BulletText("%s", BehaviorFormat::Readable(p, d.doc).c_str());
+			if (ImGui::IsItemHovered()) ImGui::SetTooltip("In the file: %s", p.c_str());
+		}
+		ImGui::EndChild();
+		ImGui::PopStyleVar();
+		ImGui::PopStyleColor();
 	}
 	else DrawSheet(a, ImGui::GetContentRegionAvail());
 	ImGui::End();
@@ -916,6 +929,8 @@ void BehaviorTab::DrawParams(int a, int l, int s)
 			{
 				bool on = p.value.is_boolean() ? p.value.get<bool>() : Num(OrderedJson{ { "v", p.value } }, "v", 0) != 0;
 				if (ImGui::Checkbox("##pdef", &on)) editParam([&](OrderedJson& pj) { pj["default"] = on; });
+				ImGui::SameLine(0, 4);
+				ImGui::TextDisabled("%s", on ? "yes" : "no");
 			}
 			else if (own)
 			{
