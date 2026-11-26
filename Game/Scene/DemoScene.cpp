@@ -25,6 +25,7 @@ void DemoScene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Rendere
 	m_HitboxDebugRenderer.Init(device, L"Engine/Shader/");
 	//Particle System
 	m_particles.Init(device, L"Engine/Shader/");
+	m_vfx.Init(device, &m_particles, "Game/Assets/Vfx/"); // the atlas + every effect file (hot reload)
 	// Main camera
 	m_main_camera = std::make_unique<MainCamera>();
 	m_main_camera->Init(device);
@@ -82,9 +83,12 @@ void DemoScene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Rendere
 	playerPtr->SetLockTarget(enemyPtr);
 	if (!m_lookDev) enemyPtr->SetTarget(playerPtr); // look-dev: no target -> the enemy stays in Idle
 	enemyPtr->SetParticles(&m_particles);
+	enemyPtr->SetVfx(&m_vfx);
+	m_vfx.StopAll(); // a restarted run starts with no delayed / looped spawns from the last one
 
 	m_scenarioResolver.SetCamera(m_main_camera.get());
 	m_scenarioResolver.SetParticle(&m_particles);
+	m_scenarioResolver.SetVfx(&m_vfx, &m_tune);
 	m_scenarioResolver.Reset();
 
 	m_playerPtr = playerPtr;
@@ -177,7 +181,8 @@ void DemoScene::Update(uint64_t deltaTime)
 	m_scenarioResolver.Update(dT_f);
 	m_particles.emissive = m_tune.sparkEmissive;
 	UpdateEmbers(gameDt); // R08
-	m_particles.Update(gameDt);
+	m_vfx.Update(gameDt); // delayed / looped emitters + its file watch, before the particles move
+	m_particles.Update(gameDt, dT_f); // each on its look's clock (flashes on real time, dust on the world's)
 	UpdateSlowClarity();
 	{
 		float hp = m_playerPtr->GetHpRatio();
@@ -398,7 +403,12 @@ void DemoScene::Draw(uint64_t deltaTime)
 				for (auto& subcol : col->GetAllCollider()) subcol->DrawDebug(m_HitboxDebugRenderer);
 		}
 	}
-	m_particles.Draw(m_context, view.cameraPos);
+	{
+		// VFX soft particles read this frame's depth (handed in by Main, never kept: a resize re-creates it)
+		ParticleDepthInputs depth{ m_renderer->SceneDepthReadOnly(), m_renderer->SceneDepthSrv(), view.nearZ, view.farZ };
+		m_particles.Draw(m_context, view.cameraPos, depth);
+		GpuProfiler::Get().Mark(m_context, "Particles");
+	}
 	m_HitboxDebugRenderer.Flush(m_context);
 	m_renderer->EndView();
 
@@ -787,6 +797,19 @@ void DemoScene::DrawDebugUI()
 		ImGui::SliderFloat("Player height (fade)", &m_playerHeight, 0.5f, 3.0f);
 		ImGui::SliderFloat("Enemy height (fade)", &m_enemyHeight, 0.5f, 6.0f);
 	}
+	if (ImGui::CollapsingHeader("VFX effects") && m_playerPtr && m_enemyPtr)
+	{
+		m_vfx.DrawDebugUI([this]
+			{
+				// at the player's chest, toward the enemy (a test hit / a test fire at his feet)
+				VfxContext ctx;
+				const DirectX::XMFLOAT3 p = m_playerPtr->transform->GetPosition(), e = m_enemyPtr->transform->GetPosition();
+				const float dx = e.x - p.x, dz = e.z - p.z, len = sqrtf(dx * dx + dz * dz);
+				ctx.position = { p.x + (len > 1e-4f ? dx / len : 0.0f) * 0.8f, p.y + 1.3f, p.z + (len > 1e-4f ? dz / len : 0.0f) * 0.8f };
+				ctx.direction = len > 1e-4f ? DirectX::XMFLOAT3{ dx / len, 0.0f, dz / len } : DirectX::XMFLOAT3{ 0, 0, 1 };
+				return ctx;
+			});
+	}
 	if (ImGui::CollapsingHeader("Player") && m_playerPtr != nullptr) m_playerPtr->DrawTuningUI();
 	if (ImGui::CollapsingHeader("Enemy") && m_enemyPtr != nullptr) m_enemyPtr->DrawTuningUI();
 	if (ImGui::CollapsingHeader("Arena") && m_arenaPtr != nullptr) m_arenaPtr->DrawTuningUI();
@@ -860,6 +883,8 @@ void DemoScene::Dispose()
 	m_arenaPtr = nullptr;
 	m_scenarioResolver.SetCamera(nullptr);
 	m_scenarioResolver.SetParticle(nullptr);
+	m_scenarioResolver.SetVfx(nullptr, nullptr);
+	m_vfx.StopAll();
 	m_particles.Clear();
 	m_scenarioResolver.Reset();
 }

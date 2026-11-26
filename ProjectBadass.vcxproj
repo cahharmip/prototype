@@ -143,6 +143,7 @@
     <ClInclude Include="Game\GameObject\DirectionalLight.h" />
     <ClInclude Include="Game\GameObject\Enemy.h" />
     <ClInclude Include="Game\GameObject\Floor.h" />
+    <ClInclude Include="Game\GameObject\HitWeight.h" />
     <ClInclude Include="Game\GameObject\IAttacker.h" />
     <ClInclude Include="Game\GameObject\Player.h" />
     <ClInclude Include="Game\Scene\CombatResolver.h" />

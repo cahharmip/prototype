@@ -1,0 +1,121 @@
+{
+  "emitters": [
+    {
+      "sheet": "flash",
+      "quad": "billboard",
+      "clock": "real",
+      "additive": 1,
+      "emissive": 7,
+      "count": 1,
+      "delay": 0,
+      "life": 0.09,
+      "size": [
+        0.7,
+        0.85
+      ],
+      "rotation": [
+        0,
+        360
+      ],
+      "randomFrame": true,
+      "velocity": "none",
+      "sizeOverLife": [
+        [
+          0,
+          0.55
+        ],
+        [
+          0.25,
+          1.0
+        ],
+        [
+          1,
+          1.15
+        ]
+      ],
+      "alphaOverLife": [
+        [
+          0,
+          1
+        ],
+        [
+          0.5,
+          0.8
+        ],
+        [
+          1,
+          0
+        ]
+      ],
+      "color": [
+        [
+          0,
+          [
+            0.55,
+            0.78,
+            1,
+            1
+          ]
+        ],
+        [
+          1,
+          [
+            0.15,
+            0.4,
+            1,
+            1
+          ]
+        ]
+      ],
+      "nearFade": 0.3
+    },
+    {
+      "sheet": "ring",
+      "quad": "plane",
+      "axis": "dir",
+      "clock": "real",
+      "additive": 1,
+      "emissive": 3,
+      "count": 1,
+      "delay": 0,
+      "life": 0.18,
+      "size": 1.0,
+      "rotation": [
+        0,
+        360
+      ],
+      "velocity": "none",
+      "alphaOverLife": [
+        [
+          0,
+          0.9
+        ],
+        [
+          1,
+          0
+        ]
+      ],
+      "color": [
+        [
+          0,
+          [
+            0.5,
+            0.75,
+            1,
+            1
+          ]
+        ],
+        [
+          1,
+          [
+            0.15,
+            0.4,
+            1,
+            1
+          ]
+        ]
+      ],
+      "nearFade": 0.4
+    }
+  ]
+}

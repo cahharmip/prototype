@@ -1,5 +1,7 @@
 #pragma once
 #include "../../Engine/pch.h"
+#include "../GameObject/HitWeight.h"
+#include <string>
 
 // R09 the fight's game-side tuning (HUD feedback layers, ambient embers, spark brightness), as data:
 // Game/Assets/Tuning/fight.json. ONE object, owned by Game and handed to the fight and the look-dev scene (they
@@ -32,6 +34,16 @@ struct FightTuning
 	float sparkEmissive = 6.0f;
 	// R02 the fake blob under the player, kept or hidden when real shadows are on
 	bool blobWithShadows = false;
+	// VFX: the textured effect each hit weight plays at the contact point (Game/Assets/Vfx/<effect>.vfx.json).
+	// Rows = HitWeight::Index. Before F07 there is no per-strike weight: a normal hit uses Medium, a counter Counter;
+	// the other rows are kept so the data already has the shape the Director's cue table (S2a) will read.
+	struct HitVfx
+	{
+		std::string effect; // empty = none
+		float scale;       // size x
+	};
+	HitVfx hitVfx[HitWeight::kCount] = {
+		{ "hit_light", 1.0f }, { "hit_medium", 1.0f }, { "hit_heavy", 1.0f }, { "hit_counter", 1.0f }, { "hit_finisher", 1.0f } };
 
 	bool Load(const std::string& path);
 	bool Save(const std::string& path) const;

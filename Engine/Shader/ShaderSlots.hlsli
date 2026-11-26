@@ -21,6 +21,10 @@
 #define SLOT_SAMP_BASE     0   // the texture's own sampler (wrap, anisotropic)
 #define SLOT_SAMP_SHADOW   1   // comparison sampler (hardware PCF)
 #define SLOT_SAMP_ENV      4   // the sky cube's sampler (trilinear)
+#define SLOT_CB_PARTICLE   5   // ParticleSystem::ParticleConstants: near / far for soft particles
+#define SLOT_TEX_PARTICLE  5   // the VFX atlas (flipbook sheets)
+#define SLOT_TEX_PARTICLE_DEPTH 6 // the scene depth, read through a read-only depth view (soft particles)
+#define SLOT_SAMP_PARTICLE 5   // clamp, mips 0..3 (no bleed between atlas cells)
 
 // the skinning palette size, shared: the C++ array (Types.h BoneConstantBufferData) and the HLSL cbuffer
 #define MAX_SKIN_BONES     300

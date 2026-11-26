@@ -1,0 +1,107 @@
+{
+  "emitters": [
+    {
+      "sheet": "ring",
+      "quad": "plane",
+      "axis": "up",
+      "clock": "world",
+      "additive": 1,
+      "emissive": 1.2,
+      "count": 1,
+      "delay": 0,
+      "life": 0.35,
+      "size": 3.2,
+      "rotation": [
+        0,
+        360
+      ],
+      "velocity": "none",
+      "alphaOverLife": [
+        [
+          0,
+          0.9
+        ],
+        [
+          1,
+          0
+        ]
+      ],
+      "color": [
+        0.9,
+        0.82,
+        0.7,
+        0.7
+      ],
+      "nearFade": 0.4
+    },
+    {
+      "sheet": "smoke",
+      "quad": "billboard",
+      "clock": "world",
+      "additive": 0,
+      "emissive": 1.0,
+      "soft": 0.35,
+      "count": 14,
+      "life": [
+        1.0,
+        1.5
+      ],
+      "size": [
+        0.9,
+        1.4
+      ],
+      "speed": [
+        2.0,
+        3.5
+      ],
+      "shape": "ring",
+      "radius": 0.8,
+      "velocity": "radial",
+      "basis": "up",
+      "spread": 70,
+      "drag": 2.5,
+      "gravity": -0.05,
+      "rotation": [
+        0,
+        360
+      ],
+      "spin": [
+        -40,
+        40
+      ],
+      "offsetUp": 0.3,
+      "sizeOverLife": [
+        [
+          0,
+          0.6
+        ],
+        [
+          1,
+          1.7
+        ]
+      ],
+      "alphaOverLife": [
+        [
+          0,
+          0
+        ],
+        [
+          0.12,
+          0.75
+        ],
+        [
+          1,
+          0
+        ]
+      ],
+      "color": [
+        0.62,
+        0.52,
+        0.42,
+        1
+      ],
+      "keepColor": false,
+      "nearFade": 1.0
+    }
+  ]
+}

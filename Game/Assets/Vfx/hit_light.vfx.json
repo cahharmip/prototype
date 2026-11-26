@@ -1,0 +1,82 @@
+{
+  "emitters": [
+    {
+      "sheet": "flash",
+      "quad": "billboard",
+      "clock": "real",
+      "additive": 1,
+      "emissive": 6,
+      "count": 1,
+      "delay": 0,
+      "life": 0.07,
+      "size": [
+        0.45,
+        0.55
+      ],
+      "rotation": [
+        0,
+        360
+      ],
+      "randomFrame": true,
+      "velocity": "none",
+      "sizeOverLife": [
+        [
+          0,
+          0.55
+        ],
+        [
+          0.25,
+          1.0
+        ],
+        [
+          1,
+          1.15
+        ]
+      ],
+      "alphaOverLife": [
+        [
+          0,
+          1
+        ],
+        [
+          0.5,
+          0.8
+        ],
+        [
+          1,
+          0
+        ]
+      ],
+      "color": [
+        [
+          0,
+          [
+            1,
+            1,
+            1,
+            1
+          ]
+        ],
+        [
+          0.4,
+          [
+            1,
+            0.85,
+            0.55,
+            1
+          ]
+        ],
+        [
+          1,
+          [
+            1,
+            0.5,
+            0.2,
+            1
+          ]
+        ]
+      ],
+      "nearFade": 0.3
+    }
+  ]
+}

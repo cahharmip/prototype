@@ -110,11 +110,14 @@ bool GraphicDevice::CreateTargets(UINT width, UINT height)
         D3D11_BIND_DEPTH_STENCIL | D3D11_BIND_SHADER_RESOURCE, D3D11_USAGE_DEFAULT, 0, m_sampleCount, 0);
     CD3D11_DEPTH_STENCIL_VIEW_DESC dsvDesc(m_sampleCount > 1 ? D3D11_DSV_DIMENSION_TEXTURE2DMS : D3D11_DSV_DIMENSION_TEXTURE2D,
         DXGI_FORMAT_D24_UNORM_S8_UINT);
+    CD3D11_DEPTH_STENCIL_VIEW_DESC readOnlyDesc = dsvDesc; // VFX soft particles: test against it while sampling it
+    readOnlyDesc.Flags = D3D11_DSV_READ_ONLY_DEPTH | D3D11_DSV_READ_ONLY_STENCIL;
     CD3D11_SHADER_RESOURCE_VIEW_DESC depthSrvDesc(m_sampleCount > 1 ? D3D11_SRV_DIMENSION_TEXTURE2DMS : D3D11_SRV_DIMENSION_TEXTURE2D,
         DXGI_FORMAT_R24_UNORM_X8_TYPELESS);
     if (FAILED(m_device->CreateTexture2D(&depthDesc, nullptr, &m_depth_stencil)) ||
         FAILED(m_device->CreateDepthStencilView(m_depth_stencil.Get(), &dsvDesc, &m_depth_stencil_view)) ||
-        FAILED(m_device->CreateShaderResourceView(m_depth_stencil.Get(), &depthSrvDesc, &m_depth_srv)))
+        FAILED(m_device->CreateShaderResourceView(m_depth_stencil.Get(), &depthSrvDesc, &m_depth_srv)) ||
+        FAILED(m_device->CreateDepthStencilView(m_depth_stencil.Get(), &readOnlyDesc, &m_depth_readonly_view)))
     {
         MessageBox(nullptr, L"Create depth buffer failed", L"Error", MB_OK);
         return false;
@@ -133,7 +136,7 @@ void GraphicDevice::ReleaseTargets()
     m_back_rtv.Reset(); m_back_buffer.Reset();
     m_render_target.Reset(); m_msaa_color.Reset();
     m_hdr_srv.Reset(); m_hdr_resolved.Reset();
-    m_depth_srv.Reset(); m_depth_stencil_view.Reset(); m_depth_stencil.Reset();
+    m_depth_srv.Reset(); m_depth_readonly_view.Reset(); m_depth_stencil_view.Reset(); m_depth_stencil.Reset();
     m_context->Flush();
 }
 

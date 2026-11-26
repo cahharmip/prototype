@@ -22,6 +22,8 @@ public:
 	void ResolveScene();
 	ID3D11ShaderResourceView* GetSceneHdr() const { return m_hdr_srv.Get(); }
 	ID3D11ShaderResourceView* GetSceneDepth() const { return m_depth_srv.Get(); }
+	// VFX: the same depth, bound for the depth TEST but read-only, so a shader can sample it at the same time (soft particles)
+	ID3D11DepthStencilView* GetSceneDepthReadOnly() const { return m_depth_readonly_view.Get(); }
 	ID3D11RenderTargetView* GetBackBuffer() const { return m_back_rtv.Get(); }
 	void EndFrame();
 private:
@@ -46,6 +48,7 @@ private:
 	Microsoft::WRL::ComPtr<ID3D11Texture2D>          m_hdr_resolved;
 	Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_hdr_srv;
 	Microsoft::WRL::ComPtr<ID3D11Texture2D>          m_depth_stencil;
+	Microsoft::WRL::ComPtr<ID3D11DepthStencilView> m_depth_readonly_view; // VFX: READ_ONLY_DEPTH | READ_ONLY_STENCIL
 	Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_depth_srv;  // R08: the scene depth, read by the post passes
 	Microsoft::WRL::ComPtr<ID3D11RenderTargetView>   m_back_rtv;   // the back buffer: post + ImGui draw here
 	Microsoft::WRL::ComPtr<ID3D11BlendState>       m_blendState;

@@ -86,6 +86,7 @@ int WINAPI wWinMain(
         gd.BeginFrame();
         GpuProfiler::Get().BeginFrame(gd.GetContext()); // render debug: GPU time per pass (F1)
         ImGuiLayer::Get().BeginFrame();
+        renderer.SetSceneDepth(gd.GetSceneDepthReadOnly(), gd.GetSceneDepth()); // this frame's views (resize-safe)
         game->Draw(kTickMicro);
         gd.ResolveScene();
         // post-process: HDR scene -> back buffer; ImGui (HUD, F1) draws on top, after it

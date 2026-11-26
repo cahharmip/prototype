@@ -1,0 +1,65 @@
+{
+  "size": 2048,
+  "sheets": {
+    "fire": {
+      "x": 0,
+      "y": 0,
+      "w": 1024,
+      "h": 1024,
+      "cols": 8,
+      "rows": 8,
+      "frames": 64,
+      "loop": true
+    },
+    "smoke": {
+      "x": 1024,
+      "y": 0,
+      "w": 1024,
+      "h": 1024,
+      "cols": 8,
+      "rows": 8,
+      "frames": 64,
+      "loop": false
+    },
+    "ring": {
+      "x": 0,
+      "y": 1024,
+      "w": 512,
+      "h": 512,
+      "cols": 4,
+      "rows": 4,
+      "frames": 16,
+      "loop": false
+    },
+    "wind": {
+      "x": 512,
+      "y": 1024,
+      "w": 512,
+      "h": 512,
+      "cols": 4,
+      "rows": 4,
+      "frames": 16,
+      "loop": false
+    },
+    "flash": {
+      "x": 1024,
+      "y": 1024,
+      "w": 512,
+      "h": 512,
+      "cols": 2,
+      "rows": 2,
+      "frames": 4,
+      "loop": false
+    },
+    "glow": {
+      "x": 1536,
+      "y": 1024,
+      "w": 256,
+      "h": 256,
+      "cols": 1,
+      "rows": 1,
+      "frames": 1,
+      "loop": false
+    }
+  }
+}

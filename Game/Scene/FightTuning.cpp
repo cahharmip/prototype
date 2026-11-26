@@ -6,6 +6,12 @@
 using nlohmann::json;
 using namespace JsonUtil;
 
+namespace
+{
+	// fight.json keys of the hitVfx rows, in HitWeight::Index order
+	const char* const kWeightKeys[HitWeight::kCount] = { "light", "medium", "heavy", "counter", "finisher" };
+}
+
 
 bool FightTuning::Save(const std::string& path) const
 {
@@ -18,6 +24,8 @@ bool FightTuning::Save(const std::string& path) const
 		{ "lifeMax", emberLifeMax }, { "heightMax", emberHeightMax } };
 	j["sparkEmissive"] = sparkEmissive;
 	j["blobWithShadows"] = blobWithShadows;
+	for (int i = 0; i < HitWeight::kCount; ++i)
+		j["hitVfx"][kWeightKeys[i]] = { { "effect", hitVfx[i].effect }, { "scale", hitVfx[i].scale } };
 	RoundAll(j);
 	std::ofstream out(path);
 	if (!out) return false;
@@ -48,6 +56,13 @@ bool FightTuning::Load(const std::string& path)
 	}
 	Get(j, "sparkEmissive", sparkEmissive);
 	Get(j, "blobWithShadows", blobWithShadows);
+	if (auto v = j.find("hitVfx"); v != j.end() && v->is_object())
+		for (int i = 0; i < HitWeight::kCount; ++i)
+			if (auto row = v->find(kWeightKeys[i]); row != v->end())
+			{
+				Get(*row, "effect", hitVfx[i].effect);
+				Get(*row, "scale", hitVfx[i].scale);
+			}
 	Validate();
 	return true;
 }
@@ -83,6 +98,9 @@ void FightTuning::DrawAtmosphereUI()
 	ImGui::SeparatorText("Sparks (R03)");
 	ImGui::SliderFloat("Spark brightness (HDR)", &sparkEmissive, 0.5f, 30.0f);
 	ImGui::Checkbox("Keep blob shadow with real shadows", &blobWithShadows);
+	ImGui::SeparatorText("Hit effects (VFX scale per hit weight)");
+	for (int i = 0; i < HitWeight::kCount; ++i)
+		ImGui::SliderFloat((std::string(kWeightKeys[i]) + ": " + hitVfx[i].effect).c_str(), &hitVfx[i].scale, 0.1f, 4.0f);
 }
 
 void FightTuning::Validate()
@@ -107,4 +125,5 @@ void FightTuning::Validate()
 	Clamp(emberLifeMax, 0.5f, 8.0f); // max < min is harmless (a lerp), like the sliders allow
 	Clamp(emberHeightMax, 0.5f, 10.0f);
 	Clamp(sparkEmissive, 0.5f, 30.0f);
+	for (HitVfx& row : hitVfx) Clamp(row.scale, 0.1f, 4.0f);
 }

@@ -13,6 +13,7 @@
 #include "../../Engine/Core/Skybox.h"
 #include "../../Engine/Component/Timeline.h"
 #include "../../Engine/Core/ParticleSystem.h"
+#include "../../Engine/Core/VfxLibrary.h"
 #include "../../Engine/Core/LookProfile.h"
 #include "FightTuning.h"
 #include <random>
@@ -82,6 +83,7 @@ protected: // LookDevScene is a DemoScene in look-dev mode
 	CameraComponent* m_camera = nullptr; //cache camera
 	HitboxDebugRenderer m_HitboxDebugRenderer;
 	ParticleSystem m_particles;
+	VfxLibrary m_vfx; // VFX: textured effects by name (Game/Assets/Vfx/*.vfx.json), drawn by m_particles
 	ScenarioResolver m_scenarioResolver;
 	Player* m_playerPtr = nullptr;
 	Enemy* m_enemyPtr = nullptr;

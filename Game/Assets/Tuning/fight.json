@@ -16,6 +16,13 @@
     "rise": 0.5,
     "width": 0.04
   },
+  "hitVfx": {
+    "counter": { "effect": "hit_counter", "scale": 1.0 },
+    "finisher": { "effect": "hit_finisher", "scale": 1.0 },
+    "heavy": { "effect": "hit_heavy", "scale": 1.0 },
+    "light": { "effect": "hit_light", "scale": 1.0 },
+    "medium": { "effect": "hit_medium", "scale": 1.0 }
+  },
   "hurtFlash": {
     "color": [
       0.75,

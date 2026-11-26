@@ -1,9 +1,11 @@
 #pragma once
 #include <vector>
 #include "../../Engine/Component/HitData.h"
+#include "FightTuning.h"
 
 class MainCamera;
 class ParticleSystem;
+class VfxLibrary;
 
 class ScenarioResolver
 {
@@ -14,6 +16,7 @@ public:
 	void Reset();
 	void SetParticle(ParticleSystem* particles) { m_particles = particles; }
 	float GetSlowMotionScale() const { return m_slowMotionScale; }
+	void SetVfx(VfxLibrary* vfx, const FightTuning* tuning) { m_vfx = vfx; m_tune = tuning; } // VFX: effects by name + which one a hit plays
 	void DrawTuningUI();
 private:
 	void FreezeBoth(const HitResult& result, int frames);
@@ -22,6 +25,7 @@ private:
 	void StartPerfectDodgeSequence(const HitResult& result);
 	void PerfectDodgeSequenceUpdate(float realDeltaTime);
 	void EmitSparks(const HitResult& result, bool isCounter);
+	void PlayHitEffect(int weight, const HitResult& result); // the weight's effect at the spark point, along attacker -> victim
 	void EmitKneePressure(const HitResult& result);
 	void ApplyKnockback(float progress);
 	void StartHitPushback(const HitResult& result, int hitStopFrames);
@@ -63,6 +67,8 @@ private:
 
 	MainCamera* m_camera = nullptr;
 	ParticleSystem* m_particles = nullptr;
+	VfxLibrary* m_vfx = nullptr;
+	const FightTuning* m_tune = nullptr;
 	CounterSequence m_counter;
 	PerfectDodgeSequence m_perfectDodge;
 

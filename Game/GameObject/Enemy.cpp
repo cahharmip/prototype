@@ -13,6 +13,7 @@
 #include "IAttacker.h"
 #include "../../Engine/Library/imgui/imgui.h"
 #include "../../Engine/Core/ParticleSystem.h"
+#include "../../Engine/Core/VfxLibrary.h"
 
 namespace
 {
@@ -669,6 +670,14 @@ void Enemy::EmitSlamRing(DirectX::XMFLOAT3 center)
 
 	const float groundY = transform->GetPosition().y + 0.05f; // the sphere center is up at the hands; the dust starts at the feet
 	const DirectX::XMFLOAT4 dustColor{ 1.0f, 0.55f, 0.2f, 1.0f }; // TUNE
+	if (m_vfx != nullptr)
+	{
+		// VFX: textured dust rolling out + a flat ring on the sand, under the glowing grit below. S2a: becomes a Director cue
+		VfxContext ctx;
+		ctx.position = { center.x, groundY + m_slamDustLift, center.z };
+		ctx.direction = { 0.0f, 0.0f, 1.0f };
+		m_vfx->Play("slam_dust", ctx);
+	}
 
 	SparkBurst middle;
 	middle.position = { center.x, groundY, center.z };

@@ -53,6 +53,12 @@ public:
 	void UpdateObject(ID3D11DeviceContext* context, DirectX::XMMATRIX world, float fade = 1.0f); // for extras drawn by hand
 	void EndView();
 
+	// ---- the scene depth for this frame's extras (VFX soft particles). Main hands it in every frame (a resize
+	// re-creates the views: nothing may keep them across frames) ----
+	void SetSceneDepth(ID3D11DepthStencilView* readOnly, ID3D11ShaderResourceView* srv) { m_sceneDepthReadOnly = readOnly; m_sceneDepthSrv = srv; }
+	ID3D11DepthStencilView* SceneDepthReadOnly() const { return m_sceneDepthReadOnly; }
+	ID3D11ShaderResourceView* SceneDepthSrv() const { return m_sceneDepthSrv; }
+
 	// ---- end of frame (Main.cpp, after the MSAA resolve) ----
 	void FinishFrame(ID3D11ShaderResourceView* hdr, ID3D11ShaderResourceView* depth, ID3D11RenderTargetView* backBuffer,
 		float frameSeconds);
@@ -68,6 +74,8 @@ private:
 
 	ID3D11Device* m_device = nullptr;
 	ID3D11DeviceContext* m_context = nullptr;
+	ID3D11DepthStencilView* m_sceneDepthReadOnly = nullptr; // this frame only (SetSceneDepth)
+	ID3D11ShaderResourceView* m_sceneDepthSrv = nullptr;
 	Microsoft::WRL::ComPtr<ID3D11Buffer> m_frameBuffer;  // SLOT_CB_FRAME
 	Microsoft::WRL::ComPtr<ID3D11Buffer> m_objectBuffer; // SLOT_CB_OBJECT
 	ShadowMap m_shadow;

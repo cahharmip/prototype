@@ -25,6 +25,7 @@ public:
 
 	void SetTarget(GameObject* target) { m_target = target; }
 	void SetParticles(ParticleSystem* particles) { m_particles = particles; }
+	void SetVfx(class VfxLibrary* vfx) { m_vfx = vfx; } // VFX: slam_dust
 	// Intro (DemoScene drives it; the enemy has no target yet, so its state machine stays in Idle):
 	void PlayIntroHold();     // the roar's first loud frame, held: the pose while it falls
 	void PlayIntroRoar();     // the roar (cut, see m_roarClipIn / Out)
@@ -148,6 +149,8 @@ private:
 	float m_landMaxStep = 0.2f;  // world units per frame cap while landing on a reach
 	float m_slamRadius = 1.2f;
 	ParticleSystem* m_particles = nullptr;
+	class VfxLibrary* m_vfx = nullptr;
+	float m_slamDustLift = 0.06f; // TUNE: m above the feet the slam's ground ring sits (no z-fight with the sand)
 	int m_slamRingPoints = 16;   // bursts around the edge: the ring shows the slam radius
 	int m_nextAttack = 0;        // cycles through the attacks
 	int m_forcedAttack = -1;     // F1 -> Enemy -> Next attack: -1 = cycle, else always this one (for recording)

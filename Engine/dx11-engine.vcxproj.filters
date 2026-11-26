@@ -139,6 +139,7 @@
     <ClCompile Include="Core\StaticCollisionMesh.cpp" />
     <ClCompile Include="Core\Texture.cpp" />
     <ClCompile Include="Core\TextureCube.cpp" />
+    <ClCompile Include="Core\VfxLibrary.cpp" />
     <ClCompile Include="Library\imgui\imgui.cpp" />
     <ClCompile Include="Library\imgui\imgui_draw.cpp" />
     <ClCompile Include="Library\imgui\imgui_impl_dx11.cpp" />
@@ -395,6 +396,7 @@
     <ClInclude Include="Core\Texture.h" />
     <ClInclude Include="Core\TextureCube.h" />
     <ClInclude Include="Core\TimestepConfig.h" />
+    <ClInclude Include="Core\VfxLibrary.h" />
     <ClInclude Include="Library\imgui\imconfig.h" />
     <ClInclude Include="Library\imgui\imgui.h" />
     <ClInclude Include="Library\imgui\imgui_impl_dx11.h" />

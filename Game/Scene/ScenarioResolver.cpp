@@ -6,10 +6,12 @@
 #include "../../Engine/Core/GameTime.h"
 #include "../../Engine/Core/ParticleSystem.h"
 #include "../../Engine/Core/Sound.h"
+#include "../../Engine/Core/VfxLibrary.h"
 #include "../Camera/MainCamera.h"
 #include "../GameObject/Player.h"
 #include "../GameObject/Enemy.h"
 #include <algorithm>
+#include <unordered_set>
 
 void ScenarioResolver::Resolve(const std::vector<HitResult>& results)
 {
@@ -23,6 +25,7 @@ void ScenarioResolver::Resolve(const std::vector<HitResult>& results)
 			FreezeBoth(result, m_hitStopFrames);
 			StartHitPushback(result, m_hitStopFrames);
 			EmitSparks(result, false);
+			PlayHitEffect(HitWeight::Medium, result); // S2a: becomes a Director cue
 			if (m_camera != nullptr)
 			{
 				Player* player = dynamic_cast<Player*>(result.attacker);
@@ -40,6 +43,7 @@ void ScenarioResolver::Resolve(const std::vector<HitResult>& results)
 			StartCounterSequence(result);
 			EmitSparks(result, true);
 			EmitKneePressure(result);
+			PlayHitEffect(HitWeight::Counter, result); // S2a: becomes a Director cue
 			Sound::PlaySe(L"counter_hit.wav");
 			break;
 		case HitType::PerfectDodge:
@@ -47,6 +51,27 @@ void ScenarioResolver::Resolve(const std::vector<HitResult>& results)
 			break;
 		}
 	}
+}
+
+void ScenarioResolver::PlayHitEffect(int weight, const HitResult& result)
+{
+	if (m_vfx == nullptr || m_tune == nullptr || result.attacker == nullptr || result.victim == nullptr) return;
+	const FightTuning::HitVfx& row = m_tune->hitVfx[std::clamp(weight, 0, HitWeight::kCount - 1)];
+	if (row.effect.empty()) return;
+	if (!m_vfx->Has(row.effect))
+	{
+		static std::unordered_set<std::string> reported; // each missing name once, however many are misspelled
+		if (reported.insert(row.effect).second) Debug::Log(L"VFX: no effect \"" + std::wstring(row.effect.begin(), row.effect.end()) + L"\" (fight.json hitVfx names it): nothing played\n");
+		return;
+	}
+	// same spot as the sparks (EmitSparks): between the two, at chest height
+	const DirectX::XMFLOAT3 a = result.attacker->transform->GetPosition(), v = result.victim->transform->GetPosition();
+	VfxContext ctx;
+	ctx.scale = row.scale;
+	ctx.position = { a.x + (v.x - a.x) * m_sparkAlong, a.y + (v.y - a.y) * m_sparkAlong + m_sparkHeight, a.z + (v.z - a.z) * m_sparkAlong };
+	const float dx = v.x - a.x, dz = v.z - a.z, len = sqrtf(dx * dx + dz * dz);
+	ctx.direction = len > 1e-4f ? DirectX::XMFLOAT3{ dx / len, 0.0f, dz / len } : DirectX::XMFLOAT3{ 0.0f, 0.0f, 1.0f };
+	m_vfx->Play(row.effect, ctx);
 }
 
 void ScenarioResolver::Update(float realDeltaTime)
