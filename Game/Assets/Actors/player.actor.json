@@ -58,6 +58,9 @@
       "initial": "neutral",
       "fallback": "neutral",
       "states": [
+        { "id": "dead", "name": "Dead", "task": "Death", "forced": true, "final": true,
+          "require": [ { "attribute": "hp", "op": "<=", "value": 0 } ],
+          "tuning": { "clip": "death" } },
         { "id": "hurt", "name": "Hurt", "task": "Hurt", "forced": true, "leaveWhen": "never",
           "require": [ { "event": "Damaged" } ],
           "onEnter": [ { "do": "ClearInputBuffer" } ],
