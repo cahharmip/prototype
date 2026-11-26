@@ -52,6 +52,7 @@
   "effects": [],
   "events": [],
   "hitRules": [
+    { "when": [ { "current": "perfectDodgeWindow", "value": true } ], "hitType": "PerfectDodge" }
   ],
   "behavior": { "isReadInput": true, "layers": [
     { "id": "main", "name": "Main",
@@ -80,6 +81,19 @@
             ],
             "leap": { "clip": "leap", "hitbox": "rightFist", "active": { "start": 23, "end": 30 }, "cancelFrom": 44,
               "flight": { "start": 10, "end": 26 }, "rangeMax": 7.0 } } },
+        { "id": "dodging", "name": "Dodging", "task": "Dodge", "restartable": true,
+          "params": [ { "id": "cancelWindow", "name": "Can cancel", "type": "bool", "default": false },
+                      { "id": "perfectDodgeWindow", "name": "Perfect-dodge window", "type": "bool", "default": false } ],
+          "require": [ { "input": "dodge", "is": "pressed" } ],
+          "leaveWhen": [ { "current": "cancelWindow", "value": true } ],
+          "exit": [ { "taskDone": true } ],
+          "tuning": { "cancelParam": "cancelWindow", "dodgeWindowParam": "perfectDodgeWindow",
+            "clip": "dodge_left", "clipPart": { "start": 10, "end": 85 },
+            "hurtbox": "body", "perfectDodgeCollider": "perfectDodge",
+            "startup": { "start": 0, "end": 20 }, "startupSpeed": 2.5,
+            "hurtboxOff": { "start": 20, "end": 45 }, "perfectDodgeOn": { "start": 20, "end": 25 },
+            "dodgeWindow": { "start": 20, "end": 45 }, "move": { "start": 20, "end": 45 }, "cancel": { "start": 45, "end": 75 },
+            "distance": 3.0, "bodyFacesClip": true, "noStickBackstep": true, "turnSpeed": 12 } },
         { "id": "moving", "name": "Moving", "task": "Locomotion",
           "require": [ { "input": "move", "is": "held" } ],
           "exit": [ { "input": "move", "is": "held", "not": true } ],
