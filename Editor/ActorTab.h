@@ -1,0 +1,87 @@
+#pragma once
+#include "ActorDocument.h"
+#include "../Engine/Library/imgui/imgui.h"
+#include <string>
+#include <vector>
+
+class ModelPreview;
+
+// The Actor Editor tab (the Director's mockup + D-55 Colliders): actor list | the actor's parts | 3D viewport.
+// Panels only draw and ask; every change goes through ActorWorkspace::Edit (one undo step each).
+class ActorTab
+{
+public:
+	enum class Goto { None, Timeline, Behavior }; // a button that opens another tab
+	enum class Section { Top, Model, Animations, Timelines, Behaviors, Attributes, Effects, Colliders };
+
+	void Init(ActorWorkspace* workspace, ModelPreview* preview);
+	void RescanAssets(); // the .model / .mat.json / .anim lists (on start and on Reload)
+
+	// draws the tab in the given rectangle (window pixels) and the 3D viewport into its right part
+	Goto Draw(ImVec2 origin, ImVec2 size);
+
+	// selection by stable id ("" = the first actor); also used to keep the selection across Reload / Undo
+	void Select(const std::string& actorId);
+	const std::string& SelectedId() const { return m_selectedId; }
+	void ScrollTo(Section section) { m_scrollTo = section; }
+	// opens the entry window of a list ("attributes", "effects", "colliders", "animations", "timelines")
+	void OpenEntry(const std::string& list, int index);
+
+private:
+	struct Field;
+	struct ListSpec;
+	struct EntryWindow
+	{
+		bool open = false, justOpened = false;
+		std::string list;        // the list's key in the file
+		int index = -1;          // -1 = a new entry
+		OrderedJson entry;
+		std::string error;
+	};
+
+	int Current() const; // the selected actor's index in the workspace, -1 = none
+	void DrawActorList(ImVec2 size);
+	void DrawParts(int actor, ImVec2 size, Goto& go);
+	void DrawRefused(const ActorDocument& d);
+	void DrawProblems(const ActorDocument& d);
+	void DrawModel(int actor);
+	void DrawAnimations(int actor);
+	void DrawTimelines(int actor, Goto& go);
+	void DrawBehaviors(int actor, Goto& go);
+	void DrawAttributes(int actor);
+	void DrawEffects(int actor);
+	void DrawColliders(int actor);
+	void DrawEntryWindow(int actor);
+	void DrawModifiers(int actor, OrderedJson& entry);
+	void DrawAddActor();
+	void DrawTodoModel();
+	void UpdatePreview(int actor);
+	bool SectionStart(Section s, const char* title);
+	void ScrollMark(Section s);
+	bool PickFromList(const char* id, const OrderedJson* list, int& selected, const char* empty); // a combo over entries' names
+
+	static const ListSpec& Spec(const std::string& list);
+
+	ActorWorkspace* m_ws = nullptr;
+	ModelPreview* m_preview = nullptr;
+	std::string m_selectedId;
+	int m_renaming = -1;            // actor row being renamed (double-click), -1 = none
+	char m_renameBuffer[128] = {};
+	bool m_renameFocus = false;
+	bool m_addActorOpen = false;
+	char m_addActorName[128] = {};
+	bool m_todoModelOpen = false;
+	Section m_scrollTo = Section::Top;
+	bool m_scrollPending = false;
+	bool m_scrollTop = false;
+
+	// per actor view state (not saved): the clip playing, the selected rows
+	int m_clip = 0, m_timeline = 0, m_layer = 0, m_attributeRow = -1, m_effectRow = -1, m_colliderRow = -1;
+	double m_scaleEdit = 1.0;
+	bool m_scaleEditing = false;
+	EntryWindow m_entry;
+
+	std::vector<std::string> m_models, m_materials, m_clips; // asset files (repo-relative, '/')
+	std::vector<std::string> m_bones;                       // the selected model's bones
+	std::string m_bonesOf;
+};
