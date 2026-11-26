@@ -169,7 +169,11 @@ bool Behavior::RowTrue(const Row& row, std::string* value) const
 	case Row::Group::Input:
 	{
 		const InputActionSet& in = m_actor->input;
-		v = row.inputIs == Row::InputIs::Pressed ? in.Buffered(row.index) : row.inputIs == Row::InputIs::Held ? in.Held(row.index) : in.Released(row.index);
+		// "pressed": a buffered action is read from the buffer slot (a press a little early still counts); an action
+		// with bufferFrames 0 never enters the slot, so for it "pressed" means pressed on this tick
+		if (row.inputIs == Row::InputIs::Pressed)
+			v = in.Defs()[row.index].bufferFrames > 0 ? in.Buffered(row.index) : in.PressedNow(row.index);
+		else v = row.inputIs == Row::InputIs::Held ? in.Held(row.index) : in.Released(row.index);
 		if (value) *value = v ? "yes" : "no";
 		break;
 	}

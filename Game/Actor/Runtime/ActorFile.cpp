@@ -352,11 +352,16 @@ namespace
 			state.selectable = !state.require.empty();
 			for (int p = state.parent; p >= 0; p = layer.states[p].parent)
 				state.selectable |= !layer.states[p].require.empty();
+			// only a BUFFERED press is used up on enter: an unbuffered action never fills the slot, and clearing the
+			// slot for it would throw away another action's waiting press
+			const auto usesSlot = [this](const Row& row)
+			{
+				return row.group == Row::Group::Input && row.inputIs == Row::InputIs::Pressed && row.expect &&
+					actor.input.Defs()[row.index].bufferFrames > 0;
+			};
 			for (int p = state.parent; p >= 0; p = layer.states[p].parent)
-				state.consumesInput |= std::any_of(layer.states[p].require.begin(), layer.states[p].require.end(),
-					[](const Row& row) { return row.group == Row::Group::Input && row.inputIs == Row::InputIs::Pressed && row.expect; });
-			state.consumesInput |= std::any_of(state.require.begin(), state.require.end(),
-				[](const Row& row) { return row.group == Row::Group::Input && row.inputIs == Row::InputIs::Pressed && row.expect; });
+				state.consumesInput |= std::any_of(layer.states[p].require.begin(), layer.states[p].require.end(), usesSlot);
+			state.consumesInput |= std::any_of(state.require.begin(), state.require.end(), usesSlot);
 			layer.states.push_back(std::move(state));
 		}
 

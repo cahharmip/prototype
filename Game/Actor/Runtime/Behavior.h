@@ -72,7 +72,7 @@ struct StateDef
 	bool forced = false;      // ignores the current leaf's leave rule (Hurt, Dead)
 	bool restartable = false; // may it be entered again while it is the current leaf (a combo, a re-dodge)
 	bool final = false;       // once in, no selection ever again (Dead)
-	bool consumesInput = false; // computed: an input "pressed" row on it or a parent -> entering it uses the slot up
+	bool consumesInput = false; // computed: a buffered input "pressed" row on it or a parent -> entering it uses the slot up
 	// computed: it or a parent has a require row. A leaf with none (Neutral) is never picked by the selector:
 	// it is reached only as the layer's initial state or its fallback (an exit). Otherwise it would match every
 	// tick and take over any state the moment that state allows leaving.
