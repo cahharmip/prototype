@@ -7,7 +7,7 @@ void Arena::Init(ID3D11Device* device)
 {
 	m_mesh = AddComponent<MeshRenderer>();
 
-	// The converted file, not the FBX: Assimp + baking the ~800 pieces took 13 s, the .model reads in ~0.05 s.
+	// The converted file, not the FBX: importing it + baking the ~800 pieces took 13 s, the .model reads in ~0.05 s.
 	// Made by asset_pipeline_playground/convert_arena.bat (it also packs the textures in): run it again if the FBX changes.
 	if (!m_mesh->Load("Game/Assets/Model/arena_model.model", ""))
 	{

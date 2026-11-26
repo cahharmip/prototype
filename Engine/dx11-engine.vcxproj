@@ -37,7 +37,7 @@
     <!-- every build output under x64\ (ignored), also when this project is built without a solution -->
     <OutDir>$(ProjectDir)x64\$(Configuration)\</OutDir>
     <IntDir>$(ProjectDir)x64\obj\$(Configuration)\</IntDir>
-    <IncludePath>$(ProjectDir)ThirdParty\assimp\5.2.5\include;$(ProjectDir)ThirdParty\JoltPhysics\include;$(ProjectDir)ThirdParty\DirectXTK\include;$(IncludePath)</IncludePath>
+    <IncludePath>$(ProjectDir)ThirdParty\JoltPhysics\include;$(ProjectDir)ThirdParty\DirectXTK\include;$(IncludePath)</IncludePath>
   </PropertyGroup>
   <ItemDefinitionGroup>
     <ClCompile>

@@ -37,7 +37,7 @@ public:
     double duration = 0.0;        // length in timeline frames (Timeline are build from this)
     double durationSeconds = 0.0; // real length of the clip
 
-    // Same result as the Assimp path, from keys that are already in memory (.anim files from the animation editor)
+    // Same result as the old FBX import path, from keys that are already in memory (.anim files from the animation editor)
     void CreateFromChannels(std::vector<BoneChannel> channels, double clipSeconds, const MeshData* meshData = nullptr);
     const AnimationFrame& GetBakedFrame(int frame) const;
 

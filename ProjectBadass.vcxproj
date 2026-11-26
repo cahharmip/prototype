@@ -44,15 +44,15 @@
   </ImportGroup>
   <PropertyGroup Label="UserMacros" />
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
-    <IncludePath>C:\game_dev_library\assimp\5.2.5\include;$(VC_IncludePath);$(WindowsSDK_IncludePath);C:\game_dev_library\JoltPhysics\include;$(ProjectDir)Engine\ThirdParty\DirectXTK\include</IncludePath>
-    <LibraryPath>C:\game_dev_library\assimp\5.2.5\lib;$(VC_LibraryPath_x64);$(WindowsSDK_LibraryPath_x64);C:\game_dev_library\JoltPhysics\lib\Debug;$(ProjectDir)Engine\ThirdParty\DirectXTK\lib\x64\Debug</LibraryPath>
+    <IncludePath>$(VC_IncludePath);$(WindowsSDK_IncludePath);C:\game_dev_library\JoltPhysics\include;$(ProjectDir)Engine\ThirdParty\DirectXTK\include</IncludePath>
+    <LibraryPath>$(VC_LibraryPath_x64);$(WindowsSDK_LibraryPath_x64);C:\game_dev_library\JoltPhysics\lib\Debug;$(ProjectDir)Engine\ThirdParty\DirectXTK\lib\x64\Debug</LibraryPath>
     <!-- F5 runs from the repo root (= this project's folder), so relative paths (Game/Assets, Engine/Shader) resolve -->
     <LocalDebuggerWorkingDirectory>$(ProjectDir)</LocalDebuggerWorkingDirectory>
     <DebuggerFlavor>WindowsLocalDebugger</DebuggerFlavor>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
-    <IncludePath>C:\game_dev_library\assimp\5.2.5\include;$(VC_IncludePath);$(WindowsSDK_IncludePath);C:\game_dev_library\JoltPhysics\include;$(ProjectDir)Engine\ThirdParty\DirectXTK\include</IncludePath>
-    <LibraryPath>C:\game_dev_library\assimp\5.2.5\lib;$(VC_LibraryPath_x64);$(WindowsSDK_LibraryPath_x64);C:\game_dev_library\JoltPhysics\lib\Release;$(ProjectDir)Engine\ThirdParty\DirectXTK\lib\x64\Release</LibraryPath>
+    <IncludePath>$(VC_IncludePath);$(WindowsSDK_IncludePath);C:\game_dev_library\JoltPhysics\include;$(ProjectDir)Engine\ThirdParty\DirectXTK\include</IncludePath>
+    <LibraryPath>$(VC_LibraryPath_x64);$(WindowsSDK_LibraryPath_x64);C:\game_dev_library\JoltPhysics\lib\Release;$(ProjectDir)Engine\ThirdParty\DirectXTK\lib\x64\Release</LibraryPath>
     <LinkIncremental>false</LinkIncremental>
     <!-- F5 runs from the repo root (= this project's folder), so relative paths (Game/Assets, Engine/Shader) resolve -->
     <LocalDebuggerWorkingDirectory>$(ProjectDir)</LocalDebuggerWorkingDirectory>
@@ -76,9 +76,6 @@
       <GenerateDebugInformation>true</GenerateDebugInformation>
       <AdditionalOptions>/ignore:4099 %(AdditionalOptions)</AdditionalOptions>
     </Link>
-    <PostBuildEvent>
-      <Command>xcopy /y /d "C:\game_dev_library\assimp\5.2.5\bin\assimp-vc143-mtd.dll" "$(OutDir)\"</Command>
-    </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
     <ClCompile>
@@ -170,7 +167,7 @@
     <ClInclude Include="Game\Timeline\PlayerStrikeTimeline.h" />
   </ItemGroup>
   <ItemGroup>
-    <!-- the engine is built as a static lib and linked in (its #pragma comment(lib) lines bring assimp, d3d11, xaudio2 ...) -->
+    <!-- the engine is built as a static lib and linked in (its #pragma comment(lib) lines bring d3d11, xaudio2 ...) -->
     <ProjectReference Include="Engine\dx11-engine.vcxproj">
       <Project>{5ccce79b-6395-4fab-bae0-0b9bc484ac35}</Project>
     </ProjectReference>

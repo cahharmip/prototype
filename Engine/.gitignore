@@ -4,4 +4,3 @@
 *.user
 # local binaries, not in git (the lib only needs the headers)
 ThirdParty/JoltPhysics/lib/
-ThirdParty/assimp/5.2.5/bin/

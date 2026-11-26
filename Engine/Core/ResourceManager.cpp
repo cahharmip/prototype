@@ -33,7 +33,7 @@ MeshData* ResourceManager::LoadModel(std::string filepath, std::string textureDi
 		return &mesh->second;
 	}
 
-	// A converted static model (asset_pipeline_playground: convert_arena.bat): no Assimp, the file is read straight
+	// A converted static model (asset_pipeline_playground: convert_arena.bat): no importer, the file is read straight
 	// into MeshData; only the textures are made here. (Always kept in the dictionary.)
 	const std::string modelExt = ".model";
 	if (filepath.size() > modelExt.size() && filepath.compare(filepath.size() - modelExt.size(), modelExt.size(), modelExt) == 0)

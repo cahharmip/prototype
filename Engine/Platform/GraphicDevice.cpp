@@ -1,6 +1,5 @@
 #include "../pch.h"
 #include "GraphicDevice.h"
-#include "../Core/PostProcess.h"
 #include "../Core/GpuProfiler.h"
 
 bool GraphicDevice::CreateDevice(HWND hWnd)
