@@ -200,12 +200,12 @@ void Enemy::LoadAssets()
 void Enemy::SetupMaterial(ID3D11Device* device)
 {
 	m_mesh->GetMaterial().Create(device, L"Engine/Shader/SkinnedVertexShader.hlsl", L"Engine/Shader/BlinnPhongPixelShader.hlsl");
-	m_mesh->GetMaterial().SetSpecularIntensity(1.0f);
+	m_mesh->GetMaterial().SetSpecularIntensity(0.55f); // the bear's spec map is strong: at 1 the hide read as plastic
 	// R05: skin / hide: the Mixamo bear's own normal + specular maps (side-car PNGs, see Game/Assets/Texture/Materials)
 	m_mesh->LoadSurfaceMaps(device, "Game/Assets/Texture/Materials/monster_normal.png", "Game/Assets/Texture/Materials/monster_specular.png");
-	m_mesh->GetMaterial().roughness = 0.6f;
-	m_mesh->GetMaterial().roughnessShiny = 0.35f;
-	m_mesh->GetMaterial().rimStrength = 0.8f;
+	m_mesh->GetMaterial().roughness = 0.8f;       // hide: broad, soft highlights
+	m_mesh->GetMaterial().roughnessShiny = 0.5f;  // claws, teeth, wet bits
+	m_mesh->GetMaterial().rimStrength = 0.45f;
 }
 
 void Enemy::SetupCollider()

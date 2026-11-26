@@ -144,8 +144,8 @@ protected: // LookDevScene is a DemoScene in look-dev mode
 	static inline float m_fogSunPower = 6.0f;           // sun glow sharpness
 	// R05 materials (TUNE in F1 > Materials): shared by every lit mesh
 	static inline float m_envStrength = 0.7f;           // sky reflections
-	static inline DirectX::XMFLOAT3 m_rimColor{ 1.0f, 0.95f, 0.9f }; // linear light
-	static inline float m_rimPower = 4.0f;              // higher = thinner edge
+	static inline int m_materialView = 0;               // debug: 0 lit, 1 normals, 2 roughness, 3 F0, 4-7 one term
+	void DrawMaterialsUI();
 	static inline bool m_flipNormalGreen = false;       // normal map convention (OpenGL vs DirectX)
 	// The look settings above marked static inline are SHARED by the fight and the look-dev scene (two scene
 	// objects): what you tune in one is what the other shows.

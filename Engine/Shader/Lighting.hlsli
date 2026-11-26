@@ -10,6 +10,8 @@ cbuffer MaterialBuffer : register(b2) // must match MaterialBufferData (Types.h)
     float hasNormalMap;
     float hasSpecularMap;
     float reflectance;    // F0 without a specular map
+    float4 rimColorPower; // rgb rim colour, a width power
+    float4 rimSide;       // x follow the sun, y light side only
 };
 
 //Lambert diffuse

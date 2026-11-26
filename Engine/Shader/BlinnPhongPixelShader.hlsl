@@ -111,12 +111,31 @@ PS_OUTPUT main(PS_INPUT input)
     float3 reflection = env * EnvBRDFApprox(f0, rough, NoV) * rimColorEnv.a * lerp(0.4f, 1.0f, sun);
 
     // rim light (fighting-game character lighting): a thin bright edge where the surface turns away from the
-    // camera, stronger on top, so the silhouette separates from any background
-    float rim = rimStrength * pow(1.0f - NoV, materialParams.x) * saturate(N.y * 0.5f + 0.6f);
-    float3 rimLight = rim * rimColorEnv.rgb;
+    // camera, so the silhouette separates from any background. It comes FROM a side (above, or the sun's side):
+    // an even edge all round the body reads as plastic / a toy, a one-sided edge reads as a back light.
+    float3 rimDir = normalize(lerp(float3(0.0f, 1.0f, 0.0f), L, rimSide.x));
+    float side = saturate(dot(N, rimDir) * 0.5f + 0.5f);
+    side = lerp(1.0f, side * side, rimSide.y);
+    float rim = rimStrength * pow(1.0f - NoV, rimColorPower.a) * side;
+    float3 rimLight = rim * rimColorPower.rgb;
 
     // R01: no saturate (HDR). Alpha stays the texture's.
     output.RGBColor = float4(diffuse + specular + reflection + rimLight, baseColor.a);
+    // material debug view (F1 / Look-dev > Materials): one ingredient on its own, no fog
+    int view = (int)materialParams.z;
+    if (view > 0)
+    {
+        float3 d = 0;
+        if (view == 1) d = N * 0.5f + 0.5f;                  // normals (with the map)
+        else if (view == 2) d = rough.xxx;                   // roughness: dark = glossy
+        else if (view == 3) d = f0;                          // reflectance (F0)
+        else if (view == 4) d = diffuse;
+        else if (view == 5) d = specular;                    // the sun's highlight
+        else if (view == 6) d = reflection;                  // the sky's reflection
+        else if (view == 7) d = rimLight;
+        output.RGBColor = float4(d, baseColor.a);
+        return output;
+    }
     output.RGBColor.rgb = ApplyFog(output.RGBColor.rgb, input.worldPos); // R04
     output.RGBColor.rgb = ApplySaturation(output.RGBColor.rgb);
     return output;

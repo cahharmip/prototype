@@ -91,9 +91,10 @@ void Player::SetupMaterial(ID3D11Device* device)
 {
 	m_meshRenderer->GetMaterial().Create(device, L"Engine/Shader/SkinnedVertexShader.hlsl", L"Engine/Shader/BlinnPhongPixelShader.hlsl");
 	m_meshRenderer->GetMaterial().SetSpecularIntensity(1.0f);
-	// R05: maps load when the files exist (Ganfaul ships a diffuse only: drop fighter_normal / _specular here later)
+	// R05: Ganfaul ships a diffuse only: these two are GENERATED from it (Tools/gen_fighter_maps.py), approximate
 	m_meshRenderer->LoadSurfaceMaps(device, "Game/Assets/Texture/Materials/fighter_normal.png", "Game/Assets/Texture/Materials/fighter_specular.png");
-	m_meshRenderer->GetMaterial().roughness = 0.62f;  // no spec map: hair, cloth and metal share one value: lean dull
+	m_meshRenderer->GetMaterial().roughness = 0.7f;        // cloth, leather, skin (the generated spec map's dark parts)
+	m_meshRenderer->GetMaterial().roughnessShiny = 0.32f;  // the metal it marks
 	m_meshRenderer->GetMaterial().reflectance = 0.04f;
 	m_meshRenderer->GetMaterial().rimStrength = 0.6f;
 }

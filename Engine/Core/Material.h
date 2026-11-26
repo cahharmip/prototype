@@ -24,6 +24,10 @@ public:
 	float roughnessShiny = 0.25f;
 	float rimStrength = 0.0f;
 	float reflectance = 0.04f;
+	DirectX::XMFLOAT3 rimColor{ 1.0f, 0.92f, 0.82f }; // linear light: warm, like the sun behind
+	float rimPower = 5.0f;        // edge width: higher = thinner
+	float rimFollowSun = 0.6f;    // 0 = the rim comes from above, 1 = from the sun's side
+	float rimLitSideOnly = 0.7f;  // 0 = all round the silhouette (reads as plastic), 1 = only where the light is
 	bool hasNormalMap = false;
 	bool hasSpecularMap = false;
 	void DrawTuningUI();

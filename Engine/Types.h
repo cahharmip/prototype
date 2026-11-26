@@ -112,4 +112,6 @@ struct MaterialBufferData
 	float hasNormalMap;     //      1 = t2 holds a normal map
 	float hasSpecularMap;   //      1 = t3 holds a specular map
 	float reflectance;      //      F0 without a specular map (0.04 = most non-metals)
+	DirectX::XMFLOAT4 rimColorPower; // rgb rim colour (linear), a width power (higher = thinner)
+	DirectX::XMFLOAT4 rimSide;       // x follow the sun (0 = from above, 1 = the sun's side), y light side only, zw pad
 };

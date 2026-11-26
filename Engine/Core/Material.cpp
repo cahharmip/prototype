@@ -125,6 +125,8 @@ void Material::Bind(ID3D11DeviceContext* context) const
 	matData.hasNormalMap = hasNormalMap ? 1.0f : 0.0f;
 	matData.hasSpecularMap = hasSpecularMap ? 1.0f : 0.0f;
 	matData.reflectance = reflectance;
+	matData.rimColorPower = { rimColor.x, rimColor.y, rimColor.z, rimPower };
+	matData.rimSide = { rimFollowSun, rimLitSideOnly, 0.0f, 0.0f };
 	context->UpdateSubresource(m_materialCBuffer.Get(), 0, nullptr, &matData, 0, 0);
 	context->PSSetConstantBuffers(2, 1, m_materialCBuffer.GetAddressOf());
 	return;
@@ -135,6 +137,11 @@ void Material::DrawTuningUI()
 	ImGui::SliderFloat("Roughness (dull parts)", &roughness, 0.05f, 1.0f);
 	ImGui::SliderFloat("Roughness (shiny parts)", &roughnessShiny, 0.05f, 1.0f);
 	ImGui::SliderFloat("Reflectance (no spec map)", &reflectance, 0.0f, 0.2f, "%.3f");
-	ImGui::SliderFloat("Rim light", &rimStrength, 0.0f, 2.0f);
+	ImGui::SeparatorText("Rim light");
+	ImGui::SliderFloat("Rim strength", &rimStrength, 0.0f, 3.0f);
+	ImGui::ColorEdit3("Rim colour", &rimColor.x, ImGuiColorEditFlags_Float | ImGuiColorEditFlags_HDR);
+	ImGui::SliderFloat("Rim width (power)", &rimPower, 1.0f, 12.0f);
+	ImGui::SliderFloat("Rim follows the sun", &rimFollowSun, 0.0f, 1.0f);
+	ImGui::SliderFloat("Rim on lit side only", &rimLitSideOnly, 0.0f, 1.0f);
 	ImGui::Text("normal map: %s   specular map: %s", hasNormalMap ? "yes" : "no", hasSpecularMap ? "yes" : "no");
 }
