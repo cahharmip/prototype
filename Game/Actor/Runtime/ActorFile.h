@@ -1,0 +1,39 @@
+#pragma once
+#include "Actor.h"
+#include <memory>
+#include <string>
+#include <vector>
+
+// The actor file (Game/Assets/Actors/<id>.actor.json): attributes, input actions, effects, events, behavior.
+// Q-13: a broken file is REFUSED, with one message that lists every problem (never a silent fallback, never the
+// first problem only). References are by stable id and checked here: an unknown id is a problem, not a default.
+// Format (version 1):
+//   { "version": 1, "id": "player", "name": "Player",
+//     "attributes":   [ { "id": "hp", "name": "HP", "base": 10, "min": 0, "max": 10 } ],
+//     "inputActions": [ { "id": "counter", "name": "Counter", "buttons": ["L", "Circle"], "bufferFrames": 10 }, ... ]
+//                     (file order = which one wins two presses on the same tick)
+//     "effects":      [ { "id": "rush", "name": "Adrenaline Rush", "tag": "Rush", "durationFrames": 600, "clock": "world",
+//                         "maxStacks": 3, "modifiers": [ { "attribute": "moveSpeed", "op": "multiplyPerStack", "amount": 0.25 } ] } ],
+//     "events":       [ { "id": "PerfectDodged", "name": "Perfect dodge", "lifetime": "tick", "clock": "world" } ],
+//     "behavior": { "isReadInput": true, "layers": [ { "id": "main", "name": "Main", "initial": "neutral", "fallback": "neutral",
+//         "states": [ { "id", "name", "parent", "group", "task", "tuning", "params": [ { "id", "name", "type", "default" } ],
+//                       "require": [rows], "leaveWhen": [rows] | "always" | "never", "forced", "restartable", "final",
+//                       "exit": [rows], "onEnter": [actions], "reactions": [ { "when": [rows], "do": [actions] } ] } ] } ] } }
+//   rows:    { "input": "attack", "is": "pressed|held|released" }   { "attribute": "hp", "op": "<=", "value": 0 }
+//            { "effect": "rush" }   { "effect": "rush", "op": ">=", "stacks": 3 }   { "current": "canAction", "value": true }
+//            { "event": "PerfectDodged" }   { "taskDone": true }      any row: "not": true
+//   actions: { "do": "AddEffect|RemoveEffect", "effect": id }   { "do": "Post", "event": id, "to": "self|director" }
+//            { "do": "Consume", "event": id }   { "do": "SetParam", "param": id, "value": v }   { "do": "ClearInputBuffer" }
+struct ActorLoadContext
+{
+	// events other systems post to actor boards (the Status resolver's verdicts): rows may wait for them
+	std::vector<std::string> externalEvents;
+};
+
+std::unique_ptr<ActorRuntime> LoadActorText(const std::string& text, const std::string& fileLabel, const ActorLoadContext& ctx,
+	std::vector<std::string>& problems);
+std::unique_ptr<ActorRuntime> LoadActorFile(const std::string& path, const ActorLoadContext& ctx, std::vector<std::string>& problems);
+
+// every *.actor.json in the folder (a missing folder = 0 actors). Each refused file is logged once with all its
+// problems; the ones that load are returned, started.
+std::vector<std::unique_ptr<ActorRuntime>> LoadActorFolder(const std::string& folder, const ActorLoadContext& ctx);

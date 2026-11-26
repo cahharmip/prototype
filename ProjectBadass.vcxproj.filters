@@ -28,6 +28,9 @@
     <Filter Include="Source Files\Platform">
       <UniqueIdentifier>{06bdb2a7-6cb7-42b0-990c-223b723a4515}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Source Files\Game\Actor">
+      <UniqueIdentifier>{5b7d2e41-9c3a-4f0e-8a6d-2c1f7e9b3a50}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Source Files\Game\Timeline">
       <UniqueIdentifier>{0a23e2cb-d782-4b89-b4fc-0468119121a1}</UniqueIdentifier>
     </Filter>
@@ -95,6 +98,24 @@
     </ClCompile>
     <ClCompile Include="Game\Timeline\OneShotTimeline.cpp">
       <Filter>Source Files\Game\Timeline</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Actor\Runtime\InputActions.cpp">
+      <Filter>Source Files\Game\Actor</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Actor\Runtime\Effects.cpp">
+      <Filter>Source Files\Game\Actor</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Actor\Runtime\Task.cpp">
+      <Filter>Source Files\Game\Actor</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Actor\Runtime\Behavior.cpp">
+      <Filter>Source Files\Game\Actor</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Actor\Runtime\ActorFile.cpp">
+      <Filter>Source Files\Game\Actor</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Actor\Tasks\TaskList.cpp">
+      <Filter>Source Files\Game\Actor</Filter>
     </ClCompile>
     <ClCompile Include="Game\Scene\ScenarioResolver.cpp">
       <Filter>Source Files\Game\Scene</Filter>
@@ -181,6 +202,33 @@
     </ClInclude>
     <ClInclude Include="Game\Timeline\EnemyCounterHurtTimeline.h">
       <Filter>Source Files\Game\Timeline</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Actor\Runtime\ParamTable.h">
+      <Filter>Source Files\Game\Actor</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Actor\Runtime\InputActions.h">
+      <Filter>Source Files\Game\Actor</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Actor\Runtime\Event.h">
+      <Filter>Source Files\Game\Actor</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Actor\Runtime\Effects.h">
+      <Filter>Source Files\Game\Actor</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Actor\Runtime\Attributes.h">
+      <Filter>Source Files\Game\Actor</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Actor\Runtime\Task.h">
+      <Filter>Source Files\Game\Actor</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Actor\Runtime\Behavior.h">
+      <Filter>Source Files\Game\Actor</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Actor\Runtime\Actor.h">
+      <Filter>Source Files\Game\Actor</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Actor\Runtime\ActorFile.h">
+      <Filter>Source Files\Game\Actor</Filter>
     </ClInclude>
     <ClInclude Include="Game\Scene\ScenarioResolver.h">
       <Filter>Source Files\Game\Scene</Filter>

@@ -1,0 +1,572 @@
+#include "ActorFile.h"
+#include "../../../Engine/Library/nlohmann/json.hpp"
+#include "../../../Engine/pch.h"
+#include <algorithm>
+#include <cstdio>
+#include <filesystem>
+#include <fstream>
+#include <sstream>
+
+using nlohmann::json;
+
+namespace
+{
+	// One reader per file: every check appends a line to `problems` and goes on, so the refusal lists them all.
+	struct Reader
+	{
+		std::vector<std::string>& problems;
+		void Bad(const std::string& where, const std::string& what) { problems.push_back(where + ": " + what); }
+
+		bool Str(const json& j, const char* key, std::string& out, const std::string& where, bool required = true)
+		{
+			auto it = j.find(key);
+			if (it == j.end()) { if (required) Bad(where, std::string("\"") + key + "\" is missing"); return false; }
+			if (!it->is_string() || it->get<std::string>().empty()) { Bad(where, std::string("\"") + key + "\" must be non-empty text"); return false; }
+			out = it->get<std::string>();
+			return true;
+		}
+		bool Num(const json& j, const char* key, float& out, const std::string& where, bool required = true)
+		{
+			auto it = j.find(key);
+			if (it == j.end()) { if (required) Bad(where, std::string("\"") + key + "\" is missing"); return false; }
+			if (it->is_boolean()) { out = it->get<bool>() ? 1.0f : 0.0f; return true; } // a bool param compares 1 / 0
+			if (!it->is_number()) { Bad(where, std::string("\"") + key + "\" must be a number"); return false; }
+			out = it->get<float>();
+			return true;
+		}
+		bool Int(const json& j, const char* key, int& out, const std::string& where, bool required, int minimum)
+		{
+			auto it = j.find(key);
+			if (it == j.end()) { if (required) Bad(where, std::string("\"") + key + "\" is missing"); return false; }
+			if (!it->is_number_integer() || it->get<long long>() < minimum)
+			{
+				Bad(where, std::string("\"") + key + "\" must be a whole number >= " + std::to_string(minimum));
+				return false;
+			}
+			out = it->get<int>();
+			return true;
+		}
+		bool Bool(const json& j, const char* key, bool& out, const std::string& where)
+		{
+			auto it = j.find(key);
+			if (it == j.end()) return false;
+			if (!it->is_boolean()) { Bad(where, std::string("\"") + key + "\" must be true / false"); return false; }
+			out = it->get<bool>();
+			return true;
+		}
+		const json* Array(const json& j, const char* key, const std::string& where, bool required = false)
+		{
+			auto it = j.find(key);
+			if (it == j.end()) { if (required) Bad(where, std::string("\"") + key + "\" is missing"); return nullptr; }
+			if (!it->is_array()) { Bad(where, std::string("\"") + key + "\" must be a list"); return nullptr; }
+			return &*it;
+		}
+	};
+
+	template <class T>
+	int IndexOf(const std::vector<T>& list, const std::string& id)
+	{
+		for (size_t i = 0; i < list.size(); ++i) if (list[i].id == id) return (int)i;
+		return -1;
+	}
+
+	// how a row's number reads in the why-not trace: 0, 0.25, 3 (not 0.000000)
+	std::string Shown(float v)
+	{
+		char buf[32];
+		snprintf(buf, sizeof(buf), "%g", v);
+		return buf;
+	}
+
+	bool ParseOp(const std::string& s, Row::Op& op)
+	{
+		static const struct { const char* text; Row::Op op; } kOps[] = {
+			{ "==", Row::Op::Eq }, { "!=", Row::Op::Ne }, { "<", Row::Op::Lt }, { "<=", Row::Op::Le }, { ">", Row::Op::Gt }, { ">=", Row::Op::Ge } };
+		for (const auto& o : kOps) if (s == o.text) { op = o.op; return true; }
+		return false;
+	}
+
+	struct Loader
+	{
+		Reader r;
+		ActorRuntime& actor;
+		const ActorLoadContext& ctx;
+		std::vector<Row*> currentRows; // filled with their per-state slots once every state is known
+
+		bool KnownEvent(const std::string& id) const
+		{
+			return actor.FindEventDecl(id) >= 0 || std::find(ctx.externalEvents.begin(), ctx.externalEvents.end(), id) != ctx.externalEvents.end();
+		}
+
+		void ReadRows(const json& owner, const char* key, std::vector<Row>& out, const std::string& where)
+		{
+			const json* list = r.Array(owner, key, where);
+			if (list == nullptr) return;
+			for (size_t i = 0; i < list->size(); ++i)
+			{
+				const std::string w = where + "." + key + "[" + std::to_string(i) + "]";
+				Row row;
+				if (ReadRow((*list)[i], row, w)) out.push_back(std::move(row));
+			}
+		}
+
+		bool ReadRow(const json& j, Row& row, const std::string& w)
+		{
+			if (!j.is_object()) { r.Bad(w, "a row must be an object"); return false; }
+			static const char* kGroups[] = { "input", "attribute", "effect", "current", "event", "taskDone" };
+			int groups = 0;
+			for (const char* g : kGroups) groups += j.contains(g) ? 1 : 0;
+			if (groups != 1) { r.Bad(w, "a row names exactly one of input / attribute / effect / current / event / taskDone"); return false; }
+			bool negate = false;
+			r.Bool(j, "not", negate, w);
+			row.expect = !negate;
+			std::string id, opText = "==";
+			const bool hasOp = j.contains("op");
+			if (hasOp) r.Str(j, "op", opText, w);
+			if (!ParseOp(opText, row.op)) { r.Bad(w, "unknown op \"" + opText + "\" (use == != < <= > >=)"); return false; }
+			std::string prefix = negate ? "not " : "";
+
+			if (j.contains("input"))
+			{
+				row.group = Row::Group::Input;
+				if (!actor.behaviorDef.isReadInput) { r.Bad(w, "an input row needs the behavior's isReadInput (D-53)"); return false; }
+				if (!r.Str(j, "input", id, w)) return false;
+				row.index = actor.input.Find(id);
+				if (row.index < 0) { r.Bad(w, "unknown input action \"" + id + "\""); return false; }
+				std::string is = "pressed";
+				if (j.contains("is")) r.Str(j, "is", is, w);
+				if (is == "pressed") row.inputIs = Row::InputIs::Pressed;
+				else if (is == "held") row.inputIs = Row::InputIs::Held;
+				else if (is == "released") row.inputIs = Row::InputIs::Released;
+				else { r.Bad(w, "\"is\" must be pressed / held / released"); return false; }
+				row.text = prefix + "input " + id + " is " + is;
+			}
+			else if (j.contains("attribute"))
+			{
+				row.group = Row::Group::Attribute;
+				if (!r.Str(j, "attribute", id, w)) return false;
+				row.index = actor.attributes.Find(id);
+				if (row.index < 0) { r.Bad(w, "unknown attribute \"" + id + "\""); return false; }
+				if (!r.Num(j, "value", row.value, w)) return false;
+				row.compare = true;
+				row.text = prefix + "attribute " + id + " " + opText + " " + Shown(row.value);
+			}
+			else if (j.contains("effect"))
+			{
+				row.group = Row::Group::Effect;
+				if (!r.Str(j, "effect", id, w)) return false;
+				row.index = IndexOf(actor.effectDefs, id);
+				if (row.index < 0) { r.Bad(w, "unknown effect \"" + id + "\""); return false; }
+				if (j.contains("stacks"))
+				{
+					if (!r.Num(j, "stacks", row.value, w)) return false;
+					row.compare = true;
+					row.text = prefix + "effect " + id + " stacks " + opText + " " + Shown(row.value);
+				}
+				else
+				{
+					if (hasOp) { r.Bad(w, "an effect row compares with \"op\" only together with \"stacks\""); return false; }
+					row.text = prefix + "effect " + id + " is on";
+				}
+			}
+			else if (j.contains("current"))
+			{
+				row.group = Row::Group::Current;
+				if (!r.Str(j, "current", id, w)) return false;
+				row.id = id;
+				if (!r.Num(j, "value", row.value, w)) return false;
+				row.compare = true;
+				row.text = prefix + "current " + id + " " + opText + " " + Shown(row.value);
+			}
+			else if (j.contains("event"))
+			{
+				row.group = Row::Group::Event;
+				if (!r.Str(j, "event", id, w)) return false;
+				if (!KnownEvent(id)) { r.Bad(w, "unknown event \"" + id + "\" (declare it in \"events\")"); return false; }
+				row.id = id;
+				row.text = prefix + "event " + id + " is on the board";
+			}
+			else
+			{
+				row.group = Row::Group::TaskDone;
+				bool on = false;
+				if (!r.Bool(j, "taskDone", on, w) || !on) { r.Bad(w, "\"taskDone\" must be true (use \"not\" for the opposite)"); return false; }
+				row.text = prefix + "task done";
+			}
+			return true;
+		}
+
+		void ReadActions(const json& owner, const char* key, std::vector<DataAction>& out, const std::string& where, const StateDef& state)
+		{
+			const json* list = r.Array(owner, key, where);
+			if (list == nullptr) return;
+			for (size_t i = 0; i < list->size(); ++i)
+			{
+				const std::string w = where + "." + key + "[" + std::to_string(i) + "]";
+				const json& j = (*list)[i];
+				if (!j.is_object()) { r.Bad(w, "an action must be an object"); continue; }
+				std::string what, id;
+				if (!r.Str(j, "do", what, w)) continue;
+				DataAction a;
+				if (what == "AddEffect" || what == "RemoveEffect")
+				{
+					a.what = what == "AddEffect" ? DataAction::Do::AddEffect : DataAction::Do::RemoveEffect;
+					if (!r.Str(j, "effect", id, w)) continue;
+					a.index = IndexOf(actor.effectDefs, id);
+					if (a.index < 0) { r.Bad(w, "unknown effect \"" + id + "\""); continue; }
+				}
+				else if (what == "Post")
+				{
+					a.what = DataAction::Do::Post;
+					if (!r.Str(j, "event", id, w)) continue;
+					a.index = actor.FindEventDecl(id);
+					if (a.index < 0) { r.Bad(w, "Post needs an event declared in \"events\" (it carries the lifetime): \"" + id + "\""); continue; }
+					std::string to = "self";
+					if (j.contains("to")) r.Str(j, "to", to, w);
+					if (to != "self" && to != "director") { r.Bad(w, "\"to\" must be self / director"); continue; }
+					a.toDirector = to == "director";
+				}
+				else if (what == "Consume")
+				{
+					a.what = DataAction::Do::Consume;
+					if (!r.Str(j, "event", id, w)) continue;
+					if (!KnownEvent(id)) { r.Bad(w, "unknown event \"" + id + "\""); continue; }
+					a.id = id;
+				}
+				else if (what == "SetParam")
+				{
+					a.what = DataAction::Do::SetParam;
+					if (!r.Str(j, "param", id, w)) continue;
+					a.index = ParamTable::FindIn(state.params, id);
+					if (a.index < 0) { r.Bad(w, "state \"" + state.id + "\" (and its parents) declare no param \"" + id + "\""); continue; }
+					if (!r.Num(j, "value", a.value, w)) continue;
+				}
+				else if (what == "ClearInputBuffer") a.what = DataAction::Do::ClearInputBuffer;
+				else { r.Bad(w, "unknown action \"" + what + "\" (AddEffect RemoveEffect Post Consume SetParam ClearInputBuffer)"); continue; }
+				out.push_back(a);
+			}
+		}
+
+		void ReadParams(const json& s, StateDef& state, const std::string& where)
+		{
+			const json* list = r.Array(s, "params", where);
+			if (list == nullptr) return;
+			for (size_t i = 0; i < list->size(); ++i)
+			{
+				const std::string w = where + ".params[" + std::to_string(i) + "]";
+				const json& p = (*list)[i];
+				if (!p.is_object()) { r.Bad(w, "a param must be an object"); continue; }
+				ParamDecl d;
+				std::string type;
+				bool ok = r.Str(p, "id", d.id, w) & r.Str(p, "name", d.name, w) & r.Str(p, "type", type, w) & r.Num(p, "default", d.defaultValue, w);
+				if (!ok) continue;
+				if (type == "bool") d.type = ParamType::Bool;
+				else if (type == "int") d.type = ParamType::Int;
+				else if (type == "float") d.type = ParamType::Float;
+				else { r.Bad(w, "\"type\" must be bool / int / float"); continue; }
+				if (ParamTable::FindIn(state.ownParams, d.id) >= 0) { r.Bad(w, "param \"" + d.id + "\" is declared twice"); continue; }
+				state.ownParams.push_back(d);
+			}
+		}
+
+		void ReadState(const json& s, LayerDef& layer, const std::string& w)
+		{
+			StateDef state;
+			if (!s.is_object()) { r.Bad(w, "a state must be an object"); return; }
+			r.Str(s, "id", state.id, w);
+			r.Str(s, "name", state.name, w);
+			const std::string where = w + " (" + state.id + ")";
+			if (!state.id.empty() && IndexOf(layer.states, state.id) >= 0) r.Bad(where, "state id \"" + state.id + "\" is used twice");
+			r.Bool(s, "group", state.group, where);
+			std::string parent;
+			if (r.Str(s, "parent", parent, where, false))
+			{
+				state.parent = IndexOf(layer.states, parent);
+				if (state.parent < 0) r.Bad(where, "parent \"" + parent + "\" must be a group listed BEFORE this state");
+				else if (!layer.states[state.parent].group) r.Bad(where, "parent \"" + parent + "\" is not a group");
+			}
+			ReadParams(s, state, where);
+			// the instance schema: the parent's first (same slots as in the parent), then this state's own
+			if (state.parent >= 0) state.params = layer.states[state.parent].params;
+			for (const ParamDecl& d : state.ownParams)
+			{
+				int at = ParamTable::FindIn(state.params, d.id);
+				if (at < 0) state.params.push_back(d);
+				else if (state.params[at].type != d.type) r.Bad(where, "param \"" + d.id + "\" changes its parent's type");
+				else state.params[at].defaultValue = d.defaultValue; // a child overrides the inherited default only
+			}
+
+			ReadRows(s, "require", state.require, where);
+			ReadRows(s, "exit", state.exit, where);
+			if (s.contains("leaveWhen"))
+			{
+				const json& lw = s["leaveWhen"];
+				if (lw.is_string() && lw.get<std::string>() == "always") state.leaveKind = StateDef::Leave::Always;
+				else if (lw.is_string() && lw.get<std::string>() == "never") state.leaveKind = StateDef::Leave::Never;
+				else if (lw.is_array()) { state.leaveKind = StateDef::Leave::Rows; ReadRows(s, "leaveWhen", state.leaveWhen, where); }
+				else r.Bad(where, "\"leaveWhen\" must be rows, \"always\" or \"never\"");
+			}
+			r.Bool(s, "forced", state.forced, where);
+			r.Bool(s, "restartable", state.restartable, where);
+			r.Bool(s, "final", state.final, where);
+			ReadActions(s, "onEnter", state.onEnter, where, state);
+			if (const json* list = r.Array(s, "reactions", where))
+			{
+				for (size_t i = 0; i < list->size(); ++i)
+				{
+					const std::string rw = where + ".reactions[" + std::to_string(i) + "]";
+					const json& rj = (*list)[i];
+					if (!rj.is_object()) { r.Bad(rw, "a reaction must be an object"); continue; }
+					Reaction reaction;
+					ReadRows(rj, "when", reaction.when, rw);
+					ReadActions(rj, "do", reaction.actions, rw, state);
+					if (reaction.when.empty()) r.Bad(rw, "a reaction needs at least one \"when\" row");
+					state.reactions.push_back(std::move(reaction));
+				}
+			}
+
+			const bool hasTask = s.contains(kTaskFileKey);
+			if (state.group)
+			{
+				if (hasTask) r.Bad(where, std::string("a group runs no ") + kTaskLabel + " (only leaves do)");
+				if (!state.exit.empty() || state.forced || state.restartable || state.final || !state.onEnter.empty())
+					r.Bad(where, "a group has no exit / forced / restartable / final / onEnter: it is never the current state");
+			}
+			else if (!hasTask) r.Bad(where, std::string("a leaf names its ") + kTaskLabel + " (\"" + kTaskFileKey + "\": an id, or \"" + kTodoTaskId + "\")");
+			else if (r.Str(s, kTaskFileKey, state.taskId, where))
+			{
+				if (state.taskId != kTodoTaskId)
+				{
+					state.task = TaskRegistry::Create(state.taskId);
+					if (!state.task) r.Bad(where, std::string("no ") + kTaskLabel + " \"" + state.taskId + "\" is registered (a wanted one is \"" + kTodoTaskId + "\", D-05)");
+					else
+					{
+						static const json kNoTuning = json::object();
+						auto t = s.find("tuning");
+						std::vector<std::string> taskProblems;
+						state.task->Configure(t != s.end() ? *t : kNoTuning, state.params, actor.behavior.Instance(), taskProblems);
+						for (const std::string& p : taskProblems) r.Bad(where, p);
+					}
+				}
+			}
+			state.selectable = !state.require.empty();
+			for (int p = state.parent; p >= 0; p = layer.states[p].parent)
+				state.selectable |= !layer.states[p].require.empty();
+			for (int p = state.parent; p >= 0; p = layer.states[p].parent)
+				state.consumesInput |= std::any_of(layer.states[p].require.begin(), layer.states[p].require.end(),
+					[](const Row& row) { return row.group == Row::Group::Input && row.inputIs == Row::InputIs::Pressed && row.expect; });
+			state.consumesInput |= std::any_of(state.require.begin(), state.require.end(),
+				[](const Row& row) { return row.group == Row::Group::Input && row.inputIs == Row::InputIs::Pressed && row.expect; });
+			layer.states.push_back(std::move(state));
+		}
+
+		void ReadBehavior(const json& root)
+		{
+			auto b = root.find("behavior");
+			if (b == root.end() || !b->is_object()) { r.Bad("behavior", "missing (an empty behavior is { \"layers\": [] })"); return; }
+			r.Bool(*b, "isReadInput", actor.behaviorDef.isReadInput, "behavior");
+			const json* layers = r.Array(*b, "layers", "behavior", true);
+			if (layers == nullptr) return;
+			for (size_t li = 0; li < layers->size(); ++li)
+			{
+				const std::string lw = "behavior.layers[" + std::to_string(li) + "]";
+				const json& lj = (*layers)[li];
+				if (!lj.is_object()) { r.Bad(lw, "a layer must be an object"); continue; }
+				actor.behaviorDef.layers.emplace_back();
+				LayerDef& layer = actor.behaviorDef.layers.back();
+				r.Str(lj, "id", layer.id, lw);
+				r.Str(lj, "name", layer.name, lw);
+				if (const json* states = r.Array(lj, "states", lw, true))
+					for (size_t si = 0; si < states->size(); ++si) ReadState((*states)[si], layer, lw + ".states[" + std::to_string(si) + "]");
+
+				auto leaf = [&](const char* key, int& out, bool required)
+				{
+					std::string id;
+					if (!r.Str(lj, key, id, lw, required)) return;
+					out = IndexOf(layer.states, id);
+					if (out < 0) r.Bad(lw, std::string(key) + " \"" + id + "\" is not a state of this layer");
+					else if (layer.states[out].group) { r.Bad(lw, std::string(key) + " \"" + id + "\" is a group (it must be a leaf)"); out = -1; }
+				};
+				leaf("initial", layer.initial, !layer.states.empty());
+				leaf("fallback", layer.fallback, false);
+				bool anyExit = std::any_of(layer.states.begin(), layer.states.end(), [](const StateDef& s) { return !s.exit.empty(); });
+				if (anyExit && layer.fallback < 0) r.Bad(lw, "exit rows need a \"fallback\" state to go to");
+			}
+
+			// current-state rows: one slot per state of layer 0 (a candidate asks whatever state is current)
+			if (actor.behaviorDef.layers.empty()) return;
+			LayerDef& layer0 = actor.behaviorDef.layers[0];
+			auto collect = [&](std::vector<Row>& rows) { for (Row& row : rows) if (row.group == Row::Group::Current) currentRows.push_back(&row); };
+			for (StateDef& s : layer0.states)
+			{
+				collect(s.require); collect(s.exit); collect(s.leaveWhen);
+				for (Reaction& re : s.reactions) collect(re.when);
+			}
+			for (Row* row : currentRows)
+			{
+				bool anywhere = false;
+				for (const StateDef& s : layer0.states)
+				{
+					int slot = ParamTable::FindIn(s.params, row->id);
+					row->currentSlot.push_back(slot);
+					anywhere |= slot >= 0;
+				}
+				if (!anywhere) r.Bad("behavior", "row \"" + row->text + "\": no state declares a param \"" + row->id + "\"");
+			}
+		}
+
+		void Read(const json& root)
+		{
+			if (!root.is_object()) { r.Bad("file", "the top level must be an object"); return; }
+			int version = 0;
+			if (r.Int(root, "version", version, "file", true, 1) && version != 1) r.Bad("file", "version " + std::to_string(version) + " is not known (1)");
+			r.Str(root, "id", actor.id, "file");
+			r.Str(root, "name", actor.name, "file");
+
+			if (const json* list = r.Array(root, "attributes", "file"))
+				for (size_t i = 0; i < list->size(); ++i)
+				{
+					const std::string w = "attributes[" + std::to_string(i) + "]";
+					const json& a = (*list)[i];
+					AttributeDecl d;
+					if (!a.is_object()) { r.Bad(w, "must be an object"); continue; }
+					bool ok = r.Str(a, "id", d.id, w) & r.Str(a, "name", d.name, w) & r.Num(a, "base", d.base, w) & r.Num(a, "min", d.min, w) & r.Num(a, "max", d.max, w);
+					if (!ok) continue;
+					if (d.min > d.max || d.base < d.min || d.base > d.max) { r.Bad(w, "needs min <= base <= max"); continue; }
+					if (!actor.attributes.Declare(d)) r.Bad(w, "attribute \"" + d.id + "\" is declared twice");
+				}
+
+			std::vector<InputActionDef> inputs;
+			if (const json* list = r.Array(root, "inputActions", "file"))
+				for (size_t i = 0; i < list->size(); ++i)
+				{
+					const std::string w = "inputActions[" + std::to_string(i) + "]";
+					const json& a = (*list)[i];
+					InputActionDef d;
+					if (!a.is_object()) { r.Bad(w, "must be an object"); continue; }
+					bool ok = r.Str(a, "id", d.id, w) & r.Str(a, "name", d.name, w) & r.Int(a, "bufferFrames", d.bufferFrames, w, true, 0);
+					if (const json* buttons = r.Array(a, "buttons", w, true))
+						for (const json& bj : *buttons)
+						{
+							const std::string b = bj.is_string() ? bj.get<std::string>() : std::string();
+							if (int k = InputKeyFromName(b); k >= 0) d.keys.push_back(k);
+							else if (int m = InputMouseFromName(b); m >= 0) d.mouse.push_back(m);
+							else if (int p = InputPadFromName(b); p >= 0) d.pad.push_back(p);
+							else { r.Bad(w, "unknown button \"" + b + "\""); ok = false; }
+						}
+					if (!ok) continue;
+					if (IndexOf(inputs, d.id) >= 0) { r.Bad(w, "input action \"" + d.id + "\" is declared twice"); continue; }
+					inputs.push_back(d);
+				}
+			actor.input.SetDefs(std::move(inputs));
+
+			if (const json* list = r.Array(root, "effects", "file"))
+				for (size_t i = 0; i < list->size(); ++i)
+				{
+					const std::string w = "effects[" + std::to_string(i) + "]";
+					const json& e = (*list)[i];
+					EffectDef d;
+					std::string clock = "world";
+					if (!e.is_object()) { r.Bad(w, "must be an object"); continue; }
+					bool ok = r.Str(e, "id", d.id, w) & r.Str(e, "name", d.name, w) & r.Str(e, "tag", d.tag, w) &
+						r.Int(e, "durationFrames", d.durationFrames, w, true, 0) & r.Int(e, "maxStacks", d.maxStacks, w, true, 1) & r.Str(e, "clock", clock, w);
+					if (!ParseClock(clock, d.clock)) { r.Bad(w, "\"clock\" must be real / world / owner"); ok = false; }
+					if (const json* mods = r.Array(e, "modifiers", w))
+						for (size_t m = 0; m < mods->size(); ++m)
+						{
+							const std::string mw = w + ".modifiers[" + std::to_string(m) + "]";
+							const json& mj = (*mods)[m];
+							ModifierDef md;
+							std::string op;
+							if (!mj.is_object() || !r.Str(mj, "attribute", md.attribute, mw) || !r.Str(mj, "op", op, mw) || !r.Num(mj, "amount", md.amount, mw)) { ok = false; continue; }
+							if (!ParseModifierOp(op, md.op)) { r.Bad(mw, "\"op\" must be add / multiply / multiplyPerStack"); ok = false; continue; }
+							if (actor.attributes.Find(md.attribute) < 0) { r.Bad(mw, "unknown attribute \"" + md.attribute + "\""); ok = false; continue; }
+							d.modifiers.push_back(md);
+						}
+					if (!ok) continue;
+					if (IndexOf(actor.effectDefs, d.id) >= 0) { r.Bad(w, "effect \"" + d.id + "\" is declared twice"); continue; }
+					actor.effectDefs.push_back(d);
+				}
+
+			if (const json* list = r.Array(root, "events", "file"))
+				for (size_t i = 0; i < list->size(); ++i)
+				{
+					const std::string w = "events[" + std::to_string(i) + "]";
+					const json& e = (*list)[i];
+					EventDecl d;
+					std::string lifetime, clock;
+					if (!e.is_object()) { r.Bad(w, "must be an object"); continue; }
+					bool ok = r.Str(e, "id", d.id, w) & r.Str(e, "name", d.name, w) & r.Str(e, "lifetime", lifetime, w) & r.Str(e, "clock", clock, w);
+					if (!ParseLifetime(lifetime, d.lifetime)) { r.Bad(w, "\"lifetime\" must be tick / untilConsumed / durationFrames"); ok = false; }
+					if (!ParseClock(clock, d.clock)) { r.Bad(w, "\"clock\" must be real / world / owner"); ok = false; }
+					if (d.lifetime == EventLifetime::DurationFrames)
+					{
+						int frames = 0;
+						if (r.Int(e, "durationFrames", frames, w, true, 1)) d.durationFrames = (float)frames; else ok = false;
+					}
+					if (!ok) continue;
+					if (actor.FindEventDecl(d.id) >= 0) { r.Bad(w, "event \"" + d.id + "\" is declared twice"); continue; }
+					actor.eventDecls.push_back(d);
+				}
+
+			ReadBehavior(root);
+		}
+	};
+}
+
+std::unique_ptr<ActorRuntime> LoadActorText(const std::string& text, const std::string& fileLabel, const ActorLoadContext& ctx,
+	std::vector<std::string>& problems)
+{
+	json root = json::parse(text, nullptr, false);
+	if (root.is_discarded()) { problems.push_back("not valid JSON"); return nullptr; }
+	auto actor = std::make_unique<ActorRuntime>();
+	actor->file = fileLabel;
+	actor->Wire(); // before reading: Task Configure binds against the behavior's instance table
+	Loader loader{ Reader{ problems }, *actor, ctx };
+	loader.Read(root);
+	if (!problems.empty()) return nullptr;
+	actor->Wire();
+	return actor;
+}
+
+std::unique_ptr<ActorRuntime> LoadActorFile(const std::string& path, const ActorLoadContext& ctx, std::vector<std::string>& problems)
+{
+	std::ifstream f(path, std::ios::binary);
+	if (!f) { problems.push_back("cannot open the file"); return nullptr; }
+	std::stringstream ss;
+	ss << f.rdbuf();
+	return LoadActorText(ss.str(), path, ctx, problems);
+}
+
+std::vector<std::unique_ptr<ActorRuntime>> LoadActorFolder(const std::string& folder, const ActorLoadContext& ctx)
+{
+	std::vector<std::unique_ptr<ActorRuntime>> actors;
+	std::error_code ec;
+	std::vector<std::filesystem::path> files;
+	if (std::filesystem::is_directory(folder, ec))
+		for (const auto& entry : std::filesystem::directory_iterator(folder, ec))
+		{
+			const std::string name = entry.path().filename().string();
+			if (entry.is_regular_file() && name.size() > 11 && name.compare(name.size() - 11, 11, ".actor.json") == 0) files.push_back(entry.path());
+		}
+	std::sort(files.begin(), files.end()); // a fixed order: the same actor list on every machine
+	for (const std::filesystem::path& p : files)
+	{
+		std::vector<std::string> problems;
+		std::unique_ptr<ActorRuntime> actor = LoadActorFile(p.string(), ctx, problems);
+		if (!actor)
+		{
+			std::wstring msg = L"ACTOR REFUSED " + p.wstring() + L" (" + std::to_wstring(problems.size()) + L" problems, nothing of it runs):\n";
+			for (const std::string& line : problems) msg += L"  - " + Debug::ToWideString(line.c_str()) + L"\n";
+			Debug::Log(msg);
+			continue;
+		}
+		actor->behavior.Start();
+		actors.push_back(std::move(actor));
+	}
+	std::wstring list;
+	for (const auto& a : actors) list += (list.empty() ? L" (" : L", ") + Debug::ToWideString(a->id.c_str());
+	if (!list.empty()) list += L")";
+	Debug::Log(L"actors: " + std::to_wstring(actors.size()) + list + L" loaded from " + Debug::ToWideString(folder.c_str()) + L"\n");
+	return actors;
+}
