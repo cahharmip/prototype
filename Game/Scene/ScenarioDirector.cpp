@@ -449,7 +449,7 @@ void ScenarioDirector::Update(float realDeltaTime)
 			// it held its attacking frame until now: tell it the hold is over, and push it (its HitMotion moves it)
 			if (IHitReceiver* victim = dynamic_cast<IHitReceiver*>(m_counter.victim)) victim->ReleaseCounterHold();
 			if (HitMotion* motion = m_counter.victim->GetComponent<HitMotion>())
-				motion->PlayKnockback(m_counter.knockbackDir, m_counter.knockbackDistance, m_counter.knockbackSeconds, t - slowEnd);
+				motion->PlayKnockback(m_counter.knockbackDir, m_counter.knockbackDistance, m_counter.knockbackSeconds, t, slowEnd);
 		}
 		if (t >= releaseEnd && t >= slowEnd + m_counter.knockbackSeconds)
 		{

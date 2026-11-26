@@ -9,9 +9,9 @@ void HitMotion::PlayPushback(DirectX::XMFLOAT3 direction, float distance, float 
 	m_pushback = Pushback{ true, direction, distance, seconds, -delaySeconds, 0.0f };
 }
 
-void HitMotion::PlayKnockback(DirectX::XMFLOAT3 direction, float distance, float seconds, float alreadyElapsedSeconds)
+void HitMotion::PlayKnockback(DirectX::XMFLOAT3 direction, float distance, float seconds, float clockNow, float startAt)
 {
-	m_knockback = Knockback{ true, false, {}, direction, distance, (std::max)(seconds, 1e-4f), alreadyElapsedSeconds };
+	m_knockback = Knockback{ true, false, {}, direction, distance, (std::max)(seconds, 1e-4f), clockNow, startAt };
 }
 
 void HitMotion::Advance(float realDeltaTime, float worldDeltaTime)
@@ -21,13 +21,13 @@ void HitMotion::Advance(float realDeltaTime, float worldDeltaTime)
 	{
 		// absolute from the start point: the counter's push owns the body while it runs (as before)
 		if (!m_knockback.started) { m_knockback.from = owner->transform->GetPosition(); m_knockback.started = true; }
-		const float t = std::clamp(m_knockback.time / m_knockback.seconds, 0.0f, 1.0f);
+		const float t = std::clamp((m_knockback.clock - m_knockback.startAt) / m_knockback.seconds, 0.0f, 1.0f);
 		const float eased = 1.0f - (1.0f - t) * (1.0f - t);
 		DirectX::XMFLOAT3 pos = m_knockback.from;
 		pos.x += m_knockback.dir.x * m_knockback.distance * eased;
 		pos.z += m_knockback.dir.z * m_knockback.distance * eased;
 		owner->transform->SetPosition(pos);
-		m_knockback.time += realDeltaTime;
+		m_knockback.clock += realDeltaTime;
 		if (t >= 1.0f) m_knockback.active = false;
 	}
 	if (m_pushback.active)

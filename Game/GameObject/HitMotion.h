@@ -13,7 +13,10 @@ class HitMotion : public Component
 {
 public:
 	void PlayPushback(DirectX::XMFLOAT3 direction, float distance, float seconds, float delaySeconds);
-	void PlayKnockback(DirectX::XMFLOAT3 direction, float distance, float seconds, float alreadyElapsedSeconds);
+	// clockNow / startAt: the teller's real-seconds clock now and the moment on it the push starts. The body keeps
+	// that clock running by the same additions, so its progress (clock - startAt) / seconds is the teller's exactly
+	// (a separate "elapsed" counter rounds differently: 1e-4 m apart from the legacy knockback)
+	void PlayKnockback(DirectX::XMFLOAT3 direction, float distance, float seconds, float clockNow, float startAt);
 	void Advance(float realDeltaTime, float worldDeltaTime);
 	void Stop() { m_pushback = Pushback{}; m_knockback = Knockback{}; }
 
@@ -35,7 +38,8 @@ private:
 		DirectX::XMFLOAT3 dir{};
 		float distance = 0.0f;
 		float seconds = 0.0f;
-		float time = 0.0f; // real seconds since it started
+		float clock = 0.0f;   // the teller's real-seconds clock
+		float startAt = 0.0f; // when on it the push starts
 	};
 	Pushback m_pushback;
 	Knockback m_knockback;
