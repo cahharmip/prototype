@@ -128,6 +128,7 @@ namespace
 		case RowKind::Current: return EditorStyle::kChipCurrent;
 		case RowKind::Event: return EditorStyle::kChipEvent;
 		case RowKind::TaskDone: return EditorStyle::kChipTask;
+		case RowKind::Mode: return EditorStyle::kChipCurrent; // a setting, read like a state value; S8a's theme may give it its own
 		default: return EditorStyle::kBad;
 		}
 	}
@@ -181,6 +182,7 @@ namespace
 		k.push_back({ "current", "State value" });
 		k.push_back({ "event", "Event" });
 		k.push_back({ "taskDone", std::string(kTaskLabel) + " finished" });
+		k.push_back({ "mode", "Test mode" });
 		return k;
 	}
 
@@ -194,6 +196,7 @@ namespace
 		case RowKind::Current: return "current";
 		case RowKind::Event: return "event";
 		case RowKind::TaskDone: return "taskDone";
+		case RowKind::Mode: return "mode";
 		default: return "";
 		}
 	}
@@ -207,6 +210,11 @@ namespace
 		if (kind == "effect") return OrderedJson{ { "effect", first(v.effects) } };
 		if (kind == "current") return OrderedJson{ { "current", first(v.params) }, { "value", true } };
 		if (kind == "event") return OrderedJson{ { "event", first(v.events) } };
+		if (kind == "mode")
+		{
+			const std::string mode = first(v.modes);
+			return OrderedJson{ { "mode", mode }, { "is", first(v.OptionsOf(mode)) } };
+		}
 		return OrderedJson{ { "taskDone", true } };
 	}
 
@@ -1069,6 +1077,18 @@ void BehaviorTab::DrawRows(int a, Place place, const char* list, const char* add
 			ImGui::AlignTextToFramePadding();
 			ImGui::TextDisabled("its %s says it is done", kTaskLabel);
 			break;
+		case RowKind::Mode:
+		{
+			const std::string mode = Text(row, "mode");
+			if (PickCombo("##subject", m_words.modes, mode, text, 132, "(no test modes)"))
+				editRow(i, [&](OrderedJson& r) { r["mode"] = text; r["is"] = m_words.OptionsOf(text).empty() ? std::string() : m_words.OptionsOf(text).front().id; });
+			ImGui::SameLine();
+			ImGui::AlignTextToFramePadding();
+			ImGui::TextDisabled("is");
+			ImGui::SameLine();
+			if (PickCombo("##option", m_words.OptionsOf(mode), Text(row, "is"), text, 132)) editRow(i, [&](OrderedJson& r) { r["is"] = text; });
+			break;
+		}
 		default:
 			ImGui::TextColored(EditorStyle::kBad, "unreadable row");
 			break;

@@ -27,6 +27,9 @@ namespace BehaviorFormat
 		std::vector<Pick> events;   // the actor's own, then the ones the Status resolver posts (verdicts)
 		size_t ownEvents = 0;       // how many of `events` the actor declares (only those can be sent: they carry a lifetime)
 		std::vector<Pick> params;   // every state param of the layer (a "current state" row asks whichever is current)
+		std::vector<Pick> modes;    // the actor's tester modes (Rush gain ...)
+		std::vector<std::vector<Pick>> modeOptions; // per mode, in `modes` order: its options (Auto-gain, Store button)
+		const std::vector<Pick>& OptionsOf(const std::string& modeId) const; // empty when the mode is unknown
 		std::vector<std::string> tasks; // the game's registered Tasks (the editor links the game's registry)
 		std::string NameOf(const std::vector<Pick>& list, const std::string& id) const; // the id itself when unknown
 	};
@@ -66,7 +69,7 @@ namespace BehaviorFormat
 	// rows and actions as the designer reads them (Q-41): "Attack pressed", "HP <= 0", "Add effect Adrenaline Rush"
 	std::string RowText(const OrderedJson& row, const Vocabulary& v);
 	std::string ActionText(const OrderedJson& action, const Vocabulary& v, const OrderedJson& state);
-	enum class RowKind { Input, Attribute, Effect, Current, Event, TaskDone, Unknown };
+	enum class RowKind { Input, Attribute, Effect, Current, Event, TaskDone, Mode, Unknown };
 	RowKind KindOf(const OrderedJson& row);
 
 	// not problems (the game loads these), but things the designer should know before a run

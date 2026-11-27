@@ -66,6 +66,13 @@ namespace BehaviorFormat
 		return id;
 	}
 
+	const std::vector<Pick>& Vocabulary::OptionsOf(const std::string& modeId) const
+	{
+		static const std::vector<Pick> kNone;
+		for (size_t i = 0; i < modes.size(); ++i) if (modes[i].id == modeId) return modeOptions[i];
+		return kNone;
+	}
+
 	Vocabulary Collect(const OrderedJson& doc, int layer, const ActorLoadContext& context)
 	{
 		Vocabulary v;
@@ -76,6 +83,14 @@ namespace BehaviorFormat
 		AddPicks(doc, "effects", v.effects);
 		AddPicks(doc, "events", v.events);
 		v.ownEvents = v.events.size();
+		AddPicks(doc, "modes", v.modes);
+		if (auto ms = doc.find("modes"); ms != doc.end() && ms->is_array())
+			for (const auto& m : *ms)
+				if (!Text(m, "id").empty())
+				{
+					v.modeOptions.emplace_back();
+					AddPicks(m, "options", v.modeOptions.back());
+				}
 		for (const std::string& e : context.externalEvents)
 			if (std::none_of(v.events.begin(), v.events.end(), [&](const Pick& p) { return p.id == e; })) v.events.push_back({ e, e });
 		if (const OrderedJson* states = States(doc, layer))
@@ -285,6 +300,7 @@ namespace BehaviorFormat
 		if (row.contains("current")) return RowKind::Current;
 		if (row.contains("event")) return RowKind::Event;
 		if (row.contains("taskDone")) return RowKind::TaskDone;
+		if (row.contains("mode")) return RowKind::Mode;
 		return RowKind::Unknown;
 	}
 
@@ -313,6 +329,7 @@ namespace BehaviorFormat
 			break;
 		case RowKind::Event: t = v.NameOf(v.events, Text(row, "event")) + " happened"; break;
 		case RowKind::TaskDone: t = std::string(kTaskLabel) + " finished"; break;
+		case RowKind::Mode: t = v.NameOf(v.modes, Text(row, "mode")) + " is " + v.NameOf(v.OptionsOf(Text(row, "mode")), Text(row, "is")); break;
 		default: t = "(unreadable condition)"; break;
 		}
 		return negate ? "NOT " + t : t;
@@ -415,6 +432,7 @@ namespace BehaviorFormat
 		case RowKind::Current: return has(v.params, Text(row, "current"));
 		case RowKind::Event: return has(v.events, Text(row, "event"));
 		case RowKind::TaskDone: return true;
+		case RowKind::Mode: return has(v.OptionsOf(Text(row, "mode")), Text(row, "is"));
 		default: return false;
 		}
 	}
