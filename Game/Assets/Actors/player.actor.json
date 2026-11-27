@@ -47,6 +47,7 @@
     { "id": "attack", "name": "Attack", "buttons": ["J", "MouseLeft", "R1"], "bufferFrames": 10 },
     { "id": "dodge", "name": "Dodge", "buttons": ["Space", "Cross"], "bufferFrames": 10 },
     { "id": "lockOn", "name": "Lock on", "buttons": ["F", "R3"], "bufferFrames": 0 },
+    { "id": "store", "name": "Store Rush", "buttons": ["R", "L1"], "bufferFrames": 0 },
     { "id": "move", "name": "Move", "axis": { "up": ["W"], "down": ["S"], "left": ["A"], "right": ["D"], "stick": "Left" }, "bufferFrames": 0 }
   ],
   "effects": [
@@ -56,7 +57,12 @@
   ],
   "events": [
     { "id": "FuryEnded", "name": "Fury ended", "lifetime": "tick", "clock": "real" },
-    { "id": "FuryStarted", "name": "Fury started", "lifetime": "tick", "clock": "real" }
+    { "id": "FuryStarted", "name": "Fury started", "lifetime": "tick", "clock": "real" },
+    { "id": "RushReady", "name": "Rush ready to store", "lifetime": "durationFrames", "durationFrames": 30, "clock": "owner" }
+  ],
+  "modes": [
+    { "id": "rushGain", "name": "Rush gain", "default": "auto", "headlessFlag": "--rush-mode",
+      "options": [ { "id": "auto", "name": "Auto-gain" }, { "id": "store", "name": "Store button" } ] }
   ],
   "hitRules": [
     { "when": [ { "current": "armor", "value": true } ], "hitType": "Absorbed" },
@@ -114,8 +120,12 @@
           "require": [ { "input": "dodge", "is": "pressed" } ],
           "leaveWhen": [ { "current": "cancelWindow", "value": true } ],
           "exit": [ { "taskDone": true } ],
-          "reactions": [ { "when": [ { "event": "PerfectDodged" } ],
-                           "do": [ { "do": "AddEffect", "effect": "adrenalineRush" }, { "do": "Consume", "event": "PerfectDodged" } ] } ],
+          "reactions": [ { "when": [ { "event": "PerfectDodged" }, { "mode": "rushGain", "is": "auto" } ],
+                           "do": [ { "do": "AddEffect", "effect": "adrenalineRush" }, { "do": "Consume", "event": "PerfectDodged" } ] },
+                         { "when": [ { "event": "PerfectDodged" }, { "mode": "rushGain", "is": "store" } ],
+                           "do": [ { "do": "Post", "event": "RushReady", "to": "self" }, { "do": "Consume", "event": "PerfectDodged" } ] },
+                         { "when": [ { "event": "RushReady" }, { "input": "store", "is": "pressed" }, { "mode": "rushGain", "is": "store" } ],
+                           "do": [ { "do": "AddEffect", "effect": "adrenalineRush" }, { "do": "Consume", "event": "RushReady" } ] } ],
           "tuning": { "cancelParam": "cancelWindow", "dodgeWindowParam": "perfectDodgeWindow",
             "clip": "dodge_left", "clipPart": { "start": 10, "end": 85 },
             "hurtbox": "body", "perfectDodgeCollider": "perfectDodge",

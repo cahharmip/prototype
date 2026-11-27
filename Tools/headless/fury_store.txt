@@ -1,7 +1,7 @@
-# fury_store: the Store-button variant (D-43: Game/Assets/Actors/variants/player_store_pressed.actor.json; a run
-# uses it by copying it over player.actor.json in a scratch copy). Same three perfect dodges as fury.txt, but a
-# perfect dodge only makes "RushReady" (30 frames on the player's clock); pressing Store (R / L1) while it is on,
-# still in the dodge, adds the stack. fury.txt run on the variant (no Store press) shows no stack at all.
+# fury_store: the Store-button mode (D-43). Run it with --rush-mode store (the player's "rushGain" mode; the F1
+# panel flips the same mode mid-fight). Same three perfect dodges as fury.txt, but a perfect dodge only makes
+# "RushReady" (30 frames on the player's clock); pressing Store (R / L1) while it is on, still in the dodge, adds
+# the stack. fury.txt with --rush-mode store (no Store press) shows no stack at all.
 10  enemy_attack basic
 81  press Cross          # perfect dodge 1
 100 press L1             # store -> 1 stack
