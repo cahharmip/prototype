@@ -74,6 +74,9 @@ template <> constexpr ParamType ParamTypeOf<float>() { return ParamType::Float; 
 // A typed handle into one state's instance table. Reads and writes are an index, no string work.
 // Bound against the state's schema at load; the table it reads is rebuilt (same order) every time the state is
 // entered, so the slot stays valid for the state's whole life.
+// It belongs to THAT state: while the shared table holds another state's instance, a write is ignored and a read
+// gives the default. So nothing that outlives the state (its timeline resetting its tracks when the next state's
+// timeline starts) can reach the next state's values, and no Task has to guard its own callbacks (Q-01).
 template <class T>
 class Param
 {
@@ -89,24 +92,30 @@ public:
 			return;
 		}
 		m_table = &table;
+		// the schema's storage, not the vector: the loader moves the state (and its schema vector) into the layer
+		// after this, and a move keeps the storage
+		m_schema = schema.data();
 	}
 	bool IsBound() const { return m_table != nullptr; }
+	// the table holds this handle's state right now (entered, not yet left)
+	bool IsCurrent() const { return m_table != nullptr && m_table->Schema() != nullptr && m_table->Schema()->data() == m_schema; }
 
 	T Get() const
 	{
-		if (m_table == nullptr || m_slot >= (int)m_table->Size()) return T{}; // refused file (already reported): inert
+		if (!IsCurrent()) return T{}; // another state's instance, or a refused file (already reported)
 		const float v = m_table->Number(m_slot);
 		if constexpr (std::is_same_v<T, bool>) return v != 0.0f;
 		else return (T)v;
 	}
 	void Set(T value) const
 	{
-		if (m_table == nullptr || m_slot >= (int)m_table->Size()) return;
+		if (!IsCurrent()) return;
 		m_table->SetNumber(m_slot, (float)value);
 	}
 	operator T() const { return Get(); }
 
 private:
 	ParamTable* m_table = nullptr;
+	const ParamDecl* m_schema = nullptr; // the state it was bound for
 	int m_slot = -1;
 };

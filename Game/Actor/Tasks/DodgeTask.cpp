@@ -65,12 +65,10 @@ namespace
 				[sphere](const bool& enabled) { sphere->SetEnable(enabled); }));
 			tl->AddTrack(new StateTimelineTrack<float>(t.startup.start, t.startup.end, t.startupSpeed, 1.0f,
 				[tl](const float& speed) { tl->playSpeed = speed; }));
-			// the params are written only while this state is the current one (an old timeline resets its tracks when
-			// the next state's timeline starts; that must not write into the next state's params)
 			tl->AddTrack(new StateTimelineTrack<bool>(t.cancel.start, t.cancel.end, true, false,
-				[this](const bool& open) { if (m_active) m_cancelWindow.Set(open); }));
+				[this](const bool& open) { m_cancelWindow.Set(open); }));
 			tl->AddTrack(new StateTimelineTrack<bool>(t.dodgeWindow.start, t.dodgeWindow.end, true, false,
-				[this](const bool& open) { if (m_active) m_dodgeWindow.Set(open); }));
+				[this](const bool& open) { m_dodgeWindow.Set(open); }));
 			tl->AddTrack(new InterpolationTimelineTrack(t.move.start, t.move.end, [this](float k) { Move(k); }, [] {}));
 			AnimationTimelineTrack* anim = new AnimationTimelineTrack(m_body->GetAnimator());
 			anim->AddClip(&ResourceManager::GetInstance().GetAnimationData(t.clip.c_str()), 0, t.clipPart.start, t.clipPart.end);
@@ -80,7 +78,6 @@ namespace
 
 		void Enter(TaskContext&) override
 		{
-			m_active = true;
 			if (m_body == nullptr) return;
 			const BodyMotor* motor = m_body->Motor();
 			m_memory.eased = 0.0f;
@@ -101,7 +98,6 @@ namespace
 			if (m_body != nullptr && !m_tuning.bodyFacesClip) m_body->Motor()->TurnTowardLockTarget(ctx.deltaTime, m_tuning.turnSpeed);
 		}
 
-		void Exit(TaskContext&) override { m_active = false; }
 		bool Done() const override { return m_body != nullptr && m_body->Playlist()->IsCurrentFinished(); }
 
 	private:
@@ -155,7 +151,6 @@ namespace
 		} m_memory;
 		Param<bool> m_cancelWindow;
 		Param<bool> m_dodgeWindow;
-		bool m_active = false;
 		ActorBody* m_body = nullptr;
 	};
 }

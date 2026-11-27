@@ -43,9 +43,8 @@ namespace
 			tl->isLooping = false;
 			tl->AddTrack(new StateTimelineTrack<bool>(m_tuning.active.start, m_tuning.active.end, true, false,
 				[hitbox](const bool& enabled) { hitbox->SetEnable(enabled); }));
-			// written only while this state is the current one (see Strike: an old timeline's reset must not leak)
 			tl->AddTrack(new StateTimelineTrack<bool>(m_tuning.active.start, m_tuning.active.end, true, false,
-				[this](const bool& on) { if (m_active) m_armor.Set(on); }));
+				[this](const bool& on) { m_armor.Set(on); }));
 			// the stance ends on the exact pose the knee starts from, so the two clips join without a snap
 			AnimationTimelineTrack* anim = new AnimationTimelineTrack(m_body->GetAnimator());
 			anim->AddClip(&stance, 0);
@@ -56,17 +55,12 @@ namespace
 
 		void Enter(TaskContext&) override
 		{
-			m_active = true;
 			if (m_body == nullptr) return;
 			m_body->BeginAttack(m_tuning.attackTag, true);
 			m_body->Playlist()->Play(kTimeline);
 		}
 		void Update(TaskContext& ctx) override { if (m_body) m_body->Motor()->TurnTowardLockTarget(ctx.deltaTime, m_tuning.turnSpeed); }
-		void Exit(TaskContext&) override
-		{
-			m_active = false;
-			if (m_body) m_body->EndCounter();
-		}
+		void Exit(TaskContext&) override { if (m_body) m_body->EndCounter(); }
 		bool Done() const override { return m_body != nullptr && m_body->Playlist()->IsCurrentFinished(); }
 
 	private:
@@ -80,7 +74,6 @@ namespace
 			float turnSpeed = 0.0f;          // 1/s
 		} m_tuning;
 		Param<bool> m_armor;
-		bool m_active = false;
 		ActorBody* m_body = nullptr;
 	};
 }

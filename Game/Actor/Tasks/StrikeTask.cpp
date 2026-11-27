@@ -58,7 +58,6 @@ namespace
 
 		void Enter(TaskContext&) override
 		{
-			m_active = true;
 			if (m_body == nullptr) return;
 			m_body->BeginAttack(m_tuning.attackTag, false);
 			// (no snap: the wind-up turns it toward the target, see Update)
@@ -86,7 +85,6 @@ namespace
 			else UpdateStrikeStep();
 		}
 
-		void Exit(TaskContext&) override { m_active = false; }
 		bool Done() const override { return m_body != nullptr && m_body->Playlist()->IsCurrentFinished(); }
 
 	private:
@@ -111,9 +109,7 @@ namespace
 		void AddTimeline(const Strike& s) // its names were checked in Bind
 		{
 			BaseCollider* hitbox = m_body->FindCollider(s.hitbox);
-			// the timeline writes the cancel window only while this state is the current one: an old strike's timeline
-			// resets its tracks when the next state's timeline starts, and must not write into that state's params
-			auto cancelWindow = [this](const bool& open) { if (m_active) m_cancelWindow.Set(open); };
+			auto cancelWindow = [this](const bool& open) { m_cancelWindow.Set(open); };
 			m_body->Playlist()->AddTimeline(new PlayerStrikeTimeline(m_body->GetAnimator(), s.clip.c_str(), hitbox,
 				{ s.active.start, s.active.end, s.cancelFrom }, cancelWindow), TimelineName(s));
 		}
@@ -215,7 +211,6 @@ namespace
 			float leapEased = 0.0f;  // how much of the flight is done (0..1), last frame
 		} m_memory;
 		Param<bool> m_cancelWindow;
-		bool m_active = false;
 		ActorRuntime* m_actor = nullptr;
 		ActorBody* m_body = nullptr;
 	};
