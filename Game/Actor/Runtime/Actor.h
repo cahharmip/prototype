@@ -12,6 +12,60 @@
 class GameObject;
 class InputManager;
 
+// A tester mode (D-43 resolved: "a mode that can switch so I can let other people test"): one switch of the actor
+// file, e.g. Rush gain = Auto-gain | Store button. Rows read it ({ "mode": "rushGain", "is": "store" }), so both
+// variants are rows of ONE live behavior. It is not gameplay state: nothing in play writes it. Only the F1 panel
+// (mid-fight) and the headless flag (at start) choose an option.
+struct ModeOption
+{
+	std::string id;   // stable id the rows name ("store")
+	std::string name; // what the panel and the on-screen label show ("Store button")
+};
+
+struct ModeDecl
+{
+	std::string id;
+	std::string name;
+	std::vector<ModeOption> options;
+	int defaultOption = 0;
+	std::string headlessFlag; // e.g. "--rush-mode": a headless run picks the option by id; "" = no flag
+	int FindOption(const std::string& optionId) const
+	{
+		for (size_t i = 0; i < options.size(); ++i) if (options[i].id == optionId) return (int)i;
+		return -1;
+	}
+};
+
+class ModeSet
+{
+public:
+	bool Declare(const ModeDecl& decl) // false = the id is already declared
+	{
+		if (Find(decl.id) >= 0) return false;
+		m_decls.push_back(decl);
+		m_choice.push_back(decl.defaultOption);
+		return true;
+	}
+	int Find(const std::string& id) const
+	{
+		for (size_t i = 0; i < m_decls.size(); ++i) if (m_decls[i].id == id) return (int)i;
+		return -1;
+	}
+	const std::vector<ModeDecl>& Decls() const { return m_decls; }
+	int Choice(int mode) const { return m_choice[mode]; }
+	const ModeOption& Chosen(int mode) const { return m_decls[mode].options[m_choice[mode]]; }
+	// a switch mid-fight changes only what the rows read from the next behavior tick on: effects already gained
+	// (Rush stacks) and events already posted stay as they are
+	void Choose(int mode, int option)
+	{
+		if (mode >= 0 && mode < (int)m_decls.size() && option >= 0 && option < (int)m_decls[mode].options.size()) m_choice[mode] = option;
+	}
+
+private:
+	std::vector<ModeDecl> m_decls;
+	std::vector<int> m_choice; // per mode: the chosen option's index
+};
+
 // One "hitRules" row of the actor file: when its rows hold, a hit that reaches the body is this type instead of
 // Normal (a dodge window -> PerfectDodge, armor -> Absorbed). The body asks; the rows read the current state.
 struct HitRule
@@ -47,6 +101,7 @@ public:
 	BehaviorDef behaviorDef;
 	Behavior behavior;
 	std::vector<HitRule> hitRules;
+	ModeSet modes; // tester switches (see ModeDecl); rows read them, play never writes them
 
 	GameObject* body = nullptr;          // S2b: the GameObject that carries the model, colliders, timelines
 	EventBoard* directorInbox = nullptr; // Post(event, to: director) goes here

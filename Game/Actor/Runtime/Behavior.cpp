@@ -230,6 +230,10 @@ bool Behavior::RowTrue(const Row& row, std::string* value) const
 		if (value) *value = v ? "done" : "not done";
 		break;
 	}
+	case Row::Group::Mode:
+		v = m_actor->modes.Choice(row.index) == row.option;
+		if (value) *value = m_actor->modes.Chosen(row.index).id;
+		break;
 	}
 	return v == row.expect;
 }

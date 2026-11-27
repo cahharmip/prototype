@@ -18,6 +18,9 @@
 //                                "stick": "Left" }, "bufferFrames": 0 }   (rows ask only "held")
 //     "events":       [ { "id": "PerfectDodged", "name": "Perfect dodge", "lifetime": "tick", "clock": "world" } ],
 //     "hitRules":     [ { "when": [rows], "hitType": "Absorbed|PerfectDodge" } ]   how the body classifies a hit (first wins)
+//     "modes":        [ { "id": "rushGain", "name": "Rush gain", "default": "auto", "headlessFlag": "--rush-mode",
+//                         "options": [ { "id": "auto", "name": "Auto-gain" }, { "id": "store", "name": "Store button" } ] } ]
+//                     tester switches (the F1 panel flips them mid-fight; a headless run picks one with the flag)
 //     "body":         read by the body (ActorBody), not here: model, clips, colliders
 //     "behavior": { "isReadInput": true, "layers": [ { "id": "main", "name": "Main", "initial": "neutral", "fallback": "neutral",
 //         "states": [ { "id", "name", "parent", "group", "task", "tuning", "params": [ { "id", "name", "type", "default", "keepOnRestart" } ],
@@ -25,7 +28,7 @@
 //                       "exit": [rows], "onEnter": [actions], "reactions": [ { "when": [rows], "do": [actions] } ] } ] } ] } }
 //   rows:    { "input": "attack", "is": "pressed|held|released" }   { "attribute": "hp", "op": "<=", "value": 0 }
 //            { "effect": "rush" }   { "effect": "rush", "op": ">=", "stacks": 3 }   { "current": "canAction", "value": true }
-//            { "event": "PerfectDodged" }   { "taskDone": true }      any row: "not": true
+//            { "event": "PerfectDodged" }   { "taskDone": true }   { "mode": "rushGain", "is": "store" }   any row: "not": true
 //   actions: { "do": "AddEffect|RemoveEffect", "effect": id }   { "do": "Post", "event": id, "to": "self|director" }
 //            { "do": "Consume", "event": id }   { "do": "SetParam", "param": id, "value": v }   { "do": "ClearInputBuffer" }
 struct ActorLoadContext

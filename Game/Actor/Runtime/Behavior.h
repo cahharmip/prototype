@@ -17,14 +17,16 @@ class ActorRuntime;
 //   current    the CURRENT state's instance param, e.g. canAction == true (a cancel window)
 //   event      PerfectDodged is on the board this tick
 //   taskDone   the current state's Task says it is done
+//   mode       the tester mode rushGain is store (a switch the F1 panel flips; see ModeDecl in Actor.h)
 // Everything is bound to an index at load (Q-12: ids, never display names), so a typo is a load problem.
 struct Row
 {
-	enum class Group { Input, Attribute, Effect, Current, Event, TaskDone };
+	enum class Group { Input, Attribute, Effect, Current, Event, TaskDone, Mode };
 	enum class InputIs { Pressed, Held, Released };
 	enum class Op { Eq, Ne, Lt, Le, Gt, Ge };
 	Group group = Group::TaskDone;
-	int index = -1;               // input action / attribute / effect
+	int index = -1;               // input action / attribute / effect / mode
+	int option = -1;              // mode: the option the row asks for
 	std::string id;               // event id, current-state param id
 	std::vector<int> currentSlot; // Current only: that param's slot in each state's schema (-1 = not declared there)
 	InputIs inputIs = InputIs::Pressed;

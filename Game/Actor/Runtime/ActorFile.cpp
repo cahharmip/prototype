@@ -112,10 +112,10 @@ namespace
 		bool ReadRow(const json& j, Row& row, const std::string& w)
 		{
 			if (!j.is_object()) { r.Bad(w, "a row must be an object"); return false; }
-			static const char* kGroups[] = { "input", "attribute", "effect", "current", "event", "taskDone" };
+			static const char* kGroups[] = { "input", "attribute", "effect", "current", "event", "taskDone", "mode" };
 			int groups = 0;
 			for (const char* g : kGroups) groups += j.contains(g) ? 1 : 0;
-			if (groups != 1) { r.Bad(w, "a row names exactly one of input / attribute / effect / current / event / taskDone"); return false; }
+			if (groups != 1) { r.Bad(w, "a row names exactly one of input / attribute / effect / current / event / taskDone / mode"); return false; }
 			bool negate = false;
 			r.Bool(j, "not", negate, w);
 			row.expect = !negate;
@@ -189,6 +189,20 @@ namespace
 				if (!KnownEvent(id)) { r.Bad(w, "unknown event \"" + id + "\" (declare it in \"events\")"); return false; }
 				row.id = id;
 				row.text = prefix + "event " + id + " is on the board";
+			}
+			else if (j.contains("mode"))
+			{
+				row.group = Row::Group::Mode;
+				if (!r.Str(j, "mode", id, w)) return false;
+				row.index = actor.modes.Find(id);
+				if (row.index < 0) { r.Bad(w, "unknown mode \"" + id + "\" (declare it in \"modes\")"); return false; }
+				std::string is;
+				if (!r.Str(j, "is", is, w)) return false;
+				const ModeDecl& mode = actor.modes.Decls()[row.index];
+				row.option = mode.FindOption(is);
+				if (row.option < 0) { r.Bad(w, "mode \"" + id + "\" has no option \"" + is + "\""); return false; }
+				if (hasOp) { r.Bad(w, "a mode row has no \"op\" (it asks \"is\" one option; \"not\" for the opposite)"); return false; }
+				row.text = prefix + "mode " + id + " is " + is;
 			}
 			else
 			{
@@ -550,8 +564,45 @@ namespace
 					actor.eventDecls.push_back(d);
 				}
 
+			ReadModes(root);
 			ReadBehavior(root);
 			ReadHitRules(root);
+		}
+
+		// "modes": [ { "id": "rushGain", "name": "Rush gain", "default": "auto", "headlessFlag": "--rush-mode",
+		//              "options": [ { "id": "auto", "name": "Auto-gain" }, { "id": "store", "name": "Store button" } ] } ]
+		// before the behavior: its rows bind to the mode and option ids
+		void ReadModes(const json& root)
+		{
+			const json* list = r.Array(root, "modes", "file");
+			if (list == nullptr) return;
+			for (size_t i = 0; i < list->size(); ++i)
+			{
+				const std::string w = "modes[" + std::to_string(i) + "]";
+				const json& m = (*list)[i];
+				if (!m.is_object()) { r.Bad(w, "must be an object"); continue; }
+				ModeDecl d;
+				std::string def;
+				bool ok = r.Str(m, "id", d.id, w) & r.Str(m, "name", d.name, w) & r.Str(m, "default", def, w);
+				r.Str(m, "headlessFlag", d.headlessFlag, w, false);
+				if (!d.headlessFlag.empty() && d.headlessFlag.rfind("--", 0) != 0) { r.Bad(w, "\"headlessFlag\" must start with --"); ok = false; }
+				if (const json* options = r.Array(m, "options", w, true))
+					for (size_t o = 0; o < options->size(); ++o)
+					{
+						const std::string ow = w + ".options[" + std::to_string(o) + "]";
+						const json& oj = (*options)[o];
+						ModeOption opt;
+						if (!oj.is_object()) { r.Bad(ow, "must be an object"); ok = false; continue; }
+						if (!(r.Str(oj, "id", opt.id, ow) & r.Str(oj, "name", opt.name, ow))) { ok = false; continue; }
+						if (d.FindOption(opt.id) >= 0) { r.Bad(ow, "option \"" + opt.id + "\" is declared twice"); ok = false; continue; }
+						d.options.push_back(opt);
+					}
+				if (d.options.size() < 2) { r.Bad(w, "a mode needs at least two options (it is a switch)"); ok = false; }
+				d.defaultOption = d.FindOption(def);
+				if (!def.empty() && d.defaultOption < 0) { r.Bad(w, "\"default\" \"" + def + "\" is not one of its options"); ok = false; }
+				if (!ok) continue;
+				if (!actor.modes.Declare(d)) r.Bad(w, "mode \"" + d.id + "\" is declared twice");
+			}
 		}
 
 		// "hitRules": [ { "when": [rows], "hitType": "PerfectDodge" } ]: how the body classifies a hit that reaches it
