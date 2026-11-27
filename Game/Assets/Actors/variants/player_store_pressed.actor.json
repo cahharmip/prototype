@@ -1,0 +1,137 @@
+{
+  "version": 1,
+  "id": "player",
+  "name": "Player",
+  "body": {
+    "model": "Game/Assets/Model/fighter_model.model",
+    "materials": "Game/Assets/Materials/fighter.mat.json",
+    "vertexShader": "Engine/Shader/SkinnedVertexShader.hlsl",
+    "scale": 0.01,
+    "yaw": 180,
+    "clips": [
+      { "id": "jab", "file": "Game/Assets/Animations/Player/Fighter/BareFist/barefist_light1_jab.anim" },
+      { "id": "cross", "file": "Game/Assets/Animations/Player/Fighter/BareFist/barefist_light2_cross.anim" },
+      { "id": "hook", "file": "Game/Assets/Animations/Player/Fighter/BareFist/barefist_light3_hook.anim" },
+      { "id": "counter_prepare", "file": "Game/Assets/Animations/Player/Fighter/BareFist/barefist_counter_prepare.anim" },
+      { "id": "counter_knee", "file": "Game/Assets/Animations/Player/Fighter/BareFist/barefist_counter_knee.anim" },
+      { "id": "leap", "file": "Game/Assets/Animations/Player/Fighter/BareFist/barefist_heavy_leap_punch_inplace.anim" },
+      { "id": "run", "file": "Game/Assets/Animations/Player/Fighter/run_animation.anim" },
+      { "id": "idle", "file": "Game/Assets/Animations/Player/Fighter/standing_idle_animation.anim" },
+      { "id": "hurt", "file": "Game/Assets/Animations/Player/Fighter/standing_hurt_animation.anim" },
+      { "id": "death", "file": "Game/Assets/Animations/Player/Fighter/death_animation.anim" },
+      { "id": "dodge_left", "file": "Game/Assets/Animations/Player/Fighter/perfect_dodging_to_left_animation.anim" },
+      { "id": "strafe_left", "file": "Game/Assets/Animations/Player/Fighter/left_run_strafe.anim" },
+      { "id": "strafe_right", "file": "Game/Assets/Animations/Player/Fighter/right_run_strafe.anim" },
+      { "id": "strafe_back", "file": "Game/Assets/Animations/Player/Fighter/walking_backward.anim" }
+    ],
+    "standClip": "idle",
+    "lockOnAction": "lockOn",
+    "moveAction": "move",
+    "colliders": [
+      { "id": "leftFist", "shape": "capsule", "role": "attack", "enabled": false, "radius": 0.12,
+        "limb": { "from": "mixamorig:LeftForeArm", "joint": "mixamorig:LeftHand", "reach": 0.20, "back": 0.05 }, "strikeSide": -1 },
+      { "id": "rightFist", "shape": "capsule", "role": "attack", "enabled": false, "radius": 0.12,
+        "limb": { "from": "mixamorig:RightForeArm", "joint": "mixamorig:RightHand", "reach": 0.20, "back": 0.05 }, "strikeSide": 1 },
+      { "id": "rightKnee", "shape": "capsule", "role": "attack", "enabled": false, "radius": 0.15,
+        "limb": { "from": "mixamorig:RightUpLeg", "joint": "mixamorig:RightLeg", "reach": 0.12, "back": -0.05 }, "strikePoint": true },
+      { "id": "body", "shape": "capsule", "role": "hurt", "enabled": true, "radius": 0.3, "halfHeight": 0.5, "bone": "mixamorig:Spine1" },
+      { "id": "perfectDodge", "shape": "sphere", "role": "hurt", "enabled": false, "radius": 1.0, "bone": "mixamorig:Spine1", "offset": [0, 1, 0] }
+    ]
+  },
+  "attributes": [
+    { "id": "hp", "name": "HP", "base": 5, "min": 0, "max": 5 },
+    { "id": "moveSpeed", "name": "Move speed (m/s)", "base": 4, "min": 0, "max": 20 }
+  ],
+  "inputActions": [
+    { "id": "counter", "name": "Counter", "buttons": ["L", "Circle"], "bufferFrames": 10 },
+    { "id": "attack", "name": "Attack", "buttons": ["J", "MouseLeft", "R1"], "bufferFrames": 10 },
+    { "id": "dodge", "name": "Dodge", "buttons": ["Space", "Cross"], "bufferFrames": 10 },
+    { "id": "lockOn", "name": "Lock on", "buttons": ["F", "R3"], "bufferFrames": 0 },
+    { "id": "store", "name": "Store Rush", "buttons": ["R", "L1"], "bufferFrames": 0 },
+    { "id": "move", "name": "Move", "axis": { "up": ["W"], "down": ["S"], "left": ["A"], "right": ["D"], "stick": "Left" }, "bufferFrames": 0 }
+  ],
+  "effects": [
+    { "id": "adrenalineRush", "name": "Adrenaline Rush", "tag": "rush", "maxStacks": 3,
+      "durationFrames": 600, "clock": "owner",
+      "modifiers": [ { "attribute": "moveSpeed", "op": "multiplyPerStack", "amount": 0.25 } ] }
+  ],
+  "events": [
+    { "id": "FuryStarted", "name": "Fury started", "lifetime": "tick", "clock": "real" },
+    { "id": "RushReady", "name": "Rush ready to store", "lifetime": "durationFrames", "durationFrames": 30, "clock": "owner" }
+  ],
+  "hitRules": [
+    { "when": [ { "current": "armor", "value": true } ], "hitType": "Absorbed" },
+    { "when": [ { "current": "perfectDodgeWindow", "value": true } ], "hitType": "PerfectDodge" }
+  ],
+  "behavior": { "isReadInput": true, "layers": [
+    { "id": "main", "name": "Main",
+      "initial": "neutral",
+      "fallback": "neutral",
+      "states": [
+        { "id": "dead", "name": "Dead", "task": "Death", "forced": true, "final": true,
+          "require": [ { "attribute": "hp", "op": "<=", "value": 0 } ],
+          "tuning": { "clip": "death" } },
+        { "id": "hurt", "name": "Hurt", "task": "Hurt", "forced": true, "leaveWhen": "never",
+          "require": [ { "event": "Damaged" } ],
+          "onEnter": [ { "do": "ClearInputBuffer" } ],
+          "exit": [ { "taskDone": true } ],
+          "tuning": { "clip": "hurt" } },
+        { "id": "countering", "name": "Countering", "task": "Counter", "leaveWhen": "never",
+          "params": [ { "id": "armor", "name": "Armor", "type": "bool", "default": false } ],
+          "require": [ { "input": "counter", "is": "pressed" } ],
+          "exit": [ { "taskDone": true } ],
+          "tuning": { "armorParam": "armor", "attackTag": "player.counter", "stanceClip": "counter_prepare",
+            "strikeClip": "counter_knee", "hitbox": "rightKnee", "active": { "start": 28, "end": 34 }, "turnSpeed": 30 } },
+        { "id": "fury", "name": "Fury", "leaveWhen": "never",
+          "task": "TODO",
+          "require": [ { "input": "attack", "is": "pressed" }, { "effect": "adrenalineRush", "stacks": 3, "op": "==" } ],
+          "onEnter": [ { "do": "RemoveEffect", "effect": "adrenalineRush" }, { "do": "Post", "event": "FuryStarted", "to": "director" } ],
+          "exit": [ { "taskDone": true } ] },
+        { "id": "attacking", "name": "Attacking", "task": "Strike", "restartable": true,
+          "params": [ { "id": "cancelWindow", "name": "Can cancel", "type": "bool", "default": false },
+                      { "id": "comboStep", "name": "Combo hit", "type": "int", "default": 0, "keepOnRestart": true } ],
+          "require": [ { "input": "attack", "is": "pressed" } ],
+          "leaveWhen": [ { "current": "cancelWindow", "value": true } ],
+          "exit": [ { "taskDone": true } ],
+          "tuning": { "cancelParam": "cancelWindow", "comboParam": "comboStep", "attackTag": "player.strike", "turnSpeed": 30,
+            "strikeRange": 2.15, "stepInMax": 1.0, "aimDot": 0.7,
+            "combo": [
+              { "clip": "jab", "hitbox": "leftFist", "active": { "start": 12, "end": 18 }, "cancelFrom": 22 },
+              { "clip": "cross", "hitbox": "rightFist", "active": { "start": 12, "end": 19 }, "cancelFrom": 26 },
+              { "clip": "hook", "hitbox": "leftFist", "active": { "start": 10, "end": 17 }, "cancelFrom": 22 }
+            ],
+            "leap": { "clip": "leap", "hitbox": "rightFist", "active": { "start": 23, "end": 30 }, "cancelFrom": 44,
+              "flight": { "start": 10, "end": 26 }, "rangeMax": 7.0 } } },
+        { "id": "dodging", "name": "Dodging", "task": "Dodge", "restartable": true,
+          "params": [ { "id": "cancelWindow", "name": "Can cancel", "type": "bool", "default": false },
+                      { "id": "perfectDodgeWindow", "name": "Perfect-dodge window", "type": "bool", "default": false } ],
+          "require": [ { "input": "dodge", "is": "pressed" } ],
+          "leaveWhen": [ { "current": "cancelWindow", "value": true } ],
+          "exit": [ { "taskDone": true } ],
+          "reactions": [ { "when": [ { "event": "PerfectDodged" } ],
+                           "do": [ { "do": "Post", "event": "RushReady", "to": "self" }, { "do": "Consume", "event": "PerfectDodged" } ] },
+                         { "when": [ { "event": "RushReady" }, { "input": "store", "is": "pressed" } ],
+                           "do": [ { "do": "AddEffect", "effect": "adrenalineRush" }, { "do": "Consume", "event": "RushReady" } ] } ],
+          "tuning": { "cancelParam": "cancelWindow", "dodgeWindowParam": "perfectDodgeWindow",
+            "clip": "dodge_left", "clipPart": { "start": 10, "end": 85 },
+            "hurtbox": "body", "perfectDodgeCollider": "perfectDodge",
+            "startup": { "start": 0, "end": 20 }, "startupSpeed": 2.5,
+            "hurtboxOff": { "start": 20, "end": 45 }, "perfectDodgeOn": { "start": 20, "end": 25 },
+            "dodgeWindow": { "start": 20, "end": 45 }, "move": { "start": 20, "end": 45 }, "cancel": { "start": 45, "end": 75 },
+            "distance": 3.0, "bodyFacesClip": true, "noStickBackstep": true, "turnSpeed": 12 } },
+        { "id": "moving", "name": "Moving", "task": "Locomotion",
+          "require": [ { "input": "move", "is": "held" } ],
+          "exit": [ { "input": "move", "is": "held", "not": true } ],
+          "tuning": { "turnSpeed": 12, "speedAttribute": "moveSpeed", "runClip": "run",
+            "strafe": [
+              { "clip": "run", "direction": [0, 1], "speed": 5.07, "cycles": 1, "phase": 0 },
+              { "clip": "strafe_right", "direction": [1, 0], "speed": 5.33, "cycles": 2, "phase": 0 },
+              { "clip": "strafe_back", "direction": [0, -1], "speed": 5.33, "cycles": 2, "phase": 0 },
+              { "clip": "strafe_left", "direction": [-1, 0], "speed": 5.33, "cycles": 2, "phase": 0 }
+            ] } },
+        { "id": "neutral", "name": "Neutral", "task": "Idle",
+          "tuning": { "timeline": "idle", "turnSpeed": 12 } }
+      ]
+    }
+  ] }
+}
