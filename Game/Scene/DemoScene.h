@@ -18,6 +18,7 @@
 #include <functional>
 #include <random>
 #include "ScenarioDirector.h"
+#include "ScreenFx.h"
 #include "StatusResolver.h"
 #include "../Actor/Runtime/Actor.h"
 
@@ -120,15 +121,9 @@ protected: // LookDevScene is a DemoScene in look-dev mode
 	float m_lidsHalfOpen = 0.4f;
 	float m_lidsEffectStart = 0.3f;
 	bool m_showHitboxes = false;
-	// F07 slow-mo clarity layer (Bayonetta's Witch Time idea): while the world is slowed, it loses colour and the
-	// screen edges darken to the game's purple, so slow motion reads as a deliberate reward, never as frame drops.
-	float m_slowClarity = 0.0f;           // 0..1, eased per tick toward how slowed the world is
-	void UpdateSlowClarity();
-	// F10 damage feedback: the player's HP drops -> the screen edges flash red, peak then fade (frames)
-	float m_lastPlayerHp = 1.0f;
-	int m_hurtFlashAge = -1;              // ticks since the hit, -1 = none
-	void DrawEdgeBands(struct ImDrawList* dl, DirectX::XMFLOAT3 color, float alpha) const;
-	void DrawSlowVignette(struct ImDrawList* dl) const;
+	// F07 slow-mo look + F10 hurt flash: the Director's cues tell this receiver (D-31); the scene only draws it
+	ScreenFx m_screenFx;
+	static constexpr const char* kSlowMoProfile = "slowMo"; // look-dev's slow-mo hold previews the fight's profile
 	GameObject* m_blobPtr = nullptr;
 	float m_emberDebt = 0.0f;
 	std::mt19937 m_emberRng{ 7 };
@@ -151,7 +146,7 @@ protected: // LookDevScene is a DemoScene in look-dev mode
 	void UpdateLookDev();
 	void DrawLookDevUI();
 	void FireLookHit(int type);           // 0 enemy hits player, 1 player hits enemy, 2 counter, 3 perfect dodge, 4 absorbed
-	bool m_lookSlowHold = false;          // hold the world at the slow-motion scale (the F07 layer follows)
+	bool m_lookSlowHold = false;          // hold the world at the slow-motion scale (and play the F07 profile)
 	float m_lookSlowScale = 0.25f;
 	float m_lookDrain = 0.0f;             // preview the player-down colour drain, 0..1 (0 = off)
 	bool m_lookRepeat = false;            // fire the chosen hit again every m_lookRepeatTicks

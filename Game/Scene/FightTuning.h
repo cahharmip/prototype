@@ -2,6 +2,7 @@
 #include "../../Engine/pch.h"
 #include "../GameObject/HitWeight.h"
 #include <string>
+#include <vector>
 
 // R09 the fight's game-side tuning (HUD feedback layers, ambient embers, spark brightness), as data:
 // Game/Assets/Tuning/fight.json. ONE object, owned by Game and handed to the fight and the look-dev scene (they
@@ -9,16 +10,29 @@
 // DemoScene: hidden globals. The look (light, fog, post) is the engine's LookProfile; this is only game feel.
 struct FightTuning
 {
-	// F07 slow-mo clarity layer (Bayonetta's Witch Time idea): slowed world loses colour, edges darken to purple
-	int clarityInFrames = 4;              // ticks to reach full (fast in: it has to land with the hit)
-	int clarityOutFrames = 12;            // ticks to fade out (slow out: no pop back)
-	float slowSaturation = 0.35f;         // colour left at full slow-mo (1 = no change)
-	float vignetteStrength = 0.75f;       // edge darkness at full slow-mo
-	float vignetteWidth = 0.22f;          // share of the screen each edge band covers
-	DirectX::XMFLOAT3 vignetteColor{ 0.18f, 0.05f, 0.28f }; // the HUD's purple, darkened
+	// Screen profiles: named looks the screen-effect receiver (ScreenFx) plays when the Director tells it. A profile
+	// doesn't know why it plays. "slowMo" = F07 (Bayonetta's Witch Time idea): the slowed world loses colour and the
+	// edges darken to purple, so slow motion reads as a reward, never as frame drops.
+	struct ScreenProfile
+	{
+		std::string id;
+		int inFrames = 4;                 // ticks to reach full (fast in: it has to land with the hit)
+		int outFrames = 12;               // ticks to fade out (slow out: no pop back)
+		float saturation = 0.35f;         // colour left at full strength (1 = no change)
+		float bandStrength = 0.75f;       // edge band alpha at full strength (0 = no bands)
+		float bandWidth = 0.22f;          // share of the screen each edge band covers
+		DirectX::XMFLOAT3 bandColor{ 0.18f, 0.05f, 0.28f }; // the HUD's purple, darkened
+	};
+	std::vector<ScreenProfile> screenProfiles{ ScreenProfile{ "slowMo" } };
+	const ScreenProfile* FindScreenProfile(const std::string& id) const
+	{
+		for (const ScreenProfile& p : screenProfiles) if (p.id == id) return &p;
+		return nullptr;
+	}
 	// F10 damage feedback: the screen edges flash red when the player is hit (ticks)
 	int hurtFlashFrames = 20;
 	float hurtFlashStrength = 0.65f;      // edge alpha at the peak
+	float hurtFlashWidth = 0.22f;         // share of the screen each edge band covers
 	DirectX::XMFLOAT3 hurtFlashColor{ 0.75f, 0.02f, 0.02f };
 	// R08 ambient embers: glowing flecks drifting up around the fight (always, not on hits)
 	bool embersOn = true;
@@ -47,7 +61,7 @@ struct FightTuning
 
 	bool Load(const std::string& path);
 	bool Save(const std::string& path) const;
-	void DrawFeedbackUI();   // slow-mo + hurt flash
+	void DrawFeedbackUI();   // screen profiles + hurt flash
 	void DrawAtmosphereUI(); // embers + sparks + blob
 	void Validate();         // clamp to the slider ranges (called by Load)
 };

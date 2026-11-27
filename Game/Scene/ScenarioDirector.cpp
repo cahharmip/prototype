@@ -51,6 +51,10 @@ namespace
 		{ "target.ReleaseFuryHold", {}, {}, false, true },
 		{ "time.WorldSlow", { "scale" }, {}, false, true }, // the world on the curve at scale, the event source at 1x
 		{ "time.WorldNormal", {}, {}, false, true },
+		// the screen receiver; length "slowMotion" = the window of this cue's sequence.*, "untilStop" = until screenFx.Stop
+		{ "screenFx.Play", {}, { "profile", "length" }, true, true },
+		{ "screenFx.Stop", {}, { "profile" }, true, true },
+		{ "screenFx.PlayHurtFlash", {}, {}, true, true },
 	};
 	const VerbSpec* FindSpec(const std::string& verb)
 	{
@@ -160,7 +164,7 @@ bool ScenarioDirector::Load(const std::string& path)
 					else if (k == "victimState") cue.victimState = v;
 					else if (k == "verdict")
 					{
-						if (v != "died" && v != "staggerBroke" && v != "flinched") problems.push_back(where + ": verdict must be died / staggerBroke / flinched");
+						if (v != "died" && v != "staggerBroke" && v != "flinched" && v != "hpLost") problems.push_back(where + ": verdict must be died / staggerBroke / flinched / hpLost");
 						cue.verdict = v;
 					}
 					else if (k == "event") cue.event = v;
@@ -170,6 +174,7 @@ bool ScenarioDirector::Load(const std::string& path)
 				if (isEvent == (cue.hitType != HitType::None)) problems.push_back(where + ": \"when\" names either a hitType or an event (exactly one)");
 				auto verbs = cj.find("do");
 				if (verbs == cj.end() || !verbs->is_array() || verbs->empty()) { problems.push_back(where + ": \"do\" needs at least one verb"); continue; }
+				bool slowStarted = false; // a sequence.* before it: a screenFx.Play "slowMotion" has a window to play for
 				for (size_t vi = 0; vi < verbs->size(); ++vi)
 				{
 					const json& vj = (*verbs)[vi];
@@ -197,6 +202,19 @@ bool ScenarioDirector::Load(const std::string& path)
 						for (const char* n : spec->numbers) known |= it.key() == n;
 						for (const char* t : spec->texts) known |= it.key() == t;
 						if (!known) problems.push_back(vw + ": \"" + verb.verb + "\" has no \"" + it.key() + "\"");
+					}
+					slowStarted |= verb.verb == "sequence.Counter" || verb.verb == "sequence.PerfectDodge";
+					if (verb.verb == "screenFx.Play" || verb.verb == "screenFx.Stop")
+					{
+						const std::string& profile = verb.Text("profile");
+						if (m_screen != nullptr && !m_screen->HasProfile(profile))
+							problems.push_back(vw + ": no screen profile \"" + profile + "\" (fight.json screenProfiles)");
+					}
+					if (verb.verb == "screenFx.Play")
+					{
+						const std::string& length = verb.Text("length");
+						if (length != "slowMotion" && length != "untilStop") problems.push_back(vw + ": length must be slowMotion / untilStop");
+						else if (length == "slowMotion" && !slowStarted) problems.push_back(vw + ": length slowMotion needs a sequence.Counter / sequence.PerfectDodge before it in this cue");
 					}
 					if (verb.verb == "vfx.PlayHit")
 					{
@@ -291,6 +309,7 @@ bool ScenarioDirector::Matches(const Cue& cue, const HitResult& hit, const Statu
 		if (cue.verdict == "died" && !verdict->died) return false;
 		if (cue.verdict == "staggerBroke" && !verdict->staggerBroke) return false;
 		if (cue.verdict == "flinched" && !verdict->flinched) return false;
+		if (cue.verdict == "hpLost" && !(verdict->hpAfter < verdict->hpBefore)) return false;
 	}
 	return true;
 }
@@ -349,7 +368,7 @@ void ScenarioDirector::PlayVerb(const Verb& v, Context& ctx)
 		RequestHitStop(ctx.victim, ctx.hitStopFrames);
 	}
 	else if (name == "sequence.Counter") { if (hasPair) StartCounter(ctx, v); }
-	else if (name == "sequence.PerfectDodge") StartPerfectDodge();
+	else if (name == "sequence.PerfectDodge") StartPerfectDodge(ctx);
 	else if (name == "motion.Pushback")
 	{
 		if (!hasPair) return;
@@ -425,6 +444,15 @@ void ScenarioDirector::PlayVerb(const Verb& v, Context& ctx)
 		m_worldSlow = WorldSlow{};
 		RequestTimeScale(1.0f);
 	}
+	else if (name == "screenFx.Play")
+	{
+		if (m_screen == nullptr) return;
+		// the loader made sure a "slowMotion" Play follows a sequence.*: no window = that sequence had no pair to run on
+		if (v.Text("length") == "slowMotion") { if (ctx.hasSlowWindow) m_screen->Play(v.Text("profile"), ctx.slowWindow); }
+		else m_screen->Play(v.Text("profile"), ScreenFxWindow{});
+	}
+	else if (name == "screenFx.Stop") { if (m_screen != nullptr) m_screen->Stop(v.Text("profile")); }
+	else if (name == "screenFx.PlayHurtFlash") { if (m_screen != nullptr) m_screen->PlayHurtFlash(); }
 }
 
 void ScenarioDirector::StartCounter(Context& ctx, const Verb& v)
@@ -437,6 +465,9 @@ void ScenarioDirector::StartCounter(Context& ctx, const Verb& v)
 	m_counter.knockbackDir = FlatDirection(ctx.attacker->transform->GetPosition(), ctx.victim->transform->GetPosition());
 	m_counter.knockbackDistance = v.Num("knockbackDistance");
 	m_counter.knockbackSeconds = v.Num("knockbackSeconds");
+	// the time Update asks for: 1x through the hit stop, slow, then the linear release (the same numbers it uses)
+	ctx.hasSlowWindow = true;
+	ctx.slowWindow = ScreenFxWindow{ m_counter.impactSeconds, m_slow.seconds, m_slow.releaseSeconds };
 	if (m_camera != nullptr)
 	{
 		m_camera->PlayCounterImpact();
@@ -444,9 +475,11 @@ void ScenarioDirector::StartCounter(Context& ctx, const Verb& v)
 	}
 }
 
-void ScenarioDirector::StartPerfectDodge()
+void ScenarioDirector::StartPerfectDodge(Context& ctx)
 {
 	m_dodge = DodgeRun{ true, 0.0f };
+	ctx.hasSlowWindow = true;
+	ctx.slowWindow = ScreenFxWindow{ 0.0f, m_slow.seconds, 0.0f }; // slow at once, back to 1x in one step
 	if (m_camera != nullptr) m_camera->PlayDodgeZoom(m_slow.seconds); // once: the zoom stays in as long as the slow-mo
 }
 

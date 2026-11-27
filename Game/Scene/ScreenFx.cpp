@@ -1,0 +1,115 @@
+#include "ScreenFx.h"
+#include "../../Engine/Library/imgui/imgui.h"
+#include <algorithm>
+
+using ScreenProfile = FightTuning::ScreenProfile;
+
+void ScreenFx::Play(const std::string& profile, const ScreenFxWindow& window)
+{
+	for (Running& r : m_running)
+		if (r.profile == profile)
+		{
+			// keep its strength: a new tell while it is still on continues from where the look is, no pop
+			r.window = window;
+			r.time = 0.0f;
+			r.stopped = false;
+			return;
+		}
+	m_running.push_back(Running{ profile, window });
+}
+
+void ScreenFx::Stop(const std::string& profile)
+{
+	for (Running& r : m_running) if (r.profile == profile) r.stopped = true;
+}
+
+void ScreenFx::PlayHurtFlash()
+{
+	m_hurtAge = 0;
+	m_hurtFresh = true;
+}
+
+float ScreenFx::Target(const Running& r) const
+{
+	const ScreenFxWindow& w = r.window;
+	if (r.stopped || r.time < w.delaySeconds) return 0.0f;
+	if (w.holdSeconds < 0.0f) return 1.0f; // until Stop
+	const float holdEnd = w.delaySeconds + w.holdSeconds;
+	if (r.time < holdEnd) return 1.0f;
+	if (w.releaseSeconds > 0.0f && r.time < holdEnd + w.releaseSeconds) return std::clamp(1.0f - (r.time - holdEnd) / w.releaseSeconds, 0.0f, 1.0f);
+	return 0.0f;
+}
+
+void ScreenFx::Update(float realDeltaTime)
+{
+	for (Running& r : m_running)
+	{
+		r.time += realDeltaTime;
+		const ScreenProfile* p = m_tune != nullptr ? m_tune->FindScreenProfile(r.profile) : nullptr;
+		const float target = p != nullptr ? Target(r) : 0.0f;
+		// fixed steps per tick (frames, not seconds), so the ease is the same at any frame rate
+		const int frames = p == nullptr ? 1 : target > r.strength ? p->inFrames : p->outFrames;
+		const float step = 1.0f / (float)(std::max)(1, frames);
+		r.strength = target > r.strength ? (std::min)(target, r.strength + step) : (std::max)(target, r.strength - step);
+	}
+	// a profile is done once its look is gone and nothing more is coming (stopped, or past its window)
+	std::erase_if(m_running, [this](const Running& r)
+		{
+			const ScreenFxWindow& w = r.window;
+			const bool over = r.stopped || (w.holdSeconds >= 0.0f && r.time >= w.delaySeconds + w.holdSeconds + w.releaseSeconds);
+			return over && r.strength <= 0.0f;
+		});
+
+	if (m_hurtFresh) m_hurtFresh = false; // the tick it was told on shows the peak
+	else if (m_hurtAge >= 0 && m_tune != nullptr && ++m_hurtAge > m_tune->hurtFlashFrames) m_hurtAge = -1;
+}
+
+void ScreenFx::Reset()
+{
+	m_running.clear();
+	m_hurtAge = -1;
+	m_hurtFresh = false;
+}
+
+float ScreenFx::Saturation() const
+{
+	float s = 1.0f;
+	for (const Running& r : m_running)
+		if (const ScreenProfile* p = m_tune != nullptr ? m_tune->FindScreenProfile(r.profile) : nullptr)
+			s = (std::min)(s, 1.0f + (p->saturation - 1.0f) * r.strength);
+	return s;
+}
+
+void ScreenFx::DrawHud(ImDrawList* dl, float width, float height) const
+{
+	if (m_tune == nullptr) return;
+	for (const Running& r : m_running)
+		if (const ScreenProfile* p = m_tune->FindScreenProfile(r.profile); p != nullptr && r.strength > 0.0f)
+			DrawEdgeBands(dl, width, height, p->bandColor, p->bandStrength * r.strength, p->bandWidth);
+	if (m_hurtAge >= 0)
+	{
+		// sharp peak, then ease out: the hit is the instant, the fade is the after-image
+		const float k = 1.0f - (float)m_hurtAge / (float)(std::max)(1, m_tune->hurtFlashFrames);
+		DrawEdgeBands(dl, width, height, m_tune->hurtFlashColor, m_tune->hurtFlashStrength * k * k, m_tune->hurtFlashWidth);
+	}
+}
+
+void ScreenFx::DrawEdgeBands(ImDrawList* dl, float W, float H, DirectX::XMFLOAT3 color, float alpha, float bandShare)
+{
+	// four edge bands, opaque at the edge -> clear inward (corners get both: a rounded-looking falloff)
+	const float bw = W * bandShare, bh = H * bandShare;
+	const int a = (int)(255.0f * std::clamp(alpha, 0.0f, 1.0f));
+	const ImU32 dark = IM_COL32((int)(color.x * 255), (int)(color.y * 255), (int)(color.z * 255), a);
+	const ImU32 clear = IM_COL32((int)(color.x * 255), (int)(color.y * 255), (int)(color.z * 255), 0);
+	dl->AddRectFilledMultiColor(ImVec2(0, 0), ImVec2(bw, H), dark, clear, clear, dark);          // left
+	dl->AddRectFilledMultiColor(ImVec2(W - bw, 0), ImVec2(W, H), clear, dark, dark, clear);      // right
+	dl->AddRectFilledMultiColor(ImVec2(0, 0), ImVec2(W, bh), dark, dark, clear, clear);          // top
+	dl->AddRectFilledMultiColor(ImVec2(0, H - bh), ImVec2(W, H), clear, clear, dark, dark);      // bottom
+}
+
+void ScreenFx::DrawDebugUI() const
+{
+	if (m_running.empty()) ImGui::TextDisabled("no screen profile playing");
+	for (const Running& r : m_running) ImGui::Text("%s: %.2f%s", r.profile.c_str(), r.strength, r.stopped ? " (stopping)" : "");
+	ImGui::Text("hurt flash: %s", m_hurtAge >= 0 ? "on" : "off");
+}

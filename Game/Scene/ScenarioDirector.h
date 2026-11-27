@@ -3,6 +3,7 @@
 #include "../Actor/Runtime/Event.h"
 #include "FightTuning.h"
 #include "HitSparks.h"
+#include "ScreenFx.h"
 #include "StatusResolver.h"
 #include <string>
 #include <utility>
@@ -19,6 +20,7 @@ class VfxLibrary;
 // first matching row wins (file order). No presentation number is a C++ member (D-07).
 // D-04 / Q-05: it TELLS, it never puppeteers. Every verb is a synchronous call on a receiver whose body decides how:
 //   camera.*  (MainCamera)   sparks.* (HitSparks)   vfx.* (VfxLibrary)   sound.Play   motion.* (the body's HitMotion)
+//   screenFx.* (ScreenFx: the player's screen; a profile plays for this cue's slow-mo window or until Stop)
 //   time.HitStop / sequence.* go through RequestTimeScale / RequestHitStop: the ONE place time is asked for, so S3b
 //   swaps GameTime's implementation without touching a cue.
 // Replaces ScenarioResolver (S2a).
@@ -30,13 +32,13 @@ public:
 	void SetCamera(MainCamera* camera) { m_camera = camera; }
 	void SetParticles(ParticleSystem* particles) { m_sparks.SetParticles(particles); }
 	void SetVfx(VfxLibrary* vfx, const FightTuning* tuning) { m_vfx = vfx; m_tune = tuning; }
+	void SetScreenFx(ScreenFx* screen) { m_screen = screen; } // before Load: the loader checks the profile names
 
 	EventBoard& Inbox() { return m_inbox; } // actors post here (D-08)
 	// once per tick, after the Status resolver: the hit cues, then the inbox (events posted earlier this tick)
 	void Resolve(const std::vector<HitResult>& hits, const std::vector<StatusResult>& verdict);
 	void Update(float realDeltaTime); // the running sequences (counter, perfect dodge), every tick
 	void Reset();
-	float GetSlowMotionScale() const { return m_slow.scale; } // the slow-mo clarity layer's "fully slowed"
 	void DrawTuningUI();
 
 private:
@@ -55,7 +57,7 @@ private:
 		std::string attackTag;           // "" = any, "player.*" = prefix
 		std::string victimState;         // "" = any
 		std::vector<std::string> victimEffects; // effect tags the victim must have
-		std::string verdict;             // "" / died / staggerBroke / flinched
+		std::string verdict;             // "" / died / staggerBroke / flinched / hpLost
 		std::string event;               // inbox event id
 		std::vector<Verb> verbs;
 	};
@@ -65,6 +67,9 @@ private:
 		GameObject* victim = nullptr;
 		const Event* event = nullptr;
 		int hitStopFrames = 0; // what this cue's time.HitStop asked for: the pushback and the counter wait it out
+		// the slow-mo this cue's sequence.* started (real seconds from now): screenFx.Play "slowMotion" plays for it
+		bool hasSlowWindow = false;
+		ScreenFxWindow slowWindow;
 	};
 
 	bool Matches(const Cue& cue, const HitResult& hit, const StatusResult* verdict) const;
@@ -78,7 +83,7 @@ private:
 	void RequestHitStop(GameObject* who, int frames);
 
 	void StartCounter(Context& ctx, const Verb& v);
-	void StartPerfectDodge();
+	void StartPerfectDodge(Context& ctx);
 
 	struct Slow { float scale = 1.0f; float seconds = 0.0f; float releaseSeconds = 0.0f; };
 	struct Contact { float along = 0.0f; float height = 0.0f; };
@@ -110,6 +115,7 @@ private:
 	HitSparks m_sparks;
 	VfxLibrary* m_vfx = nullptr;
 	const FightTuning* m_tune = nullptr;
+	ScreenFx* m_screen = nullptr;
 	std::string m_path;
 	std::string m_fileStatus;
 };

@@ -30,19 +30,22 @@
       0.02
     ],
     "frames": 20,
-    "strength": 0.65
+    "strength": 0.65,
+    "width": 0.22
   },
-  "slowMo": {
-    "inFrames": 4,
-    "outFrames": 12,
-    "saturation": 0.35,
-    "vignetteColor": [
-      0.18,
-      0.05,
-      0.28
-    ],
-    "vignetteStrength": 0.75,
-    "vignetteWidth": 0.22
+  "screenProfiles": {
+    "slowMo": {
+      "bandColor": [
+        0.18,
+        0.05,
+        0.28
+      ],
+      "bandStrength": 0.75,
+      "bandWidth": 0.22,
+      "inFrames": 4,
+      "outFrames": 12,
+      "saturation": 0.35
+    }
   },
   "sparkEmissive": 6.0
 }

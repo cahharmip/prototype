@@ -186,6 +186,9 @@ void DemoScene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Rendere
 	m_director.SetCamera(m_main_camera.get());
 	m_director.SetParticles(&m_particles);
 	m_director.SetVfx(&m_vfx, &m_tune);
+	m_screenFx.SetTuning(&m_tune);
+	m_screenFx.Reset();
+	m_director.SetScreenFx(&m_screenFx);
 	m_director.Load(kDirectorPath);
 	m_director.Reset();
 	for (auto& actor : m_actors) actor->directorInbox = &m_director.Inbox();
@@ -199,9 +202,6 @@ void DemoScene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Rendere
 	m_flowTime = 0.0f;
 	m_pendingScene.clear();
 	m_enemyWasRoaring = false;
-	m_slowClarity = 0.0f;
-	m_lastPlayerHp = 1.0f;
-	m_hurtFlashAge = -1;
 	if (!Headless::Active() && m_playIntro && !m_lookDev && m_playerBody != nullptr) StartIntro(); // the intro is the player's run-in
 	else if (m_playerBody == nullptr)
 	{
@@ -273,13 +273,7 @@ void DemoScene::Update(uint64_t deltaTime)
 	UpdateEmbers(gameDt); // R08
 	m_vfx.Update(gameDt); // delayed / looped emitters + its file watch, before the particles move
 	m_particles.Update(gameDt, dT_f); // each on its look's clock (flashes on real time, dust on the world's)
-	UpdateSlowClarity();
-	{
-		float hp = PlayerHpRatio();
-		if (hp < m_lastPlayerHp) m_hurtFlashAge = 0;           // a hit landed on the player this tick
-		else if (m_hurtFlashAge >= 0 && ++m_hurtFlashAge > m_tune.hurtFlashFrames) m_hurtFlashAge = -1;
-		m_lastPlayerHp = hp;
-	}
+	m_screenFx.Update(dT_f); // after the Director: this tick's tells (hurt, slow-mo) are in
 
 	if (InputManager::Get().IsKeyPressed(VK_F1)) ImGuiLayer::Get().ToggleDebug();
 	UpdateFlow(dT_f);
@@ -452,7 +446,6 @@ void DemoScene::Draw(uint64_t deltaTime)
 	// tells the post-process about the camera (in that fixed order, no "call before X" rules for the scene)
 	float drain = std::clamp(GetPlayerDownProgress() / m_drainEnd, 0.0f, 1.0f);
 	if (m_lookDev && m_lookDrain > 0.0f) drain = m_lookDrain;
-	float slowSaturation = 1.0f + (m_tune.slowSaturation - 1.0f) * m_slowClarity;
 
 	FrameView view;
 	view.view = m_camera->GetViewMatrix();
@@ -461,7 +454,7 @@ void DemoScene::Draw(uint64_t deltaTime)
 	view.nearZ = m_camera->GetNearZ();
 	view.farZ = m_camera->GetFarZ();
 	view.look = m_look;
-	view.saturation = (std::min)(1.0f - drain, slowSaturation); // whichever takes more colour away
+	view.saturation = (std::min)(1.0f - drain, m_screenFx.Saturation()); // whichever takes more colour away
 	view.sky = m_skybox.get();
 	if (DirectX::XMFLOAT3 center{}; FightCenter(center))
 	{
@@ -511,6 +504,8 @@ void DemoScene::UpdateLookDev()
 	// slow-mo hold: what a counter's slow motion looks like, for as long as you want to study it
 	if (m_lookSlowHold) GameTime::SetTimeScale(m_lookSlowScale);
 	else if (m_lookSlowWasHolding) GameTime::SetTimeScale(1.0f);
+	if (m_lookSlowHold && !m_lookSlowWasHolding) m_screenFx.Play(kSlowMoProfile, ScreenFxWindow{});
+	else if (!m_lookSlowHold && m_lookSlowWasHolding) m_screenFx.Stop(kSlowMoProfile);
 	m_lookSlowWasHolding = m_lookSlowHold;
 	if (m_lookRepeat && m_lookRepeatTicks > 0 && m_lookTick % m_lookRepeatTicks == 0) FireLookHit(m_lookRepeatType);
 	UpdateLookOrbit();
@@ -546,7 +541,7 @@ void DemoScene::FireLookHit(int type)
 	default: r = { m_playerBody, m_enemyPtr, HitType::Absorbed }; break;
 	}
 	m_director.Resolve({ r }, {}); // presentation only: no verdict, so the look-dev fighters never lose HP
-	if (type == 0) m_hurtFlashAge = 0; // the player's HP doesn't drop here, so start the F10 flash by hand
+	if (type == 0) m_screenFx.PlayHurtFlash(); // no verdict here, so the player_hurt cue can't match: tell it by hand
 }
 
 void DemoScene::DrawLookDevUI()
@@ -579,7 +574,7 @@ void DemoScene::DrawLookDevUI()
 	ImGui::SliderInt("every (ticks)", &m_lookRepeatTicks, 10, 240);
 
 	ImGui::SeparatorText("HUD layers");
-	if (ImGui::Button("Hurt flash")) m_hurtFlashAge = 0;
+	if (ImGui::Button("Hurt flash")) m_screenFx.PlayHurtFlash();
 	ImGui::Checkbox("Hold slow motion", &m_lookSlowHold);
 	ImGui::SameLine();
 	ImGui::SetNextItemWidth(120);
@@ -692,7 +687,7 @@ void DemoScene::DrawHud()
 	ImFont* font = ImGuiLayer::Get().GetHudFont() != nullptr ? ImGuiLayer::Get().GetHudFont() : ImGui::GetFont();
 	const float W = (float)m_width;
 	const float H = (float)m_height;
-	DrawSlowVignette(dl); // first: under the HP bars
+	m_screenFx.DrawHud(dl, W, H); // first: under the HP bars
 
 	auto centeredText = [&](const char* text, float size, float centerY, ImU32 color)
 		{
@@ -877,7 +872,7 @@ void DemoScene::DrawDebugUI()
 	}
 	if (ImGui::CollapsingHeader("Feedback layers: slow-mo, hurt flash (fight.json)"))
 	{
-		ImGui::Text("slow-mo clarity now %.2f", m_slowClarity);
+		m_screenFx.DrawDebugUI();
 		m_tune.DrawFeedbackUI();
 	}
 	if (ImGui::CollapsingHeader("Body push"))
@@ -922,41 +917,6 @@ void DemoScene::DrawDebugUI()
 	if (m_lookDev) DrawLookDevUI(); // its own window
 }
 
-void DemoScene::UpdateSlowClarity()
-{
-	// how slowed the world is: 0 at normal speed, 1 at the resolver's slow-motion scale (hitstop is 1x: no layer)
-	const float slowScale = m_director.GetSlowMotionScale();
-	const float target = slowScale < 1.0f ? std::clamp((1.0f - GameTime::GetTimeScale()) / (1.0f - slowScale), 0.0f, 1.0f) : 0.0f;
-	// fixed steps per tick (frames, not seconds), fast in / slow out
-	const float step = 1.0f / (float)(std::max)(1, target > m_slowClarity ? m_tune.clarityInFrames : m_tune.clarityOutFrames);
-	m_slowClarity = target > m_slowClarity ? (std::min)(target, m_slowClarity + step) : (std::max)(target, m_slowClarity - step);
-}
-
-void DemoScene::DrawSlowVignette(ImDrawList* dl) const
-{
-	if (m_slowClarity > 0.0f) DrawEdgeBands(dl, m_tune.vignetteColor, m_tune.vignetteStrength * m_slowClarity);
-	if (m_hurtFlashAge >= 0)
-	{
-		// sharp peak, then ease out: the hit is the instant, the fade is the after-image
-		float k = 1.0f - (float)m_hurtFlashAge / (float)(std::max)(1, m_tune.hurtFlashFrames);
-		DrawEdgeBands(dl, m_tune.hurtFlashColor, m_tune.hurtFlashStrength * k * k);
-	}
-}
-
-void DemoScene::DrawEdgeBands(ImDrawList* dl, DirectX::XMFLOAT3 color, float alpha) const
-{
-	// four edge bands, opaque at the edge -> clear inward (corners get both: a rounded-looking falloff)
-	const float W = (float)m_width, H = (float)m_height;
-	const float bw = W * m_tune.vignetteWidth, bh = H * m_tune.vignetteWidth;
-	const int a = (int)(255.0f * std::clamp(alpha, 0.0f, 1.0f));
-	const ImU32 dark = IM_COL32((int)(color.x * 255), (int)(color.y * 255), (int)(color.z * 255), a);
-	const ImU32 clear = IM_COL32((int)(color.x * 255), (int)(color.y * 255), (int)(color.z * 255), 0);
-	dl->AddRectFilledMultiColor(ImVec2(0, 0), ImVec2(bw, H), dark, clear, clear, dark);          // left
-	dl->AddRectFilledMultiColor(ImVec2(W - bw, 0), ImVec2(W, H), clear, dark, dark, clear);      // right
-	dl->AddRectFilledMultiColor(ImVec2(0, 0), ImVec2(W, bh), dark, dark, clear, clear);          // top
-	dl->AddRectFilledMultiColor(ImVec2(0, H - bh), ImVec2(W, H), clear, clear, dark, dark);      // bottom
-}
-
 float DemoScene::GetPlayerDownProgress() const
 {
 	if (m_flow == Flow::PlayerDown) return std::clamp(m_flowTime / m_playerDownSeconds, 0.0f, 1.0f);
@@ -979,6 +939,8 @@ void DemoScene::Dispose()
 	m_director.SetCamera(nullptr);
 	m_director.SetParticles(nullptr);
 	m_director.SetVfx(nullptr, nullptr);
+	m_director.SetScreenFx(nullptr);
+	m_screenFx.Reset();
 	m_vfx.StopAll();
 	m_particles.Clear();
 	m_director.Reset();

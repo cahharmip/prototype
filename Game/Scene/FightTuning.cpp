@@ -16,9 +16,10 @@ namespace
 bool FightTuning::Save(const std::string& path) const
 {
 	json j;
-	j["slowMo"] = { { "inFrames", clarityInFrames }, { "outFrames", clarityOutFrames }, { "saturation", slowSaturation },
-		{ "vignetteStrength", vignetteStrength }, { "vignetteWidth", vignetteWidth }, { "vignetteColor", Vec3(vignetteColor) } };
-	j["hurtFlash"] = { { "frames", hurtFlashFrames }, { "strength", hurtFlashStrength }, { "color", Vec3(hurtFlashColor) } };
+	for (const ScreenProfile& p : screenProfiles)
+		j["screenProfiles"][p.id] = { { "inFrames", p.inFrames }, { "outFrames", p.outFrames }, { "saturation", p.saturation },
+			{ "bandStrength", p.bandStrength }, { "bandWidth", p.bandWidth }, { "bandColor", Vec3(p.bandColor) } };
+	j["hurtFlash"] = { { "frames", hurtFlashFrames }, { "strength", hurtFlashStrength }, { "width", hurtFlashWidth }, { "color", Vec3(hurtFlashColor) } };
 	j["embers"] = { { "on", embersOn }, { "perSecond", embersPerSecond }, { "radius", embersRadius }, { "rise", embersRise },
 		{ "color", Vec3(emberColor) }, { "length", emberLength }, { "width", emberWidth }, { "lifeMin", emberLifeMin },
 		{ "lifeMax", emberLifeMax }, { "heightMax", emberHeightMax } };
@@ -39,14 +40,22 @@ bool FightTuning::Load(const std::string& path)
 	if (!in) return false;
 	json j = json::parse(in, nullptr, false);
 	if (j.is_discarded() || !j.is_object()) return false;
-	if (auto s = j.find("slowMo"); s != j.end())
+	if (auto list = j.find("screenProfiles"); list != j.end() && list->is_object())
 	{
-		Get(*s, "inFrames", clarityInFrames); Get(*s, "outFrames", clarityOutFrames); Get(*s, "saturation", slowSaturation);
-		Get(*s, "vignetteStrength", vignetteStrength); Get(*s, "vignetteWidth", vignetteWidth); Get(*s, "vignetteColor", vignetteColor);
+		// the file's profiles replace the code's (a profile the file leaves out is gone: the Director then refuses a
+		// cue that names it, rather than playing a look nobody can see in the file)
+		screenProfiles.clear();
+		for (auto it = list->begin(); it != list->end(); ++it)
+		{
+			ScreenProfile p{ it.key() };
+			Get(*it, "inFrames", p.inFrames); Get(*it, "outFrames", p.outFrames); Get(*it, "saturation", p.saturation);
+			Get(*it, "bandStrength", p.bandStrength); Get(*it, "bandWidth", p.bandWidth); Get(*it, "bandColor", p.bandColor);
+			screenProfiles.push_back(p);
+		}
 	}
 	if (auto h = j.find("hurtFlash"); h != j.end())
 	{
-		Get(*h, "frames", hurtFlashFrames); Get(*h, "strength", hurtFlashStrength); Get(*h, "color", hurtFlashColor);
+		Get(*h, "frames", hurtFlashFrames); Get(*h, "strength", hurtFlashStrength); Get(*h, "width", hurtFlashWidth); Get(*h, "color", hurtFlashColor);
 	}
 	if (auto e = j.find("embers"); e != j.end())
 	{
@@ -69,16 +78,22 @@ bool FightTuning::Load(const std::string& path)
 
 void FightTuning::DrawFeedbackUI()
 {
-	ImGui::SeparatorText("Slow-mo clarity (F07)");
-	ImGui::SliderInt("In (ticks)", &clarityInFrames, 1, 30);
-	ImGui::SliderInt("Out (ticks)", &clarityOutFrames, 1, 60);
-	ImGui::SliderFloat("Saturation at full slow-mo", &slowSaturation, 0.0f, 1.0f);
-	ImGui::SliderFloat("Vignette strength", &vignetteStrength, 0.0f, 1.0f);
-	ImGui::SliderFloat("Vignette width", &vignetteWidth, 0.05f, 0.5f);
-	ImGui::ColorEdit3("Vignette colour", &vignetteColor.x);
+	for (ScreenProfile& p : screenProfiles)
+	{
+		ImGui::PushID(p.id.c_str());
+		ImGui::SeparatorText(("Screen profile: " + p.id).c_str());
+		ImGui::SliderInt("In (ticks)", &p.inFrames, 1, 30);
+		ImGui::SliderInt("Out (ticks)", &p.outFrames, 1, 60);
+		ImGui::SliderFloat("Colour left at full", &p.saturation, 0.0f, 1.0f);
+		ImGui::SliderFloat("Edge band strength", &p.bandStrength, 0.0f, 1.0f);
+		ImGui::SliderFloat("Edge band width", &p.bandWidth, 0.05f, 0.5f);
+		ImGui::ColorEdit3("Edge band colour", &p.bandColor.x);
+		ImGui::PopID();
+	}
 	ImGui::SeparatorText("Hurt flash (F10)");
 	ImGui::SliderInt("Flash ticks", &hurtFlashFrames, 1, 60);
 	ImGui::SliderFloat("Flash strength", &hurtFlashStrength, 0.0f, 1.0f);
+	ImGui::SliderFloat("Flash width", &hurtFlashWidth, 0.05f, 0.5f);
 	ImGui::ColorEdit3("Flash colour", &hurtFlashColor.x);
 }
 
@@ -106,14 +121,18 @@ void FightTuning::DrawAtmosphereUI()
 void FightTuning::Validate()
 {
 	using SettingsClamp::Clamp;
-	Clamp(clarityInFrames, 1, 30);
-	Clamp(clarityOutFrames, 1, 60);
-	Clamp(slowSaturation, 0.0f, 1.0f);
-	Clamp(vignetteStrength, 0.0f, 1.0f);
-	Clamp(vignetteWidth, 0.05f, 0.5f);
-	Clamp(vignetteColor, 0.0f, 1.0f);
+	for (ScreenProfile& p : screenProfiles)
+	{
+		Clamp(p.inFrames, 1, 30);
+		Clamp(p.outFrames, 1, 60);
+		Clamp(p.saturation, 0.0f, 1.0f);
+		Clamp(p.bandStrength, 0.0f, 1.0f);
+		Clamp(p.bandWidth, 0.05f, 0.5f);
+		Clamp(p.bandColor, 0.0f, 1.0f);
+	}
 	Clamp(hurtFlashFrames, 1, 60);
 	Clamp(hurtFlashStrength, 0.0f, 1.0f);
+	Clamp(hurtFlashWidth, 0.05f, 0.5f);
 	Clamp(hurtFlashColor, 0.0f, 1.0f);
 	Clamp(embersPerSecond, 0.0f, 80.0f);
 	Clamp(embersRadius, 2.0f, 40.0f);

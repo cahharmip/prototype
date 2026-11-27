@@ -120,6 +120,9 @@
     <ClCompile Include="Game\Scene\ScenarioDirector.cpp">
       <Filter>Source Files\Game\Scene</Filter>
     </ClCompile>
+    <ClCompile Include="Game\Scene\ScreenFx.cpp">
+      <Filter>Source Files\Game\Scene</Filter>
+    </ClCompile>
     <ClCompile Include="Game\Scene\HitSparks.cpp">
       <Filter>Source Files\Game\Scene</Filter>
     </ClCompile>
@@ -243,6 +246,9 @@
       <Filter>Source Files\Game\Scene</Filter>
     </ClInclude>
     <ClInclude Include="Game\Scene\ScenarioDirector.h">
+      <Filter>Source Files\Game\Scene</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Scene\ScreenFx.h">
       <Filter>Source Files\Game\Scene</Filter>
     </ClInclude>
     <ClInclude Include="Game\Scene\HitSparks.h">
