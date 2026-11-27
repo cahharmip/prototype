@@ -11,6 +11,9 @@
 //     ("HEADLESS REFUSED"), exit code 5, nothing runs.
 //   * --trace: the actors' "why not" trace (D-11) goes into the tick line as "whynot":[...] on the ticks it has any.
 //     Off by default, so a log without it is byte-identical to the logs recorded before the trace existed.
+//   * game flags: any other "--name value" pair is kept for the game to read (Flag). The engine knows no game
+//     words: the game's data names its flags (an actor mode's "headlessFlag", e.g. --rush-mode auto|store) and
+//     the game checks the value, refusing a bad one through Refuse (same message, same exit code 5).
 // Script format (text, one command per line, '#' starts a comment, ticks start at 0 = the first DemoScene update):
 //   <tick> press <button>     down on this tick, up on the next (one tap; two taps need at least 2 ticks between)
 //   <tick> down <button>      held from this tick ...
@@ -60,6 +63,18 @@ public:
 	static int Tick() { return s_tick; }                              // the tick being updated now
 	static const std::string& PressedText() { return s_pressedText; } // JSON array body: buttons down since last tick
 	static std::string TakeEnemyAttack() { std::string s; s.swap(s_enemyAttack); return s; }
+	// a game flag's value ("" = not given, or not a headless run: the flags belong to the proof harness only)
+	static std::wstring Flag(const std::wstring& name)
+	{
+		if (!s_active) return L"";
+		for (size_t i = 0; i + 1 < s_args.size(); ++i) if (s_args[i] == name) return s_args[i + 1];
+		return L"";
+	}
+	static void Refuse(const std::wstring& problems)
+	{
+		Debug::Log(L"HEADLESS REFUSED (nothing ran):\n" + problems);
+		ExitProcess(5);
+	}
 
 	static void Init(const wchar_t* commandLine);
 	static const Input& BeginTick(); // before game->Update: this tick's script lines
@@ -126,6 +141,7 @@ private:
 	inline static std::string s_pressedText;
 	inline static std::string s_enemyAttack;
 	inline static FILE* s_log = nullptr;
+	inline static std::vector<std::wstring> s_args; // the whole command line, for Flag
 };
 
 inline void Headless::Init(const wchar_t* commandLine)
@@ -137,11 +153,12 @@ inline void Headless::Init(const wchar_t* commandLine)
 	for (int i = 1; argv != nullptr && i < argc; ++i)
 	{
 		std::wstring a = argv[i];
+		s_args.push_back(a);
 		if (a == L"--trace") { s_trace = true; continue; } // a switch: it only matters together with the other three
 		std::wstring* slot = a == L"--script" ? &script : a == L"--log" ? &log : a == L"--seed" ? &seed : nullptr;
 		if (slot == nullptr) continue;
 		any = true;
-		if (i + 1 < argc) *slot = argv[++i];
+		if (i + 1 < argc) { *slot = argv[++i]; s_args.push_back(*slot); }
 	}
 	if (argv != nullptr) LocalFree(argv);
 	if (!any) return; // a normal run
@@ -158,11 +175,7 @@ inline void Headless::Init(const wchar_t* commandLine)
 	}
 	if (!script.empty()) LoadScript(script, problems);
 	if (problems.empty() && (_wfopen_s(&s_log, log.c_str(), L"wb") != 0 || s_log == nullptr)) problems += L"  cannot write --log " + log + L"\n";
-	if (!problems.empty())
-	{
-		Debug::Log(L"HEADLESS REFUSED (nothing ran):\n" + problems);
-		ExitProcess(5);
-	}
+	if (!problems.empty()) Refuse(problems);
 	s_active = true;
 	Debug::Log(L"Headless: script " + script + L", seed " + seed + L", end tick " + std::to_wstring(s_endTick) + L"\n");
 }

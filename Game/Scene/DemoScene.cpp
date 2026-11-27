@@ -17,6 +17,7 @@
 #include "../GameObject/HitMotion.h"
 #include "../GameObject/IHitReceiver.h"
 #include "EventResolver.h"
+#include "TesterModes.h"
 #include <functional>
 #include <random>
 #include <algorithm>
@@ -188,6 +189,7 @@ void DemoScene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Rendere
 	m_director.Load(kDirectorPath);
 	m_director.Reset();
 	for (auto& actor : m_actors) actor->directorInbox = &m_director.Inbox();
+	TesterModes::Apply(m_actors); // the headless flag, or the mode a tester kept through a Retry
 	if (Headless::TraceOn())
 		for (auto& actor : m_actors) { actor->behavior.SetTrace(true); actor->behavior.SetTraceSink(&s_headlessWhyNot); }
 
@@ -709,6 +711,7 @@ void DemoScene::DrawHud()
 		bar(W * 0.2f, 40.0f, W * 0.6f, 14.0f, m_enemyPtr->GetHpRatio(), IM_COL32(170, 30, 40, 255));  // enemy: wide, top
 		//bar(W * 0.2f, 60.0f, W * 0.6f, 5.0f, m_enemyPtr->GetStaggerRatio(), IM_COL32(235, 175, 50, 255)); // enemy stagger: full = Hurt
 		if (m_playerBody != nullptr) bar(40.0f, H - 60.0f, W * 0.3f, 12.0f, PlayerHpRatio(), IM_COL32(150, 90, 220, 255)); // player: bottom-left
+		TesterModes::DrawLabel(dl, font, H, m_actors);
 	}
 
 	switch (m_flow)
@@ -842,6 +845,7 @@ void DemoScene::DrawDebugUI()
 	{
 		m_director.DrawTuningUI();
 	}
+	TesterModes::DrawPanel(m_actors);
 	if (ImGui::CollapsingHeader("Camera")) m_main_camera->DrawTuningUI();
 	if (!m_lookDev && ImGui::Button("Open look-dev scene (F2)")) m_pendingScene = "LookDevScene";
 	if (ImGui::CollapsingHeader("Render debug")) m_renderer->DrawRenderDebugUI();

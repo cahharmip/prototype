@@ -81,6 +81,9 @@
     <ClCompile Include="Game\Scene\CombatResolver.cpp">
       <Filter>Source Files\Game\Scene</Filter>
     </ClCompile>
+    <ClCompile Include="Game\Scene\TesterModes.cpp">
+      <Filter>Source Files\Game\Scene</Filter>
+    </ClCompile>
     <ClCompile Include="Game\Timeline\OneShotTimeline.cpp">
       <Filter>Source Files\Game\Timeline</Filter>
     </ClCompile>
@@ -162,6 +165,9 @@
       <Filter>Source Files\Game\Scene</Filter>
     </ClInclude>
     <ClInclude Include="Game\Scene\TitleScene.h">
+      <Filter>Source Files\Game\Scene</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Scene\TesterModes.h">
       <Filter>Source Files\Game\Scene</Filter>
     </ClInclude>
     <ClInclude Include="Game\GameObject\Enemy.h">
