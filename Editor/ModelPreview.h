@@ -28,6 +28,7 @@ public:
 		float reach = 0.0f, back = 0.0f;        // metres past the joint
 		DirectX::XMFLOAT3 offset{};             // the bone's own units
 		bool attack = false;                    // hits others (else: gets hit)
+		bool enabled = true;                    // on from the start (off ones are drawn faint)
 		bool selected = false;
 	};
 

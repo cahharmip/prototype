@@ -297,6 +297,12 @@ ActorTab::Goto ActorTab::Draw(ImVec2 origin, ImVec2 size)
 	ImGui::End();
 
 	const int a = Current();
+	if (a >= 0 && m_clip < 0) // an actor opens on the animation it stands in
+	{
+		const OrderedJson& body = Body(m_ws->At(a).doc);
+		if (const OrderedJson* clips = List(body, "clips"))
+			for (int i = 0; i < (int)clips->size(); ++i) if (Str((*clips)[i], "id") == Str(body, "standClip")) m_clip = i;
+	}
 	ImGui::PushStyleColor(ImGuiCol_WindowBg, EditorStyle::kBackground);
 	if (BeginPanel("##actor_parts", ImVec2(origin.x + kListWidth + kPanelGap, origin.y), ImVec2(partsWidth, size.y), true))
 	{
@@ -1113,8 +1119,6 @@ void ActorTab::UpdatePreview(int a)
 	if (file != m_bonesOf) { m_bones = ModelPreview::Bones(file); m_bonesOf = file; }
 	m_preview->SetModel(file, Str(body, "materials"), (float)Num(body, "scale", 1.0));
 	const OrderedJson* clips = List(body, "clips");
-	if (m_clip < 0 && clips) // an actor opens on the animation it stands in
-		for (int i = 0; i < (int)clips->size(); ++i) if (Str((*clips)[i], "id") == Str(body, "standClip")) m_clip = i;
 	m_preview->SetClip(clips && m_clip >= 0 && m_clip < (int)clips->size() ? Str((*clips)[m_clip], "file") : std::string());
 	std::vector<ModelPreview::ColliderShape> shapes;
 	if (const OrderedJson* list = List(body, "colliders"))
@@ -1143,6 +1147,7 @@ void ActorTab::UpdatePreview(int a)
 					s.offset = { (*o)[0].get<float>(), (*o)[1].get<float>(), (*o)[2].get<float>() };
 			}
 			s.attack = Str(e, "role") == "attack";
+			s.enabled = !e.contains("enabled") || e["enabled"] != false;
 			s.selected = i == m_colliderRow;
 			shapes.push_back(s);
 		}

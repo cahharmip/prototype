@@ -31,6 +31,7 @@ namespace
 	constexpr XMFLOAT4 kColliderColor{ 0.05f, 0.75f, 0.22f, 1.0f };
 	constexpr XMFLOAT4 kColliderSelected{ 1.0f, 0.22f, 0.04f, 1.0f };
 	constexpr XMFLOAT4 kAttackColor{ 0.95f, 0.75f, 0.10f, 1.0f }; // what hits, apart from where it gets hit
+	constexpr XMFLOAT4 kColliderOff{ 0.32f, 0.36f, 0.34f, 1.0f };  // off until a Task turns it on: present, not loud
 
 	bool Exists(const std::string& path)
 	{
@@ -196,7 +197,7 @@ void ModelPreview::DrawColliders()
 	if (!m_body) return;
 	for (const ColliderShape& c : m_colliders)
 	{
-		const XMFLOAT4& color = c.selected ? kColliderSelected : c.attack ? kAttackColor : kColliderColor;
+		const XMFLOAT4& color = c.selected ? kColliderSelected : !c.enabled ? kColliderOff : c.attack ? kAttackColor : kColliderColor;
 		if (c.onLimb)
 		{
 			// ActorBody::PlaceOnLimb: from the joint along from -> joint, between back and reach (world metres)

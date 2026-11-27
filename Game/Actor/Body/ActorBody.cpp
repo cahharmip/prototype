@@ -66,12 +66,13 @@ bool ActorBody::CheckBodyText(const std::string& actorText, std::vector<std::str
 {
 	const size_t before = problems.size();
 	BodyDef def;
-	if (!ParseBody(actorText, def, problems)) return false;
-	// what Load would fail to open, found without loading it (the editor has no scene to load into)
+	ParseBody(actorText, def, problems);
+	// what Load would fail to open, found without loading it (the editor has no scene to load into). Checked even
+	// when the parse found problems, so one refusal lists all of them (Q-13); an empty path is already a problem.
 	auto exists = [&](const std::string& file, const std::string& what)
 	{
 		std::error_code ec;
-		if (!std::filesystem::is_regular_file(file, ec)) problems.push_back(what + ": the file " + file + " does not exist");
+		if (!file.empty() && !std::filesystem::is_regular_file(file, ec)) problems.push_back(what + ": the file " + file + " does not exist");
 	};
 	exists(def.model, "body.model");
 	exists(def.materials, "body.materials");
