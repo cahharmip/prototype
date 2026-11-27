@@ -71,8 +71,8 @@ namespace EditorStyle
 		c[ImGuiCol_TitleBgCollapsed] = kBackground;
 		c[ImGuiCol_MenuBarBg] = kBackground;
 		c[ImGuiCol_ScrollbarBg] = ImVec4(0, 0, 0, 0);
-		c[ImGuiCol_ScrollbarGrab] = kField;
-		c[ImGuiCol_ScrollbarGrabHovered] = kFieldHover;
+		c[ImGuiCol_ScrollbarGrab] = kLine; // the field blue is too faint on the cards for a thumb you need to find
+		c[ImGuiCol_ScrollbarGrabHovered] = kTextMuted;
 		c[ImGuiCol_ScrollbarGrabActive] = kAccent;
 		c[ImGuiCol_CheckMark] = kAccent;
 		c[ImGuiCol_SliderGrab] = kAccent;
@@ -81,7 +81,7 @@ namespace EditorStyle
 		c[ImGuiCol_ButtonHovered] = kFieldHover;
 		c[ImGuiCol_ButtonActive] = kAccentDim;
 		c[ImGuiCol_Header] = kAccentDim;            // the selected row
-		c[ImGuiCol_HeaderHovered] = ImVec4(1, 1, 1, 0.06f);
+		c[ImGuiCol_HeaderHovered] = kRowHover;
 		c[ImGuiCol_HeaderActive] = kAccentDim;
 		c[ImGuiCol_Separator] = kLine;
 		c[ImGuiCol_SeparatorHovered] = kAccent;
@@ -100,10 +100,10 @@ namespace EditorStyle
 		c[ImGuiCol_TableBorderStrong] = kLine;
 		c[ImGuiCol_TableBorderLight] = ImVec4(kLine.x, kLine.y, kLine.z, 0.55f);
 		c[ImGuiCol_TableRowBg] = ImVec4(0, 0, 0, 0);
-		c[ImGuiCol_TableRowBgAlt] = ImVec4(1, 1, 1, 0.025f);
+		c[ImGuiCol_TableRowBgAlt] = kRowAlt;
 		c[ImGuiCol_TextSelectedBg] = kAccentDim;
 		c[ImGuiCol_NavHighlight] = kAccent;
-		c[ImGuiCol_ModalWindowDimBg] = ImVec4(0.02f, 0.02f, 0.03f, 0.65f);
+		c[ImGuiCol_ModalWindowDimBg] = kModalDim;
 	}
 
 	void SectionTitle(const char* text)
@@ -122,7 +122,7 @@ namespace EditorStyle
 		ImGui::PushStyleColor(ImGuiCol_Button, kAccent);
 		ImGui::PushStyleColor(ImGuiCol_ButtonHovered, kAccentHover);
 		ImGui::PushStyleColor(ImGuiCol_ButtonActive, kAccent);
-		ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1, 1, 1, 1));
+		ImGui::PushStyleColor(ImGuiCol_Text, kOnAccent);
 		const bool pressed = ImGui::Button(label, size);
 		ImGui::PopStyleColor(4);
 		return pressed;
@@ -142,6 +142,12 @@ namespace EditorStyle
 		ImGui::PushStyleColor(ImGuiCol_Text, kTextMuted);
 		ImGui::TextWrapped("%s", text);
 		ImGui::PopStyleColor();
+	}
+
+	void Hairlines(ImVec2 min, ImVec2 max)
+	{
+		// ImGui's background list draws under every window: only the gaps between the panels stay visible
+		ImGui::GetBackgroundDrawList()->AddRectFilled(min, max, ImGui::GetColorU32(kHairline));
 	}
 
 	bool BeginCard(const char* id, float height, float width)
@@ -168,10 +174,10 @@ namespace EditorStyle
 		const ImVec2 size(ts.x + pad.x * 2, ts.y + pad.y * 2);
 		const ImVec2 p = ImGui::GetCursorScreenPos();
 		ImDrawList* dl = ImGui::GetWindowDrawList();
-		const ImVec4 back(colour.x, colour.y, colour.z, fill ? 0.9f : 0.16f);
+		const ImVec4 back(colour.x, colour.y, colour.z, fill ? kChipFill : kChipTint);
 		dl->AddRectFilled(p, ImVec2(p.x + size.x, p.y + size.y), ImGui::GetColorU32(back), size.y * 0.5f);
-		if (!fill) dl->AddRect(p, ImVec2(p.x + size.x, p.y + size.y), ImGui::GetColorU32(ImVec4(colour.x, colour.y, colour.z, 0.45f)), size.y * 0.5f);
-		dl->AddText(ImVec2(p.x + pad.x, p.y + pad.y), ImGui::GetColorU32(fill ? kBackground : colour), text);
+		if (!fill) dl->AddRect(p, ImVec2(p.x + size.x, p.y + size.y), ImGui::GetColorU32(ImVec4(colour.x, colour.y, colour.z, kChipOutline)), size.y * 0.5f);
+		dl->AddText(ImVec2(p.x + pad.x, p.y + pad.y), ImGui::GetColorU32(fill ? kOnAccent : colour), text);
 		ImGui::Dummy(size);
 		return size.x;
 	}

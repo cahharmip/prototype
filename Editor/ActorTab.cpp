@@ -292,6 +292,7 @@ ActorTab::Goto ActorTab::Draw(ImVec2 origin, ImVec2 size)
 	if (Current() < 0) Select(""); // first frame, or the selected actor went away (Reload / Undo of an add)
 	const float viewportWidth = std::floor(size.x * kViewportShare);
 	const float partsWidth = size.x - kListWidth - viewportWidth - 2 * kPanelGap;
+	EditorStyle::Hairlines(origin, ImVec2(origin.x + size.x - viewportWidth, origin.y + size.y)); // not under the viewport: it would cover the model
 
 	if (BeginPanel("##actor_list", origin, ImVec2(kListWidth, size.y), true)) DrawActorList(ImGui::GetContentRegionAvail());
 	ImGui::End();
@@ -323,7 +324,8 @@ ActorTab::Goto ActorTab::Draw(ImVec2 origin, ImVec2 size)
 		if (show) m_preview->Draw(vpPos.x, vpPos.y, viewportWidth, size.y, hovered);
 
 		ImDrawList* dl = ImGui::GetWindowDrawList();
-		dl->AddRectFilled(vpPos, ImVec2(vpPos.x + viewportWidth, vpPos.y + 40), ImGui::GetColorU32(ImVec4(0.067f, 0.071f, 0.086f, 0.78f)));
+		dl->AddRectFilled(vpPos, ImVec2(vpPos.x + viewportWidth, vpPos.y + 40), ImGui::GetColorU32(EditorStyle::kViewportBar));
+		ImGui::PushStyleColor(ImGuiCol_Text, EditorStyle::kViewportText); // the overlay sits on the dark render, not on a panel
 		ImGui::SetCursorScreenPos(ImVec2(vpPos.x + 14, vpPos.y + 9));
 		ImGui::PushFont(EditorStyle::GetFonts().heading);
 		ImGui::TextUnformatted("Viewport");
@@ -335,7 +337,7 @@ ActorTab::Goto ActorTab::Draw(ImVec2 origin, ImVec2 size)
 			const OrderedJson* clips = List(body, "clips");
 			if (clips && m_clip >= 0 && m_clip < (int)clips->size()) what += "  ·  playing " + Str((*clips)[m_clip], "id");
 			ImGui::SameLine();
-			ImGui::PushStyleColor(ImGuiCol_Text, EditorStyle::kTextMuted);
+			ImGui::PushStyleColor(ImGuiCol_Text, EditorStyle::kViewportTextMuted);
 			ImGui::TextUnformatted(what.c_str());
 			ImGui::PopStyleColor();
 		}
@@ -344,13 +346,14 @@ ActorTab::Goto ActorTab::Draw(ImVec2 origin, ImVec2 size)
 		{
 			const ImVec2 ts = ImGui::CalcTextSize(status.c_str());
 			ImGui::SetCursorScreenPos(ImVec2(vpPos.x + (viewportWidth - ts.x) * 0.5f, vpPos.y + size.y * 0.5f));
-			ImGui::PushStyleColor(ImGuiCol_Text, EditorStyle::kTextMuted);
+			ImGui::PushStyleColor(ImGuiCol_Text, EditorStyle::kViewportTextMuted);
 			ImGui::TextUnformatted(status.c_str());
 			ImGui::PopStyleColor();
 		}
 		ImGui::SetCursorScreenPos(ImVec2(vpPos.x + 14, vpPos.y + size.y - 30));
-		ImGui::PushStyleColor(ImGuiCol_Text, EditorStyle::kTextMuted);
+		ImGui::PushStyleColor(ImGuiCol_Text, EditorStyle::kViewportTextMuted);
 		ImGui::TextUnformatted("Drag: orbit   Wheel: zoom   Double-click: frame the body");
+		ImGui::PopStyleColor();
 		ImGui::PopStyleColor();
 	}
 	ImGui::End();
@@ -468,7 +471,7 @@ void ActorTab::DrawParts(int a, ImVec2, Goto& go)
 
 void ActorTab::DrawRefused(const ActorDocument& d)
 {
-	ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0.30f, 0.09f, 0.09f, 0.55f));
+	ImGui::PushStyleColor(ImGuiCol_ChildBg, EditorStyle::kRefusedCard);
 	ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(16, 14));
 	ImGui::BeginChild("##refused", ImVec2(0, 0), ImGuiChildFlags_Border | ImGuiChildFlags_AlwaysUseWindowPadding);
 	ImGui::PushFont(EditorStyle::GetFonts().heading);
@@ -485,7 +488,7 @@ void ActorTab::DrawRefused(const ActorDocument& d)
 void ActorTab::DrawProblems(const ActorDocument& d)
 {
 	if (d.problems.empty()) return;
-	ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0.30f, 0.09f, 0.09f, 0.45f));
+	ImGui::PushStyleColor(ImGuiCol_ChildBg, EditorStyle::kProblemCard);
 	ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(14, 10));
 	ImGui::BeginChild("##problems", ImVec2(0, 0), ImGuiChildFlags_Border | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysUseWindowPadding);
 	ImGui::TextColored(EditorStyle::kBad, "The game would refuse this actor: %d problem%s (it cannot be saved like this)", (int)d.problems.size(), d.problems.size() == 1 ? "" : "s");

@@ -320,6 +320,7 @@ void BehaviorTab::Draw(ImVec2 origin, ImVec2 size)
 {
 	if (Current() < 0) SelectActor("");
 	const int a = Current();
+	EditorStyle::Hairlines(origin, ImVec2(origin.x + size.x, origin.y + size.y));
 	const ImGuiWindowFlags flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoBringToFrontOnFocus;
 
 	ImGui::SetNextWindowPos(origin);
@@ -344,7 +345,7 @@ void BehaviorTab::Draw(ImVec2 origin, ImVec2 size)
 	else if (m_ws->At(a).refused)
 	{
 		const ActorDocument& d = m_ws->At(a);
-		ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0.30f, 0.09f, 0.09f, 0.55f));
+		ImGui::PushStyleColor(ImGuiCol_ChildBg, EditorStyle::kRefusedCard);
 		ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(16, 14));
 		ImGui::BeginChild("##refused", ImVec2(0, 0), ImGuiChildFlags_Border | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysUseWindowPadding);
 		ImGui::PushFont(EditorStyle::GetFonts().heading);
@@ -435,7 +436,7 @@ void BehaviorTab::DrawVerdict(const ActorDocument& d, const std::vector<std::str
 	// Q-13: one message listing every problem, from the game's own loader
 	if (!d.problems.empty())
 	{
-		ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0.30f, 0.09f, 0.09f, 0.45f));
+		ImGui::PushStyleColor(ImGuiCol_ChildBg, EditorStyle::kProblemCard);
 		ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(14, 10));
 		ImGui::SetNextWindowSizeConstraints(ImVec2(0, 0), ImVec2(FLT_MAX, kVerdictMaxHeight));
 		ImGui::BeginChild("##problems", ImVec2(0, 0), ImGuiChildFlags_Border | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysUseWindowPadding);
@@ -451,7 +452,7 @@ void BehaviorTab::DrawVerdict(const ActorDocument& d, const std::vector<std::str
 	}
 	if (!warnings.empty())
 	{
-		ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0.32f, 0.24f, 0.07f, 0.40f));
+		ImGui::PushStyleColor(ImGuiCol_ChildBg, EditorStyle::kWarningCard);
 		ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(14, 8));
 		ImGui::SetNextWindowSizeConstraints(ImVec2(0, 0), ImVec2(FLT_MAX, kVerdictMaxHeight * 0.75f));
 		ImGui::BeginChild("##warnings", ImVec2(0, 0), ImGuiChildFlags_Border | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysUseWindowPadding);
