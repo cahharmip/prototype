@@ -27,12 +27,14 @@ namespace
 			TaskTuning::Num(tuning, "turnSpeed", m_tuning.turnSpeed, problems);
 		}
 
-		void Bind(ActorRuntime& actor) override
+		void Bind(ActorRuntime& actor, std::vector<std::string>& problems) override
 		{
 			m_body = TaskTuning::BodyOf(actor);
 			if (m_body == nullptr) return;
-			BaseCollider* hitbox = m_body->FindCollider(m_tuning.hitbox);
-			if (hitbox == nullptr) { Debug::Log(L"Counter: the body has no collider \"" + Debug::ToWideString(m_tuning.hitbox.c_str()) + L"\": no counter\n"); return; }
+			BaseCollider* hitbox = TaskTuning::Collider(*m_body, "hitbox", m_tuning.hitbox, problems);
+			const bool clipsKnown = TaskTuning::Clip(*m_body, "stanceClip", m_tuning.stanceClip, problems) &
+				TaskTuning::Clip(*m_body, "strikeClip", m_tuning.strikeClip, problems);
+			if (hitbox == nullptr || !clipsKnown) return;
 			ResourceManager& rm = ResourceManager::GetInstance();
 			const AnimationData& stance = rm.GetAnimationData(m_tuning.stanceClip.c_str());
 			const AnimationData& strike = rm.GetAnimationData(m_tuning.strikeClip.c_str());

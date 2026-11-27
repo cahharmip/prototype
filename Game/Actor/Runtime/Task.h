@@ -32,8 +32,11 @@ public:
 	// the loader collects them with the file's other problems and refuses the file once (Q-13).
 	virtual void Configure(const nlohmann::json& tuning, const std::vector<ParamDecl>& schema, ParamTable& instance,
 		std::vector<std::string>& problems) { (void)tuning; (void)schema; (void)instance; (void)problems; }
-	// once, when the actor has its body (before the behavior starts): build what the Task plays on it (timelines)
-	virtual void Bind(ActorRuntime& actor) { (void)actor; }
+	// once, when the actor has its body (before the behavior starts): check every name its tuning gives the body
+	// (clip, collider, timeline, attribute ids), then build what it plays on it (timelines). An unknown name is one
+	// line in `problems`: the actor is refused with the file's other problems and never starts (Q-13), so no
+	// lookup by name can fail later, mid-fight. With a problem the Task builds nothing.
+	virtual void Bind(ActorRuntime& actor, std::vector<std::string>& problems) { (void)actor; (void)problems; }
 	virtual void Enter(TaskContext& ctx) { (void)ctx; }
 	virtual void Update(TaskContext& ctx) { (void)ctx; }
 	virtual void Exit(TaskContext& ctx) { (void)ctx; }

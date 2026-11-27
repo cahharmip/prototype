@@ -14,10 +14,10 @@ namespace
 		{
 			TaskTuning::Text(tuning, "clip", m_tuning.clip, problems);
 		}
-		void Bind(ActorRuntime& actor) override
+		void Bind(ActorRuntime& actor, std::vector<std::string>& problems) override
 		{
 			m_body = TaskTuning::BodyOf(actor);
-			if (m_body) m_body->Playlist()->AddTimeline(new ClipTimeline(m_body->GetAnimator(), m_tuning.clip.c_str(), false), kTimeline);
+			if (m_body && TaskTuning::Clip(*m_body, "clip", m_tuning.clip, problems)) m_body->Playlist()->AddTimeline(new ClipTimeline(m_body->GetAnimator(), m_tuning.clip.c_str(), false), kTimeline);
 		}
 		void Enter(TaskContext&) override { if (m_body) m_body->Playlist()->Play(kTimeline); }
 		bool Done() const override { return m_body != nullptr && m_body->Playlist()->IsCurrentFinished(); }

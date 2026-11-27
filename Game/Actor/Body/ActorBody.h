@@ -54,6 +54,7 @@ public:
 	Animator* GetAnimator() const { return m_animator; }
 	TimelinePlaylist* Playlist() const { return m_playlist; }
 	BaseCollider* FindCollider(const std::string& id) const; // by the collider's id in the body section; null = none
+	bool HasClip(const std::string& id) const; // one of the body section's clips (loaded and bound to its model)
 
 	// an attack starts (a strike, a counter): a new attack id (each victim takes one hit per id), the tag the status
 	// resolver and the Director's cue table key on, and whether the enemy's counter box may take it

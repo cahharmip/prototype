@@ -10,6 +10,7 @@ public:
 	void Update(float deltatime) override;
 	void Play(std::string timelineName, bool restartIfAlreadyPlaying = false);
 	void AddTimeline(Timeline* timeline, std::string name);
+	bool Has(const std::string& timelineName) const { return m_playlist.count(timelineName) != 0; }
 	void Freeze(int frame);
 	void Unfreeze() { m_isFreezing = false; m_freeze_counter = -1; } // ends any freeze now
 

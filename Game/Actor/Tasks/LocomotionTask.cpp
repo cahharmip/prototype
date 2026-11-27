@@ -41,13 +41,18 @@ namespace
 			}
 		}
 
-		void Bind(ActorRuntime& actor) override
+		void Bind(ActorRuntime& actor, std::vector<std::string>& problems) override
 		{
 			m_body = TaskTuning::BodyOf(actor);
 			m_actor = &actor;
 			m_speedSlot = actor.attributes.Find(m_tuning.speedAttribute);
 			if (m_body == nullptr) return;
-			if (m_speedSlot < 0) Debug::Log(L"Locomotion: no attribute \"" + Debug::ToWideString(m_tuning.speedAttribute.c_str()) + L"\": it stands still\n");
+			bool ok = m_speedSlot >= 0;
+			if (!ok) problems.push_back("tuning \"speedAttribute\": \"" + m_tuning.speedAttribute + "\" is not one of the actor's attributes");
+			ok &= TaskTuning::Clip(*m_body, "runClip", m_tuning.runClip, problems);
+			for (size_t i = 0; i < m_tuning.strafe.size(); ++i)
+				ok &= TaskTuning::Clip(*m_body, "strafe[" + std::to_string(i) + "].clip", m_tuning.strafe[i].clip, problems);
+			if (!ok) return;
 			TimelinePlaylist* playlist = m_body->Playlist();
 			playlist->AddTimeline(new ClipTimeline(m_body->GetAnimator(), m_tuning.runClip.c_str(), true), kRunTimeline);
 

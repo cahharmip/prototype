@@ -296,6 +296,12 @@ BaseCollider* ActorBody::FindCollider(const std::string& id) const
 	return nullptr;
 }
 
+bool ActorBody::HasClip(const std::string& id) const
+{
+	for (const ClipDef& c : m_def.clips) if (c.id == id) return true;
+	return false;
+}
+
 void ActorBody::BeginAttack(const std::string& tag, bool isCounter)
 {
 	++m_attackId;

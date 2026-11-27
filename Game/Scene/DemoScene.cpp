@@ -80,24 +80,33 @@ void DemoScene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Rendere
 	actorContext.startBehavior = false;
 	m_actors = LoadActorFolder(kActorsFolder, actorContext);
 	ActorBody* playerBody = nullptr;
-	for (std::unique_ptr<ActorRuntime>& actor : m_actors)
+	// Q-13: the body section and the names the Tasks give it are checked here, together, so a broken actor gets ONE
+	// refusal listing all of it and never runs (it is dropped with its body)
+	for (auto it = m_actors.begin(); it != m_actors.end();)
 	{
+		std::unique_ptr<ActorRuntime>& actor = *it;
 		std::unique_ptr<ActorBody> body = std::make_unique<ActorBody>();
 		std::vector<std::string> problems;
-		if (!body->Load(actor->file, problems))
+		if (body->Load(actor->file, problems))
 		{
-			std::wstring msg = L"BODY REFUSED " + Debug::ToWideString(actor->file.c_str()) + L" (" + std::to_wstring(problems.size()) + L" problems, the actor has no body):\n";
+			body->Init(device);
+			body->transform->SetPosition(m_playerSpot.x, m_playerSpot.y, m_playerSpot.z);
+			const float scale = body->DefaultScale();
+			body->transform->SetScale(scale, scale, scale);
+			body->Motor()->SetCamera(m_camera);
+			body->AttachActor(actor.get());
+			actor->behavior.BindTasks(problems);
+		}
+		if (!problems.empty())
+		{
+			std::wstring msg = L"ACTOR REFUSED " + Debug::ToWideString(actor->file.c_str()) + L" (" + std::to_wstring(problems.size()) + L" problems, nothing of it runs):\n";
 			for (const std::string& p : problems) msg += L"  - " + Debug::ToWideString(p.c_str()) + L"\n";
 			Debug::Log(msg);
+			body.reset(); // first: its timelines call into the actor's Tasks
+			it = m_actors.erase(it);
 			continue;
 		}
-		body->Init(device);
-		body->transform->SetPosition(m_playerSpot.x, m_playerSpot.y, m_playerSpot.z);
-		const float scale = body->DefaultScale();
-		body->transform->SetScale(scale, scale, scale);
-		body->Motor()->SetCamera(m_camera);
-		body->AttachActor(actor.get());
-		actor->behavior.BindTasks();
+		++it;
 		actor->behavior.Start();
 		if (actor->id == kPlayerActorId) playerBody = body.get();
 		m_objects.push_back(std::move(body)); // before the enemy: the legacy update and hit-check order

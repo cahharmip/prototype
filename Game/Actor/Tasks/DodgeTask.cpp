@@ -47,14 +47,15 @@ namespace
 			TaskTuning::Num(tuning, "turnSpeed", t.turnSpeed, problems);
 		}
 
-		void Bind(ActorRuntime& actor) override
+		void Bind(ActorRuntime& actor, std::vector<std::string>& problems) override
 		{
 			m_body = TaskTuning::BodyOf(actor);
 			if (m_body == nullptr) return;
 			const Tuning& t = m_tuning;
-			BaseCollider* hurtbox = m_body->FindCollider(t.hurtbox);
-			BaseCollider* sphere = m_body->FindCollider(t.perfectDodgeCollider);
-			if (hurtbox == nullptr || sphere == nullptr) { Debug::Log(L"Dodge: the body lacks its hurtbox / perfect-dodge collider: no dodge\n"); return; }
+			BaseCollider* hurtbox = TaskTuning::Collider(*m_body, "hurtbox", t.hurtbox, problems);
+			BaseCollider* sphere = TaskTuning::Collider(*m_body, "perfectDodgeCollider", t.perfectDodgeCollider, problems);
+			const bool clipKnown = TaskTuning::Clip(*m_body, "clip", t.clip, problems);
+			if (hurtbox == nullptr || sphere == nullptr || !clipKnown) return;
 
 			Timeline* tl = new Timeline(t.clipPart.end - t.clipPart.start); // as long as the part of the clip it plays
 			tl->isLooping = false;

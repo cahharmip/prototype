@@ -43,11 +43,15 @@ namespace
 			}
 		}
 
-		void Bind(ActorRuntime& actor) override
+		void Bind(ActorRuntime& actor, std::vector<std::string>& problems) override
 		{
 			m_actor = &actor;
 			m_body = TaskTuning::BodyOf(actor);
 			if (m_body == nullptr) return;
+			bool ok = true;
+			for (size_t i = 0; i < m_tuning.combo.size(); ++i) ok &= KnowsNames(m_tuning.combo[i], "combo[" + std::to_string(i) + "].", problems);
+			ok &= KnowsNames(m_tuning.leap, "leap.", problems);
+			if (!ok) return;
 			for (const Strike& s : m_tuning.combo) AddTimeline(s);
 			AddTimeline(m_tuning.leap);
 		}
@@ -98,11 +102,15 @@ namespace
 			return TaskTuning::Text(s, "clip", out.clip, problems) & TaskTuning::Text(s, "hitbox", out.hitbox, problems) &
 				TaskTuning::Frames(s, "active", out.active, problems) & TaskTuning::Int(s, "cancelFrom", out.cancelFrom, problems);
 		}
+		bool KnowsNames(const Strike& s, const std::string& where, std::vector<std::string>& problems) const
+		{
+			return TaskTuning::Clip(*m_body, where + "clip", s.clip, problems) &
+				(TaskTuning::Collider(*m_body, where + "hitbox", s.hitbox, problems) != nullptr);
+		}
 		static std::string TimelineName(const Strike& s) { return "strike." + s.clip; }
-		void AddTimeline(const Strike& s)
+		void AddTimeline(const Strike& s) // its names were checked in Bind
 		{
 			BaseCollider* hitbox = m_body->FindCollider(s.hitbox);
-			if (hitbox == nullptr) { Debug::Log(L"Strike: the body has no collider \"" + Debug::ToWideString(s.hitbox.c_str()) + L"\": that strike is skipped\n"); return; }
 			// the timeline writes the cancel window only while this state is the current one: an old strike's timeline
 			// resets its tracks when the next state's timeline starts, and must not write into that state's params
 			auto cancelWindow = [this](const bool& open) { if (m_active) m_cancelWindow.Set(open); };

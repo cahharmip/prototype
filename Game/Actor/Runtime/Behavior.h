@@ -111,7 +111,8 @@ class Behavior
 {
 public:
 	void Bind(ActorRuntime* actor, BehaviorDef* def) { m_actor = actor; m_def = def; }
-	void BindTasks(); // every state's Task::Bind, once the actor has its body; before Start
+	// every state's Task::Bind, once the actor has its body; before Start. Each problem line names its state
+	void BindTasks(std::vector<std::string>& problems);
 	bool Start(); // enters layer 0's initial state (false: no states, nothing runs, not an error in S2a)
 	void Tick(float deltaTime);
 

@@ -28,11 +28,16 @@ namespace
 	}
 }
 
-void Behavior::BindTasks()
+void Behavior::BindTasks(std::vector<std::string>& problems)
 {
 	if (m_def == nullptr || m_def->layers.empty()) return;
 	for (StateDef& s : Layer().states)
-		if (s.task) s.task->Bind(*m_actor);
+	{
+		if (!s.task) continue;
+		std::vector<std::string> taskProblems;
+		s.task->Bind(*m_actor, taskProblems);
+		for (const std::string& p : taskProblems) problems.push_back("behavior state \"" + s.id + "\" (" + kTaskLabel + " " + s.taskId + "): " + p);
+	}
 }
 
 bool Behavior::Start()

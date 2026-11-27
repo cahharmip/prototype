@@ -56,4 +56,19 @@ namespace TaskTuning
 
 	// the body a Task plays on (Bind); null = the actor has no ActorBody (then the Task does nothing)
 	inline ActorBody* BodyOf(ActorRuntime& actor) { return dynamic_cast<ActorBody*>(actor.body); }
+
+	// Bind-time name checks (Q-13): a name the tuning gives that the body does not have is one problem line, so a
+	// typo refuses the actor at load instead of asserting (clips) or silently doing nothing (colliders) in a fight.
+	inline bool Clip(const ActorBody& body, const std::string& key, const std::string& id, std::vector<std::string>& problems)
+	{
+		if (body.HasClip(id)) return true;
+		problems.push_back("tuning \"" + key + "\": \"" + id + "\" is not one of the body's clips");
+		return false;
+	}
+	inline BaseCollider* Collider(const ActorBody& body, const std::string& key, const std::string& id, std::vector<std::string>& problems)
+	{
+		BaseCollider* c = body.FindCollider(id);
+		if (c == nullptr) problems.push_back("tuning \"" + key + "\": \"" + id + "\" is not one of the body's colliders");
+		return c;
+	}
 }
