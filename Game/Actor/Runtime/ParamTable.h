@@ -18,6 +18,9 @@ struct ParamDecl
 	std::string name;
 	ParamType type = ParamType::Bool;
 	float defaultValue = 0.0f; // bool 0 / 1, int whole
+	// the state entering ITSELF again (a restartable state: a combo's next hit) keeps this value instead of the
+	// default. Any other entry starts from the default. The one declared home for memory across re-entries
+	bool keepOnRestart = false;
 };
 
 inline const char* ParamTypeName(ParamType type)

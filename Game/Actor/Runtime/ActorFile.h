@@ -20,7 +20,7 @@
 //     "hitRules":     [ { "when": [rows], "hitType": "Absorbed|PerfectDodge" } ]   how the body classifies a hit (first wins)
 //     "body":         read by the body (ActorBody), not here: model, clips, colliders
 //     "behavior": { "isReadInput": true, "layers": [ { "id": "main", "name": "Main", "initial": "neutral", "fallback": "neutral",
-//         "states": [ { "id", "name", "parent", "group", "task", "tuning", "params": [ { "id", "name", "type", "default" } ],
+//         "states": [ { "id", "name", "parent", "group", "task", "tuning", "params": [ { "id", "name", "type", "default", "keepOnRestart" } ],
 //                       "require": [rows], "leaveWhen": [rows] | "always" | "never", "forced", "restartable", "final",
 //                       "exit": [rows], "onEnter": [actions], "reactions": [ { "when": [rows], "do": [actions] } ] } ] } ] } }
 //   rows:    { "input": "attack", "is": "pressed|held|released" }   { "attribute": "hp", "op": "<=", "value": 0 }

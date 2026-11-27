@@ -25,6 +25,14 @@ namespace
 		{
 			std::string cancelParam;
 			if (TaskTuning::Text(tuning, "cancelParam", cancelParam, problems)) m_cancelWindow.Bind(schema, instance, cancelParam, problems);
+			std::string comboParam;
+			if (TaskTuning::Text(tuning, "comboParam", comboParam, problems))
+			{
+				m_comboStep.Bind(schema, instance, comboParam, problems);
+				const int slot = ParamTable::FindIn(schema, comboParam);
+				if (slot >= 0 && !schema[slot].keepOnRestart)
+					problems.push_back("param \"" + comboParam + "\" (the combo hit) needs \"keepOnRestart\": true, or every hit is the first");
+			}
 			TaskTuning::Text(tuning, "attackTag", m_tuning.attackTag, problems);
 			TaskTuning::Num(tuning, "turnSpeed", m_tuning.turnSpeed, problems);
 			TaskTuning::Num(tuning, "strikeRange", m_tuning.strikeRange, problems);
@@ -66,14 +74,14 @@ namespace
 			if (m_memory.leaping)
 			{
 				// target far off: leap at it. The combo carries on from here with the first strike.
-				m_memory.comboStep = -1;
+				m_comboStep.Set(-1);
 				m_memory.leapEased = 0.0f;
 				m_memory.stepFramesLeft = 0;
 				m_body->Playlist()->Play(TimelineName(m_tuning.leap), true);
 				return;
 			}
-			m_memory.comboStep = chained ? (m_memory.comboStep + 1) % (int)m_tuning.combo.size() : 0;
-			m_body->Playlist()->Play(TimelineName(m_tuning.combo[m_memory.comboStep]), true);
+			m_comboStep.Set(chained ? (m_comboStep.Get() + 1) % (int)m_tuning.combo.size() : 0);
+			m_body->Playlist()->Play(TimelineName(m_tuning.combo[m_comboStep.Get()]), true);
 			StartStrikeStep();
 		}
 
@@ -146,7 +154,7 @@ namespace
 			const float facingDot = (sinf(yawRad) * dx + cosf(yawRad) * dz) / distance;
 			const bool aimed = motor->IsLockedOn() || facingDot > m_tuning.aimDot; // ~45 degrees either side
 			if (!aimed || fabsf(distance - m_tuning.strikeRange) > m_tuning.stepInMax) return;
-			m_memory.stepFramesLeft = m_tuning.combo[m_memory.comboStep].active.start; // lands on the first active frame
+			m_memory.stepFramesLeft = m_tuning.combo[m_comboStep.Get()].active.start; // lands on the first active frame
 		}
 
 		void UpdateStrikeStep()
@@ -202,15 +210,16 @@ namespace
 			TaskTuning::Window leapFlight; // frames of the clip's flight (the pull runs here)
 			float leapRangeMax = 0.0f;     // m, the farthest opener that leaps
 		} m_tuning;
-		// the combo's memory: it carries over from one strike to the next (this state following itself)
+		// this visit's memory (enter to exit). Which hit of the combo it is lives in the state's comboParam instead:
+		// it must outlive the visit, so it is declared data (keepOnRestart), not Task state (Q-01, D-10)
 		struct Memory
 		{
-			int comboStep = 0;       // index into combo, -1 = the leap
 			bool leaping = false;
 			int stepFramesLeft = 0;
 			float leapEased = 0.0f;  // how much of the flight is done (0..1), last frame
 		} m_memory;
 		Param<bool> m_cancelWindow;
+		Param<int> m_comboStep; // index into combo, -1 = the leap
 		ActorRuntime* m_actor = nullptr;
 		ActorBody* m_body = nullptr;
 	};

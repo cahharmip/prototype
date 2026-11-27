@@ -264,6 +264,7 @@ namespace
 				std::string type;
 				bool ok = r.Str(p, "id", d.id, w) & r.Str(p, "name", d.name, w) & r.Str(p, "type", type, w) & r.Num(p, "default", d.defaultValue, w);
 				if (!ok) continue;
+				r.Bool(p, "keepOnRestart", d.keepOnRestart, w);
 				if (type == "bool") d.type = ParamType::Bool;
 				else if (type == "int") d.type = ParamType::Int;
 				else if (type == "float") d.type = ParamType::Float;

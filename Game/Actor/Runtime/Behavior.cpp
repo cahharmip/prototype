@@ -247,7 +247,14 @@ void Behavior::Change(int to)
 	m_current = to;
 	StateDef& next = layer.states[to];
 	Debug::Log(L"Behavior " + Wide(m_actor->id) + L": " + Wide(from.id) + L" -> " + Wide(next.id) + L"\n");
-	m_instance.Reset(&next.params); // a fresh instance: the old state's values are dropped (D-10), restarts too
+	// a fresh instance: the old state's values are dropped (D-10). A restart keeps only the params declared
+	// keepOnRestart (same schema, same slots)
+	std::vector<std::pair<int, float>> kept;
+	if (to == m_previous)
+		for (int i = 0; i < (int)m_instance.Size(); ++i)
+			if (next.params[i].keepOnRestart) kept.push_back({ i, m_instance.Number(i) });
+	m_instance.Reset(&next.params);
+	for (const auto& [slot, value] : kept) m_instance.SetNumber(slot, value);
 	if (next.consumesInput) m_actor->input.Consume(); // the press that chose it is used up (one press, one action)
 	RunActions(next.onEnter);
 	TaskContext ctx{ *m_actor, m_instance, m_deltaTime };
