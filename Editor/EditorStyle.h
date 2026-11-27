@@ -54,6 +54,7 @@ namespace EditorStyle
 	inline constexpr ImVec4 kChipCurrent{ 0.134f, 0.336f, 0.141f, 1.0f };   // a value of the current state (green)
 	inline constexpr ImVec4 kChipEvent = kWarn;                              // something that happened: the warning amber, the one amber of the theme
 	inline constexpr ImVec4 kChipTask{ 0.265f, 0.300f, 0.346f, 1.0f };      // the Task says it is done (slate)
+	inline constexpr ImVec4 kChipMode{ 0.540f, 0.120f, 0.340f, 1.0f };      // a tester's test mode (rose): a switch outside play, unlike every other hue
 	inline constexpr float kChipTint = 0.06f;    // the wash behind an outlined chip: low, so its coloured text keeps contrast on stacked row tints
 	inline constexpr float kChipOutline = 0.45f; // its rim: enough to show the chip's edge on any row
 	inline constexpr float kChipFill = 0.92f;    // a filled chip (LAYER, TODO): near solid, kOnFill text on it

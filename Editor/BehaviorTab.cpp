@@ -128,7 +128,7 @@ namespace
 		case RowKind::Current: return EditorStyle::kChipCurrent;
 		case RowKind::Event: return EditorStyle::kChipEvent;
 		case RowKind::TaskDone: return EditorStyle::kChipTask;
-		case RowKind::Mode: return EditorStyle::kChipCurrent; // a setting, read like a state value; S8a's theme may give it its own
+		case RowKind::Mode: return EditorStyle::kChipMode;
 		default: return EditorStyle::kBad;
 		}
 	}
@@ -173,7 +173,7 @@ namespace
 	}
 
 	// the row kinds a designer picks from (Q-41 words); "Button" only when the behavior reads input (D-53)
-	std::vector<Pick> RowKinds(bool readInput)
+	std::vector<Pick> RowKinds(bool readInput, bool hasModes)
 	{
 		std::vector<Pick> k;
 		if (readInput) k.push_back({ "input", "Button" });
@@ -182,7 +182,7 @@ namespace
 		k.push_back({ "current", "State value" });
 		k.push_back({ "event", "Event" });
 		k.push_back({ "taskDone", std::string(kTaskLabel) + " finished" });
-		k.push_back({ "mode", "Test mode" });
+		if (hasModes) k.push_back({ "mode", "Test mode" }); // only an actor that declares a mode can ask for one
 		return k;
 	}
 
@@ -985,7 +985,7 @@ void BehaviorTab::DrawRows(int a, Place place, const char* list, const char* add
 	{
 		m_ws->Edit(a, [&](OrderedJson& d) { if (OrderedJson* o = Owner(d, place)) change((*o)[list][i]); });
 	};
-	const std::vector<Pick> kinds = RowKinds(m_words.readInput);
+	const std::vector<Pick> kinds = RowKinds(m_words.readInput, !m_words.modes.empty());
 	const int n = rows ? (int)rows->size() : 0;
 	ImGui::PushID(list);
 	ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(6, ImGui::GetStyle().ItemSpacing.y)); // a row's widgets fit the panel
@@ -1005,6 +1005,7 @@ void BehaviorTab::DrawRows(int a, Place place, const char* list, const char* add
 		ImGui::SameLine();
 		std::vector<Pick> kindPicks = kinds;
 		if (kind == RowKind::Input && !m_words.readInput) kindPicks.insert(kindPicks.begin(), { "input", "Button (needs Reads input)" });
+		if (kind == RowKind::Mode && m_words.modes.empty()) kindPicks.push_back({ "mode", "Test mode (none declared)" });
 		if (PickCombo("##kind", kindPicks, KindId(kind), text, 108))
 			editRow(i, [&](OrderedJson& r) { const bool keepNot = r.value("not", false); r = NewRow(text, m_words); if (keepNot) r["not"] = true; });
 		ImGui::SameLine();
