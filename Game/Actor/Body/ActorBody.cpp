@@ -12,6 +12,7 @@
 #include "../../../Engine/Component/SphereCollider.h"
 #include "../../GameObject/HitMotion.h"
 #include "../../Timeline/ClipTimeline.h"
+#include <filesystem>
 #include <fstream>
 #include <sstream>
 
@@ -44,7 +45,45 @@ bool ActorBody::Load(const std::string& actorFile, std::vector<std::string>& pro
 	if (!f) { problems.push_back("cannot open " + actorFile); return false; }
 	std::stringstream ss;
 	ss << f.rdbuf();
-	const json root = json::parse(ss.str(), nullptr, false);
+	BodyDef def;
+	if (!ParseBody(ss.str(), def, problems)) return false;
+
+	for (const ClipDef& c : def.clips)
+		if (!ResourceManager::GetInstance().LoadAnimation(c.file, c.id, def.model))
+			problems.push_back("body.clips: cannot load \"" + c.id + "\" from " + c.file);
+	if (!m_mesh->Load(def.model, "")) problems.push_back("body: cannot load the model " + def.model);
+	if (problems.size() != before) return false;
+
+	m_def = std::move(def);
+	// the material file names the maps + the material ID map (one slot per material)
+	m_materials = &ResourceManager::GetInstance().GetMaterialSet(m_def.materials);
+	if (!m_materials->file.materialIdMap.empty()) m_mesh->SplitIntoSlots(m_materials->file.materialIdMap, m_materials->file.SlotCount());
+	m_loaded = true;
+	return true;
+}
+
+bool ActorBody::CheckBodyText(const std::string& actorText, std::vector<std::string>& problems)
+{
+	const size_t before = problems.size();
+	BodyDef def;
+	if (!ParseBody(actorText, def, problems)) return false;
+	// what Load would fail to open, found without loading it (the editor has no scene to load into)
+	auto exists = [&](const std::string& file, const std::string& what)
+	{
+		std::error_code ec;
+		if (!std::filesystem::is_regular_file(file, ec)) problems.push_back(what + ": the file " + file + " does not exist");
+	};
+	exists(def.model, "body.model");
+	exists(def.materials, "body.materials");
+	exists(def.vertexShader, "body.vertexShader");
+	for (const ClipDef& c : def.clips) exists(c.file, "body.clips (" + c.id + ")");
+	return problems.size() == before;
+}
+
+bool ActorBody::ParseBody(const std::string& actorText, BodyDef& def, std::vector<std::string>& problems)
+{
+	const size_t before = problems.size();
+	const json root = json::parse(actorText, nullptr, false);
 	auto b = root.is_object() ? root.find("body") : root.end();
 	if (!root.is_object() || b == root.end() || !b->is_object()) { problems.push_back("body: missing (model, clips, colliders)"); return false; }
 	const json& body = *b;
@@ -71,7 +110,6 @@ bool ActorBody::Load(const std::string& actorFile, std::vector<std::string>& pro
 		else out = it->get<bool>();
 	};
 
-	BodyDef def;
 	text(body, "model", def.model, "body");
 	text(body, "materials", def.materials, "body");
 	text(body, "vertexShader", def.vertexShader, "body");
@@ -142,20 +180,7 @@ bool ActorBody::Load(const std::string& actorFile, std::vector<std::string>& pro
 				if (other.id == c.id) problems.push_back(w + ": collider id \"" + c.id + "\" is used twice");
 			def.colliders.push_back(c);
 		}
-	if (problems.size() != before) return false;
-
-	for (const ClipDef& c : def.clips)
-		if (!ResourceManager::GetInstance().LoadAnimation(c.file, c.id, def.model))
-			problems.push_back("body.clips: cannot load \"" + c.id + "\" from " + c.file);
-	if (!m_mesh->Load(def.model, "")) problems.push_back("body: cannot load the model " + def.model);
-	if (problems.size() != before) return false;
-
-	m_def = std::move(def);
-	// the material file names the maps + the material ID map (one slot per material)
-	m_materials = &ResourceManager::GetInstance().GetMaterialSet(m_def.materials);
-	if (!m_materials->file.materialIdMap.empty()) m_mesh->SplitIntoSlots(m_materials->file.materialIdMap, m_materials->file.SlotCount());
-	m_loaded = true;
-	return true;
+	return problems.size() == before;
 }
 
 void ActorBody::Init(ID3D11Device* device)

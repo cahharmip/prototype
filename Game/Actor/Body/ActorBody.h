@@ -44,6 +44,9 @@ public:
 
 	// reads the "body" section of an actor file; false = refused, every problem in `problems` (call before Init)
 	bool Load(const std::string& actorFile, std::vector<std::string>& problems);
+	// the same check Load runs on the "body" section, plus "do its files exist", without loading anything: the
+	// editor's verdict on a body is this, so the editor and the game can never disagree on what a body is
+	static bool CheckBodyText(const std::string& actorText, std::vector<std::string>& problems);
 	void Init(ID3D11Device* device) override;
 	// the actor that owns this body (its brain: input, behavior, attributes). Null = a body on display (the title)
 	void AttachActor(ActorRuntime* actor);
@@ -113,6 +116,8 @@ private:
 		std::vector<ColliderDef> colliders;
 	};
 
+	// the one parser of the body section (Load and CheckBodyText): every problem listed, nothing loaded
+	static bool ParseBody(const std::string& actorText, BodyDef& def, std::vector<std::string>& problems);
 	void SetupColliders();
 	void PlaceOnLimb(BaseCollider* box, const ColliderDef& def);
 	HitResult ClassifyHit(const std::vector<HitInfo>& hits);
