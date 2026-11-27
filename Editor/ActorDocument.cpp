@@ -1,9 +1,9 @@
 #include "ActorDocument.h"
+#include "../Game/Actor/Body/ActorBody.h"
 #include <algorithm>
 #include <cctype>
 #include <filesystem>
 #include <fstream>
-#include <set>
 #include <sstream>
 
 namespace
@@ -75,37 +75,10 @@ namespace
 		return ss.str();
 	}
 
-	bool FileExists(const std::string& path)
-	{
-		std::error_code ec;
-		return !path.empty() && std::filesystem::is_regular_file(path, ec);
-	}
-
 	bool EndsWith(const std::string& s, const char* tail)
 	{
 		const size_t n = strlen(tail);
 		return s.size() >= n && s.compare(s.size() - n, n, tail) == 0;
-	}
-
-	// one list of {id, name, ...} entries: an object each, unique non-empty ids, a name
-	void CheckEntries(const OrderedJson& doc, const char* key, std::vector<std::string>& problems,
-		const std::function<void(const OrderedJson&, const std::string&)>& each)
-	{
-		auto it = doc.find(key);
-		if (it == doc.end()) return;
-		if (!it->is_array()) { problems.push_back(std::string(key) + ": must be a list"); return; }
-		std::set<std::string> ids;
-		for (size_t i = 0; i < it->size(); ++i)
-		{
-			const OrderedJson& e = (*it)[i];
-			const std::string where = std::string(key) + "[" + std::to_string(i) + "]";
-			if (!e.is_object()) { problems.push_back(where + ": must be an object"); continue; }
-			const std::string id = e.value("id", std::string());
-			if (id.empty()) problems.push_back(where + ": \"id\" is missing");
-			else if (!ids.insert(id).second) problems.push_back(where + ": id \"" + id + "\" is used twice");
-			if (e.value("name", std::string()).empty()) problems.push_back(where + ": \"name\" is missing");
-			each(e, where + (id.empty() ? "" : " (" + id + ")"));
-		}
 	}
 }
 
@@ -113,25 +86,30 @@ namespace ActorFormat
 {
 	const std::vector<std::string>& TopLevelOrder()
 	{
-		static const std::vector<std::string> order = { "version", "id", "name", "model", "animations", "timelines",
-			"attributes", "effects", "colliders", "inputActions", "events", "behavior" };
+		// the order of Game/Assets/Actors/player.actor.json
+		static const std::vector<std::string> order = { "version", "id", "name", "body", "attributes", "inputActions",
+			"effects", "events", "hitRules", "behavior" };
 		return order;
 	}
 
 	const std::vector<std::string>& EntryOrder(const std::string& list)
 	{
-		static const std::vector<std::string> model = { "file", "material", "scale" };
-		static const std::vector<std::string> named = { "id", "name", "file" };
+		static const std::vector<std::string> body = { "model", "materials", "vertexShader", "scale", "yaw", "clips", "standClip",
+			"lockOnAction", "moveAction", "colliders" };
+		static const std::vector<std::string> clips = { "id", "file" };
 		static const std::vector<std::string> attributes = { "id", "name", "base", "min", "max" };
 		static const std::vector<std::string> effects = { "id", "name", "tag", "durationFrames", "clock", "maxStacks", "modifiers" };
 		static const std::vector<std::string> modifiers = { "attribute", "op", "amount" };
-		static const std::vector<std::string> colliders = { "id", "name", "bone", "shape", "radius", "halfHeight", "offset" };
-		if (list == "model") return model;
+		static const std::vector<std::string> colliders = { "id", "shape", "role", "enabled", "radius", "limb", "bone", "halfHeight",
+			"offset", "strikeSide", "strikePoint" };
+		static const std::vector<std::string> limb = { "from", "joint", "reach", "back" };
+		if (list == "body") return body;
 		if (list == "attributes") return attributes;
 		if (list == "effects") return effects;
 		if (list == "modifiers") return modifiers;
 		if (list == "colliders") return colliders;
-		return named;
+		if (list == "limb") return limb;
+		return clips;
 	}
 
 	void Set(OrderedJson& object, const std::string& key, OrderedJson value, const std::vector<std::string>& order)
@@ -192,54 +170,10 @@ std::vector<std::string> ActorWorkspace::Validate(const OrderedJson& doc, const 
 {
 	std::vector<std::string> problems;
 	// 1. the game's own loader, on exactly the text Save would write
-	LoadActorText(ActorFormat::Write(doc), label, m_context, problems);
-	if (!doc.is_object()) return problems;
-
-	// 2. the sections the editor owns (the game does not read them yet)
-	std::string modelFile;
-	if (auto m = doc.find("model"); m != doc.end())
-	{
-		if (!m->is_object()) problems.push_back("model: must be an object { file, material, scale }");
-		else
-		{
-			modelFile = m->value("file", std::string());
-			if (modelFile.empty()) problems.push_back("model: no model file is selected");
-			else if (!EndsWith(modelFile, ".model")) problems.push_back("model: \"" + modelFile + "\" is not a .model file (the game loads only .model, D-32)");
-			else if (!FileExists(modelFile)) problems.push_back("model: the file \"" + modelFile + "\" does not exist");
-			const std::string material = m->value("material", std::string());
-			if (!material.empty() && !FileExists(material)) problems.push_back("model: the material \"" + material + "\" does not exist");
-			if (m->contains("scale") && (!(*m)["scale"].is_number() || (*m)["scale"].get<double>() <= 0.0))
-				problems.push_back("model: \"scale\" must be a number above 0");
-		}
-	}
-	CheckEntries(doc, "animations", problems, [&](const OrderedJson& e, const std::string& where)
-		{
-			const std::string file = e.value("file", std::string());
-			if (file.empty()) problems.push_back(where + ": no clip file");
-			else if (!EndsWith(file, ".anim")) problems.push_back(where + ": \"" + file + "\" is not an .anim clip");
-			else if (!FileExists(file)) problems.push_back(where + ": the clip \"" + file + "\" does not exist");
-		});
-	CheckEntries(doc, "timelines", problems, [](const OrderedJson&, const std::string&) {});
-	const std::vector<std::string> bones = (m_bones && FileExists(modelFile)) ? m_bones(modelFile) : std::vector<std::string>();
-	CheckEntries(doc, "colliders", problems, [&](const OrderedJson& e, const std::string& where)
-		{
-			const std::string shape = e.value("shape", std::string());
-			if (shape != "capsule" && shape != "sphere") problems.push_back(where + ": \"shape\" must be capsule / sphere");
-			const std::string bone = e.value("bone", std::string());
-			if (bone.empty()) problems.push_back(where + ": no bone");
-			else if (!bones.empty() && std::find(bones.begin(), bones.end(), bone) == bones.end())
-				problems.push_back(where + ": the model has no bone \"" + bone + "\"");
-			if (!e.contains("radius") || !e["radius"].is_number() || e["radius"].get<double>() <= 0.0)
-				problems.push_back(where + ": \"radius\" must be a number above 0");
-			if (shape == "capsule" && (!e.contains("halfHeight") || !e["halfHeight"].is_number() || e["halfHeight"].get<double>() < 0.0))
-				problems.push_back(where + ": a capsule needs \"halfHeight\" >= 0");
-			if (e.contains("offset"))
-			{
-				const OrderedJson& o = e["offset"];
-				if (!o.is_array() || o.size() != 3 || !o[0].is_number() || !o[1].is_number() || !o[2].is_number())
-					problems.push_back(where + ": \"offset\" must be [x, y, z]");
-			}
-		});
+	const std::string text = ActorFormat::Write(doc);
+	LoadActorText(text, label, m_context, problems);
+	// 2. the game's body parser (ActorBody::Load runs the same one), on the same text
+	ActorBody::CheckBodyText(text, problems);
 	return problems;
 }
 
@@ -325,14 +259,18 @@ int ActorWorkspace::AddActor(const std::string& displayName)
 	m_undo.push_back(m_docs);
 	ActorDocument d;
 	d.path = m_folder + id + ".actor.json";
-	// the smallest file the game loads: no attributes, no actions, an empty behavior (D-34 starts from zero too)
+	// no attributes, no actions, an empty behavior (D-34 starts from zero too). The body starts empty except the
+	// shader every skinned body uses: its problems list what the designer still has to pick (model, clips ...)
 	d.doc = OrderedJson::object();
 	d.doc["version"] = 1;
 	d.doc["id"] = id;
 	d.doc["name"] = displayName;
+	d.doc["body"] = OrderedJson{ { "model", "" }, { "materials", "" }, { "vertexShader", "Engine/Shader/SkinnedVertexShader.hlsl" },
+		{ "scale", 1 }, { "yaw", 0 }, { "clips", OrderedJson::array() }, { "standClip", "" }, { "lockOnAction", "" }, { "moveAction", "" },
+		{ "colliders", OrderedJson::array() } };
 	d.doc["attributes"] = OrderedJson::array();
-	d.doc["effects"] = OrderedJson::array();
 	d.doc["inputActions"] = OrderedJson::array();
+	d.doc["effects"] = OrderedJson::array();
 	d.doc["events"] = OrderedJson::array();
 	d.doc["behavior"] = OrderedJson{ { "isReadInput", false }, { "layers", OrderedJson::array() } };
 	Refresh(d);

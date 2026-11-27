@@ -19,10 +19,15 @@ class ModelPreview
 public:
 	struct ColliderShape
 	{
-		std::string bone;
+		// the game's two placements (ActorBody): on a bone (bone, halfHeight, offset) or along a limb, past the joint
+		// (bone = the limb's from, joint, reach, back), drawn by the same rule so the designer sees the game's shape
+		std::string bone, joint;
+		bool onLimb = false;
 		bool capsule = true;
 		float radius = 0.1f, halfHeight = 0.0f; // metres
+		float reach = 0.0f, back = 0.0f;        // metres past the joint
 		DirectX::XMFLOAT3 offset{};             // the bone's own units
+		bool attack = false;                    // hits others (else: gets hit)
 		bool selected = false;
 	};
 

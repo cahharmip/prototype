@@ -1,6 +1,7 @@
 #pragma once
 #include "ActorDocument.h"
 #include "../Engine/Library/imgui/imgui.h"
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -24,7 +25,7 @@ public:
 	void Select(const std::string& actorId);
 	const std::string& SelectedId() const { return m_selectedId; }
 	void ScrollTo(Section section) { m_scrollTo = section; }
-	// opens the entry window of a list ("attributes", "effects", "colliders", "animations", "timelines")
+	// opens the entry window of a list ("attributes", "effects", and the body's "clips", "colliders")
 	void OpenEntry(const std::string& list, int index);
 
 private:
@@ -61,6 +62,10 @@ private:
 	bool PickFromList(const char* id, const OrderedJson* list, int& selected, const char* empty); // a combo over entries' names
 
 	static const ListSpec& Spec(const std::string& list);
+	static const OrderedJson* Entries(const OrderedJson& doc, const ListSpec& spec); // the list, top level or in the body
+	// one undo step that changes the body section / one list (the body is made at its canonical place if missing)
+	void EditBody(int actor, const std::function<void(OrderedJson& body)>& change);
+	void EditList(int actor, const ListSpec& spec, const std::function<void(OrderedJson& list)>& change);
 
 	ActorWorkspace* m_ws = nullptr;
 	ModelPreview* m_preview = nullptr;
@@ -76,9 +81,9 @@ private:
 	bool m_scrollTop = false;
 
 	// per actor view state (not saved): the clip playing, the selected rows
-	int m_clip = 0, m_timeline = 0, m_layer = 0, m_attributeRow = -1, m_effectRow = -1, m_colliderRow = -1;
-	double m_scaleEdit = 1.0;
-	bool m_scaleEditing = false;
+	int m_clip = -1, m_layer = 0, m_attributeRow = -1, m_effectRow = -1, m_colliderRow = -1;
+	double m_scaleEdit = 1.0, m_yawEdit = 0.0;
+	bool m_scaleEditing = false, m_yawEditing = false;
 	EntryWindow m_entry;
 
 	std::vector<std::string> m_models, m_materials, m_clips; // asset files (repo-relative, '/')

@@ -12,23 +12,18 @@
 // the keys a panel edits and keeps everything else as it was, so keys it does not know (states added by the state
 // branches, future sections) survive a save untouched.
 //
-// The verdict is the GAME's: every document goes through LoadActorText (the loader DemoScene runs) with the game's
-// Task registry and the Status resolver's verdict events. On top, the editor checks the sections it owns and the
-// game does not read yet (model, animations, timelines, colliders: S2b reads them). Both land in ONE problem list.
+// The verdict is the GAME's, from the game's own parsers on exactly the bytes Save would write: LoadActorText (the
+// loader DemoScene runs, with the game's Task registry and the Status resolver's verdict events) and
+// ActorBody::CheckBodyText (the "body" section: model, materials, clips, colliders; the schema is in ActorBody.h).
+// Both land in ONE problem list. The editor has no body schema of its own, so it cannot drift from the game's.
 using OrderedJson = nlohmann::ordered_json;
 
-// Sections the Actor tab owns (keys the game's loader ignores today):
-//   "model":      { "file": "Game/Assets/Model/x.model", "material": "Game/Assets/Materials/x.mat.json", "scale": 0.01 }
-//   "animations": [ { "id": "idle", "name": "Idle", "file": "Game/Assets/Animations/.../x.anim" } ]
-//   "timelines":  [ { "id": "idle", "name": "Idle" } ]
-//   "colliders":  [ { "id": "body", "name": "Body", "bone": "mixamorig:Spine1", "shape": "capsule" | "sphere",
-//                     "radius": 0.25, "halfHeight": 0.3, "offset": [0, 0, 0] } ]   (radius / halfHeight in metres,
-//                     offset in the bone's own units)
 namespace ActorFormat
 {
 	// where a key goes when the editor adds it, so new keys land in the same place in every file (diff-friendly)
 	const std::vector<std::string>& TopLevelOrder();
-	const std::vector<std::string>& EntryOrder(const std::string& list); // "attributes", "effects", "colliders" ...
+	// "body", "attributes", "effects", "modifiers", "clips", "colliders", "limb"
+	const std::vector<std::string>& EntryOrder(const std::string& list);
 
 	// writes `value` at `key`: in place when the key exists, else at its canonical position
 	void Set(OrderedJson& object, const std::string& key, OrderedJson value, const std::vector<std::string>& order);
@@ -55,10 +50,8 @@ struct ActorDocument
 class ActorWorkspace
 {
 public:
-	// what the game hands its loader (D-02 order: the Status resolver's verdict events). The bone list comes from
-	// the model file (the preview's mesh cache), for the collider check.
-	using BoneLister = std::function<std::vector<std::string>(const std::string& modelFile)>;
-	void Configure(ActorLoadContext context, BoneLister bones) { m_context = std::move(context); m_bones = std::move(bones); }
+	// what the game hands its loader (D-02 order: the Status resolver's verdict events)
+	void Configure(ActorLoadContext context) { m_context = std::move(context); }
 	const ActorLoadContext& Context() const { return m_context; } // the Behavior tab offers its verdict events as words
 
 	void LoadFolder(const std::string& folder); // every *.actor.json, sorted; drops unsaved changes and the undo history
@@ -93,5 +86,4 @@ private:
 	std::vector<ActorDocument> m_docs;
 	std::vector<std::vector<ActorDocument>> m_undo;
 	ActorLoadContext m_context;
-	BoneLister m_bones;
 };

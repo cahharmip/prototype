@@ -54,7 +54,7 @@ public:
 		m_status.Load(kStatusPath);
 		ActorLoadContext actorContext;
 		actorContext.externalEvents = m_status.VerdictEventIds();
-		m_workspace.Configure(actorContext, [](const std::string& model) { return ModelPreview::Bones(model); });
+		m_workspace.Configure(actorContext);
 		m_preview.Init(device, context, renderer);
 		m_workspace.LoadFolder(kActorsFolder);
 		m_actorTab.Init(&m_workspace, &m_preview);

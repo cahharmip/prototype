@@ -30,6 +30,7 @@ namespace
 	constexpr XMFLOAT4 kGridAxisColor{ 0.09f, 0.09f, 0.11f, 1.0f };
 	constexpr XMFLOAT4 kColliderColor{ 0.05f, 0.75f, 0.22f, 1.0f };
 	constexpr XMFLOAT4 kColliderSelected{ 1.0f, 0.22f, 0.04f, 1.0f };
+	constexpr XMFLOAT4 kAttackColor{ 0.95f, 0.75f, 0.10f, 1.0f }; // what hits, apart from where it gets hit
 
 	bool Exists(const std::string& path)
 	{
@@ -195,10 +196,24 @@ void ModelPreview::DrawColliders()
 	if (!m_body) return;
 	for (const ColliderShape& c : m_colliders)
 	{
-		// the game's hurtbox rule (Enemy::m_hurtboxDefs): offset in bone space, capsule along the bone's Y
+		const XMFLOAT4& color = c.selected ? kColliderSelected : c.attack ? kAttackColor : kColliderColor;
+		if (c.onLimb)
+		{
+			// ActorBody::PlaceOnLimb: from the joint along from -> joint, between back and reach (world metres)
+			const XMVECTOR from = m_body->skeleton->GetBoneWorldTransform(c.bone).r[3];
+			const XMVECTOR joint = m_body->skeleton->GetBoneWorldTransform(c.joint).r[3];
+			XMVECTOR dir = joint - from;
+			if (XMVectorGetX(XMVector3LengthSq(dir)) < 1e-8f) dir = XMVectorSet(0.0f, 0.0f, 1.0f, 0.0f);
+			dir = XMVector3Normalize(dir);
+			XMFLOAT3 a, b;
+			XMStoreFloat3(&a, joint + dir * c.back);
+			XMStoreFloat3(&b, joint + dir * c.reach);
+			m_lines.DrawCapsule(a, b, c.radius, color);
+			continue;
+		}
+		// the game's bone rule (Enemy::m_hurtboxDefs): offset in bone space, capsule along the bone's Y
 		const XMMATRIX bone = m_body->skeleton->GetBoneWorldTransform(c.bone);
 		const XMVECTOR center = XMVector3Transform(XMLoadFloat3(&c.offset), bone);
-		const XMFLOAT4& color = c.selected ? kColliderSelected : kColliderColor;
 		XMFLOAT3 p;
 		XMStoreFloat3(&p, center);
 		if (!c.capsule) { m_lines.DrawSphere(p, c.radius, color); continue; }

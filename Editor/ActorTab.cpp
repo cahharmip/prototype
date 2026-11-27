@@ -68,6 +68,43 @@ namespace
 		auto it = doc.find(key);
 		return it != doc.end() && it->is_array() ? &*it : nullptr;
 	}
+	// the actor file's "body" section (the game's schema: ActorBody.h); an empty object when there is none
+	const OrderedJson& Body(const OrderedJson& doc)
+	{
+		static const OrderedJson kNone = OrderedJson::object();
+		auto it = doc.find("body");
+		return it != doc.end() && it->is_object() ? *it : kNone;
+	}
+	// what a row shows: its name, or its id for the body's lists (the game gives clips and colliders no name)
+	std::string Title(const OrderedJson& e)
+	{
+		const std::string name = Str(e, "name");
+		return name.empty() ? Str(e, "id") : name;
+	}
+	// a field key may name a key of a sub-object ("limb.from")
+	const OrderedJson* Find(const OrderedJson& e, const std::string& key)
+	{
+		const size_t dot = key.find('.');
+		auto it = e.find(key.substr(0, dot));
+		if (it == e.end()) return nullptr;
+		if (dot == std::string::npos) return &*it;
+		return it->is_object() ? Find(*it, key.substr(dot + 1)) : nullptr;
+	}
+	std::string FieldText(const OrderedJson& e, const std::string& key)
+	{
+		const OrderedJson* v = Find(e, key);
+		return v && v->is_string() ? v->get<std::string>() : std::string();
+	}
+	double FieldNumber(const OrderedJson& e, const std::string& key, double fallback)
+	{
+		const OrderedJson* v = Find(e, key);
+		return v && v->is_number() ? v->get<double>() : fallback;
+	}
+	std::string NoRigPrefix(std::string bone)
+	{
+		if (bone.rfind("mixamorig:", 0) == 0) bone = bone.substr(10); // the rig prefix every bone shares
+		return bone;
+	}
 
 	// one form row: a muted label on the left, the widget on the right
 	void Label(const char* text)
@@ -99,19 +136,24 @@ namespace
 // ---- the entry lists: what each one's window edits (format-driven: only these keys are touched) ----------------
 struct ActorTab::Field
 {
-	enum class Kind { Id, Text, Number, Whole, Choice, Bone, Clip, Offset, Changes };
+	// YesNo: true / false; Side: strikeSide (-1 / 1, no key = neither); Placement: on a bone or along a limb
+	enum class Kind { Id, Text, Number, Whole, Choice, Bone, Clip, Offset, Changes, YesNo, Side, Placement };
+	// which colliders a field belongs to (the game reads "bone" OR "limb", "halfHeight" only on a capsule)
+	enum class Show { Always, OnBone, OnBoneCapsule, OnLimb };
 	const char* key;
 	const char* label;
 	Kind kind;
 	std::vector<std::pair<std::string, std::string>> choices; // value, what the designer reads
 	const char* help = nullptr;
-	bool capsuleOnly = false;
+	Show show = Show::Always;
 };
 
 struct ActorTab::ListSpec
 {
 	const char* key;
 	const char* singular;
+	const char* section; // "" = a top-level list, "body" = a list inside the body section
+	bool named;          // entries carry a "name" (attributes, effects); the body's lists have only the id
 	std::vector<Field> fields;
 	OrderedJson defaults;
 };
@@ -119,12 +161,13 @@ struct ActorTab::ListSpec
 const ActorTab::ListSpec& ActorTab::Spec(const std::string& list)
 {
 	using K = Field::Kind;
-	static const ListSpec attributes{ "attributes", "attribute", {
+	using S = Field::Show;
+	static const ListSpec attributes{ "attributes", "attribute", "", true, {
 		{ "id", "ID", K::Id }, { "name", "Name", K::Text },
 		{ "base", "Value", K::Number, {}, "the start value" },
 		{ "min", "Lowest", K::Number }, { "max", "Highest", K::Number } },
 		OrderedJson{ { "id", "" }, { "name", "New attribute" }, { "base", 0 }, { "min", 0 }, { "max", 100 } } };
-	static const ListSpec effects{ "effects", "effect", {
+	static const ListSpec effects{ "effects", "effect", "", true, {
 		{ "id", "ID", K::Id }, { "name", "Name", K::Text },
 		{ "tag", "Tag", K::Text, {}, "the group it belongs to (rules can ask for it)" },
 		{ "durationFrames", "Lasts (frames)", K::Whole, {}, "frames at 60 per second; 0 = until removed" },
@@ -132,25 +175,59 @@ const ActorTab::ListSpec& ActorTab::Spec(const std::string& list)
 		{ "maxStacks", "Max stacks", K::Whole },
 		{ "modifiers", "Changes", K::Changes } },
 		OrderedJson{ { "id", "" }, { "name", "New effect" }, { "tag", "Buff" }, { "durationFrames", 600 }, { "clock", "world" }, { "maxStacks", 1 }, { "modifiers", OrderedJson::array() } } };
-	static const ListSpec colliders{ "colliders", "collider", {
-		{ "id", "ID", K::Id }, { "name", "Name", K::Text },
-		{ "bone", "Follows bone", K::Bone },
+	// the game's collider fields (ActorBody.h), in its words for the designer
+	static const ListSpec colliders{ "colliders", "collider", "body", false, {
+		{ "id", "ID", K::Id, {}, "what Tasks and timelines call it" },
+		{ "role", "Does", K::Choice, { { "hurt", "Gets hit (where this actor can be hit)" }, { "attack", "Hits (an attack: it hits others)" } } },
+		{ "enabled", "On from the start", K::YesNo, {}, "a Task turns it on and off while it plays (a fist only during the punch)" },
 		{ "shape", "Shape", K::Choice, { { "capsule", "Capsule" }, { "sphere", "Sphere" } } },
 		{ "radius", "Radius (m)", K::Number },
-		{ "halfHeight", "Half length (m)", K::Number, {}, "from the centre to each end, along the bone", true },
-		{ "offset", "Offset from bone", K::Offset, {}, "in the bone's own units" } },
-		OrderedJson{ { "id", "" }, { "name", "New collider" }, { "bone", "" }, { "shape", "capsule" }, { "radius", 0.2 }, { "halfHeight", 0.3 }, { "offset", OrderedJson::array({ 0, 0, 0 }) } } };
-	static const ListSpec animations{ "animations", "animation", {
-		{ "id", "ID", K::Id }, { "name", "Name", K::Text }, { "file", "Clip file", K::Clip } },
-		OrderedJson{ { "id", "" }, { "name", "" }, { "file", "" } } };
-	static const ListSpec timelines{ "timelines", "timeline", {
-		{ "id", "ID", K::Id }, { "name", "Name", K::Text } },
-		OrderedJson{ { "id", "" }, { "name", "New timeline" } } };
+		{ "placement", "Placed", K::Placement },
+		{ "bone", "Follows bone", K::Bone, {}, nullptr, S::OnBone },
+		{ "halfHeight", "Half length (m)", K::Number, {}, "from the centre to each end, along the bone", S::OnBoneCapsule },
+		{ "offset", "Offset from bone", K::Offset, {}, "in the bone's own units", S::OnBone },
+		{ "limb.from", "Limb starts at", K::Bone, {}, "the bone the limb comes from (the forearm for a fist)", S::OnLimb },
+		{ "limb.joint", "Past the joint", K::Bone, {}, "the capsule lies past this joint, pointing along the limb", S::OnLimb },
+		{ "limb.back", "Starts (m past it)", K::Number, {}, "a minus value starts it before the joint", S::OnLimb },
+		{ "limb.reach", "Ends (m past it)", K::Number, {}, nullptr, S::OnLimb },
+		{ "strikeSide", "Camera kick side", K::Side, {}, "the camera kicks toward the arm that strikes" },
+		{ "strikePoint", "Wind starts here", K::YesNo, {}, "the counter knee's wind pressure starts at this collider" } },
+		OrderedJson{ { "id", "" }, { "shape", "capsule" }, { "role", "hurt" }, { "enabled", true }, { "radius", 0.2 }, { "bone", "" }, { "halfHeight", 0.3 } } };
+	static const ListSpec clips{ "clips", "animation", "body", false, {
+		{ "id", "ID", K::Id, {}, "what states and Tasks play it by" }, { "file", "Clip file", K::Clip } },
+		OrderedJson{ { "id", "" }, { "file", "" } } };
 	if (list == "attributes") return attributes;
 	if (list == "effects") return effects;
 	if (list == "colliders") return colliders;
-	if (list == "animations") return animations;
-	return timelines;
+	return clips;
+}
+
+const OrderedJson* ActorTab::Entries(const OrderedJson& doc, const ListSpec& spec)
+{
+	return List(spec.section[0] != '\0' ? Body(doc) : doc, spec.key);
+}
+
+void ActorTab::EditBody(int a, const std::function<void(OrderedJson& body)>& change)
+{
+	m_ws->Edit(a, [&](OrderedJson& d)
+		{
+			OrderedJson body = Body(d);
+			change(body);
+			ActorFormat::Set(d, "body", std::move(body), ActorFormat::TopLevelOrder());
+		});
+}
+
+void ActorTab::EditList(int a, const ListSpec& spec, const std::function<void(OrderedJson& list)>& change)
+{
+	const std::string key = spec.key;
+	auto apply = [&](OrderedJson& owner)
+	{
+		OrderedJson list = owner.contains(key) && owner[key].is_array() ? owner[key] : OrderedJson::array();
+		change(list);
+		ActorFormat::Set(owner, key, std::move(list), spec.section[0] != '\0' ? ActorFormat::EntryOrder(spec.section) : ActorFormat::TopLevelOrder());
+	};
+	if (spec.section[0] != '\0') EditBody(a, apply);
+	else m_ws->Edit(a, apply);
 }
 
 // ---- setup ------------------------------------------------------------------------------------------------------
@@ -174,9 +251,10 @@ void ActorTab::Select(const std::string& actorId)
 	const std::string id = actorId.empty() && m_ws->Count() > 0 ? m_ws->At(0).Id() : actorId;
 	if (id == m_selectedId) return;
 	m_selectedId = id;
-	m_clip = m_timeline = m_layer = 0;
+	m_clip = -1; // UpdatePreview picks the animation it stands in
+	m_layer = 0;
 	m_attributeRow = m_effectRow = m_colliderRow = -1;
-	m_scaleEditing = false;
+	m_scaleEditing = m_yawEditing = false;
 	m_scrollTop = true; // another actor starts at its top
 	m_entry.open = false;
 	m_renaming = -1;
@@ -189,10 +267,11 @@ void ActorTab::OpenEntry(const std::string& list, int index)
 	const int a = Current();
 	if (a < 0 || m_ws->At(a).refused) return;
 	const ListSpec& spec = Spec(list);
+	if (spec.key != list) return; // not one of the tab's lists
 	m_entry = EntryWindow{};
 	m_entry.open = m_entry.justOpened = true;
 	m_entry.list = spec.key;
-	const OrderedJson* entries = List(m_ws->At(a).doc, spec.key);
+	const OrderedJson* entries = Entries(m_ws->At(a).doc, spec);
 	if (index >= 0 && entries != nullptr && index < (int)entries->size())
 	{
 		m_entry.index = index;
@@ -202,11 +281,7 @@ void ActorTab::OpenEntry(const std::string& list, int index)
 	{
 		m_entry.entry = spec.defaults;
 		if (list == "colliders" && !m_bones.empty()) m_entry.entry["bone"] = m_bones.front();
-		if (list == "animations" && !m_clips.empty())
-		{
-			m_entry.entry["file"] = m_clips.front();
-			m_entry.entry["name"] = ShortName(m_clips.front());
-		}
+		if (list == "clips" && !m_clips.empty()) m_entry.entry["file"] = m_clips.front();
 	}
 }
 
@@ -249,11 +324,10 @@ ActorTab::Goto ActorTab::Draw(ImVec2 origin, ImVec2 size)
 		ImGui::PopFont();
 		if (show)
 		{
-			const OrderedJson& doc = m_ws->At(a).doc;
-			std::string what = "no model";
-			if (auto m = doc.find("model"); m != doc.end() && m->is_object() && !Str(*m, "file").empty()) what = ShortName(Str(*m, "file"));
-			const OrderedJson* clips = List(doc, "animations");
-			if (clips && m_clip < (int)clips->size()) what += "  ·  playing " + Str((*clips)[m_clip], "name");
+			const OrderedJson& body = Body(m_ws->At(a).doc);
+			std::string what = Str(body, "model").empty() ? "no model" : ShortName(Str(body, "model"));
+			const OrderedJson* clips = List(body, "clips");
+			if (clips && m_clip >= 0 && m_clip < (int)clips->size()) what += "  ·  playing " + Str((*clips)[m_clip], "id");
 			ImGui::SameLine();
 			ImGui::PushStyleColor(ImGuiCol_Text, EditorStyle::kTextMuted);
 			ImGui::TextUnformatted(what.c_str());
@@ -419,8 +493,8 @@ void ActorTab::DrawProblems(const ActorDocument& d)
 bool ActorTab::PickFromList(const char* id, const OrderedJson* list, int& selected, const char* empty)
 {
 	const int n = list ? (int)list->size() : 0;
-	if (selected >= n) selected = n > 0 ? n - 1 : 0;
-	const std::string current = n > 0 ? Str((*list)[selected], "name") : std::string(empty);
+	if (selected >= n || selected < 0) selected = n > 0 ? std::clamp(selected, 0, n - 1) : 0;
+	const std::string current = n > 0 ? Title((*list)[selected]) : std::string(empty);
 	bool changed = false;
 	ImGui::SetNextItemWidth(260);
 	if (ImGui::BeginCombo(id, current.c_str()))
@@ -428,7 +502,7 @@ bool ActorTab::PickFromList(const char* id, const OrderedJson* list, int& select
 		for (int i = 0; i < n; ++i)
 		{
 			ImGui::PushID(i);
-			if (ImGui::Selectable(Str((*list)[i], "name").c_str(), i == selected)) { changed = i != selected; selected = i; }
+			if (ImGui::Selectable(Title((*list)[i]).c_str(), i == selected)) { changed = i != selected; selected = i; }
 			ImGui::PopID();
 		}
 		ImGui::EndCombo();
@@ -439,89 +513,110 @@ bool ActorTab::PickFromList(const char* id, const OrderedJson* list, int& select
 void ActorTab::DrawModel(int a)
 {
 	const OrderedJson& doc = m_ws->At(a).doc;
-	const OrderedJson model = doc.contains("model") && doc["model"].is_object() ? doc["model"] : OrderedJson::object();
-	auto setModel = [&](const char* key, OrderedJson value)
+	const OrderedJson& body = Body(doc);
+	auto set = [&](const char* key, OrderedJson value)
 	{
-		m_ws->Edit(a, [&](OrderedJson& d)
-			{
-				OrderedJson m = d.contains("model") && d["model"].is_object() ? d["model"] : OrderedJson::object();
-				ActorFormat::Set(m, key, value, ActorFormat::EntryOrder("model"));
-				if (!m.contains("scale")) ActorFormat::Set(m, "scale", 1, ActorFormat::EntryOrder("model"));
-				ActorFormat::Set(d, "model", m, ActorFormat::TopLevelOrder());
-			});
+		EditBody(a, [&](OrderedJson& b) { ActorFormat::Set(b, key, value, ActorFormat::EntryOrder("body")); });
 	};
+	// a combo over files or ids; picking one writes it to body[key]
+	auto pick = [&](const char* id, const char* key, const std::vector<std::pair<std::string, std::string>>& options, const char* none)
+	{
+		const std::string current = Str(body, key);
+		std::string shown = current.empty() ? none : current;
+		for (const auto& o : options) if (o.first == current) shown = o.second;
+		ImGui::SetNextItemWidth(260);
+		if (ImGui::BeginCombo(id, shown.c_str(), ImGuiComboFlags_HeightLarge))
+		{
+			for (const auto& o : options)
+				if (ImGui::Selectable(o.second.c_str(), o.first == current) && o.first != current) set(key, o.first);
+			ImGui::EndCombo();
+		}
+	};
+	auto files = [](const std::vector<std::string>& paths)
+	{
+		std::vector<std::pair<std::string, std::string>> out;
+		for (const std::string& p : paths) out.push_back({ p, ShortName(p) });
+		return out;
+	};
+	auto entries = [](const OrderedJson* list)
+	{
+		std::vector<std::pair<std::string, std::string>> out;
+		for (int i = 0; list && i < (int)list->size(); ++i) out.push_back({ Str((*list)[i], "id"), Title((*list)[i]) });
+		return out;
+	};
+	// a number committed when the field is left (one undo step per edit, not per typed digit)
+	auto number = [&](const char* id, const char* key, double fallback, double& edit, bool& editing)
+	{
+		if (!editing) edit = Num(body, key, fallback);
+		ImGui::SetNextItemWidth(120);
+		ImGui::InputDouble(id, &edit, 0.0, 0.0, "%g");
+		editing = ImGui::IsItemActive();
+		if (ImGui::IsItemDeactivatedAfterEdit() && edit != Num(body, key, fallback)) set(key, NumberValue(edit));
+	};
+
 	EditorStyle::BeginCard("##card_model");
 	SectionStart(Section::Model, "Model");
 	Label("Select Model");
-	const std::string file = Str(model, "file");
-	ImGui::SetNextItemWidth(260);
-	if (ImGui::BeginCombo("##model", file.empty() ? "(none)" : ShortName(file).c_str()))
-	{
-		for (const std::string& m : m_models)
-			if (ImGui::Selectable(ShortName(m).c_str(), m == file) && m != file) setModel("file", m);
-		ImGui::EndCombo();
-	}
+	pick("##model", "model", files(m_models), "(none)");
 	ImGui::SameLine();
 	if (EditorStyle::QuietButton("+ Add Model")) m_todoModelOpen = true;
-
 	Label("Material");
-	const std::string material = Str(model, "material");
-	ImGui::SetNextItemWidth(260);
-	if (ImGui::BeginCombo("##material", material.empty() ? "(none: plain grey)" : ShortName(material).c_str()))
-	{
-		if (ImGui::Selectable("(none: plain grey)", material.empty()) && !material.empty()) setModel("material", "");
-		for (const std::string& m : m_materials)
-			if (ImGui::Selectable(ShortName(m).c_str(), m == material) && m != material) setModel("material", m);
-		ImGui::EndCombo();
-	}
+	pick("##material", "materials", files(m_materials), "(none)");
 	Label("Scale");
-	if (!m_scaleEditing) m_scaleEdit = Num(model, "scale", 1.0);
-	ImGui::SetNextItemWidth(120);
-	ImGui::InputDouble("##scale", &m_scaleEdit, 0.0, 0.0, "%g");
-	m_scaleEditing = ImGui::IsItemActive();
-	if (ImGui::IsItemDeactivatedAfterEdit() && m_scaleEdit != Num(model, "scale", 1.0)) setModel("scale", NumberValue(m_scaleEdit));
+	number("##scale", "scale", 1.0, m_scaleEdit, m_scaleEditing);
 	ImGui::SameLine();
 	EditorStyle::Hint("model units to metres");
+	Label("Turned (degrees)");
+	number("##yaw", "yaw", 0.0, m_yawEdit, m_yawEditing);
+	ImGui::SameLine();
+	EditorStyle::Hint("so the model faces forward");
+	Label("Stands in");
+	pick("##stand", "standClip", entries(List(body, "clips")), "(pick an animation)");
+	ImGui::SameLine();
+	EditorStyle::Hint("plays when nothing else does");
+	const OrderedJson* inputs = List(doc, "inputActions");
+	Label("Lock-on button");
+	pick("##lockon", "lockOnAction", entries(inputs), "(pick a button)");
+	Label("Move with");
+	pick("##move", "moveAction", entries(inputs), "(pick a stick)");
+	if (!inputs || inputs->empty())
+	{
+		ImGui::Dummy(ImVec2(kLabelWidth - ImGui::GetStyle().ItemSpacing.x, 0));
+		ImGui::SameLine();
+		EditorStyle::Hint("this actor has no buttons yet (they are added in its file for now)");
+	}
+	ImGui::Dummy(ImVec2(kLabelWidth - ImGui::GetStyle().ItemSpacing.x, 0));
+	ImGui::SameLine();
+	EditorStyle::Hint(("Drawn with " + ShortName(Str(body, "vertexShader"))).c_str());
 	EditorStyle::EndCard();
 }
 
 void ActorTab::DrawAnimations(int a)
 {
-	const OrderedJson* clips = List(m_ws->At(a).doc, "animations");
+	const OrderedJson* clips = List(Body(m_ws->At(a).doc), "clips");
 	EditorStyle::BeginCard("##card_anims");
 	SectionStart(Section::Animations, "Animations");
 	Label("Play in viewport");
 	PickFromList("##clip", clips, m_clip, "(no animations yet)");
 	ImGui::SameLine();
-	if (EditorStyle::QuietButton("+ Add Animation")) OpenEntry("animations", -1);
+	if (EditorStyle::QuietButton("+ Add Animation")) OpenEntry("clips", -1);
 	if (clips && !clips->empty())
 	{
 		ImGui::SameLine();
-		if (EditorStyle::QuietButton("Edit##clip")) OpenEntry("animations", m_clip);
+		if (EditorStyle::QuietButton("Edit##clip")) OpenEntry("clips", m_clip);
 		ImGui::Dummy(ImVec2(kLabelWidth - ImGui::GetStyle().ItemSpacing.x, 0));
 		ImGui::SameLine();
-		EditorStyle::Hint((std::to_string(clips->size()) + " clip" + (clips->size() == 1 ? "" : "s") + "  ·  " + ShortName(Str((*clips)[m_clip], "file"))).c_str());
+		EditorStyle::Hint((std::to_string(clips->size()) + " animation" + (clips->size() == 1 ? "" : "s") + "  ·  " + ShortName(Str((*clips)[m_clip], "file"))).c_str());
 	}
 	EditorStyle::EndCard();
 }
 
-void ActorTab::DrawTimelines(int a, Goto& go)
+void ActorTab::DrawTimelines(int, Goto& go)
 {
-	const OrderedJson* timelines = List(m_ws->At(a).doc, "timelines");
 	EditorStyle::BeginCard("##card_timelines");
 	SectionStart(Section::Timelines, "Timelines");
-	Label("Timelines");
-	PickFromList("##timeline", timelines, m_timeline, "(no timelines yet)");
-	ImGui::SameLine();
-	if (EditorStyle::QuietButton("+ Add Timeline")) OpenEntry("timelines", -1);
-	ImGui::SameLine();
+	EditorStyle::Hint("A state plays the animations above by their ID. Timelines (hitboxes, sounds, effects per frame) are made in the Timeline Editor.");
 	if (EditorStyle::QuietButton("+ New Timeline")) go = Goto::Timeline;
-	if (timelines && !timelines->empty())
-	{
-		ImGui::Dummy(ImVec2(kLabelWidth - ImGui::GetStyle().ItemSpacing.x, 0));
-		ImGui::SameLine();
-		if (EditorStyle::QuietButton("Edit##timeline")) OpenEntry("timelines", m_timeline);
-	}
 	EditorStyle::EndCard();
 }
 
@@ -641,15 +736,16 @@ void ActorTab::DrawEffects(int a)
 
 void ActorTab::DrawColliders(int a)
 {
-	const OrderedJson* list = List(m_ws->At(a).doc, "colliders");
+	const OrderedJson* list = List(Body(m_ws->At(a).doc), "colliders");
 	EditorStyle::BeginCard("##card_colliders");
 	SectionStart(Section::Colliders, "Colliders");
-	EditorStyle::Hint("Shapes that follow a bone: where this actor can be hit (and hit from). Shown in the viewport.");
-	if (ImGui::BeginTable("##colliders", 4, ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH | ImGuiTableFlags_BordersOuterH))
+	EditorStyle::Hint("Shapes that follow the body: where this actor gets hit, and what it hits with. Shown in the viewport.");
+	if (ImGui::BeginTable("##colliders", 5, ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH | ImGuiTableFlags_BordersOuterH))
 	{
-		ImGui::TableSetupColumn("Name", ImGuiTableColumnFlags_WidthStretch);
-		ImGui::TableSetupColumn("Bone", ImGuiTableColumnFlags_WidthStretch);
-		ImGui::TableSetupColumn("Shape", ImGuiTableColumnFlags_WidthFixed, 70);
+		ImGui::TableSetupColumn("ID", ImGuiTableColumnFlags_WidthStretch);
+		ImGui::TableSetupColumn("Does", ImGuiTableColumnFlags_WidthFixed, 70);
+		ImGui::TableSetupColumn("Follows", ImGuiTableColumnFlags_WidthStretch);
+		ImGui::TableSetupColumn("Shape", ImGuiTableColumnFlags_WidthFixed, 64);
 		ImGui::TableSetupColumn("Size", ImGuiTableColumnFlags_WidthFixed, 150);
 		ImGui::PushFont(EditorStyle::GetFonts().heading);
 		ImGui::TableHeadersRow();
@@ -660,19 +756,22 @@ void ActorTab::DrawColliders(int a)
 			ImGui::TableNextRow();
 			ImGui::TableSetColumnIndex(0);
 			ImGui::PushID(i);
-			if (ImGui::Selectable(Str(e, "name").c_str(), m_colliderRow == i, ImGuiSelectableFlags_SpanAllColumns | ImGuiSelectableFlags_AllowDoubleClick))
+			const bool on = !e.contains("enabled") || e["enabled"] != false;
+			if (ImGui::Selectable((Title(e) + (on ? "" : "  (off)")).c_str(), m_colliderRow == i, ImGuiSelectableFlags_SpanAllColumns | ImGuiSelectableFlags_AllowDoubleClick))
 			{
 				m_colliderRow = i;
 				if (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) OpenEntry("colliders", i);
 			}
 			ImGui::PopID();
-			std::string bone = Str(e, "bone");
-			if (bone.rfind("mixamorig:", 0) == 0) bone = bone.substr(10); // the rig prefix every bone shares
-			ImGui::TableSetColumnIndex(1); ImGui::TextUnformatted(bone.c_str());
+			ImGui::TableSetColumnIndex(1); ImGui::TextUnformatted(Str(e, "role") == "attack" ? "Hits" : "Gets hit");
+			const bool onLimb = e.contains("limb");
+			const std::string follows = onLimb ? NoRigPrefix(FieldText(e, "limb.from")) + " > " + NoRigPrefix(FieldText(e, "limb.joint")) : NoRigPrefix(Str(e, "bone"));
+			ImGui::TableSetColumnIndex(2); ImGui::TextUnformatted(follows.c_str());
 			const bool capsule = Str(e, "shape") != "sphere";
-			ImGui::TableSetColumnIndex(2); ImGui::TextUnformatted(capsule ? "Capsule" : "Sphere");
-			ImGui::TableSetColumnIndex(3);
-			if (capsule) ImGui::TextDisabled("r %s m, length %s m", Shown(Num(e, "radius", 0)).c_str(), Shown(2 * Num(e, "halfHeight", 0)).c_str());
+			ImGui::TableSetColumnIndex(3); ImGui::TextUnformatted(capsule ? "Capsule" : "Sphere");
+			ImGui::TableSetColumnIndex(4);
+			const double length = onLimb ? FieldNumber(e, "limb.reach", 0) - FieldNumber(e, "limb.back", 0) : 2 * Num(e, "halfHeight", 0);
+			if (capsule) ImGui::TextDisabled("r %s m, length %s m", Shown(Num(e, "radius", 0)).c_str(), Shown(length).c_str());
 			else ImGui::TextDisabled("r %s m", Shown(Num(e, "radius", 0)).c_str());
 		}
 		ImGui::EndTable();
@@ -746,14 +845,27 @@ void ActorTab::DrawEntryWindow(int a)
 
 	OrderedJson& e = m_entry.entry;
 	const bool isNew = m_entry.index < 0;
-	const bool capsule = Str(e, "shape") != "sphere";
+	const std::vector<std::string>& order = ActorFormat::EntryOrder(spec.key);
 	for (const Field& f : spec.fields)
 	{
-		if (f.capsuleOnly && !capsule) continue;
+		const bool capsule = Str(e, "shape") != "sphere";
+		const bool onLimb = e.contains("limb");
+		if (f.show == Field::Show::OnBone && onLimb) continue;
+		if (f.show == Field::Show::OnBoneCapsule && (onLimb || !capsule)) continue;
+		if (f.show == Field::Show::OnLimb && !onLimb) continue;
 		ImGui::PushID(f.key);
 		Label(f.label);
-		const std::vector<std::string>& order = ActorFormat::EntryOrder(spec.key);
-		auto put = [&](OrderedJson v) { ActorFormat::Set(e, f.key, std::move(v), order); };
+		const std::string key = f.key;
+		// "limb.from" writes "from" inside "limb", each at its canonical place
+		auto put = [&](OrderedJson v)
+		{
+			const size_t dot = key.find('.');
+			if (dot == std::string::npos) { ActorFormat::Set(e, key, std::move(v), order); return; }
+			const std::string head = key.substr(0, dot);
+			OrderedJson sub = e.contains(head) && e[head].is_object() ? e[head] : OrderedJson::object();
+			ActorFormat::Set(sub, key.substr(dot + 1), std::move(v), ActorFormat::EntryOrder(head));
+			ActorFormat::Set(e, head, std::move(sub), order);
+		};
 		switch (f.kind)
 		{
 		case Field::Kind::Id:
@@ -762,7 +874,7 @@ void ActorTab::DrawEntryWindow(int a)
 				char buf[96];
 				strncpy_s(buf, Str(e, "id").c_str(), _TRUNCATE);
 				ImGui::SetNextItemWidth(220);
-				if (ImGui::InputTextWithHint("##v", "made from the name", buf, sizeof(buf))) put(std::string(buf));
+				if (ImGui::InputTextWithHint("##v", spec.named ? "made from the name" : "made from the file", buf, sizeof(buf))) put(std::string(buf));
 				ImGui::SameLine();
 				EditorStyle::Hint("fixed once added");
 			}
@@ -777,28 +889,28 @@ void ActorTab::DrawEntryWindow(int a)
 		case Field::Kind::Text:
 		{
 			char buf[128];
-			strncpy_s(buf, Str(e, f.key).c_str(), _TRUNCATE);
+			strncpy_s(buf, FieldText(e, key).c_str(), _TRUNCATE);
 			ImGui::SetNextItemWidth(300);
 			if (ImGui::InputText("##v", buf, sizeof(buf))) put(std::string(buf));
 			break;
 		}
 		case Field::Kind::Number:
 		{
-			double v = Num(e, f.key, 0);
+			double v = FieldNumber(e, key, 0);
 			ImGui::SetNextItemWidth(140);
 			if (ImGui::InputDouble("##v", &v, 0.0, 0.0, "%g")) put(NumberValue(v));
 			break;
 		}
 		case Field::Kind::Whole:
 		{
-			int v = (int)Num(e, f.key, 0);
+			int v = (int)FieldNumber(e, key, 0);
 			ImGui::SetNextItemWidth(140);
 			if (ImGui::InputInt("##v", &v)) put(v);
 			break;
 		}
 		case Field::Kind::Choice:
 		{
-			const std::string current = Str(e, f.key);
+			const std::string current = FieldText(e, key);
 			const char* shown = current.c_str();
 			for (const auto& c : f.choices) if (c.first == current) shown = c.second.c_str();
 			ImGui::SetNextItemWidth(300);
@@ -809,11 +921,62 @@ void ActorTab::DrawEntryWindow(int a)
 			}
 			break;
 		}
+		case Field::Kind::YesNo:
+		{
+			// a key a new entry does not carry is optional: "no" removes it, so the file only says what is set
+			const OrderedJson* v = Find(e, key);
+			const bool optional = !spec.defaults.contains(key);
+			bool on = v && v->is_boolean() ? v->get<bool>() : !optional;
+			if (ImGui::Checkbox("##v", &on))
+			{
+				if (!on && optional) e.erase(key);
+				else put(on);
+			}
+			break;
+		}
+		case Field::Kind::Side:
+		{
+			const double side = FieldNumber(e, key, 0);
+			const char* shown = side < 0 ? "Left arm" : side > 0 ? "Right arm" : "Neither";
+			ImGui::SetNextItemWidth(160);
+			if (ImGui::BeginCombo("##v", shown))
+			{
+				if (ImGui::Selectable("Neither", side == 0)) e.erase(key);
+				if (ImGui::Selectable("Left arm", side < 0)) put(-1);
+				if (ImGui::Selectable("Right arm", side > 0)) put(1);
+				ImGui::EndCombo();
+			}
+			break;
+		}
+		case Field::Kind::Placement:
+		{
+			ImGui::SetNextItemWidth(300);
+			if (ImGui::BeginCombo("##v", onLimb ? "Along a limb (past a joint)" : "On a bone"))
+			{
+				if (ImGui::Selectable("On a bone", !onLimb) && onLimb)
+				{
+					const std::string bone = FieldText(e, "limb.joint");
+					e.erase("limb");
+					ActorFormat::Set(e, "bone", bone, order);
+					if (capsule) ActorFormat::Set(e, "halfHeight", 0.3, order);
+				}
+				if (ImGui::Selectable("Along a limb (past a joint)", onLimb) && !onLimb)
+				{
+					// the game reads a limb capsule from the limb's bones only: the bone keys go
+					const std::string bone = Str(e, "bone");
+					for (const char* k : { "bone", "halfHeight", "offset" }) e.erase(std::string(k));
+					ActorFormat::Set(e, "shape", "capsule", order);
+					ActorFormat::Set(e, "limb", OrderedJson{ { "from", bone }, { "joint", bone }, { "reach", 0.2 }, { "back", 0 } }, order);
+				}
+				ImGui::EndCombo();
+			}
+			break;
+		}
 		case Field::Kind::Bone:
 		case Field::Kind::Clip:
 		{
 			const std::vector<std::string>& options = f.kind == Field::Kind::Bone ? m_bones : m_clips;
-			const std::string current = Str(e, f.key);
+			const std::string current = FieldText(e, key);
 			ImGui::SetNextItemWidth(360);
 			if (ImGui::BeginCombo("##v", current.empty() ? "(pick one)" : current.c_str(), ImGuiComboFlags_HeightLarge))
 			{
@@ -821,8 +984,8 @@ void ActorTab::DrawEntryWindow(int a)
 					if (ImGui::Selectable(o.c_str(), o == current))
 					{
 						put(o);
-						// a new clip is named after its file until the designer names it
-						if (f.kind == Field::Kind::Clip && isNew) ActorFormat::Set(e, "name", ShortName(o), order);
+						// a new clip's ID is made from its file until the designer types one
+						if (f.kind == Field::Kind::Clip && isNew) ActorFormat::Set(e, "id", ShortName(o), order);
 					}
 				ImGui::EndCombo();
 			}
@@ -832,8 +995,8 @@ void ActorTab::DrawEntryWindow(int a)
 		case Field::Kind::Offset:
 		{
 			double v[3] = { 0, 0, 0 };
-			if (e.contains(f.key) && e[f.key].is_array())
-				for (int k = 0; k < 3 && k < (int)e[f.key].size(); ++k) v[k] = e[f.key][k].is_number() ? e[f.key][k].get<double>() : 0.0;
+			if (const OrderedJson* o = Find(e, key); o && o->is_array())
+				for (int k = 0; k < 3 && k < (int)o->size(); ++k) v[k] = (*o)[k].is_number() ? (*o)[k].get<double>() : 0.0;
 			ImGui::SetNextItemWidth(300);
 			if (ImGui::InputScalarN("##v", ImGuiDataType_Double, v, 3, nullptr, nullptr, "%g"))
 				put(OrderedJson::array({ NumberValue(v[0]), NumberValue(v[1]), NumberValue(v[2]) }));
@@ -855,33 +1018,31 @@ void ActorTab::DrawEntryWindow(int a)
 
 	if (!m_entry.error.empty()) ImGui::TextColored(EditorStyle::kBad, "%s", m_entry.error.c_str());
 	ImGui::Separator();
-	const OrderedJson* entries = List(m_ws->At(a).doc, spec.key);
+	const OrderedJson* entries = Entries(m_ws->At(a).doc, spec);
 	if (EditorStyle::AccentButton(isNew ? "Add" : "Apply", ImVec2(110, 0)))
 	{
 		std::vector<std::string> taken;
 		for (int i = 0; entries && i < (int)entries->size(); ++i) if (i != m_entry.index) taken.push_back(Str((*entries)[i], "id"));
-		if (Str(e, "name").empty()) m_entry.error = "Give it a name.";
+		if (spec.named && Str(e, "name").empty()) m_entry.error = "Give it a name.";
+		else if (!spec.named && Str(e, "id").empty()) m_entry.error = "Give it an ID.";
 		else
 		{
-			if (isNew && Str(e, "id").empty()) ActorFormat::Set(e, "id", ActorWorkspace::MakeId(Str(e, "name"), taken), ActorFormat::EntryOrder(spec.key));
+			if (isNew && Str(e, "id").empty()) ActorFormat::Set(e, "id", ActorWorkspace::MakeId(Str(e, "name"), taken), order);
 			if (std::find(taken.begin(), taken.end(), Str(e, "id")) != taken.end()) m_entry.error = "The ID \"" + Str(e, "id") + "\" is already used in this list.";
 			else
 			{
 				const std::string key = spec.key;
 				const int index = m_entry.index;
 				const OrderedJson value = e;
-				m_ws->Edit(a, [&](OrderedJson& d)
+				EditList(a, spec, [&](OrderedJson& list)
 					{
-						OrderedJson list = d.contains(key) && d[key].is_array() ? d[key] : OrderedJson::array();
 						if (index < 0) list.push_back(value);
 						else list[index] = value;
-						ActorFormat::Set(d, key, list, ActorFormat::TopLevelOrder());
 					});
 				if (index < 0)
 				{
-					const int last = (int)List(m_ws->At(a).doc, key.c_str())->size() - 1;
-					if (key == "animations") m_clip = last;
-					if (key == "timelines") m_timeline = last;
+					const int last = (int)Entries(m_ws->At(a).doc, spec)->size() - 1;
+					if (key == "clips") m_clip = last;
 					if (key == "attributes") m_attributeRow = last;
 					if (key == "effects") m_effectRow = last;
 					if (key == "colliders") m_colliderRow = last;
@@ -899,9 +1060,8 @@ void ActorTab::DrawEntryWindow(int a)
 		ImGui::PushStyleColor(ImGuiCol_Text, EditorStyle::kBad);
 		if (ImGui::Button("Remove", ImVec2(110, 0)))
 		{
-			const std::string key = spec.key;
 			const int index = m_entry.index;
-			m_ws->Edit(a, [&](OrderedJson& d) { if (d.contains(key) && d[key].is_array() && index < (int)d[key].size()) d[key].erase(index); });
+			EditList(a, spec, [&](OrderedJson& list) { if (index < (int)list.size()) list.erase(index); });
 			m_attributeRow = m_effectRow = m_colliderRow = -1;
 			m_entry.open = false;
 			ImGui::CloseCurrentPopup();
@@ -948,34 +1108,41 @@ void ActorTab::DrawTodoModel()
 
 void ActorTab::UpdatePreview(int a)
 {
-	const OrderedJson& doc = m_ws->At(a).doc;
-	const OrderedJson model = doc.contains("model") && doc["model"].is_object() ? doc["model"] : OrderedJson::object();
-	const std::string file = Str(model, "file");
+	const OrderedJson& body = Body(m_ws->At(a).doc);
+	const std::string file = Str(body, "model");
 	if (file != m_bonesOf) { m_bones = ModelPreview::Bones(file); m_bonesOf = file; }
-	m_preview->SetModel(file, Str(model, "material"), (float)Num(model, "scale", 1.0));
-	const OrderedJson* clips = List(doc, "animations");
-	m_preview->SetClip(clips && m_clip < (int)clips->size() ? Str((*clips)[m_clip], "file") : std::string());
+	m_preview->SetModel(file, Str(body, "materials"), (float)Num(body, "scale", 1.0));
+	const OrderedJson* clips = List(body, "clips");
+	if (m_clip < 0 && clips) // an actor opens on the animation it stands in
+		for (int i = 0; i < (int)clips->size(); ++i) if (Str((*clips)[i], "id") == Str(body, "standClip")) m_clip = i;
+	m_preview->SetClip(clips && m_clip >= 0 && m_clip < (int)clips->size() ? Str((*clips)[m_clip], "file") : std::string());
 	std::vector<ModelPreview::ColliderShape> shapes;
-	if (const OrderedJson* list = List(doc, "colliders"))
+	if (const OrderedJson* list = List(body, "colliders"))
 		for (int i = 0; i < (int)list->size(); ++i)
 		{
-			const OrderedJson& e = (*list)[i];
+			// the open entry window shows its live values: the shape moves while the designer types
+			const bool live = m_entry.open && m_entry.list == "colliders" && m_entry.index == i;
+			const OrderedJson& e = live ? m_entry.entry : (*list)[i];
 			ModelPreview::ColliderShape s;
-			s.bone = Str(e, "bone");
 			s.capsule = Str(e, "shape") != "sphere";
 			s.radius = (float)Num(e, "radius", 0.1);
-			s.halfHeight = (float)Num(e, "halfHeight", 0.0);
-			if (e.contains("offset") && e["offset"].is_array() && e["offset"].size() == 3)
-				s.offset = { (float)e["offset"][0].get<double>(), (float)e["offset"][1].get<double>(), (float)e["offset"][2].get<double>() };
-			// the open entry window shows its live values: the shape moves while the designer types
-			if (m_entry.open && m_entry.list == "colliders" && m_entry.index == i)
+			s.onLimb = e.contains("limb");
+			if (s.onLimb)
 			{
-				const OrderedJson& w = m_entry.entry;
-				s.bone = Str(w, "bone");
-				s.capsule = Str(w, "shape") != "sphere";
-				s.radius = (float)Num(w, "radius", s.radius);
-				s.halfHeight = (float)Num(w, "halfHeight", s.halfHeight);
+				s.bone = FieldText(e, "limb.from");
+				s.joint = FieldText(e, "limb.joint");
+				s.reach = (float)FieldNumber(e, "limb.reach", 0.0);
+				s.back = (float)FieldNumber(e, "limb.back", 0.0);
 			}
+			else
+			{
+				s.bone = Str(e, "bone");
+				s.halfHeight = (float)Num(e, "halfHeight", 0.0);
+				const OrderedJson* o = Find(e, "offset");
+				if (o && o->is_array() && o->size() == 3 && (*o)[0].is_number() && (*o)[1].is_number() && (*o)[2].is_number())
+					s.offset = { (*o)[0].get<float>(), (*o)[1].get<float>(), (*o)[2].get<float>() };
+			}
+			s.attack = Str(e, "role") == "attack";
 			s.selected = i == m_colliderRow;
 			shapes.push_back(s);
 		}
