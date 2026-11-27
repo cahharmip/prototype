@@ -63,7 +63,16 @@ void Enemy::Init(ID3D11Device* device)
 void Enemy::Update(float deltaTime)
 {
 	ReadVerdicts(); // before its state machine: last tick's verdict is acted on this tick, as the old hit flags were
-	GameObject::Update(deltaTime);
+	// held for a Fury: its states get no time (no strafe, no run-in, no cooldown), so it stands where it is
+	GameObject::Update(m_furyHold ? 0.0f : deltaTime);
+	if (m_furyHold)
+	{
+		// a hit stop on it (each Fury strike) replaces the freeze with a short one: freeze it again
+		if (!m_timeline_playlist->IsFrozen()) m_timeline_playlist->Freeze(kFuryHoldFreezeFrames);
+		m_handHitbox->SetEnable(false);
+		m_rightHandHitbox->SetEnable(false);
+		m_slamHitbox->SetEnable(false);
+	}
 	if (m_counterHold)
 	{
 		// the frozen timeline still writes its frame's hitbox state: keep the attack boxes off while held
@@ -651,6 +660,19 @@ void Enemy::ReleaseCounterHold()
 	m_counterHold = false;
 	m_timeline_playlist->Unfreeze();
 	if (!IsDead()) m_characterStatus.isCountered = true; // -> Countered (the hurt clip + bend) on the next update
+}
+
+void Enemy::HoldForFury()
+{
+	m_furyHold = true;
+	m_timeline_playlist->Freeze(kFuryHoldFreezeFrames);
+}
+
+void Enemy::ReleaseFuryHold()
+{
+	if (!m_furyHold) return;
+	m_furyHold = false;
+	m_timeline_playlist->Unfreeze();
 }
 
 void Enemy::PlayIntroHold() { m_timeline_playlist->Play("intro_hold", true); }

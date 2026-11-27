@@ -95,6 +95,8 @@ private:
 		bool knockbackTold = false;
 	};
 	struct DodgeRun { bool active = false; float time = 0.0f; };
+	// time.WorldSlow .. time.WorldNormal (a Fury): the world at scale, `keep` (the one in Fury) at 1x
+	struct WorldSlow { bool active = false; float scale = 1.0f; const void* keep = nullptr; };
 
 	bool m_loaded = false;
 	std::vector<Cue> m_cues;
@@ -102,6 +104,7 @@ private:
 	Contact m_contact;
 	CounterRun m_counter;
 	DodgeRun m_dodge;
+	WorldSlow m_worldSlow;
 	EventBoard m_inbox;
 	MainCamera* m_camera = nullptr;
 	HitSparks m_sparks;

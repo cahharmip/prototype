@@ -42,6 +42,8 @@ public:
 	// Countered: the enemy holds its attacking frame (timeline frozen, attack boxes off) through the hit stop and
 	// the slow motion; the Director tells it when the knockback starts, and it goes into Countered (hurt).
 	void ReleaseCounterHold() override;
+	void HoldForFury() override;
+	void ReleaseFuryHold() override;
 	DirectX::XMFLOAT3 BodyCenter() const override; // the chest (Spine2), world
 
 	// IHitReceiver: only the Status resolver writes these attributes (Q-06); the enemy reads its verdicts from its board
@@ -128,8 +130,10 @@ private:
 	CapsuleCollider* m_rightHandHitbox = nullptr;
 	SphereCollider* m_slamHitbox = nullptr;       // between both hands (pattern 3 slam)
 	bool m_counterHold = false;
+	bool m_furyHold = false; // HoldForFury .. ReleaseFuryHold: no time for its states, frozen pose, no attack
 	int m_counterHoldFrames = 0;                  // safety: released by itself after kCounterHoldMaxFrames
 	static constexpr int kCounterHoldMaxFrames = 240;
+	static constexpr int kFuryHoldFreezeFrames = 2; // re-armed every held tick: only ReleaseFuryHold ends the hold
 	// Counter box: a bigger capsule round the body, on only while it attacks, hit only by counter moves (the knee).
 	// Makes a counter land when the knee comes near, instead of having to touch the exact body-part hurtboxes.
 	// Normal attacks pass through it (they still need the real hurtboxes). TUNE in F1 > Enemy > Counter box.

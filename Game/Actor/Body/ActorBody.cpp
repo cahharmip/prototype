@@ -302,6 +302,8 @@ bool ActorBody::HasClip(const std::string& id) const
 	return false;
 }
 
+GameObject* ActorBody::CurrentTarget() const { return m_motor != nullptr ? m_motor->LockTarget() : nullptr; }
+
 void ActorBody::BeginAttack(const std::string& tag, bool isCounter)
 {
 	++m_attackId;

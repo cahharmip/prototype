@@ -56,6 +56,7 @@
       "modifiers": [ { "attribute": "moveSpeed", "op": "multiplyPerStack", "amount": 0.25 } ] }
   ],
   "events": [
+    { "id": "FuryEnded", "name": "Fury ended", "lifetime": "tick", "clock": "real" },
     { "id": "FuryStarted", "name": "Fury started", "lifetime": "tick", "clock": "real" },
     { "id": "RushReady", "name": "Rush ready to store", "lifetime": "durationFrames", "durationFrames": 30, "clock": "owner" }
   ],
@@ -83,9 +84,16 @@
           "tuning": { "armorParam": "armor", "attackTag": "player.counter", "stanceClip": "counter_prepare",
             "strikeClip": "counter_knee", "hitbox": "rightKnee", "active": { "start": 28, "end": 34 }, "turnSpeed": 30 } },
         { "id": "fury", "name": "Fury", "leaveWhen": "never",
-          "task": "TODO",
+          "task": "FuryStrike",
           "require": [ { "input": "attack", "is": "pressed" }, { "effect": "adrenalineRush", "stacks": 3, "op": "==" } ],
           "onEnter": [ { "do": "RemoveEffect", "effect": "adrenalineRush" }, { "do": "Post", "event": "FuryStarted", "to": "director" } ],
+          "tuning": { "attackTag": "player.fury", "endEvent": "FuryEnded", "turnSpeed": 30, "strikeRange": 2.15,
+            "strikes": [
+              { "clip": "jab", "hitbox": "leftFist", "active": { "start": 12, "end": 18 }, "next": 22 },
+              { "clip": "cross", "hitbox": "rightFist", "active": { "start": 12, "end": 19 }, "next": 26 },
+              { "clip": "hook", "hitbox": "leftFist", "active": { "start": 10, "end": 17 }, "next": 22 },
+              { "clip": "leap", "hitbox": "rightFist", "active": { "start": 23, "end": 30 }, "next": 44 }
+            ] },
           "exit": [ { "taskDone": true } ] },
         { "id": "attacking", "name": "Attacking", "task": "Strike", "restartable": true,
           "params": [ { "id": "cancelWindow", "name": "Can cancel", "type": "bool", "default": false },

@@ -13,4 +13,5 @@ void TaskRegistry::RegisterGameTasks()
 	{ std::unique_ptr<Task> MakeStrikeTask(); TaskRegistry::Register("Strike", &MakeStrikeTask); }
 	{ std::unique_ptr<Task> MakeDodgeTask(); TaskRegistry::Register("Dodge", &MakeDodgeTask); }
 	{ std::unique_ptr<Task> MakeCounterTask(); TaskRegistry::Register("Counter", &MakeCounterTask); }
+	{ std::unique_ptr<Task> MakeFuryStrikeTask(); TaskRegistry::Register("FuryStrike", &MakeFuryStrikeTask); }
 }

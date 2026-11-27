@@ -66,6 +66,7 @@ public:
 	bool IsAttackCollider(const BaseCollider* collider) const override;
 	bool IsCounterAttack() const override { return m_isCounter; }
 	std::string AttackTag() const override { return m_attackTag; }
+	GameObject* CurrentTarget() const override;
 	float StrikeSide() const override;
 	bool StrikePoint(DirectX::XMFLOAT3& out) const override;
 

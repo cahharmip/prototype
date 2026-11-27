@@ -21,4 +21,7 @@ public:
 	virtual DirectX::XMFLOAT3 BodyCenter() const = 0; // the chest, world (the knee pressure lands here)
 	// tell verb: the counter's held frame ends (the knockback starts), what it does next is its own business
 	virtual void ReleaseCounterHold() {}
+	// tell verbs: someone's Fury starts on it / is over (how it stands still is its own business)
+	virtual void HoldForFury() {}
+	virtual void ReleaseFuryHold() {}
 };

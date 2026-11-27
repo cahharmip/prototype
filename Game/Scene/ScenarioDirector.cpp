@@ -47,6 +47,10 @@ namespace
 		{ "vfx.PlayHit", {}, { "weight" }, true, false },
 		{ "vfx.PlayAtEvent", { "offsetY" }, { "effect" }, false, true },
 		{ "sound.Play", {}, { "file" }, true, true },
+		{ "target.HoldForFury", {}, {}, false, true },     // the event source's target is held still
+		{ "target.ReleaseFuryHold", {}, {}, false, true },
+		{ "time.WorldSlow", { "scale" }, {}, false, true }, // the world on the curve at scale, the event source at 1x
+		{ "time.WorldNormal", {}, {}, false, true },
 	};
 	const VerbSpec* FindSpec(const std::string& verb)
 	{
@@ -403,6 +407,24 @@ void ScenarioDirector::PlayVerb(const Verb& v, Context& ctx)
 		m_vfx->Play(v.Text("effect"), vc);
 	}
 	else if (name == "sound.Play") Sound::PlaySe(Debug::ToWideString(v.Text("file").c_str()));
+	else if (name == "target.HoldForFury" || name == "target.ReleaseFuryHold")
+	{
+		const IAttacker* source = dynamic_cast<const IAttacker*>(ctx.attacker);
+		IHitReceiver* target = source != nullptr ? dynamic_cast<IHitReceiver*>(source->CurrentTarget()) : nullptr;
+		if (target == nullptr) return; // nobody to hold (no lock target)
+		if (name == "target.HoldForFury") target->HoldForFury();
+		else target->ReleaseFuryHold();
+	}
+	else if (name == "time.WorldSlow")
+	{
+		m_worldSlow = WorldSlow{ true, v.Num("scale"), ctx.attacker };
+		RequestTimeScale(m_worldSlow.scale, { m_worldSlow.keep });
+	}
+	else if (name == "time.WorldNormal")
+	{
+		m_worldSlow = WorldSlow{};
+		RequestTimeScale(1.0f);
+	}
 }
 
 void ScenarioDirector::StartCounter(Context& ctx, const Verb& v)
@@ -467,12 +489,15 @@ void ScenarioDirector::Update(float realDeltaTime)
 			RequestTimeScale(1.0f);
 		}
 	}
+	// a Fury's slowed world outranks the sequences above (a Fury started inside a slow-mo keeps its own time)
+	if (m_worldSlow.active) RequestTimeScale(m_worldSlow.scale, { m_worldSlow.keep });
 }
 
 void ScenarioDirector::Reset()
 {
 	m_counter = CounterRun{};
 	m_dodge = DodgeRun{};
+	m_worldSlow = WorldSlow{};
 	m_inbox.Clear();
 	RequestTimeScale(1.0f);
 }
