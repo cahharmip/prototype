@@ -2,6 +2,7 @@
 #include "IScene.h"
 #include "../Component/CameraComponent.h"
 #include "GameObject.h"
+#include "GameTime.h"
 
 class BaseScene : public IScene
 {
@@ -69,6 +70,26 @@ public:
 			if (obj && !obj->isDestroy)
 			{
 				obj->Update(delta);
+			}
+		}
+
+		std::erase_if(m_objects,
+			[](const std::unique_ptr<GameObject>& obj)
+			{
+				return obj == nullptr || obj->isDestroy;
+			});
+	}
+
+	// each object on its own GameTime channel: its delta is realDelta x its scale, and inside its update every
+	// GetTimeScale() (its timelines) reads that channel. With no one off the curve this is UpdateObjects(realDelta x curve).
+	void UpdateObjectsOnChannels(float realDelta)
+	{
+		for (auto& obj : m_objects)
+		{
+			if (obj && !obj->isDestroy)
+			{
+				GameTime::Scope scope(obj.get());
+				obj->Update(realDelta * GameTime::GetTimeScale());
 			}
 		}
 

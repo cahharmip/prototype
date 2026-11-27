@@ -260,7 +260,7 @@ bool ScenarioDirector::Save(const std::string& path) const
 // ------------------------------------------------------------------------------------------------
 // the one way time is asked for
 // ------------------------------------------------------------------------------------------------
-void ScenarioDirector::RequestTimeScale(float scale) { GameTime::SetTimeScale(scale); }
+void ScenarioDirector::RequestTimeScale(float scale, const std::vector<const void*>& offCurve) { GameTime::SetTimeScale(scale, offCurve); }
 
 void ScenarioDirector::RequestHitStop(GameObject* who, int frames)
 {
@@ -318,7 +318,7 @@ void ScenarioDirector::Resolve(const std::vector<HitResult>& hits, const std::ve
 			Play(cue, ctx);
 			break;
 		}
-	m_inbox.EndTick(ClockSteps{ 1.0f, GameTime::GetTimeScale(), GameTime::GetTimeScale() });
+	m_inbox.EndTick(ClockSteps{ 1.0f, GameTime::CurveScale(), GameTime::CurveScale() }); // the inbox has no owner: the world's clock
 }
 
 void ScenarioDirector::Play(const Cue& cue, Context& ctx)

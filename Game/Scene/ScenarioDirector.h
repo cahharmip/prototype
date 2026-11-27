@@ -72,8 +72,9 @@ private:
 	void PlayVerb(const Verb& v, Context& ctx);
 	DirectX::XMFLOAT3 ContactPoint(GameObject* attacker, GameObject* victim) const;
 
-	// the one way time is asked for (S3b: GameTime's curve + per-actor channels replace these bodies)
-	void RequestTimeScale(float scale);
+	// the one way time is asked for: GameTime's one curve, and the owners (actor bodies) taken off it for now,
+	// who keep 1x (Fury: the world slow, the player normal). Empty = everyone on the curve.
+	void RequestTimeScale(float scale, const std::vector<const void*>& offCurve = {});
 	void RequestHitStop(GameObject* who, int frames);
 
 	void StartCounter(Context& ctx, const Verb& v);

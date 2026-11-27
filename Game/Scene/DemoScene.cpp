@@ -233,7 +233,7 @@ void DemoScene::Update(uint64_t deltaTime)
 	if (m_lookDev) UpdateLookDev(); // before gameDt: the slow-mo hold sets the time scale for this tick
 	float gameDt = dT_f * GameTime::GetTimeScale();
 	UpdateActors(dT_f); // D-02: input -> actor behavior, before the timelines (UpdateObjects)
-	UpdateObjects(gameDt);
+	UpdateObjectsOnChannels(dT_f); // each body on its time channel (Fury: the world slow, the player not)
 	ResolveWalls(); // R11b/c: body push + walls, after everyone moved, before the camera and the hit checks read the positions
 	bool roaring = m_enemyPtr->IsRoaring();
 	if (roaring && !m_enemyWasRoaring && m_flow == Flow::Playing)
@@ -265,7 +265,7 @@ void DemoScene::Update(uint64_t deltaTime)
 	m_director.Update(dT_f);
 	// the bodies the Director told to move (pushback / knockback) move now, the moment the old resolver moved them
 	for (std::unique_ptr<GameObject>& obj : m_objects)
-		if (HitMotion* motion = obj->GetComponent<HitMotion>()) motion->Advance(dT_f, dT_f * GameTime::GetTimeScale());
+		if (HitMotion* motion = obj->GetComponent<HitMotion>()) motion->Advance(dT_f, dT_f * GameTime::ScaleOf(obj.get()));
 	m_particles.emissive = m_tune.sparkEmissive;
 	UpdateEmbers(gameDt); // R08
 	m_vfx.Update(gameDt); // delayed / looped emitters + its file watch, before the particles move
@@ -979,13 +979,16 @@ void DemoScene::Dispose()
 }
 
 // D-02: input -> each actor's behavior, before the timelines run. ClockSteps: frames each clock advanced this tick
-// (owner = world until S3b gives actors their own channel).
+// (world = GameTime's curve, owner = the actor's own channel: the curve, or 1x while it is off the curve).
 void DemoScene::UpdateActors(float realDeltaTime)
 {
-	const float scale = GameTime::GetTimeScale();
-	const ClockSteps steps{ 1.0f, scale, scale };
+	const float world = GameTime::CurveScale();
 	for (std::unique_ptr<ActorRuntime>& actor : m_actors)
 	{
+		// owner = the actor's own channel (1x while the world is slowed for its Fury, else the curve)
+		GameTime::Scope scope(actor->body);
+		const float scale = GameTime::GetTimeScale();
+		const ClockSteps steps{ 1.0f, world, scale };
 		const TimelinePlaylist* playlist = actor->body != nullptr ? actor->body->GetComponent<TimelinePlaylist>() : nullptr;
 		actor->Tick(&InputManager::Get(), playlist != nullptr && playlist->IsFrozen(), steps, realDeltaTime * scale);
 	}
