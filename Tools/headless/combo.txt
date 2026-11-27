@@ -1,0 +1,14 @@
+# combo: walk in, light combo jab > cross > hook, each next press made inside (or just before) the previous
+# hit's cancel window; then a dodge cancel out of the hook's cancel window, and an attack cancel out of the
+# dodge's cancel window (dodge frames 45-74). The enemy keeps its 10 s opening cooldown: it only strafes.
+# Note (seed 1): a press buffered for 10 f that expires on the tick the cancel window opens is lost (the state
+# reads the window one tick after the timeline sets it), so the presses sit a little after each window opens.
+5   stick 0 1          # run at the enemy (locked on)
+64  stick 0 0          # close enough for the jab's step-in (no leap opener)
+66  press R1           # jab
+96  press R1           # -> cross (jab cancel window)
+126 press R1           # -> hook (cross cancel window)
+156 press R1           # -> jab (the combo wraps)
+186 press Cross        # dodge cancel out of the jab's cancel window
+222 press R1           # attack cancel out of the dodge's cancel window
+300 end

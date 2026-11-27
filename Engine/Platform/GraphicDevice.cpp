@@ -1,5 +1,6 @@
 #include "../pch.h"
 #include "GraphicDevice.h"
+#include "../Core/Headless.h"
 #include "../Core/GpuProfiler.h"
 
 bool GraphicDevice::CreateDevice(HWND hWnd)
@@ -187,5 +188,5 @@ void GraphicDevice::ResolveScene()
 
 void GraphicDevice::EndFrame()
 {
-    m_swap_chain->Present(1, 0);
+    m_swap_chain->Present(Headless::Active() ? 0 : 1, 0); // headless: ticks don't follow the clock, so don't wait for vsync
 }

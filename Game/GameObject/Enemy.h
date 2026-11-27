@@ -14,6 +14,7 @@
 #include "../Actor/Runtime/Event.h"
 #include <unordered_map>
 #include <random>
+#include "../../Engine/Core/Headless.h"
 
 class ParticleSystem;
 
@@ -62,6 +63,13 @@ public:
 	float GetHpRatio() const { return m_attributes.Value(m_hpSlot) / m_attributes.Max(m_hpSlot); }
 	float GetStaggerRatio() const { return m_attributes.Value(m_staggerSlot) / m_attributes.Value(m_staggerMaxSlot); }
 	void DrawTuningUI();
+	// headless (Engine/Core/Headless.h): read-only view for the tick log, and the script's enemy_attack
+	const char* HeadlessStateName() const { static const char* k[] = { "Idle", "Strafing", "Approaching", "Roaring", "Attacking", "Hurt", "Countered", "Dead" }; return k[(int)m_stateMachine->GetCurrentState()]; }
+	int HeadlessHp() const { return (int)m_attributes.Value(m_hpSlot); }
+	int HeadlessStagger() const { return (int)m_attributes.Value(m_staggerSlot); }
+	float HeadlessFrame() const { return m_timeline_playlist->CurrentFrame(); }
+	// the next attack (run-in or after a roar) is this timeline and the cooldown ends now; the enemy's own states bring it in
+	void ForceNextAttack(const std::string& timeline) { m_headlessAttack = timeline; m_attackCooldown = 0.0f; }
 	MeshRenderer* GetLookMesh() { return m_mesh; } // R05/R07: Materials panel (one material per slot)
 	bool SaveMaterials() { return m_materials != nullptr && SaveMaterialSet(*m_materials); } // R09: the panel's Save
 	bool MaterialFileLoaded() const { return m_materials != nullptr && m_materials->loaded; } // R09c: false = defaults shown
@@ -175,7 +183,10 @@ private:
 	float m_strafeSpeed = 1.5f;     // TUNE: world units / s around the player
 	float m_strafeSign = 1.0f;      // +1 = to the enemy's right, -1 = left (picked at random)
 	bool m_flipStrafe = false;      // F1: if the body slides against the legs, tick this
-	std::mt19937 m_rng{ std::random_device{}() };
+	std::mt19937 m_rng{ Headless::Active() ? Headless::Seed() : std::random_device{}() }; // headless: --seed fixes the strafe side and the run-in attack pick
+	// headless enemy_attack: the forced timeline waits here until the next attack pick, which then uses it
+	void ApplyHeadlessAttack() { if (m_headlessAttack.empty()) return; m_headlessPending = m_headlessAttack; m_headlessAttack.clear(); m_pendingAttack = m_headlessPending.c_str(); }
+	std::string m_headlessAttack, m_headlessPending; // m_pendingAttack points into m_headlessPending
 	int m_roarClipIn = 40;          // TUNE: the roar clip is 324 frames (5.4 s); this plays 40..160 (2 s) before an attack
 	int m_roarClipOut = 160;
 

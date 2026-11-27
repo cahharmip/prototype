@@ -459,6 +459,7 @@ void Enemy::SetupStateMachine()
 	approaching.SetOnEnter([this]
 		{
 			m_pendingAttack = kRunInAttacks[m_rng() % kRunInAttackCount]; // basic or pattern 1, 50 / 50
+			ApplyHeadlessAttack(); // headless: after the normal pick, so the rng stream stays the same as an unforced run
 			m_timeline_playlist->Play("run");
 		}
 	);
@@ -476,6 +477,7 @@ void Enemy::SetupStateMachine()
 	roaring.SetOnEnter([this]
 		{
 			m_pendingAttack = PickAttack();
+			ApplyHeadlessAttack(); // headless: after the normal pick, so the rng stream stays the same as an unforced run
 			m_timeline_playlist->Play("roar_once", true);
 		}
 	);

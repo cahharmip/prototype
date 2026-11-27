@@ -125,6 +125,8 @@ public:
 	ParamTable& Instance() { return m_instance; }
 	int TickCount() const { return m_tick; }
 	void SetTrace(bool on) { m_trace = on; }
+	// headless --trace: the lines go into the tick log (comma-separated JSON objects) instead of the debug log
+	void SetTraceSink(std::string* sink) { m_traceSink = sink; }
 	bool TraceOn() const { return m_trace; }
 
 	// for Tasks and the editor's sandbox
@@ -146,6 +148,7 @@ private:
 	int m_previous = -1;
 	int m_tick = 0;
 	bool m_trace = false;
+	std::string* m_traceSink = nullptr;
 	std::vector<bool> m_todoReported; // "would enter" once per time it becomes the winner, not every tick
 	float m_deltaTime = 0.0f;
 };

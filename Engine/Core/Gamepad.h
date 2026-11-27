@@ -28,6 +28,11 @@ public:
 	void OnDeviceRemoved(HANDLE device); // WM_INPUT_DEVICE_CHANGE, GIDC_REMOVAL
 	void Clear();                        // window lost focus: Windows stops sending reports, so drop the last state
 	void EndTick();
+	// headless: the script's state for this tick (no dead zone: the script's values are exact)
+	void SetScripted(uint32_t down, uint32_t pressed, DirectX::XMFLOAT2 left, DirectX::XMFLOAT2 right)
+	{
+		m_down = down; m_pressed = pressed; m_leftStick = left; m_rightStick = right; m_l2 = 0.0f; m_r2 = 0.0f;
+	}
 
 	bool IsConnected() const { return m_device != nullptr; }
 	bool IsDown(PadButton b) const { return (m_down & Bit(b)) != 0; }

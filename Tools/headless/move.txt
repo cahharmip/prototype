@@ -1,0 +1,15 @@
+# move: locked-on run (strafe blend space), lock-off, free run with the keyboard, stop.
+# Starts locked on (Player default). Enemy keeps its 10 s opening cooldown: it only strafes here.
+10  stick 0 1          # forward = toward the enemy (locked-on camera)
+50  stick 1 0          # strafe right around it
+90  stick -0.7 -0.7    # back-left diagonal
+130 stick 0 0          # let go: Moving -> Neutral
+150 press R3           # lock-on off
+170 down W             # keyboard run, camera-relative
+210 down D             # W+D diagonal
+240 up W
+260 up D
+280 press F            # lock-on back on (keyboard)
+290 stick 0 1
+320 stick 0 0
+360 end

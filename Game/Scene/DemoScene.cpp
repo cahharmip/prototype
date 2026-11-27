@@ -8,6 +8,8 @@
 #include "../../Engine/Core/ImGuiLayer.h"
 #include "../../Engine/Library/imgui/imgui.h"
 #include "../../Engine/Core/GameTime.h"
+#include "../../Engine/Core/Headless.h"
+#include <cstdio>
 #include "../../Engine/Core/GpuProfiler.h"
 #include "../Actor/Runtime/ActorFile.h"
 #include "../Actor/Body/ActorBody.h"
@@ -19,6 +21,47 @@
 #include <random>
 #include <algorithm>
 #include <cmath>
+
+// headless (Engine/Core/Headless.h): one JSON line per tick, fixed field order, floats %.4f
+static std::string s_headlessHits;   // this tick's HitResult types, filled after the resolver ran
+static std::string s_headlessWhyNot; // --trace: this tick's why-not objects from every actor's behavior
+// the player actor: its body + the actor that owns it; no body = null
+static std::string HeadlessPlayerJson(GameObject* body, const std::vector<std::unique_ptr<ActorRuntime>>& actors)
+{
+	if (body == nullptr) return "null";
+	const ActorRuntime* a = nullptr;
+	for (const auto& x : actors) if (x->body == body) a = x.get();
+	const DirectX::XMFLOAT3 pp = body->transform->GetPosition();
+	const TimelinePlaylist* tl = body->GetComponent<TimelinePlaylist>();
+	const char* state = a != nullptr && a->behavior.Current() != nullptr ? a->behavior.Current()->name.c_str() : "-";
+	const int hp = a != nullptr ? (int)a->attributes.ValueOr("hp", 0.0f) : 0;
+	const int slot = a != nullptr ? a->input.SlotAction() : -1;
+	const char* action = slot >= 0 ? a->input.Defs()[slot].id.c_str() : "none";
+	// effects only while one is on: a log with no effect is byte-identical to the logs from before this field
+	std::string effects;
+	if (a != nullptr)
+		for (const EffectSet::Active& e : a->effects.ActiveEffects())
+			if (e.stacks > 0) effects += std::string(effects.empty() ? "" : ",") + "\"" + (*a->effects.Defs())[e.def].id + "\":" + std::to_string(e.stacks);
+	char s[512];
+	snprintf(s, sizeof(s), "{\"state\":\"%s\",\"pos\":[%.4f,%.4f,%.4f],\"yaw\":%.4f,\"hp\":%d,\"frame\":%.4f,\"buffer\":{\"action\":\"%s\",\"frames\":%d}",
+		state, pp.x, pp.y, pp.z, body->transform->GetRotation().y, hp, tl != nullptr ? tl->CurrentFrame() : 0.0f, action, a != nullptr ? a->input.SlotFramesLeft() : 0);
+	return s + (effects.empty() ? std::string() : ",\"effects\":{" + effects + "}") + "}";
+}
+static void HeadlessLogTick(const std::string& player, Enemy* e)
+{
+	const DirectX::XMFLOAT3 ep = e->transform->GetPosition();
+	char line[1024];
+	snprintf(line, sizeof(line),
+		"{\"tick\":%d,\"input\":[%s],\"player\":%s,"
+		"\"enemy\":{\"state\":\"%s\",\"pos\":[%.4f,%.4f,%.4f],\"yaw\":%.4f,\"hp\":%d,\"stagger\":%d,\"frame\":%.4f},"
+		"\"timescale\":%.4f,\"hits\":[%s]",
+		Headless::Tick(), Headless::PressedText().c_str(), player.c_str(),
+		e->HeadlessStateName(), ep.x, ep.y, ep.z, e->transform->GetRotation().y, e->HeadlessHp(), e->HeadlessStagger(), e->HeadlessFrame(),
+		GameTime::GetTimeScale(), s_headlessHits.c_str());
+	// the trace can be long: it goes after the fixed-size part
+	const std::string whyNot = s_headlessWhyNot.empty() ? std::string() : ",\"whynot\":[" + s_headlessWhyNot + "]";
+	Headless::WriteLine(line + whyNot + "}");
+}
 
 void DemoScene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Renderer* renderer, UINT width, UINT height)
 {
@@ -145,6 +188,8 @@ void DemoScene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Rendere
 	m_director.Load(kDirectorPath);
 	m_director.Reset();
 	for (auto& actor : m_actors) actor->directorInbox = &m_director.Inbox();
+	if (Headless::TraceOn())
+		for (auto& actor : m_actors) { actor->behavior.SetTrace(true); actor->behavior.SetTraceSink(&s_headlessWhyNot); }
 
 	m_enemyPtr = enemyPtr;
 	m_flow = Flow::Playing;
@@ -154,7 +199,7 @@ void DemoScene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Rendere
 	m_slowClarity = 0.0f;
 	m_lastPlayerHp = 1.0f;
 	m_hurtFlashAge = -1;
-	if (m_playIntro && !m_lookDev && m_playerBody != nullptr) StartIntro(); // the intro is the player's run-in
+	if (!Headless::Active() && m_playIntro && !m_lookDev && m_playerBody != nullptr) StartIntro(); // the intro is the player's run-in
 	else if (m_playerBody == nullptr)
 	{
 		// no player to follow: the camera stands where the player would and watches the enemy
@@ -178,6 +223,13 @@ void DemoScene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Rendere
 void DemoScene::Update(uint64_t deltaTime)
 {
 	float dT_f = deltaTime / 1000000.0f;
+	s_headlessHits.clear();
+	s_headlessWhyNot.clear();
+	if (Headless::Active())
+	{
+		std::string forced = Headless::TakeEnemyAttack(); // before the enemy updates: it acts on it this tick
+		if (!forced.empty()) m_enemyPtr->ForceNextAttack(forced);
+	}
 	if (m_lookDev) UpdateLookDev(); // before gameDt: the slow-mo hold sets the time scale for this tick
 	float gameDt = dT_f * GameTime::GetTimeScale();
 	UpdateActors(dT_f); // D-02: input -> actor behavior, before the timelines (UpdateObjects)
@@ -203,6 +255,13 @@ void DemoScene::Update(uint64_t deltaTime)
 			Debug::Log(L"Status: player took " + std::to_wstring(v.damage) + L", hp " + std::to_wstring((int)v.hpBefore) + L" -> " + std::to_wstring((int)v.hpAfter) +
 				(v.died ? L", died" : L"") + L"\n");
 	m_director.Resolve(hits, verdict);
+	for (const HitResult& r : hits) // headless: this tick's hit types for the tick line
+	{
+		static const char* kHit[] = { "None", "Normal", "Absorbed", "Counter", "PerfectDodge" };
+		if (r.type == HitType::None) continue;
+		const char* victim = r.victim == m_playerBody && m_playerBody != nullptr ? "Player" : r.victim == m_enemyPtr ? "Enemy" : "Other";
+		s_headlessHits += std::string(s_headlessHits.empty() ? "\"" : ",\"") + kHit[(int)r.type] + ":" + victim + "\"";
+	}
 	m_director.Update(dT_f);
 	// the bodies the Director told to move (pushback / knockback) move now, the moment the old resolver moved them
 	for (std::unique_ptr<GameObject>& obj : m_objects)
@@ -222,6 +281,7 @@ void DemoScene::Update(uint64_t deltaTime)
 	if (InputManager::Get().IsKeyPressed(VK_F1)) ImGuiLayer::Get().ToggleDebug();
 	UpdateFlow(dT_f);
 
+	if (Headless::Active()) HeadlessLogTick(HeadlessPlayerJson(m_playerBody, m_actors), m_enemyPtr);
 	if (!m_pendingScene.empty())
 	{
 		SceneManager::GetInstance().SetScene(m_pendingScene);

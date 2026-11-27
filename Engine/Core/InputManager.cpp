@@ -4,6 +4,7 @@ void InputManager::Init(HWND hwnd)
 {
     m_hwnd = hwnd;
     m_pad.Register(hwnd);
+    if (Headless::Active()) return; // headless: never move the OS cursor
     RECT rect;
     GetClientRect(m_hwnd, &rect);
     POINT center = { (rect.right - rect.left) / 2, (rect.bottom - rect.top) / 2 };
@@ -16,6 +17,7 @@ void InputManager::Init(HWND hwnd)
 
 void InputManager::Update()
 {
+    if (Headless::Active()) return; // headless: no OS cursor read / move; mouse delta stays 0
     if (m_cursorLocked)
     {
         RECT rect;
@@ -31,6 +33,19 @@ void InputManager::Update()
 
         SetCursorPos(center.x, center.y);
     }
+}
+
+// headless: overwrite everything the OS could have written since the last tick (keys, mouse button,
+// pad), so the game reads only the script, through the same getters as live input.
+void InputManager::BeginScriptTick()
+{
+    const Headless::Input& in = Headless::BeginTick();
+    memcpy(m_keys, in.keys, sizeof(m_keys));
+    for (bool& b : m_mouseButtons) b = false;
+    m_mouseButtons[MOUSE_LEFT] = in.mouseLeft;
+    m_mouseDeltaX = 0.0f;
+    m_mouseDeltaY = 0.0f;
+    m_pad.SetScripted(in.padDown, in.padPressed, in.leftStick, in.rightStick);
 }
 
 void InputManager::EndTick()

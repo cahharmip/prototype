@@ -1,0 +1,10 @@
+# dodge: a dodge with no stick (to the player's left), a dodge along the stick, a dodge chained out of the
+# dodge's own cancel window (frames 45-74), then the enemy's forced basic attack hits the standing player twice
+# (left hook, right hook) -> Hurt, HP 5 -> 3.
+10  press Cross        # no stick: dodges to his left
+60  stick 1 0          # hold right ...
+61  press Cross        # ... and dodge that way
+64  stick 0 0
+100 press Cross        # chained: dodge again from the cancel window (starts the timeline over)
+160 enemy_attack basic # run-in + hook L + hook R; nothing pressed: both land
+340 end

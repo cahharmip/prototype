@@ -1,0 +1,8 @@
+# perfect_dodge: force the enemy's basic attack (hook L + R), stand still, dodge so the hook's contact lands in the
+# dodge's perfect-dodge frames 20-25 -> HitResult PerfectDodge, slow-mo (timescale 0.25 for 0.6 s real).
+# Timing (seed 1, measured with no dodge): run-in from tick 10, Attacking from tick 65, the left hook hits the
+# standing player on tick 92. The dodge runs frames 0-20 at x2.5 (8 ticks), so pressed on tick 81 its
+# perfect-dodge sphere is on for ticks 89-93 (dodge frames 20-24), around that contact.
+10  enemy_attack basic
+81  press Cross
+240 end

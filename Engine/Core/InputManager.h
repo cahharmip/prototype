@@ -1,6 +1,7 @@
 #pragma once
 #include "../pch.h"
 #include "Gamepad.h"
+#include "Headless.h"
 
 class InputManager
 {
@@ -26,6 +27,7 @@ public:
 	void OnMouseUp(MOUSEINPUT mouseInput) { m_mouseButtons[mouseInput] = false; }
 
 	void Update();
+	void BeginScriptTick(); // headless: before each game update, this tick's input from the script
 	void EndTick(); // after each game update: "pressed" edges and mouse movement are used up
 
 	bool IsKeyDown(int key) const { return m_keys[key]; }

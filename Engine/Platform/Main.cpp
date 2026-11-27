@@ -9,6 +9,7 @@
 #include "../Core/TimestepConfig.h"
 #include "../Core/ImGuiLayer.h"
 #include "../Core/Sound.h"
+#include "../Core/Headless.h"
 #include "../Core/GpuProfiler.h"
 #include "../Core/IScene.h" // SceneManager holds unique_ptr<IScene>: the full type is needed here
 #include "../Core/SceneManager.h"
@@ -24,6 +25,7 @@ int WINAPI wWinMain(
     FILE* fp = nullptr;
     freopen_s(&fp, "CONOUT$", "w", stdout);         // make printf go to it
 #endif
+    Headless::Init(GetCommandLineW()); // --script --seed --log [--trace]: headless (refuses and exits on a bad script)
     Window::Init(hInstance);
     const int WIDTH = 1280;
     const int HEIGHT = 720;
@@ -72,8 +74,20 @@ int WINAPI wWinMain(
             SceneManager::GetInstance().Resize(newWidth, newHeight);
         }
 
+        // headless: exactly one tick per frame, never the wall clock, so a run is the same at any frame rate
+        if (Headless::Active())
+        {
+            accumulator = 0;
+            if (!Headless::Done())
+            {
+                InputManager::Get().BeginScriptTick();
+                game->Update(kTickMicro);
+                InputManager::Get().EndTick();
+                Headless::EndTick();
+            }
+        }
         int ticks = 0;
-        while (accumulator >= kTickMicro && ticks < kMaxTicksPerFrame)
+        while (!Headless::Active() && accumulator >= kTickMicro && ticks < kMaxTicksPerFrame)
         {
             game->Update(kTickMicro);
             InputManager::Get().EndTick();

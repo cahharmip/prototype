@@ -286,6 +286,12 @@ void Behavior::RunActions(const std::vector<DataAction>& actions)
 void Behavior::Trace(const StateDef& candidate, const std::string& why) const
 {
 	const StateDef* cur = Current();
+	if (m_traceSink != nullptr)
+	{
+		*m_traceSink += std::string(m_traceSink->empty() ? "" : ",") + "{\"actor\":\"" + m_actor->id + "\",\"current\":\"" +
+			(cur != nullptr ? cur->id : std::string("-")) + "\",\"candidate\":\"" + candidate.id + "\"," + why + "}";
+		return;
+	}
 	Debug::Log(L"WHYNOT {\"tick\":" + std::to_wstring(m_tick) + L",\"actor\":\"" + Wide(m_actor->id) + L"\",\"current\":\"" +
 		Wide(cur != nullptr ? cur->id : std::string("-")) + L"\",\"candidate\":\"" + Wide(candidate.id) + L"\"," + Wide(why) + L"}\n");
 }
