@@ -354,7 +354,7 @@ ActorTab::Goto ActorTab::Draw(ImVec2 origin, ImVec2 size)
 		ImGui::PushStyleColor(ImGuiCol_Text, EditorStyle::kViewportTextMuted);
 		ImGui::TextUnformatted("Drag: orbit   Wheel: zoom   Double-click: frame the body");
 		ImGui::PopStyleColor();
-		ImGui::PopStyleColor();
+		ImGui::PopStyleColor(); // kViewportText, pushed with the overlay bar above
 	}
 	ImGui::End();
 

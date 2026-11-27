@@ -122,7 +122,7 @@ namespace EditorStyle
 		ImGui::PushStyleColor(ImGuiCol_Button, kAccent);
 		ImGui::PushStyleColor(ImGuiCol_ButtonHovered, kAccentHover);
 		ImGui::PushStyleColor(ImGuiCol_ButtonActive, kAccent);
-		ImGui::PushStyleColor(ImGuiCol_Text, kOnAccent);
+		ImGui::PushStyleColor(ImGuiCol_Text, kOnFill);
 		const bool pressed = ImGui::Button(label, size);
 		ImGui::PopStyleColor(4);
 		return pressed;
@@ -177,7 +177,7 @@ namespace EditorStyle
 		const ImVec4 back(colour.x, colour.y, colour.z, fill ? kChipFill : kChipTint);
 		dl->AddRectFilled(p, ImVec2(p.x + size.x, p.y + size.y), ImGui::GetColorU32(back), size.y * 0.5f);
 		if (!fill) dl->AddRect(p, ImVec2(p.x + size.x, p.y + size.y), ImGui::GetColorU32(ImVec4(colour.x, colour.y, colour.z, kChipOutline)), size.y * 0.5f);
-		dl->AddText(ImVec2(p.x + pad.x, p.y + pad.y), ImGui::GetColorU32(fill ? kOnAccent : colour), text);
+		dl->AddText(ImVec2(p.x + pad.x, p.y + pad.y), ImGui::GetColorU32(fill ? kOnFill : colour), text);
 		ImGui::Dummy(size);
 		return size.x;
 	}
