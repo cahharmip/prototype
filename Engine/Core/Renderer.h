@@ -24,6 +24,7 @@ struct FrameView
 	DirectX::XMFLOAT3 focusPoint{};     // where the depth of field focuses (eye height on the fighters)
 	DirectX::XMFLOAT3 shadowCenter{};   // where the shadow box is centred (their feet: the shadows fall there)
 	Skybox* sky = nullptr;              // drawn first, and reflected by the lit materials (none = no reflections)
+	EdgeEcho echo;                      // D-45 screen-edge echo, per view (strength 0 = off)
 };
 
 // R09 the scene pipeline (レンダーパイプライン). Owns the frame constants, the shadow map, the post-process and

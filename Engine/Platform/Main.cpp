@@ -104,8 +104,10 @@ int WINAPI wWinMain(
         renderer.SetSceneDepth(gd.GetSceneDepthReadOnly(), gd.GetSceneDepth()); // this frame's views (resize-safe)
         game->Draw(kTickMicro);
         gd.ResolveScene();
-        // post-process: HDR scene -> back buffer; ImGui (HUD, F1) draws on top, after it
-        renderer.FinishFrame(gd.GetSceneHdr(), gd.GetSceneDepth(), gd.GetBackBuffer(), (float)elapsed / 1000000.0f);
+        // post-process: HDR scene -> back buffer; ImGui (HUD, F1) draws on top, after it. Headless: a frame is one
+        // tick, not wall time, so the real-time post effects (grain, the edge echo's trail) step with the ticks
+        const long long frameMicro = Headless::Active() ? kTickMicro : elapsed;
+        renderer.FinishFrame(gd.GetSceneHdr(), gd.GetSceneDepth(), gd.GetBackBuffer(), (float)frameMicro / 1000000.0f);
         GpuProfiler::Get().Mark(gd.GetContext(), "Resolve + bloom + grade + tone map");
         ImGuiLayer::Get().EndFrame();
         GpuProfiler::Get().Mark(gd.GetContext(), "ImGui (HUD + F1)");

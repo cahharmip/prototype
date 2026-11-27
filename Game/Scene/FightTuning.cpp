@@ -18,7 +18,10 @@ bool FightTuning::Save(const std::string& path) const
 	json j;
 	for (const ScreenProfile& p : screenProfiles)
 		j["screenProfiles"][p.id] = { { "inFrames", p.inFrames }, { "outFrames", p.outFrames }, { "saturation", p.saturation },
-			{ "bandStrength", p.bandStrength }, { "bandWidth", p.bandWidth }, { "bandColor", Vec3(p.bandColor) } };
+			{ "bandStrength", p.bandStrength }, { "bandWidth", p.bandWidth }, { "bandColor", Vec3(p.bandColor) },
+			{ "echo", { { "strength", p.echo.strength }, { "persistence", p.echo.persistence }, { "push", p.echo.push },
+				{ "wobble", p.echo.wobble }, { "inner", p.echo.inner }, { "outer", p.echo.outer }, { "mix", p.echo.mix }, { "streaks", p.echo.streaks },
+				{ "tint", Vec3(p.echo.tint) } } } };
 	j["hurtFlash"] = { { "frames", hurtFlashFrames }, { "strength", hurtFlashStrength }, { "width", hurtFlashWidth }, { "color", Vec3(hurtFlashColor) } };
 	j["embers"] = { { "on", embersOn }, { "perSecond", embersPerSecond }, { "radius", embersRadius }, { "rise", embersRise },
 		{ "color", Vec3(emberColor) }, { "length", emberLength }, { "width", emberWidth }, { "lifeMin", emberLifeMin },
@@ -50,6 +53,13 @@ bool FightTuning::Load(const std::string& path)
 			ScreenProfile p{ it.key() };
 			Get(*it, "inFrames", p.inFrames); Get(*it, "outFrames", p.outFrames); Get(*it, "saturation", p.saturation);
 			Get(*it, "bandStrength", p.bandStrength); Get(*it, "bandWidth", p.bandWidth); Get(*it, "bandColor", p.bandColor);
+			if (auto e = it->find("echo"); e != it->end())
+			{
+				Get(*e, "strength", p.echo.strength); Get(*e, "persistence", p.echo.persistence); Get(*e, "push", p.echo.push);
+				Get(*e, "wobble", p.echo.wobble); Get(*e, "inner", p.echo.inner); Get(*e, "outer", p.echo.outer);
+				Get(*e, "mix", p.echo.mix); Get(*e, "streaks", p.echo.streaks); Get(*e, "tint", p.echo.tint);
+			}
+			else p.echo.strength = 0.0f; // a profile without an echo block has no echo (not the code's default one)
 			screenProfiles.push_back(p);
 		}
 	}
@@ -88,6 +98,7 @@ void FightTuning::DrawFeedbackUI()
 		ImGui::SliderFloat("Edge band strength", &p.bandStrength, 0.0f, 1.0f);
 		ImGui::SliderFloat("Edge band width", &p.bandWidth, 0.05f, 0.5f);
 		ImGui::ColorEdit3("Edge band colour", &p.bandColor.x);
+		p.echo.DrawTuningUI();
 		ImGui::PopID();
 	}
 	ImGui::SeparatorText("Hurt flash (F10)");
@@ -129,6 +140,7 @@ void FightTuning::Validate()
 		Clamp(p.bandStrength, 0.0f, 1.0f);
 		Clamp(p.bandWidth, 0.05f, 0.5f);
 		Clamp(p.bandColor, 0.0f, 1.0f);
+		p.echo.Validate();
 	}
 	Clamp(hurtFlashFrames, 1, 60);
 	Clamp(hurtFlashStrength, 0.0f, 1.0f);

@@ -12,6 +12,8 @@ namespace
 	constexpr float kSunProjectDistance = 1000.0f; // the sun is placed this far along its direction to find it on screen
 	constexpr float kSunFadeMargin = 0.5f;    // rays fade out over half a screen past the edge (screen-UV units)
 	constexpr float kTimeWrap = 1000.0f;      // the grain's clock wraps (keeps float precision)
+	constexpr float kEchoStepSeconds = 1.0f / 60.0f; // the echo's numbers are per 1/60 s (the game's tick)
+	constexpr float kEchoMaxSteps = 4.0f;     // a hitch frame counts as at most 4 steps (no trail jump)
 
 	bool Compile(const wchar_t* path, const char* target, ID3DBlob** out, const D3D_SHADER_MACRO* defines = nullptr)
 	{
@@ -57,6 +59,8 @@ bool PostProcess::Init(ID3D11Device* device, UINT width, UINT height, UINT depth
 	if (!CreatePs(device, L"Engine/Shader/CinePrepPS.hlsl", &m_prepPs, depthMs)) return false;
 	if (!CreatePs(device, L"Engine/Shader/DofPS.hlsl", &m_dofPs, depthMs)) return false;
 	if (!CreatePs(device, L"Engine/Shader/ShaftsPS.hlsl", &m_shaftsPs, depthMs)) return false;
+	if (!CreatePs(device, L"Engine/Shader/EdgeEchoPS.hlsl", &m_echoPs, depthMs)) return false;
+	if (!CreatePs(device, L"Engine/Shader/EdgeEchoMixPS.hlsl", &m_echoMixPs, depthMs)) return false;
 
 	CD3D11_BUFFER_DESC cbDesc(sizeof(Constants), D3D11_BIND_CONSTANT_BUFFER, D3D11_USAGE_DYNAMIC, D3D11_CPU_ACCESS_WRITE);
 	if (FAILED(device->CreateBuffer(&cbDesc, nullptr, &m_cb))) return false;
@@ -92,9 +96,14 @@ bool PostProcess::CreateTargets(ID3D11Device* device, UINT width, UINT height)
 	}
 	// R08 half-res work targets: prep (rgb + linear depth in a), depth of field (rgb + blur amount), shafts
 	const UINT hw = (std::max)(1u, width / 2), hh = (std::max)(1u, height / 2);
+	m_echoValid = false; // new targets hold nothing yet
+	// D-45 echo: 16-bit float history (a trail is many small blends: R11G11B10 would band), the mix at full res
 	return m_half.Create(device, DXGI_FORMAT_R16G16B16A16_FLOAT, hw, hh) &&
 		m_dof.Create(device, DXGI_FORMAT_R16G16B16A16_FLOAT, hw, hh) &&
-		m_shafts.Create(device, DXGI_FORMAT_R11G11B10_FLOAT, hw, hh);
+		m_shafts.Create(device, DXGI_FORMAT_R11G11B10_FLOAT, hw, hh) &&
+		m_echoHistory[0].Create(device, DXGI_FORMAT_R16G16B16A16_FLOAT, hw, hh) &&
+		m_echoHistory[1].Create(device, DXGI_FORMAT_R16G16B16A16_FLOAT, hw, hh) &&
+		m_echoScene.Create(device, DXGI_FORMAT_R16G16B16A16_FLOAT, width, height);
 }
 
 bool PostProcess::Resize(ID3D11Device* device, UINT width, UINT height)
@@ -153,6 +162,9 @@ void PostProcess::WriteConstants(ID3D11DeviceContext* context, float srcTexelX, 
 	c->grain = s.grain; c->chroma = s.chroma; c->time = m_time;
 	c->dofOn = (cam && s.dofOn && m_focusDistance < kNoFocus) ? 1 : 0;
 	c->halfTexel[0] = 1.0f / m_half.w; c->halfTexel[1] = 1.0f / m_half.h;
+	c->echoStrength = m_echo.strength; c->echoPersistence = m_echo.persistence; c->echoPush = m_echo.push; c->echoWobble = m_echo.wobble;
+	c->echoInner = m_echo.inner; c->echoOuter = m_echo.outer; c->echoMix = m_echo.mix; c->echoFirst = m_echoFirst;
+	c->echoTint[0] = m_echo.tint.x; c->echoTint[1] = m_echo.tint.y; c->echoTint[2] = m_echo.tint.z; c->echoStreaks = m_echo.streaks;
 	context->Unmap(m_cb.Get(), 0);
 }
 
@@ -193,6 +205,10 @@ void PostProcess::Apply(ID3D11DeviceContext* context, ID3D11ShaderResourceView* 
 	context->OMSetBlendState(nullptr, nullptr, 0xffffffff);
 	context->OMSetRenderTargets(0, nullptr, nullptr); // the depth buffer leaves the output before it's read
 	context->PSSetShaderResources(SLOT_TEX_POST_DEPTH, 1, &m_depth);
+
+	// D-45: the echo goes first, so depth of field, bloom and the tone map treat it like the rest of the world
+	if (view != nullptr && view->echo.strength > 0.0f) hdr = ApplyEdgeEcho(context, hdr, view->echo, frameSeconds);
+	else m_echoValid = false;
 
 	const bool cine = m_haveView && m_depth != nullptr;
 	if (cine && (settings.dofOn || settings.shaftsOn))
@@ -236,6 +252,56 @@ void PostProcess::Apply(ID3D11DeviceContext* context, ID3D11ShaderResourceView* 
 	context->PSSetConstantBuffers(SLOT_CB_POST, 1, &noCb);
 	m_depth = nullptr;
 	m_settings = nullptr;
+}
+
+ID3D11ShaderResourceView* PostProcess::ApplyEdgeEcho(ID3D11DeviceContext* context, ID3D11ShaderResourceView* hdr, const EdgeEcho& echo, float frameSeconds)
+{
+	// the per-1/60 s numbers become this frame's step (a 30 fps frame keeps less and drifts further)
+	const float steps = std::clamp(frameSeconds / kEchoStepSeconds, 0.0f, kEchoMaxSteps);
+	m_echo = echo;
+	m_echo.persistence = std::pow(echo.persistence, steps);
+	m_echo.push = 1.0f - std::pow(1.0f - echo.push, steps);
+	m_echoFirst = m_echoValid ? 0 : 1;
+	const int write = 1 - m_echoRead;
+	Target& history = m_echoHistory[write];
+	Fullscreen(context, m_echoPs.Get(), history.rtv.Get(), history.w, history.h, 1.0f / m_width, 1.0f / m_height, 0,
+		{ hdr, m_echoHistory[m_echoRead].srv.Get() });
+	Fullscreen(context, m_echoMixPs.Get(), m_echoScene.rtv.Get(), m_echoScene.w, m_echoScene.h, 1.0f / m_width, 1.0f / m_height, 0,
+		{ hdr, history.srv.Get() });
+	m_echoRead = write;
+	m_echoValid = true;
+	m_echoFirst = 0;
+	m_echo = EdgeEcho{}; // the later passes see strength 0 (they don't read it, but nothing stale is left)
+	GpuProfiler::Get().Mark(context, "Edge echo");
+	return m_echoScene.srv.Get();
+}
+
+void EdgeEcho::DrawTuningUI()
+{
+	ImGui::SliderFloat("Echo strength", &strength, 0.0f, 1.0f);
+	ImGui::SliderFloat("Echo trail kept (per 1/60 s)", &persistence, 0.0f, 0.98f);
+	ImGui::SliderFloat("Echo outward drift (per 1/60 s)", &push, 0.0f, 0.06f, "%.4f");
+	ImGui::SliderFloat("Echo gusts", &wobble, 0.0f, 0.02f, "%.4f");
+	ImGui::SliderFloat("Echo clear centre", &inner, 0.0f, 1.4f);
+	ImGui::SliderFloat("Echo full from", &outer, 0.05f, 1.5f);
+	ImGui::SliderFloat("Echo mix", &mix, 0.0f, 1.0f);
+	ImGui::SliderFloat("Echo wind streaks", &streaks, 0.0f, 1.0f);
+	ImGui::ColorEdit3("Echo tint", &tint.x, ImGuiColorEditFlags_Float | ImGuiColorEditFlags_HDR);
+}
+
+void EdgeEcho::Validate()
+{
+	using SettingsClamp::Clamp;
+	Clamp(strength, 0.0f, 1.0f);
+	Clamp(persistence, 0.0f, 0.98f); // 1 would never fade: a frozen copy of the first frame
+	Clamp(push, 0.0f, 0.06f);
+	Clamp(wobble, 0.0f, 0.02f);
+	Clamp(inner, 0.0f, 1.4f);
+	Clamp(outer, 0.05f, 1.5f);
+	if (outer <= inner) outer = inner + 0.05f; // smoothstep needs inner < outer
+	Clamp(mix, 0.0f, 1.0f);
+	Clamp(streaks, 0.0f, 1.0f);
+	Clamp(tint, 0.0f, 4.0f);
 }
 
 void PostSettings::DrawTuningUI()

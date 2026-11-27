@@ -80,6 +80,20 @@ float ScreenFx::Saturation() const
 	return s;
 }
 
+EdgeEcho ScreenFx::Echo() const
+{
+	// one echo pass per frame: two profiles at once show the stronger one (it has one history buffer)
+	EdgeEcho best;
+	for (const Running& r : m_running)
+		if (const ScreenProfile* p = m_tune != nullptr ? m_tune->FindScreenProfile(r.profile) : nullptr)
+			if (p->echo.strength * r.strength > best.strength)
+			{
+				best = p->echo;
+				best.strength = p->echo.strength * r.strength;
+			}
+	return best;
+}
+
 void ScreenFx::DrawHud(ImDrawList* dl, float width, float height) const
 {
 	if (m_tune == nullptr) return;

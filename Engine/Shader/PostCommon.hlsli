@@ -37,6 +37,16 @@ cbuffer PostBuffer : register(REG(b, SLOT_CB_POST))
     int dofOn;
     float2 halfTexel;
     float2 postPad;
+    float echoStrength;  // D-45 screen-edge echo (EdgeEcho*PS), this frame's step: 0 = off
+    float echoPersistence;
+    float echoPush;
+    float echoWobble;
+    float echoInner;
+    float echoOuter;
+    float echoMix;
+    int echoFirst;       // 1 = no history yet: start from this frame
+    float3 echoTint;
+    float echoStreaks;   // 0 even ring .. 1 broken into drifting rays
 };
 
 SamplerState linearClamp : register(REG(s, SLOT_SAMP_POST));

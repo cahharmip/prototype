@@ -456,6 +456,7 @@ void DemoScene::Draw(uint64_t deltaTime)
 	view.look = m_look;
 	view.saturation = (std::min)(1.0f - drain, m_screenFx.Saturation()); // whichever takes more colour away
 	view.sky = m_skybox.get();
+	view.echo = m_screenFx.Echo();
 	if (DirectX::XMFLOAT3 center{}; FightCenter(center))
 	{
 		view.hasFocus = true; // between the fighters

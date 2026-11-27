@@ -58,6 +58,12 @@
     <FxCompile Include="Shader\FullscreenVS.hlsl">
       <Filter>Shader</Filter>
     </FxCompile>
+    <FxCompile Include="Shader\EdgeEchoPS.hlsl">
+      <Filter>Shader</Filter>
+    </FxCompile>
+    <FxCompile Include="Shader\EdgeEchoMixPS.hlsl">
+      <Filter>Shader</Filter>
+    </FxCompile>
     <FxCompile Include="Shader\ToneMapPS.hlsl">
       <Filter>Shader</Filter>
     </FxCompile>

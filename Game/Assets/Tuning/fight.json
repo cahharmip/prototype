@@ -40,8 +40,23 @@
         0.05,
         0.28
       ],
-      "bandStrength": 0.75,
+      "bandStrength": 0.0,
       "bandWidth": 0.22,
+      "echo": {
+        "inner": 0.38,
+        "mix": 0.95,
+        "outer": 1.05,
+        "persistence": 0.92,
+        "push": 0.04,
+        "streaks": 0.7,
+        "strength": 1.0,
+        "tint": [
+          1.0,
+          0.92,
+          1.15
+        ],
+        "wobble": 0.008
+      },
       "inFrames": 4,
       "outFrames": 12,
       "saturation": 0.35

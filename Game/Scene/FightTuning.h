@@ -1,5 +1,6 @@
 #pragma once
 #include "../../Engine/pch.h"
+#include "../../Engine/Core/PostProcess.h"
 #include "../GameObject/HitWeight.h"
 #include <string>
 #include <vector>
@@ -11,17 +12,19 @@
 struct FightTuning
 {
 	// Screen profiles: named looks the screen-effect receiver (ScreenFx) plays when the Director tells it. A profile
-	// doesn't know why it plays. "slowMo" = F07 (Bayonetta's Witch Time idea): the slowed world loses colour and the
-	// edges darken to purple, so slow motion reads as a reward, never as frame drops.
+	// doesn't know why it plays. "slowMo" = F07: the screen edges leave an afterimage that drifts outward like wind
+	// (D-45: "the environment has an after image"), over the older colour drain + purple edge bands (Witch Time),
+	// so slow motion reads as a reward, never as frame drops. A roar can get its own profile later.
 	struct ScreenProfile
 	{
 		std::string id;
 		int inFrames = 4;                 // ticks to reach full (fast in: it has to land with the hit)
 		int outFrames = 12;               // ticks to fade out (slow out: no pop back)
 		float saturation = 0.35f;         // colour left at full strength (1 = no change)
-		float bandStrength = 0.75f;       // edge band alpha at full strength (0 = no bands)
+		float bandStrength = 0.0f;        // edge band alpha at full strength (0 = no bands; the F07 bands were 0.75)
 		float bandWidth = 0.22f;          // share of the screen each edge band covers
 		DirectX::XMFLOAT3 bandColor{ 0.18f, 0.05f, 0.28f }; // the HUD's purple, darkened
+		EdgeEcho echo{ 1.0f };            // the engine's screen-edge echo; its strength = at full (0 = no echo)
 	};
 	std::vector<ScreenProfile> screenProfiles{ ScreenProfile{ "slowMo" } };
 	const ScreenProfile* FindScreenProfile(const std::string& id) const

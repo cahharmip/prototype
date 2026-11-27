@@ -165,6 +165,7 @@ void Renderer::BeginView(const FrameView& v, const std::vector<GameObject*>& sha
 	m_postView.farZ = v.farZ;
 	m_postView.hasFocus = v.hasFocus;
 	m_postView.focusPoint = v.focusPoint;
+	m_postView.echo = v.echo;
 }
 
 void Renderer::DrawObject(GameObject* object)

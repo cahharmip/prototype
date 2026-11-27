@@ -54,6 +54,27 @@ struct PostSettings
 	void Validate(); // clamp to the slider ranges (a bad file can't break the image)
 };
 
+// D-45 screen-edge echo (afterimage): the world at the screen edges leaves an echo of the last frames that drifts
+// outward like wind; the centre stays clear. A history of past frames (half res) is kept while it is on: each frame
+// keeps `persistence` of the old echo, read a little further in (`push`), so it flows out. It knows nothing about
+// WHY it plays: the game hands in a profile's settings and how strong it is right now (0 = off: no pass runs and
+// the history is dropped, so the next start shows no stale frames). Per-1/60 s numbers on the real clock: the
+// post converts them to this frame's step, so a trail is as long at any frame rate.
+struct EdgeEcho
+{
+	float strength = 0.0f;                // 0..1 now (the caller's ease); the profile's full strength is 1
+	float persistence = 0.92f;            // share of the echo kept per 1/60 s: higher = longer trails
+	float push = 0.04f;                   // outward drift per 1/60 s, share of the distance from the centre
+	float wobble = 0.008f;                // gusts: sideways waver of the flow (share of the screen)
+	float inner = 0.38f;                  // clear centre: no echo inside this (0 centre, 1 = middle of an edge)
+	float outer = 1.05f;                  // full echo from here out (corners are ~1.4)
+	float mix = 0.95f;                    // share of the scene the echo replaces at full strength
+	float streaks = 0.7f;                 // 0 = an even ring of echo, 1 = broken into drifting rays (wind lines)
+	DirectX::XMFLOAT3 tint{ 1.0f, 0.92f, 1.15f }; // the echo's colour (1 = as the world); a little of the HUD purple
+	void DrawTuningUI();
+	void Validate(); // clamp to the slider ranges
+};
+
 // R08/R09: what the post passes need from the scene's view, handed in with the call (not set beforehand)
 struct PostView
 {
@@ -63,6 +84,7 @@ struct PostView
 	DirectX::XMFLOAT3 focusPoint{};
 	float nearZ = 0.1f, farZ = 10000.0f;
 	bool hasFocus = false;                 // no subject (the title): no depth of field
+	EdgeEcho echo;                         // D-45: strength 0 = off
 };
 
 class PostProcess
@@ -95,6 +117,8 @@ private:
 		float srcTexelX, float srcTexelY, int firstPass, std::initializer_list<ID3D11ShaderResourceView*> inputs);
 	void WriteConstants(ID3D11DeviceContext* context, float srcTexelX, float srcTexelY, int firstPass);
 	void ComputeView(const PostView& view);
+	// D-45: history pass + edge mix; returns the scene the rest of the post reads
+	ID3D11ShaderResourceView* ApplyEdgeEcho(ID3D11DeviceContext* context, ID3D11ShaderResourceView* hdr, const EdgeEcho& echo, float frameSeconds);
 
 	struct alignas(16) Constants // must match PostCommon.hlsli (asserts below)
 	{
@@ -119,14 +143,25 @@ private:
 		int dofOn;
 		float halfTexel[2];
 		float pad[2];
+		float echoStrength, echoPersistence, echoPush, echoWobble; // D-45, already this frame's step
+		float echoInner, echoOuter, echoMix;
+		int echoFirst;
+		float echoTint[3];
+		float echoStreaks;
 	};
-	static_assert(sizeof(Constants) == 192);
+	static_assert(sizeof(Constants) == 240);
 	static_assert(offsetof(Constants, gradeOn) == 80 && offsetof(Constants, sunUv) == 88);
 	static_assert(offsetof(Constants, shaftColor) == 128 && offsetof(Constants, halfTexel) == 176);
+	static_assert(offsetof(Constants, echoStrength) == 192 && offsetof(Constants, echoTint) == 224);
 
 	static constexpr int kBloomLevels = 6;   // half res down to 1/64: the widest glow is about a tenth of the screen
 	Target m_levels[kBloomLevels];
 	Target m_half, m_dof, m_shafts;          // R08
+	Target m_echoHistory[2], m_echoScene;    // D-45: ping-pong history (half res), the mixed scene (full res)
+	int m_echoRead = 0;                      // which history holds last frame's echo
+	bool m_echoValid = false;                // false: the next echo frame starts from the current image
+	EdgeEcho m_echo;                         // this frame's, per-frame step (WriteConstants)
+	int m_echoFirst = 0;
 	UINT m_width = 0, m_height = 0;
 
 	// this frame (set by Apply)
@@ -140,7 +175,7 @@ private:
 	ID3D11ShaderResourceView* m_depth = nullptr;
 
 	Microsoft::WRL::ComPtr<ID3D11VertexShader> m_vs;
-	Microsoft::WRL::ComPtr<ID3D11PixelShader> m_ps, m_downPs, m_upPs, m_prepPs, m_dofPs, m_shaftsPs;
+	Microsoft::WRL::ComPtr<ID3D11PixelShader> m_ps, m_downPs, m_upPs, m_prepPs, m_dofPs, m_shaftsPs, m_echoPs, m_echoMixPs;
 	Microsoft::WRL::ComPtr<ID3D11Buffer> m_cb;
 	Microsoft::WRL::ComPtr<ID3D11SamplerState> m_linearClamp;
 	Microsoft::WRL::ComPtr<ID3D11BlendState> m_additive;

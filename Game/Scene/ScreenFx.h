@@ -21,8 +21,8 @@ struct ScreenFxWindow
 // through named verbs (screenFx.Play / Stop / PlayHurtFlash in director.json); how each one looks is this
 // receiver's business and its numbers are data (fight.json: screenProfiles, hurtFlash). It never reads HP or the
 // time scale: what to show comes only from the tells.
-// A profile is a named look (colour drain, edge bands), eased in / out over its own frames. It knows nothing about
-// why it plays: the slow-mo plays "slowMo", a roar can play its own profile later (D-45).
+// A profile is a named look (colour drain, edge bands, the engine's edge echo), eased in / out over its own frames.
+// It knows nothing about why it plays: the slow-mo plays "slowMo", a roar can play its own profile later (D-45).
 class ScreenFx
 {
 public:
@@ -39,6 +39,7 @@ public:
 
 	// what this frame shows
 	float Saturation() const; // 1 = full colour; the strongest drain of the playing profiles
+	EdgeEcho Echo() const;    // the strongest playing profile's edge echo, at its strength now (0 = off)
 	void DrawHud(ImDrawList* dl, float width, float height) const; // edge bands, under the HP bars
 	void DrawDebugUI() const;
 
