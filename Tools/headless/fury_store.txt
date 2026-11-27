@@ -1,3 +1,5 @@
+# NEEDS FLAG: --rush-mode store   (without it the player runs Auto-gain and this script proves nothing)
+# its log then starts with {"modes":{"player.rushGain":"store"}}
 # fury_store: the Store-button mode (D-43). Run it with --rush-mode store (the player's "rushGain" mode; the F1
 # panel flips the same mode mid-fight). Same three perfect dodges as fury.txt, but a perfect dodge only makes
 # "RushReady" (30 frames on the player's clock); pressing Store (R / L1) while it is on, still in the dodge, adds

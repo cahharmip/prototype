@@ -189,7 +189,8 @@ void DemoScene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Rendere
 	m_director.Load(kDirectorPath);
 	m_director.Reset();
 	for (auto& actor : m_actors) actor->directorInbox = &m_director.Inbox();
-	TesterModes::Apply(m_actors); // the headless flag, or the mode a tester kept through a Retry
+	// the headless flag, or the mode a tester kept through a Retry; then every game flag has been read
+	Headless::RefuseFlagProblems(TesterModes::Apply(m_actors));
 	if (Headless::TraceOn())
 		for (auto& actor : m_actors) { actor->behavior.SetTrace(true); actor->behavior.SetTraceSink(&s_headlessWhyNot); }
 
@@ -710,8 +711,9 @@ void DemoScene::DrawHud()
 	{
 		bar(W * 0.2f, 40.0f, W * 0.6f, 14.0f, m_enemyPtr->GetHpRatio(), IM_COL32(170, 30, 40, 255));  // enemy: wide, top
 		//bar(W * 0.2f, 60.0f, W * 0.6f, 5.0f, m_enemyPtr->GetStaggerRatio(), IM_COL32(235, 175, 50, 255)); // enemy stagger: full = Hurt
-		if (m_playerBody != nullptr) bar(40.0f, H - 60.0f, W * 0.3f, 12.0f, PlayerHpRatio(), IM_COL32(150, 90, 220, 255)); // player: bottom-left
-		TesterModes::DrawLabel(dl, font, H, m_actors);
+		const ImVec2 playerBar(40.0f, H - 60.0f); // bottom-left; the test-mode label stands on it
+		if (m_playerBody != nullptr) bar(playerBar.x, playerBar.y, W * 0.3f, 12.0f, PlayerHpRatio(), IM_COL32(150, 90, 220, 255));
+		TesterModes::DrawLabel(dl, font, playerBar, m_actors);
 	}
 
 	switch (m_flow)

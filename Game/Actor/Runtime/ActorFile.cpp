@@ -600,6 +600,8 @@ namespace
 				if (d.options.size() < 2) { r.Bad(w, "a mode needs at least two options (it is a switch)"); ok = false; }
 				d.defaultOption = d.FindOption(def);
 				if (!def.empty() && d.defaultOption < 0) { r.Bad(w, "\"default\" \"" + def + "\" is not one of its options"); ok = false; }
+				for (const ModeDecl& other : actor.modes.Decls())
+					if (!d.headlessFlag.empty() && other.headlessFlag == d.headlessFlag) { r.Bad(w, "\"headlessFlag\" " + d.headlessFlag + " is already the flag of mode \"" + other.id + "\""); ok = false; }
 				if (!ok) continue;
 				if (!actor.modes.Declare(d)) r.Bad(w, "mode \"" + d.id + "\" is declared twice");
 			}

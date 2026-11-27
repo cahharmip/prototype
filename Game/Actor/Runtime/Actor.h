@@ -101,7 +101,9 @@ public:
 	BehaviorDef behaviorDef;
 	Behavior behavior;
 	std::vector<HitRule> hitRules;
-	ModeSet modes; // tester switches (see ModeDecl); rows read them, play never writes them
+	// tester switches (see ModeDecl); rows read them, play never writes them. Per actor because the actor's own file
+	// declares the switch next to the rows that read it (where a mode lives is an open Director question, S3)
+	ModeSet modes;
 
 	GameObject* body = nullptr;          // S2b: the GameObject that carries the model, colliders, timelines
 	EventBoard* directorInbox = nullptr; // Post(event, to: director) goes here

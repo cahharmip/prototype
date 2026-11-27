@@ -13,7 +13,9 @@
 //     Off by default, so a log without it is byte-identical to the logs recorded before the trace existed.
 //   * game flags: any other "--name value" pair is kept for the game to read (Flag). The engine knows no game
 //     words: the game's data names its flags (an actor mode's "headlessFlag", e.g. --rush-mode auto|store) and
-//     the game checks the value, refusing a bad one through Refuse (same message, same exit code 5).
+//     checks the values. Once the game read its flags, RefuseFlagProblems refuses (same message, exit code 5) a
+//     bad value, a flag with no value, and any "--name" nobody read (a typo is never silently ignored).
+//     "--name=value" args are not game flags: they belong to the scratch tools (the capture patch).
 // Script format (text, one command per line, '#' starts a comment, ticks start at 0 = the first DemoScene update):
 //   <tick> press <button>     down on this tick, up on the next (one tap; two taps need at least 2 ticks between)
 //   <tick> down <button>      held from this tick ...
@@ -63,12 +65,35 @@ public:
 	static int Tick() { return s_tick; }                              // the tick being updated now
 	static const std::string& PressedText() { return s_pressedText; } // JSON array body: buttons down since last tick
 	static std::string TakeEnemyAttack() { std::string s; s.swap(s_enemyAttack); return s; }
-	// a game flag's value ("" = not given, or not a headless run: the flags belong to the proof harness only)
+	// a game flag's value ("" = not given, or not a headless run: the flags belong to the proof harness only).
+	// Asking marks the flag as read; a flag given with no value is kept as a problem for RefuseFlagProblems.
 	static std::wstring Flag(const std::wstring& name)
 	{
 		if (!s_active) return L"";
-		for (size_t i = 0; i + 1 < s_args.size(); ++i) if (s_args[i] == name) return s_args[i + 1];
+		s_read.push_back(name);
+		for (size_t i = 0; i < s_args.size(); ++i)
+		{
+			if (s_args[i] != name) continue;
+			if (i + 1 < s_args.size() && s_args[i + 1].rfind(L"--", 0) != 0) return s_args[i + 1];
+			s_flagProblems += L"  " + name + L" has no value\n";
+			return L"";
+		}
 		return L"";
+	}
+	// after the game read every flag it knows: its own problems (bad values) plus the engine's (a flag with no value,
+	// a "--name" nobody read) in ONE refusal (Q-13). Nothing to refuse = returns.
+	static void RefuseFlagProblems(const std::wstring& gameProblems)
+	{
+		if (!s_active) return;
+		std::wstring problems = gameProblems + s_flagProblems;
+		static const wchar_t* kEngineFlags[] = { L"--script", L"--log", L"--seed", L"--trace" };
+		for (const std::wstring& a : s_args)
+		{
+			if (a.rfind(L"--", 0) != 0 || a.find(L'=') != std::wstring::npos) continue;
+			if (std::find(std::begin(kEngineFlags), std::end(kEngineFlags), a) != std::end(kEngineFlags)) continue;
+			if (std::find(s_read.begin(), s_read.end(), a) == s_read.end()) problems += L"  unknown flag " + a + L" (nothing reads it)\n";
+		}
+		if (!problems.empty()) Refuse(problems);
 	}
 	static void Refuse(const std::wstring& problems)
 	{
@@ -142,6 +167,8 @@ private:
 	inline static std::string s_enemyAttack;
 	inline static FILE* s_log = nullptr;
 	inline static std::vector<std::wstring> s_args; // the whole command line, for Flag
+	inline static std::vector<std::wstring> s_read; // the game flags the game asked for
+	inline static std::wstring s_flagProblems;      // game flags given with no value
 };
 
 inline void Headless::Init(const wchar_t* commandLine)

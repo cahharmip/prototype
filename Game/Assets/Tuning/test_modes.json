@@ -1,0 +1,10 @@
+{
+  "label": {
+    "gapAboveBar": 6,
+    "size": 20,
+    "color": [0.882, 0.843, 0.941, 1.0],
+    "shadowColor": [0.0, 0.0, 0.0, 0.784],
+    "shadowOffset": 1,
+    "hint": "(F1 to switch)"
+  }
+}
