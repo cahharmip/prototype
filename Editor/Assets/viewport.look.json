@@ -1,0 +1,18 @@
+{
+  "sun": { "pitch": 40.0, "yaw": -35.0, "color": [1.0, 0.96, 0.92], "intensity": 2.4, "ambient": [0.26, 0.26, 0.29] },
+  "hemisphere": { "strength": 0.5, "sky": [0.60, 0.63, 0.72], "ground": [0.32, 0.30, 0.29] },
+  "fill": { "strength": 0.8, "color": [0.75, 0.82, 1.0], "yaw": 160.0, "pitch": 15.0 },
+  "fog": { "on": false },
+  "envStrength": 0.0,
+  "shadow": { "enabled": true, "halfSize": 3.0, "depthRange": 20.0, "strength": 0.7 },
+  "post": {
+    "bloom": { "on": true, "intensity": 0.05, "threshold": 1.0, "radius": 1.0 },
+    "dof": { "on": false },
+    "shafts": { "on": false },
+    "grade": { "on": true, "vignette": 0.0, "contrast": 1.05, "saturation": 1.0, "temperature": 0.0, "highlightTint": [1.0, 1.0, 1.0], "shadowTint": [1.0, 1.0, 1.0] },
+    "chroma": 0.0,
+    "grain": 0.0,
+    "exposureEV": 0.4,
+    "toneMap": 1
+  }
+}

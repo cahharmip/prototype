@@ -53,6 +53,7 @@ int WINAPI wWinMain(
     InputManager::Get().Init(window.GetHandle());
     
     ImGuiLayer::Get().Init(window.GetHandle(), gd.GetDevice(), gd.GetContext());
+    game->OnImGuiReady();
 
     const long long kTickMicro = TimestepConfig::kMicrosecondsPerUpdate;
     const int kMaxTicksPerFrame = 5; //after a long hitch (breakpoint, loading), drop time instead of fast foward a big chunk of frame.
