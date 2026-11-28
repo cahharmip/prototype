@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "gap": 6,
+  "height": 8,
+  "glowSize": 5,
+  "pulseHz": 2.0,
+  "fillColor": [0.85, 0.42, 0.12, 1.0],
+  "fullColor": [1.0, 0.28, 0.1, 1.0],
+  "pulseColor": [1.0, 0.85, 0.5, 1.0],
+  "modeColor": [1.0, 0.16, 0.06, 1.0],
+  "glowColor": [1.0, 0.4, 0.15, 0.55]
+}

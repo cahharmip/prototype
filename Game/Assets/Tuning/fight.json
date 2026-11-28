@@ -73,6 +73,46 @@
       "inFrames": 4,
       "outFrames": 12,
       "saturation": 0.35
+    },
+    "badass": {
+      "bandColor": [
+        0.35,
+        0.02,
+        0.0
+      ],
+      "bandStrength": 0.35,
+      "bandWidth": 0.18,
+      "echo": {
+        "gustDetail": 0.4,
+        "gustDetailSpeed": 3.7,
+        "gustDetailWaves": 13,
+        "gustSpeed": 2.3,
+        "gustWaves": 7,
+        "inner": 0.38,
+        "maxCatchUpSteps": 4.0,
+        "mix": 0.8,
+        "outer": 1.05,
+        "persistence": 0.92,
+        "push": 0.04,
+        "rayContrast": 1.8,
+        "rayCount": 48,
+        "rayCut": 0.25,
+        "rayDetail": 0.4,
+        "rayDetailScale": 3,
+        "rayDetailSpeed": 1.3,
+        "rayDrift": 1.5,
+        "streaks": 0.5,
+        "strength": 0.55,
+        "tint": [
+          1.35,
+          0.55,
+          0.4
+        ],
+        "wobble": 0.008
+      },
+      "inFrames": 6,
+      "outFrames": 20,
+      "saturation": 1.0
     }
   },
   "sparkEmissive": 6.0,

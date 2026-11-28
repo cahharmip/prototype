@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "profiles": [
+    {
+      "id": "rush", "name": "Adrenaline Rush: a flowing blue-white aura, bigger per stack (D-87)",
+      "effect": "aura_rush", "height": 0.0,
+      "levels": [
+        { "scale": 0.8, "brightness": 0.9, "rate": 0.55, "trail": 0.8 },
+        { "scale": 1.0, "brightness": 1.2, "rate": 1.0, "trail": 1.15 },
+        { "scale": 1.25, "brightness": 1.6, "rate": 1.5, "trail": 1.5 }
+      ]
+    },
+    {
+      "id": "rage", "name": "Badass Mode: red like a flame (D-87)",
+      "effect": "aura_rage", "height": 0.0,
+      "levels": [
+        { "scale": 1.0, "brightness": 1.0, "rate": 1.0, "trail": 1.0 }
+      ]
+    }
+  ]
+}

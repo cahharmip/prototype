@@ -1,0 +1,32 @@
+{
+  "emitters": [
+    { "sheet": "smoke", "quad": "axis", "axis": "velocity", "clock": "real", "additive": 1, "emissive": 3.5,
+      "count": 0, "rate": 100, "life": [0.3, 0.5], "size": [0.24, 0.38], "aspect": 2.2, "speed": [2.0, 3.2],
+      "shape": "disc", "radius": 0.38, "velocity": "cone", "basis": "up", "spread": 18, "drag": 0.6, "offsetUp": 0.15,
+      "randomFrame": true,
+      "sizeOverLife": [[0, 0.8], [0.3, 1.0], [1, 0.25]], "alphaOverLife": [[0, 0], [0.12, 0.9], [0.6, 0.6], [1, 0]],
+      "color": [[0, [1, 0.85, 0.55, 1]], [0.35, [1, 0.32, 0.08, 1]], [1, [0.55, 0.03, 0.01, 1]]],
+      "keepColor": true, "nearFade": 0.5 },
+    { "sheet": "smoke", "quad": "axis", "axis": "velocity", "clock": "real", "additive": 1, "emissive": 3.0,
+      "count": 0, "rate": 85, "life": [0.3, 0.55], "size": [0.2, 0.32], "aspect": 2.4, "speed": [1.8, 3.0],
+      "shape": "sphere", "radius": 0.4, "velocity": "cone", "basis": "up", "spread": 26, "drag": 0.6, "offsetUp": 1.0,
+      "randomFrame": true,
+      "sizeOverLife": [[0, 0.8], [0.3, 1.0], [1, 0.2]], "alphaOverLife": [[0, 0], [0.12, 0.85], [0.6, 0.5], [1, 0]],
+      "color": [[0, [1, 0.75, 0.45, 1]], [0.35, [1, 0.25, 0.06, 1]], [1, [0.5, 0.02, 0.01, 1]]],
+      "keepColor": true, "nearFade": 0.5 },
+    { "sheet": "smoke", "quad": "axis", "axis": "velocity", "clock": "real", "additive": 1, "emissive": 2.6,
+      "count": 0, "rate": 26, "life": [0.35, 0.6], "size": [0.2, 0.3], "aspect": 2.6, "speed": [2.2, 3.4],
+      "shape": "sphere", "radius": 0.2, "velocity": "cone", "basis": "up", "spread": 16, "drag": 0.5, "offsetUp": 1.55,
+      "randomFrame": true,
+      "sizeOverLife": [[0, 0.9], [1, 0.2]], "alphaOverLife": [[0, 0], [0.15, 0.8], [1, 0]],
+      "color": [[0, [1, 0.6, 0.3, 1]], [0.4, [1, 0.18, 0.05, 1]], [1, [0.4, 0.02, 0.01, 1]]],
+      "keepColor": true, "nearFade": 0.5 },
+    { "sheet": "glow", "quad": "billboard", "clock": "real", "additive": 1, "emissive": 5,
+      "count": 0, "rate": 26, "life": [0.5, 0.8], "size": [0.03, 0.06], "speed": [2.0, 3.6],
+      "shape": "sphere", "radius": 0.35, "velocity": "cone", "basis": "up", "spread": 45, "drag": 0.8, "gravity": -0.1,
+      "offsetUp": 0.8, "alphaOverLife": [[0, 1], [1, 0]], "color": [1, 0.55, 0.2, 1], "keepColor": true, "nearFade": 0.3 },
+    { "sheet": "glow", "quad": "billboard", "clock": "real", "additive": 1, "emissive": 1.0,
+      "count": 0, "rate": 8, "life": 0.35, "size": 1.5, "velocity": "none", "offsetUp": 0.95,
+      "alphaOverLife": [[0, 0], [0.5, 0.45], [1, 0]], "color": [1, 0.2, 0.06, 1], "keepColor": true, "nearFade": 0.6 }
+  ]
+}

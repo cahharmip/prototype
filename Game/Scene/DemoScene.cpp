@@ -203,6 +203,10 @@ void DemoScene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Rendere
 	m_screenFx.SetTuning(&m_tune);
 	m_screenFx.Reset();
 	m_director.SetScreenFx(&m_screenFx);
+	m_aura.SetVfx(&m_vfx);
+	m_aura.Load(kAuraPath); // after the VFX library: it checks its effect names
+	m_rageGauge.Load(kRageGaugePath);
+	m_director.SetAura(&m_aura);
 	m_director.Load(kDirectorPath);
 	m_director.Reset();
 	for (auto& actor : m_actors) actor->directorInbox = &m_director.Inbox();
@@ -290,9 +294,11 @@ void DemoScene::Update(uint64_t deltaTime)
 		if (HitMotion* motion = obj->GetComponent<HitMotion>()) motion->Advance(dT_f, dT_f * GameTime::ScaleOf(obj.get()));
 	m_particles.emissive = m_tune.sparkEmissive;
 	UpdateEmbers(gameDt); // R08
+	m_aura.Update(); // the auras' loops to where their bodies are now, before they spawn
 	m_vfx.Update(gameDt); // delayed / looped emitters + its file watch, before the particles move
 	m_particles.Update(gameDt, dT_f); // each on its look's clock (flashes on real time, dust on the world's)
 	m_screenFx.Update(dT_f); // after the Director: this tick's tells (hurt, slow-mo) are in
+	m_rageGauge.Update(dT_f);
 
 	if (InputManager::Get().IsKeyPressed(VK_F1)) ImGuiLayer::Get().ToggleDebug();
 	UpdateFlow(dT_f);
@@ -742,6 +748,22 @@ void DemoScene::DrawHud()
 		//bar(W * 0.2f, 60.0f, W * 0.6f, 5.0f, m_enemyPtr->GetStaggerRatio(), IM_COL32(235, 175, 50, 255)); // enemy stagger: full = Hurt
 		const ImVec2 playerBar(40.0f, H - 60.0f); // bottom-left; the test-mode label stands on it
 		if (m_playerBody != nullptr) bar(playerBar.x, playerBar.y, W * 0.3f, 12.0f, PlayerHpRatio(), IM_COL32(150, 90, 220, 255));
+		// S12 rage gauge, under the HP bar: fills from play, pulses when full, drains through Badass Mode
+		IHitReceiver* player = dynamic_cast<IHitReceiver*>(m_playerBody);
+		AttributeSet* attrs = player != nullptr ? player->Attributes() : nullptr;
+		const int rage = attrs != nullptr ? attrs->Find(m_status.RageAttribute()) : -1;
+		if (m_rageGauge.IsLoaded() && rage >= 0 && attrs->Max(rage) > 0.0f)
+		{
+			const float ratio = attrs->Value(rage) / attrs->Max(rage);
+			const bool inMode = player->Effects() != nullptr && player->Effects()->HasTag(m_status.ModeEffectTag());
+			const RageGauge::Look look = m_rageGauge.LookFor(ratio, inMode);
+			auto col = [](const DirectX::XMFLOAT4& c, float alpha) { return IM_COL32((int)(c.x * 255), (int)(c.y * 255), (int)(c.z * 255), (int)(c.w * alpha * 255)); };
+			const float y = playerBar.y + 12.0f + 2.0f + m_rageGauge.gap; // under the HP bar's frame
+			const float w = W * 0.3f, g = m_rageGauge.glowSize;
+			if (look.glow > 0.0f)
+				dl->AddRectFilled(ImVec2(playerBar.x - g, y - g), ImVec2(playerBar.x + w + g, y + m_rageGauge.height + g), col(m_rageGauge.glowColor, look.glow), g);
+			bar(playerBar.x, y, w, m_rageGauge.height, ratio, col(look.fill, 1.0f));
+		}
 		TesterModes::DrawLabel(dl, font, playerBar, m_actors);
 	}
 
@@ -952,7 +974,9 @@ void DemoScene::Dispose()
 	m_director.SetParticles(nullptr);
 	m_director.SetVfx(nullptr, nullptr);
 	m_director.SetScreenFx(nullptr);
+	m_director.SetAura(nullptr);
 	m_screenFx.Reset();
+	m_aura.Reset();
 	m_vfx.StopAll();
 	m_particles.Clear();
 	m_director.Reset();

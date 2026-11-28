@@ -9,6 +9,7 @@
 #include "../../Engine/Core/VfxLibrary.h"
 #include "../Actor/Runtime/Effects.h"
 #include "../Camera/MainCamera.h"
+#include "BodyAura.h"
 #include "../GameObject/HitMotion.h"
 #include "../GameObject/HitWeight.h"
 #include "../GameObject/IAttacker.h"
@@ -55,6 +56,10 @@ namespace
 		{ "screenFx.Play", {}, { "profile", "length" }, true, true },
 		{ "screenFx.Stop", {}, { "profile" }, true, true },
 		{ "screenFx.PlayHurtFlash", {}, {}, true, true },
+		// S12: an event source's body (Badass Mode, the Rush stacks)
+		{ "aura.Follow", {}, { "profile" }, false, true },          // level = the event's value (an effect's stacks), 0 = off
+		{ "time.Freeze", { "frames" }, {}, false, true },           // a hit stop on the source and its target
+		{ "vfx.PlayAtSource", { "offsetY" }, { "effect" }, false, true }, // at the source's feet + offsetY, facing its way
 	};
 	const VerbSpec* FindSpec(const std::string& verb)
 	{
@@ -145,6 +150,13 @@ bool ScenarioDirector::Load(const std::string& path)
 				for (auto it = w.begin(); it != w.end(); ++it)
 				{
 					const std::string& k = it.key();
+					if (k == "value")
+					{
+						if (!it->is_number()) { problems.push_back(where + ".when.value must be a number (the event's value)"); continue; }
+						cue.hasValue = true;
+						cue.value = it->get<float>();
+						continue;
+					}
 					if (k == "victimEffects")
 					{
 						if (!it->is_array()) { problems.push_back(where + ".when.victimEffects must be a list of effect tags"); continue; }
@@ -174,6 +186,7 @@ bool ScenarioDirector::Load(const std::string& path)
 				const bool isEvent = !cue.event.empty();
 				const bool hitColumns = cue.hitType != HitType::None || !cue.attackTag.empty() || !cue.victimState.empty() ||
 					!cue.victimActor.empty() || !cue.victimEffects.empty() || !cue.verdict.empty();
+				if (cue.hasValue && !isEvent) problems.push_back(where + ": \"value\" belongs to an event row (the event's number)");
 				if (isEvent && hitColumns) problems.push_back(where + ": an event row names no hit column (hitType, attackTag, victimState, victimActor, victimEffects, verdict)");
 				if (!isEvent && !hitColumns) problems.push_back(where + ": \"when\" needs an event, or at least one hit column (hitType, attackTag, victimState, victimActor, victimEffects, verdict)");
 				if (auto also = cj.find("also"); also != cj.end())
@@ -230,6 +243,13 @@ bool ScenarioDirector::Load(const std::string& path)
 						if (length != "slowMotion" && length != "untilStop") problems.push_back(vw + ": length must be slowMotion / untilStop");
 						else if (length == "slowMotion" && !slowStarted) problems.push_back(vw + ": length slowMotion needs a sequence.Counter / sequence.PerfectDodge before it in this cue");
 					}
+					if (verb.verb == "aura.Follow")
+					{
+						if (m_aura == nullptr) problems.push_back(vw + ": \"aura.Follow\" needs the aura receiver, and none is attached (SetAura before Load)");
+						else if (!m_aura->HasProfile(verb.Text("profile"))) problems.push_back(vw + ": no aura profile \"" + verb.Text("profile") + "\" (aura.json)");
+					}
+					if (verb.verb == "vfx.PlayAtSource" && m_vfx != nullptr && !m_vfx->Has(verb.Text("effect")))
+						problems.push_back(vw + ": no VFX effect \"" + verb.Text("effect") + "\"");
 					if (verb.verb == "vfx.PlayHit")
 					{
 						const std::string& wname = verb.Text("weight");
@@ -276,6 +296,7 @@ bool ScenarioDirector::Save(const std::string& path) const
 		if (!c.victimEffects.empty()) when["victimEffects"] = c.victimEffects;
 		if (!c.verdict.empty()) when["verdict"] = c.verdict;
 		if (!c.event.empty()) when["event"] = c.event;
+		if (c.hasValue) when["value"] = c.value;
 		json verbs = json::array();
 		for (const Verb& v : c.verbs)
 		{
@@ -358,7 +379,7 @@ void ScenarioDirector::Resolve(const std::vector<HitResult>& hits, const std::ve
 		bool decided = false;
 		for (const Cue& cue : m_cues)
 		{
-			if ((decided && !cue.also) || cue.event != e->id) continue;
+			if ((decided && !cue.also) || cue.event != e->id || (cue.hasValue && e->payload.value != cue.value)) continue;
 			Context ctx{ e->payload.source, e->payload.other, e, 0 };
 			Play(cue, ctx);
 			decided |= !cue.also;
@@ -476,6 +497,27 @@ void ScenarioDirector::PlayVerb(const Verb& v, Context& ctx)
 	}
 	else if (name == "screenFx.Stop") { if (m_screen != nullptr) m_screen->Stop(v.Text("profile")); }
 	else if (name == "screenFx.PlayHurtFlash") { if (m_screen != nullptr) m_screen->PlayHurtFlash(); }
+	else if (name == "aura.Follow")
+	{
+		if (m_aura != nullptr && ctx.event != nullptr) m_aura->Show(v.Text("profile"), ctx.attacker, (int)lroundf(ctx.event->payload.value));
+	}
+	else if (name == "time.Freeze")
+	{
+		// the moment holds for both: the source, and whoever it fights (its lock-on target)
+		const IAttacker* source = dynamic_cast<const IAttacker*>(ctx.attacker);
+		RequestHitStop(ctx.attacker, (int)v.Num("frames"));
+		if (source != nullptr) RequestHitStop(source->CurrentTarget(), (int)v.Num("frames"));
+	}
+	else if (name == "vfx.PlayAtSource")
+	{
+		if (m_vfx == nullptr || ctx.attacker == nullptr) return;
+		const DirectX::XMFLOAT3 p = ctx.attacker->transform->GetPosition();
+		const float yaw = DirectX::XMConvertToRadians(ctx.attacker->transform->GetRotation().y);
+		VfxContext vc;
+		vc.position = { p.x, p.y + v.Num("offsetY"), p.z };
+		vc.direction = { sinf(yaw), 0.0f, cosf(yaw) };
+		m_vfx->Play(v.Text("effect"), vc);
+	}
 }
 
 void ScenarioDirector::StartCounter(Context& ctx, const Verb& v)

@@ -126,6 +126,8 @@
     <ClCompile Include="Game\Scene\StatusResolver.cpp" />
     <ClCompile Include="Game\Scene\ScenarioDirector.cpp" />
     <ClCompile Include="Game\Scene\ScreenFx.cpp" />
+    <ClCompile Include="Game\Scene\BodyAura.cpp" />
+    <ClCompile Include="Game\Scene\RageGauge.cpp" />
     <ClCompile Include="Game\Scene\HitSparks.cpp" />
     <ClCompile Include="Game\Scene\EventResolver.cpp" />
     <ClCompile Include="Game\GameObject\HitMotion.cpp" />
@@ -176,6 +178,8 @@
     <ClInclude Include="Game\Scene\StatusResolver.h" />
     <ClInclude Include="Game\Scene\ScenarioDirector.h" />
     <ClInclude Include="Game\Scene\ScreenFx.h" />
+    <ClInclude Include="Game\Scene\BodyAura.h" />
+    <ClInclude Include="Game\Scene\RageGauge.h" />
     <ClInclude Include="Game\Scene\SlowWindow.h" />
     <ClInclude Include="Game\Scene\HitSparks.h" />
     <ClInclude Include="Game\Scene\EventResolver.h" />

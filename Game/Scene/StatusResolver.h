@@ -41,6 +41,9 @@ public:
 	// while a body has the mode effect (status.json rage.modeEffectTag) its rage IS the time the mode has left,
 	// max x framesLeft / durationFrames on the effect's own clock; the tick the effect is gone, rage is 0.
 	void DrainMeters(const std::vector<GameObject*>& bodies);
+	// the meter's names from status.json, for whoever SHOWS it (the HUD gauge reads, it never writes)
+	const std::string& RageAttribute() const { return m_rage.attribute; }
+	const std::string& ModeEffectTag() const { return m_rage.modeEffectTag; }
 
 	// the verdict events it posts, for the actor loader (rows may wait for them) and the Director's cue table
 	std::vector<std::string> VerdictEventIds() const;
