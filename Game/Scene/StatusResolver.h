@@ -1,5 +1,6 @@
 #pragma once
 #include "../../Engine/Component/HitData.h"
+#include "../Actor/Runtime/Attributes.h"
 #include "../Actor/Runtime/Event.h"
 #include <string>
 #include <vector>
@@ -14,6 +15,8 @@
 //   5. flags      died, stagger broke, flinched
 //   6. verdict    one StatusResult per hit, and verdict events on the boards (D-08): the victim's own rows /
 //                 reactions decide what to DO with them (D-03: the verdict enters no state itself)
+//   7. rage       (D-61) the attacker gains for landing, the victim for being hit, per hit type; nobody gains while
+//                 the mode the meter pays for is on (its drain is the meter, see DrainMeters)
 // Its numbers are data: Game/Assets/Tuning/status.json (refused as a whole with every problem listed, Q-13).
 struct StatusResult
 {
@@ -34,6 +37,10 @@ public:
 	bool Load(const std::string& path); // false = refused (logged with every problem); it then resolves nothing
 	bool IsLoaded() const { return m_loaded; }
 	std::vector<StatusResult> Resolve(const std::vector<HitResult>& hits);
+	// once per tick, BEFORE Resolve (an effect that ran out this tick empties the meter before a hit can refill it):
+	// while a body has the mode effect (status.json rage.modeEffectTag) its rage IS the time the mode has left,
+	// max x framesLeft / durationFrames on the effect's own clock; the tick the effect is gone, rage is 0.
+	void DrainMeters(const std::vector<GameObject*>& bodies);
 
 	// the verdict events it posts, for the actor loader (rows may wait for them) and the Director's cue table
 	std::vector<std::string> VerdictEventIds() const;
@@ -55,7 +62,22 @@ private:
 	const AttackRow* FindAttack(const std::string& tag) const;
 	void Post(GameObject* who, const char* eventId, const EventPayload& payload) const;
 
+	// D-61 rage meter: gain per hit type (by HitType) for landing it / for taking it. D-60's parry gain is a row
+	// for later: no parry exists yet, so nothing reads it (the file still names it so the number has its home).
+	struct RageRow
+	{
+		std::string attribute = "rage";
+		float onLanding[5] = {};
+		float onTaken[5] = {};
+		float onParry = 0.0f;
+		std::string modeEffectTag; // the effect the full meter pays for: no gain while it is on, the meter drains with it
+	};
+	bool InMode(GameObject* body) const;
+	void GainRage(GameObject* body, float amount, const AttributeWriteKey& key) const;
+
 	bool m_loaded = false;
+	RageRow m_rage;
+	std::vector<GameObject*> m_draining; // bodies whose mode was on last tick: the tick it is gone, their meter is 0
 	std::string m_hp = "hp", m_stagger = "stagger", m_staggerMax = "staggerMax";
 	std::string m_damageDealt = "damageDealt", m_damageTaken = "damageTaken";
 	std::vector<AttackRow> m_attacks;

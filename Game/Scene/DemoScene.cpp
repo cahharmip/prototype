@@ -44,10 +44,18 @@ static std::string HeadlessPlayerJson(GameObject* body, const std::vector<std::u
 	if (a != nullptr)
 		for (const EffectSet::Active& e : a->effects.ActiveEffects())
 			if (e.stacks > 0) effects += std::string(effects.empty() ? "" : ",") + "\"" + (*a->effects.Defs())[e.def].id + "\":" + std::to_string(e.stacks);
+	// rage (S12) only while the meter is not empty, for the same reason: a fight with no hit logs as before
+	std::string rage;
+	if (const float r = a != nullptr ? a->attributes.ValueOr("rage", 0.0f) : 0.0f; r > 0.0f)
+	{
+		char rs[32];
+		snprintf(rs, sizeof(rs), ",\"rage\":%.4f", r);
+		rage = rs;
+	}
 	char s[512];
 	snprintf(s, sizeof(s), "{\"state\":\"%s\",\"pos\":[%.4f,%.4f,%.4f],\"yaw\":%.4f,\"hp\":%d,\"frame\":%.4f,\"buffer\":{\"action\":\"%s\",\"frames\":%d}",
 		state, pp.x, pp.y, pp.z, body->transform->GetRotation().y, hp, tl != nullptr ? tl->CurrentFrame() : 0.0f, action, a != nullptr ? a->input.SlotFramesLeft() : 0);
-	return s + (effects.empty() ? std::string() : ",\"effects\":{" + effects + "}") + "}";
+	return s + rage + (effects.empty() ? std::string() : ",\"effects\":{" + effects + "}") + "}";
 }
 static void HeadlessLogTick(const std::string& player, Enemy* e)
 {
@@ -258,6 +266,11 @@ void DemoScene::Update(uint64_t deltaTime)
 	// D-02: Event resolver (collisions -> HitResult) -> Status resolver (the verdict, the only HP writer) ->
 	// Director (cues, with the verdict as context, then its inbox)
 	const std::vector<HitResult> hits = EventResolver::Resolve(GetComponents<Collider>());
+	{
+		std::vector<GameObject*> bodies;
+		for (const auto& actor : m_actors) if (actor->body != nullptr) bodies.push_back(actor->body);
+		m_status.DrainMeters(bodies); // before the hits: a mode that ran out this tick empties the meter first
+	}
 	const std::vector<StatusResult> verdict = m_status.Resolve(hits);
 	for (const StatusResult& v : verdict)
 		if (v.victim != nullptr && v.victim == m_playerBody)

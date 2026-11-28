@@ -40,7 +40,9 @@
   },
   "attributes": [
     { "id": "hp", "name": "HP", "base": 5, "min": 0, "max": 5 },
-    { "id": "moveSpeed", "name": "Move speed (m/s)", "base": 4, "min": 0, "max": 20 }
+    { "id": "moveSpeed", "name": "Move speed (m/s)", "base": 4, "min": 0, "max": 20 },
+    { "id": "rage", "name": "Rage", "base": 0, "min": 0, "max": 100 },
+    { "id": "damageDealt", "name": "Damage dealt (x)", "base": 1, "min": 0, "max": 10 }
   ],
   "inputActions": [
     { "id": "counter", "name": "Counter", "buttons": ["L", "Circle"], "bufferFrames": 10 },

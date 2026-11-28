@@ -10,6 +10,10 @@
     "Absorbed": { "damageScale": 0, "addsStagger": false },
     "PerfectDodge": { "damageScale": 0, "addsStagger": false }
   },
+  "rage": { "attribute": "rage", "modeEffectTag": "badass",
+    "onLanding": { "Normal": 8, "Counter": 20, "Absorbed": 0, "PerfectDodge": 0 },
+    "onTaken": { "Normal": 12, "Counter": 12, "Absorbed": 0, "PerfectDodge": 0 },
+    "onParry": 30 },
   "verdictEvents": [
     { "id": "Damaged", "name": "Took damage", "lifetime": "tick", "clock": "world" },
     { "id": "Died", "name": "Died", "lifetime": "tick", "clock": "world" },
