@@ -1,12 +1,12 @@
 {
   "emitters": [
-    { "sheet": "smoke", "quad": "axis", "axis": "velocity", "clock": "real", "additive": 1, "emissive": 1.7,
+    { "sheet": "smoke", "quad": "axis", "axis": "velocity", "clock": "real", "additive": 0.6, "emissive": 1.7,
       "count": 0, "rate": 40, "life": [0.4, 0.65], "size": [0.24, 0.36], "aspect": 2.2, "speed": [1.2, 2.0],
       "shape": "disc", "radius": 0.3, "velocity": "cone", "basis": "up", "spread": 22, "drag": 0.8, "offsetUp": 0.2,
       "randomFrame": true,
       "sizeOverLife": [[0, 0.8], [0.35, 1.0], [1, 0.4]], "alphaOverLife": [[0, 0], [0.15, 0.6], [0.6, 0.4], [1, 0]],
       "color": [[0, [0.9, 0.96, 1, 1]], [0.5, [0.5, 0.72, 1, 1]], [1, [0.2, 0.4, 1, 1]]], "keepColor": true, "nearFade": 0.5 },
-    { "sheet": "smoke", "quad": "axis", "axis": "velocity", "clock": "real", "additive": 1, "emissive": 1.5,
+    { "sheet": "smoke", "quad": "axis", "axis": "velocity", "clock": "real", "additive": 0.6, "emissive": 1.5,
       "count": 0, "rate": 34, "life": [0.4, 0.65], "size": [0.2, 0.32], "aspect": 2.4, "speed": [1.0, 1.8],
       "shape": "sphere", "radius": 0.3, "velocity": "cone", "basis": "up", "spread": 30, "drag": 0.8, "offsetUp": 1.05,
       "randomFrame": true,

@@ -5,7 +5,7 @@
       "id": "rush", "name": "Adrenaline Rush: a flowing blue-white aura, bigger per stack (D-87)",
       "effect": "aura_rush", "height": 0.0,
       "levels": [
-        { "scale": 0.8, "brightness": 0.9, "rate": 0.55, "trail": 0.8 },
+        { "scale": 0.85, "brightness": 1.1, "rate": 0.7, "trail": 0.85 },
         { "scale": 1.0, "brightness": 1.2, "rate": 1.0, "trail": 1.15 },
         { "scale": 1.25, "brightness": 1.6, "rate": 1.5, "trail": 1.5 }
       ]
