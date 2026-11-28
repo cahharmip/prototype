@@ -505,7 +505,8 @@ void DemoScene::UpdateLookDev()
 	// slow-mo hold: what a counter's slow motion looks like, for as long as you want to study it
 	if (m_lookSlowHold) GameTime::SetTimeScale(m_lookSlowScale);
 	else if (m_lookSlowWasHolding) GameTime::SetTimeScale(1.0f);
-	if (m_lookSlowHold && !m_lookSlowWasHolding) m_screenFx.Play(kSlowMoProfile, ScreenFxWindow{});
+	// debug tool: the receiver's own verbs, the ones the Director's screenFx.Play / Stop call (an open window here)
+	if (m_lookSlowHold && !m_lookSlowWasHolding) m_screenFx.Play(kSlowMoProfile, SlowWindow{});
 	else if (!m_lookSlowHold && m_lookSlowWasHolding) m_screenFx.Stop(kSlowMoProfile);
 	m_lookSlowWasHolding = m_lookSlowHold;
 	if (m_lookRepeat && m_lookRepeatTicks > 0 && m_lookTick % m_lookRepeatTicks == 0) FireLookHit(m_lookRepeatType);
@@ -542,7 +543,8 @@ void DemoScene::FireLookHit(int type)
 	default: r = { m_playerBody, m_enemyPtr, HitType::Absorbed }; break;
 	}
 	m_director.Resolve({ r }, {}); // presentation only: no verdict, so the look-dev fighters never lose HP
-	if (type == 0) m_screenFx.PlayHurtFlash(); // no verdict here, so the player_hurt cue can't match: tell it by hand
+	// no verdict here, so the player_hurt cue (verdict hpLost) can't match: the debug tool calls the receiver's verb itself
+	if (type == 0) m_screenFx.PlayHurtFlash();
 }
 
 void DemoScene::DrawLookDevUI()
@@ -575,7 +577,7 @@ void DemoScene::DrawLookDevUI()
 	ImGui::SliderInt("every (ticks)", &m_lookRepeatTicks, 10, 240);
 
 	ImGui::SeparatorText("HUD layers");
-	if (ImGui::Button("Hurt flash")) m_screenFx.PlayHurtFlash();
+	if (ImGui::Button("Hurt flash")) m_screenFx.PlayHurtFlash(); // debug tool: the verb screenFx.PlayHurtFlash calls
 	ImGui::Checkbox("Hold slow motion", &m_lookSlowHold);
 	ImGui::SameLine();
 	ImGui::SetNextItemWidth(120);
@@ -649,8 +651,20 @@ void DemoScene::DrawLookFilesUI()
 	if (ImGui::Button("Reload look")) m_fileStatus = m_renderer->ReloadLook(kLookName) ? "look reloaded" : "look file missing / broken: edits kept";
 	if (ImGui::Button("Save fight tuning (fight.json)")) m_fileStatus = m_tune.Save(kTuningPath) ? "tuning saved" : "tuning save FAILED";
 	ImGui::SameLine();
-	if (ImGui::Button("Reload tuning")) m_fileStatus = m_tune.Load(kTuningPath) ? "tuning reloaded" : "tuning file missing / broken: kept";
+	if (ImGui::Button("Reload tuning")) m_fileStatus = ReloadTuning();
 	if (!m_fileStatus.empty()) ImGui::TextDisabled("%s", m_fileStatus.c_str());
+}
+
+std::string DemoScene::ReloadTuning()
+{
+	if (!m_tune.Load(kTuningPath)) return "tuning file missing / broken: kept (see the log)";
+	// the cue table was checked against the profiles at load: a reload that drops one is said here, by cue
+	const std::vector<std::string> missing = m_director.MissingScreenProfiles();
+	if (missing.empty()) return "tuning reloaded";
+	std::wstring msg = L"TUNING RELOAD: " + std::to_wstring(missing.size()) + L" cues name a screen profile the file no longer has (they show nothing):\n";
+	for (const std::string& m : missing) msg += L"  - " + Debug::ToWideString(m.c_str()) + L"\n";
+	Debug::Log(msg);
+	return "tuning reloaded, but cues name missing screen profiles (see the log)";
 }
 
 void DemoScene::UpdateEmbers(float gameDt)

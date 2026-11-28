@@ -78,6 +78,7 @@ public:
 	const EffectSet* Effects() const override;
 	EventBoard* Events() override;
 	const char* StateName() const override; // the behavior's current state id, "-" with none
+	const char* ActorId() const override;   // its actor file's id, "" with no actor
 	DirectX::XMFLOAT3 BodyCenter() const override;
 
 	MeshRenderer* GetLookMesh() const { return m_mesh; }

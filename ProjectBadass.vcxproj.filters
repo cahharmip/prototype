@@ -251,6 +251,9 @@
     <ClInclude Include="Game\Scene\ScreenFx.h">
       <Filter>Source Files\Game\Scene</Filter>
     </ClInclude>
+    <ClInclude Include="Game\Scene\SlowWindow.h">
+      <Filter>Source Files\Game\Scene</Filter>
+    </ClInclude>
     <ClInclude Include="Game\Scene\HitSparks.h">
       <Filter>Source Files\Game\Scene</Filter>
     </ClInclude>

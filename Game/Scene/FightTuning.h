@@ -62,7 +62,7 @@ struct FightTuning
 	HitVfx hitVfx[HitWeight::kCount] = {
 		{ "hit_light", 1.0f }, { "hit_medium", 1.0f }, { "hit_heavy", 1.0f }, { "hit_counter", 1.0f }, { "hit_finisher", 1.0f } };
 
-	bool Load(const std::string& path);
+	bool Load(const std::string& path); // false = refused (every problem logged), nothing of the file is used
 	bool Save(const std::string& path) const;
 	void DrawFeedbackUI();   // screen profiles + hurt flash
 	void DrawAtmosphereUI(); // embers + sparks + blob

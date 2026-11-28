@@ -1,7 +1,9 @@
 #include "FightTuning.h"
 #include "../../Engine/Core/JsonUtil.h"
 #include "../../Engine/Library/imgui/imgui.h"
+#include <cstdio>
 #include <fstream>
+#include <initializer_list>
 
 using nlohmann::json;
 using namespace JsonUtil;
@@ -10,6 +12,99 @@ namespace
 {
 	// fight.json keys of the hitVfx rows, in HitWeight::Index order
 	const char* const kWeightKeys[HitWeight::kCount] = { "light", "medium", "heavy", "counter", "finisher" };
+
+	// Q-13 for the screen sections (screenProfiles, hurtFlash): every key known, present, the right type and in range,
+	// or the whole file is refused with every problem listed. (embers / hitVfx keep the older lenient reading.)
+	std::string Fmt(float x) { char b[32]; snprintf(b, sizeof(b), "%g", x); return b; }
+
+	struct Strict
+	{
+		std::vector<std::string>& problems;
+		// keys this object may have; `renamed` = old key -> what to write now (said by name, never ignored)
+		void Keys(const json& o, const std::string& where, std::initializer_list<const char*> known,
+			std::initializer_list<std::pair<const char*, const char*>> renamed = {})
+		{
+			for (auto it = o.begin(); it != o.end(); ++it)
+			{
+				bool ok = false;
+				for (const char* k : known) ok |= it.key() == k;
+				if (ok) continue;
+				std::string msg = where + ": unknown key \"" + it.key() + "\"";
+				for (const auto& [old, now] : renamed) if (it.key() == old) msg = where + ": \"" + old + "\" was renamed: " + now;
+				problems.push_back(msg);
+			}
+		}
+		const json* Find(const json& o, const char* key, const std::string& where)
+		{
+			auto it = o.find(key);
+			if (it == o.end()) { problems.push_back(where + ": \"" + key + "\" is missing"); return nullptr; }
+			return &*it;
+		}
+		void Num(const json& o, const char* key, float& out, float lo, float hi, const std::string& where, bool whole = false)
+		{
+			const json* v = Find(o, key, where);
+			if (v == nullptr) return;
+			if (!v->is_number()) { problems.push_back(where + "." + key + " must be a number"); return; }
+			const float x = v->get<float>();
+			if (!(x >= lo && x <= hi)) { problems.push_back(where + "." + key + " = " + v->dump() + " is outside " + Fmt(lo) + " .. " + Fmt(hi)); return; }
+			if (whole && x != std::floor(x)) { problems.push_back(where + "." + key + " = " + v->dump() + " must be a whole number"); return; }
+			out = x;
+		}
+		void Int(const json& o, const char* key, int& out, int lo, int hi, const std::string& where)
+		{
+			float x = (float)out;
+			Num(o, key, x, (float)lo, (float)hi, where, true);
+			out = (int)x;
+		}
+		void Color(const json& o, const char* key, DirectX::XMFLOAT3& out, float lo, float hi, const std::string& where)
+		{
+			const json* v = Find(o, key, where);
+			if (v == nullptr) return;
+			if (!v->is_array() || v->size() != 3) { problems.push_back(where + "." + key + " must be 3 numbers"); return; }
+			float c[3] = {};
+			for (int i = 0; i < 3; ++i)
+			{
+				if (!(*v)[i].is_number() || !((*v)[i].get<float>() >= lo && (*v)[i].get<float>() <= hi))
+				{
+					problems.push_back(where + "." + key + " must be 3 numbers in " + Fmt(lo) + " .. " + Fmt(hi));
+					return;
+				}
+				c[i] = (*v)[i].get<float>();
+			}
+			out = { c[0], c[1], c[2] };
+		}
+	};
+
+	// the ranges are the sliders' (EdgeEcho::Validate / FightTuning::Validate): a file can hold what the panel can
+	void ReadEcho(Strict& s, const json& e, EdgeEcho& echo, const std::string& where)
+	{
+		s.Keys(e, where, { "strength", "persistence", "push", "wobble", "inner", "outer", "mix", "streaks", "tint",
+			"rayCount", "rayDrift", "rayContrast", "rayCut", "rayDetail", "rayDetailScale", "rayDetailSpeed",
+			"gustWaves", "gustSpeed", "gustDetail", "gustDetailWaves", "gustDetailSpeed", "maxCatchUpSteps" });
+		s.Num(e, "strength", echo.strength, 0.0f, 1.0f, where);
+		s.Num(e, "persistence", echo.persistence, 0.0f, 0.98f, where);
+		s.Num(e, "push", echo.push, 0.0f, 0.06f, where);
+		s.Num(e, "wobble", echo.wobble, 0.0f, 0.02f, where);
+		s.Num(e, "inner", echo.inner, 0.0f, 1.4f, where);
+		s.Num(e, "outer", echo.outer, 0.05f, 1.5f, where);
+		if (echo.outer <= echo.inner) s.problems.push_back(where + ": outer must be greater than inner");
+		s.Num(e, "mix", echo.mix, 0.0f, 1.0f, where);
+		s.Num(e, "streaks", echo.streaks, 0.0f, 1.0f, where);
+		s.Color(e, "tint", echo.tint, 0.0f, 4.0f, where);
+		s.Num(e, "rayCount", echo.rayCount, 4.0f, 256.0f, where, true);
+		s.Num(e, "rayDrift", echo.rayDrift, 0.0f, 10.0f, where);
+		s.Num(e, "rayContrast", echo.rayContrast, 0.0f, 5.0f, where);
+		s.Num(e, "rayCut", echo.rayCut, 0.0f, 1.0f, where);
+		s.Num(e, "rayDetail", echo.rayDetail, 0.0f, 1.0f, where);
+		s.Num(e, "rayDetailScale", echo.rayDetailScale, 1.0f, 8.0f, where, true);
+		s.Num(e, "rayDetailSpeed", echo.rayDetailSpeed, 0.0f, 5.0f, where);
+		s.Num(e, "gustWaves", echo.gustWaves, 0.0f, 32.0f, where, true);
+		s.Num(e, "gustSpeed", echo.gustSpeed, 0.0f, 10.0f, where);
+		s.Num(e, "gustDetail", echo.gustDetail, 0.0f, 1.0f, where);
+		s.Num(e, "gustDetailWaves", echo.gustDetailWaves, 0.0f, 64.0f, where, true);
+		s.Num(e, "gustDetailSpeed", echo.gustDetailSpeed, 0.0f, 10.0f, where);
+		s.Num(e, "maxCatchUpSteps", echo.maxCatchUpSteps, 1.0f, 10.0f, where);
+	}
 }
 
 
@@ -21,7 +116,12 @@ bool FightTuning::Save(const std::string& path) const
 			{ "bandStrength", p.bandStrength }, { "bandWidth", p.bandWidth }, { "bandColor", Vec3(p.bandColor) },
 			{ "echo", { { "strength", p.echo.strength }, { "persistence", p.echo.persistence }, { "push", p.echo.push },
 				{ "wobble", p.echo.wobble }, { "inner", p.echo.inner }, { "outer", p.echo.outer }, { "mix", p.echo.mix }, { "streaks", p.echo.streaks },
-				{ "tint", Vec3(p.echo.tint) } } } };
+				{ "tint", Vec3(p.echo.tint) }, { "rayCount", p.echo.rayCount }, { "rayDrift", p.echo.rayDrift },
+				{ "rayContrast", p.echo.rayContrast }, { "rayCut", p.echo.rayCut }, { "rayDetail", p.echo.rayDetail },
+				{ "rayDetailScale", p.echo.rayDetailScale }, { "rayDetailSpeed", p.echo.rayDetailSpeed },
+				{ "gustWaves", p.echo.gustWaves }, { "gustSpeed", p.echo.gustSpeed }, { "gustDetail", p.echo.gustDetail },
+				{ "gustDetailWaves", p.echo.gustDetailWaves }, { "gustDetailSpeed", p.echo.gustDetailSpeed },
+				{ "maxCatchUpSteps", p.echo.maxCatchUpSteps } } } };
 	j["hurtFlash"] = { { "frames", hurtFlashFrames }, { "strength", hurtFlashStrength }, { "width", hurtFlashWidth }, { "color", Vec3(hurtFlashColor) } };
 	j["embers"] = { { "on", embersOn }, { "perSecond", embersPerSecond }, { "radius", embersRadius }, { "rise", embersRise },
 		{ "color", Vec3(emberColor) }, { "length", emberLength }, { "width", emberWidth }, { "lifeMin", emberLifeMin },
@@ -39,34 +139,77 @@ bool FightTuning::Save(const std::string& path) const
 
 bool FightTuning::Load(const std::string& path)
 {
-	std::ifstream in(path);
-	if (!in) return false;
-	json j = json::parse(in, nullptr, false);
-	if (j.is_discarded() || !j.is_object()) return false;
-	if (auto list = j.find("screenProfiles"); list != j.end() && list->is_object())
+	std::vector<std::string> problems;
+	json j;
 	{
-		// the file's profiles replace the code's (a profile the file leaves out is gone: the Director then refuses a
-		// cue that names it, rather than playing a look nobody can see in the file)
-		screenProfiles.clear();
-		for (auto it = list->begin(); it != list->end(); ++it)
+		std::ifstream in(path);
+		if (!in) problems.push_back("cannot open the file");
+		else
 		{
-			ScreenProfile p{ it.key() };
-			Get(*it, "inFrames", p.inFrames); Get(*it, "outFrames", p.outFrames); Get(*it, "saturation", p.saturation);
-			Get(*it, "bandStrength", p.bandStrength); Get(*it, "bandWidth", p.bandWidth); Get(*it, "bandColor", p.bandColor);
-			if (auto e = it->find("echo"); e != it->end())
-			{
-				Get(*e, "strength", p.echo.strength); Get(*e, "persistence", p.echo.persistence); Get(*e, "push", p.echo.push);
-				Get(*e, "wobble", p.echo.wobble); Get(*e, "inner", p.echo.inner); Get(*e, "outer", p.echo.outer);
-				Get(*e, "mix", p.echo.mix); Get(*e, "streaks", p.echo.streaks); Get(*e, "tint", p.echo.tint);
-			}
-			else p.echo.strength = 0.0f; // a profile without an echo block has no echo (not the code's default one)
-			screenProfiles.push_back(p);
+			j = json::parse(in, nullptr, false);
+			if (j.is_discarded() || !j.is_object()) problems.push_back("not a valid JSON object");
 		}
 	}
-	if (auto h = j.find("hurtFlash"); h != j.end())
+	// read into a copy: a refused file changes nothing (the code defaults at start, the last good values on a reload)
+	FightTuning next = *this;
+	if (problems.empty())
 	{
-		Get(*h, "frames", hurtFlashFrames); Get(*h, "strength", hurtFlashStrength); Get(*h, "width", hurtFlashWidth); Get(*h, "color", hurtFlashColor);
+		Strict s{ problems };
+		s.Keys(j, "file", { "screenProfiles", "hurtFlash", "embers", "hitVfx", "sparkEmissive", "blobWithShadows" },
+			{ { "slowMo", "it is screenProfiles.slowMo now (vignetteStrength / vignetteWidth / vignetteColor -> bandStrength / bandWidth / bandColor)" } });
+		// the file's profiles replace the code's: a profile the file leaves out is gone (the Director refuses a cue that
+		// names it), rather than playing a look nobody can see in the file
+		const json* list = s.Find(j, "screenProfiles", "file");
+		if (list != nullptr && !list->is_object()) problems.push_back("screenProfiles must be an object of profiles by id");
+		else if (list != nullptr)
+		{
+			next.screenProfiles.clear();
+			for (auto it = list->begin(); it != list->end(); ++it)
+			{
+				const std::string where = "screenProfiles." + it.key();
+				ScreenProfile p{ it.key() };
+				if (!it->is_object()) { problems.push_back(where + " must be an object"); continue; }
+				s.Keys(*it, where, { "inFrames", "outFrames", "saturation", "bandStrength", "bandWidth", "bandColor", "echo" },
+					{ { "vignetteStrength", "bandStrength" }, { "vignetteWidth", "bandWidth" }, { "vignetteColor", "bandColor" } });
+				s.Int(*it, "inFrames", p.inFrames, 1, 30, where);
+				s.Int(*it, "outFrames", p.outFrames, 1, 60, where);
+				s.Num(*it, "saturation", p.saturation, 0.0f, 1.0f, where);
+				s.Num(*it, "bandStrength", p.bandStrength, 0.0f, 1.0f, where);
+				s.Num(*it, "bandWidth", p.bandWidth, 0.05f, 0.5f, where);
+				s.Color(*it, "bandColor", p.bandColor, 0.0f, 1.0f, where);
+				// a profile without an echo block has no echo (not the code's default one)
+				if (auto e = it->find("echo"); e == it->end()) p.echo.strength = 0.0f;
+				else if (!e->is_object()) problems.push_back(where + ".echo must be an object");
+				else ReadEcho(s, *e, p.echo, where + ".echo");
+				next.screenProfiles.push_back(p);
+			}
+		}
+		if (const json* h = s.Find(j, "hurtFlash", "file"))
+		{
+			if (!h->is_object()) problems.push_back("hurtFlash must be an object");
+			else
+			{
+				s.Keys(*h, "hurtFlash", { "frames", "strength", "width", "color" });
+				s.Int(*h, "frames", next.hurtFlashFrames, 1, 60, "hurtFlash");
+				s.Num(*h, "strength", next.hurtFlashStrength, 0.0f, 1.0f, "hurtFlash");
+				s.Num(*h, "width", next.hurtFlashWidth, 0.05f, 0.5f, "hurtFlash");
+				s.Color(*h, "color", next.hurtFlashColor, 0.0f, 1.0f, "hurtFlash");
+			}
+		}
 	}
+	if (!problems.empty())
+	{
+		std::wstring msg = L"FIGHT TUNING REFUSED " + Debug::ToWideString(path.c_str()) + L" (" + std::to_wstring(problems.size()) +
+			L" problems, nothing of it is used: the values from before stay):\n";
+		for (const std::string& p : problems) msg += L"  - " + Debug::ToWideString(p.c_str()) + L"\n";
+		Debug::Log(msg);
+		return false;
+	}
+	screenProfiles = next.screenProfiles;
+	hurtFlashFrames = next.hurtFlashFrames;
+	hurtFlashStrength = next.hurtFlashStrength;
+	hurtFlashWidth = next.hurtFlashWidth;
+	hurtFlashColor = next.hurtFlashColor;
 	if (auto e = j.find("embers"); e != j.end())
 	{
 		Get(*e, "on", embersOn); Get(*e, "perSecond", embersPerSecond); Get(*e, "radius", embersRadius); Get(*e, "rise", embersRise);

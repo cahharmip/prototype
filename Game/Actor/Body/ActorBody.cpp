@@ -368,6 +368,8 @@ const char* ActorBody::StateName() const
 	return s != nullptr ? s->id.c_str() : "-";
 }
 
+const char* ActorBody::ActorId() const { return m_actor != nullptr ? m_actor->id.c_str() : ""; }
+
 DirectX::XMFLOAT3 ActorBody::BodyCenter() const
 {
 	// the first hurt collider (the torso)

@@ -4,23 +4,34 @@
 
 using ScreenProfile = FightTuning::ScreenProfile;
 
-void ScreenFx::Play(const std::string& profile, const ScreenFxWindow& window)
+namespace
 {
+	void Refuse(const char* verb, const std::string& profile)
+	{
+		Debug::Log(std::wstring(L"SCREENFX REFUSED ") + Debug::ToWideString(verb) + L" \"" + Debug::ToWideString(profile.c_str()) +
+			L"\": no such profile in fight.json screenProfiles (nothing plays)\n");
+	}
+}
+
+void ScreenFx::Play(const std::string& profile, const SlowWindow& window)
+{
+	if (!HasProfile(profile)) { Refuse("Play", profile); return; }
 	for (Running& r : m_running)
 		if (r.profile == profile)
 		{
-			// keep its strength: a new tell while it is still on continues from where the look is, no pop
-			r.window = window;
-			r.time = 0.0f;
-			r.stopped = false;
+			// a new window next to the ones still on: the look keeps its strength (no pop) and follows the strongest,
+			// so a short tell inside an open one (a dodge inside a Fury) can't end it early
+			r.told.push_back(Told{ window });
 			return;
 		}
-	m_running.push_back(Running{ profile, window });
+	m_running.push_back(Running{ profile, { Told{ window } } });
 }
 
 void ScreenFx::Stop(const std::string& profile)
 {
-	for (Running& r : m_running) if (r.profile == profile) r.stopped = true;
+	if (!HasProfile(profile)) { Refuse("Stop", profile); return; }
+	for (Running& r : m_running)
+		if (r.profile == profile) std::erase_if(r.told, [](const Told& t) { return t.window.UntilStop(); });
 }
 
 void ScreenFx::PlayHurtFlash()
@@ -29,36 +40,38 @@ void ScreenFx::PlayHurtFlash()
 	m_hurtFresh = true;
 }
 
-float ScreenFx::Target(const Running& r) const
-{
-	const ScreenFxWindow& w = r.window;
-	if (r.stopped || r.time < w.delaySeconds) return 0.0f;
-	if (w.holdSeconds < 0.0f) return 1.0f; // until Stop
-	const float holdEnd = w.delaySeconds + w.holdSeconds;
-	if (r.time < holdEnd) return 1.0f;
-	if (w.releaseSeconds > 0.0f && r.time < holdEnd + w.releaseSeconds) return std::clamp(1.0f - (r.time - holdEnd) / w.releaseSeconds, 0.0f, 1.0f);
-	return 0.0f;
-}
-
 void ScreenFx::Update(float realDeltaTime)
 {
 	for (Running& r : m_running)
 	{
-		r.time += realDeltaTime;
 		const ScreenProfile* p = m_tune != nullptr ? m_tune->FindScreenProfile(r.profile) : nullptr;
-		const float target = p != nullptr ? Target(r) : 0.0f;
+		if (p == nullptr)
+		{
+			// the tuning was reloaded without it: say so once, and let it go now (nothing to ease with)
+			Debug::Log(L"SCREENFX: profile \"" + Debug::ToWideString(r.profile.c_str()) + L"\" is gone from fight.json (reloaded): it stops now\n");
+			r.told.clear();
+			r.strength = 0.0f;
+			continue;
+		}
+		float target = 0.0f;
+		for (Told& t : r.told)
+		{
+			t.time += realDeltaTime;
+			float release = 0.0f;
+			switch (t.window.At(t.time, release))
+			{
+			case SlowWindow::Phase::Hold: target = 1.0f; break;
+			case SlowWindow::Phase::Release: target = (std::max)(target, 1.0f - release); break;
+			default: break;
+			}
+		}
+		std::erase_if(r.told, [](const Told& t) { return !t.window.UntilStop() && t.time >= t.window.End(); });
 		// fixed steps per tick (frames, not seconds), so the ease is the same at any frame rate
-		const int frames = p == nullptr ? 1 : target > r.strength ? p->inFrames : p->outFrames;
-		const float step = 1.0f / (float)(std::max)(1, frames);
+		const float step = 1.0f / (float)(std::max)(1, target > r.strength ? p->inFrames : p->outFrames);
 		r.strength = target > r.strength ? (std::min)(target, r.strength + step) : (std::max)(target, r.strength - step);
 	}
-	// a profile is done once its look is gone and nothing more is coming (stopped, or past its window)
-	std::erase_if(m_running, [this](const Running& r)
-		{
-			const ScreenFxWindow& w = r.window;
-			const bool over = r.stopped || (w.holdSeconds >= 0.0f && r.time >= w.delaySeconds + w.holdSeconds + w.releaseSeconds);
-			return over && r.strength <= 0.0f;
-		});
+	// a profile is done once its look is gone and no window is left
+	std::erase_if(m_running, [](const Running& r) { return r.told.empty() && r.strength <= 0.0f; });
 
 	if (m_hurtFresh) m_hurtFresh = false; // the tick it was told on shows the peak
 	else if (m_hurtAge >= 0 && m_tune != nullptr && ++m_hurtAge > m_tune->hurtFlashFrames) m_hurtAge = -1;
@@ -124,6 +137,6 @@ void ScreenFx::DrawEdgeBands(ImDrawList* dl, float W, float H, DirectX::XMFLOAT3
 void ScreenFx::DrawDebugUI() const
 {
 	if (m_running.empty()) ImGui::TextDisabled("no screen profile playing");
-	for (const Running& r : m_running) ImGui::Text("%s: %.2f%s", r.profile.c_str(), r.strength, r.stopped ? " (stopping)" : "");
+	for (const Running& r : m_running) ImGui::Text("%s: %.2f (%d window%s on)", r.profile.c_str(), r.strength, (int)r.told.size(), r.told.size() == 1 ? "" : "s");
 	ImGui::Text("hurt flash: %s", m_hurtAge >= 0 ? "on" : "off");
 }

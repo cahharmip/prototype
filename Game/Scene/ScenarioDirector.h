@@ -4,6 +4,7 @@
 #include "FightTuning.h"
 #include "HitSparks.h"
 #include "ScreenFx.h"
+#include "SlowWindow.h"
 #include "StatusResolver.h"
 #include <string>
 #include <utility>
@@ -16,8 +17,10 @@ class VfxLibrary;
 // The Scenario Director (D-02, D-07): the last step of the frame flow. It gets this tick's HitResults + the Status
 // resolver's verdict (context) and reads its inbox (events actors posted), and plays CUES. Its cases are DATA:
 // Game/Assets/Tuning/director.json, a cue table
-//     when { hitType, attackTag, victimState, victimEffects, verdict }  or  when { event }   ->   do [ verbs ]
-// first matching row wins (file order). No presentation number is a C++ member (D-07).
+//     when { hitType, attackTag, victimState, victimActor, victimEffects, verdict }  or  when { event }   ->   do [ verbs ]
+// (a hit row without hitType matches any hit type). The first matching row wins (file order); a row marked
+// "also": true plays on top of whichever row wins and never stops the search, so one condition (the player lost HP)
+// can add a verb without copying the rows it rides on. No presentation number is a C++ member (D-07).
 // D-04 / Q-05: it TELLS, it never puppeteers. Every verb is a synchronous call on a receiver whose body decides how:
 //   camera.*  (MainCamera)   sparks.* (HitSparks)   vfx.* (VfxLibrary)   sound.Play   motion.* (the body's HitMotion)
 //   screenFx.* (ScreenFx: the player's screen; a profile plays for this cue's slow-mo window or until Stop)
@@ -40,6 +43,8 @@ public:
 	void Update(float realDeltaTime); // the running sequences (counter, perfect dodge), every tick
 	void Reset();
 	void DrawTuningUI();
+	// after the fight tuning is reloaded: the cues whose screen profile is no longer there (empty = all fine)
+	std::vector<std::string> MissingScreenProfiles() const;
 
 private:
 	struct Verb
@@ -56,10 +61,12 @@ private:
 		HitType hitType = HitType::None; // None + event set = an inbox cue
 		std::string attackTag;           // "" = any, "player.*" = prefix
 		std::string victimState;         // "" = any
+		std::string victimActor;         // "" = any; else the victim body's actor file id ("player")
 		std::vector<std::string> victimEffects; // effect tags the victim must have
 		std::string verdict;             // "" / died / staggerBroke / flinched / hpLost
 		std::string event;               // inbox event id
 		std::vector<Verb> verbs;
+		bool also = false;               // plays on top of the row that decides (never decides, never blocks)
 	};
 	struct Context
 	{
@@ -69,7 +76,7 @@ private:
 		int hitStopFrames = 0; // what this cue's time.HitStop asked for: the pushback and the counter wait it out
 		// the slow-mo this cue's sequence.* started (real seconds from now): screenFx.Play "slowMotion" plays for it
 		bool hasSlowWindow = false;
-		ScreenFxWindow slowWindow;
+		SlowWindow slowWindow;
 	};
 
 	bool Matches(const Cue& cue, const HitResult& hit, const StatusResult* verdict) const;
@@ -84,6 +91,7 @@ private:
 
 	void StartCounter(Context& ctx, const Verb& v);
 	void StartPerfectDodge(Context& ctx);
+	float ScaleFor(const SlowWindow& window, float t) const; // the time scale a slow-mo window asks for at t
 
 	struct Slow { float scale = 1.0f; float seconds = 0.0f; float releaseSeconds = 0.0f; };
 	struct Contact { float along = 0.0f; float height = 0.0f; };
@@ -98,8 +106,9 @@ private:
 		float knockbackDistance = 0.0f;
 		float knockbackSeconds = 0.0f;
 		bool knockbackTold = false;
+		SlowWindow window;  // impact (1x) -> slow -> release: the time it asks for, and what the screen shows
 	};
-	struct DodgeRun { bool active = false; float time = 0.0f; };
+	struct DodgeRun { bool active = false; float time = 0.0f; SlowWindow window; };
 	// time.WorldSlow .. time.WorldNormal (a Fury): the world at scale, `keep` (the one in Fury) at 1x
 	struct WorldSlow { bool active = false; float scale = 1.0f; const void* keep = nullptr; };
 

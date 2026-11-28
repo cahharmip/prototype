@@ -17,19 +17,6 @@
       ]
     },
     {
-      "id": "player_hurt", "name": "The enemy's hit takes the player's HP: a normal hit + the red edge flash",
-      "when": { "hitType": "Normal", "attackTag": "enemy.*", "verdict": "hpLost" },
-      "do": [
-        { "verb": "time.HitStop", "frames": 5 },
-        { "verb": "motion.Pushback", "distance": 0.2, "seconds": 0.15 },
-        { "verb": "sparks.Burst", "count": 20, "speed": 8.0, "speedMinShare": 0.4, "spread": 0.8, "length": 0.2 },
-        { "verb": "vfx.PlayHit", "weight": "Medium" },
-        { "verb": "camera.Shake", "seconds": 0.2, "amplitude": 0.1 },
-        { "verb": "sound.Play", "file": "hit.wav" },
-        { "verb": "screenFx.PlayHurtFlash" }
-      ]
-    },
-    {
       "id": "normal_hit", "name": "A hit lands (the enemy's, or anyone else's)",
       "when": { "hitType": "Normal" },
       "do": [
@@ -39,6 +26,14 @@
         { "verb": "vfx.PlayHit", "weight": "Medium" },
         { "verb": "camera.Shake", "seconds": 0.2, "amplitude": 0.1 },
         { "verb": "sound.Play", "file": "hit.wav" }
+      ]
+    },
+    {
+      "id": "player_hurt", "name": "The player loses HP (any hit): the red edge flash, on top of that hit's own cue",
+      "also": true,
+      "when": { "victimActor": "player", "verdict": "hpLost" },
+      "do": [
+        { "verb": "screenFx.PlayHurtFlash" }
       ]
     },
     {

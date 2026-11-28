@@ -162,6 +162,7 @@ bool ScenarioDirector::Load(const std::string& path)
 					}
 					else if (k == "attackTag") cue.attackTag = v;
 					else if (k == "victimState") cue.victimState = v;
+					else if (k == "victimActor") cue.victimActor = v;
 					else if (k == "verdict")
 					{
 						if (v != "died" && v != "staggerBroke" && v != "flinched" && v != "hpLost") problems.push_back(where + ": verdict must be died / staggerBroke / flinched / hpLost");
@@ -171,7 +172,18 @@ bool ScenarioDirector::Load(const std::string& path)
 					else problems.push_back(where + ": unknown \"when\" key \"" + k + "\"");
 				}
 				const bool isEvent = !cue.event.empty();
-				if (isEvent == (cue.hitType != HitType::None)) problems.push_back(where + ": \"when\" names either a hitType or an event (exactly one)");
+				const bool hitColumns = cue.hitType != HitType::None || !cue.attackTag.empty() || !cue.victimState.empty() ||
+					!cue.victimActor.empty() || !cue.victimEffects.empty() || !cue.verdict.empty();
+				if (isEvent && hitColumns) problems.push_back(where + ": an event row names no hit column (hitType, attackTag, victimState, victimActor, victimEffects, verdict)");
+				if (!isEvent && !hitColumns) problems.push_back(where + ": \"when\" needs an event, or at least one hit column (hitType, attackTag, victimState, victimActor, victimEffects, verdict)");
+				if (auto also = cj.find("also"); also != cj.end())
+				{
+					if (!also->is_boolean()) problems.push_back(where + ": \"also\" must be true / false");
+					else cue.also = also->get<bool>();
+				}
+				for (auto it = cj.begin(); it != cj.end(); ++it)
+					if (it.key() != "id" && it.key() != "name" && it.key() != "when" && it.key() != "do" && it.key() != "also")
+						problems.push_back(where + ": unknown key \"" + it.key() + "\" (id, name, also, when, do)");
 				auto verbs = cj.find("do");
 				if (verbs == cj.end() || !verbs->is_array() || verbs->empty()) { problems.push_back(where + ": \"do\" needs at least one verb"); continue; }
 				bool slowStarted = false; // a sequence.* before it: a screenFx.Play "slowMotion" has a window to play for
@@ -204,6 +216,8 @@ bool ScenarioDirector::Load(const std::string& path)
 						if (!known) problems.push_back(vw + ": \"" + verb.verb + "\" has no \"" + it.key() + "\"");
 					}
 					slowStarted |= verb.verb == "sequence.Counter" || verb.verb == "sequence.PerfectDodge";
+					if (verb.verb.rfind("screenFx.", 0) == 0 && m_screen == nullptr)
+						problems.push_back(vw + ": \"" + verb.verb + "\" needs the screen receiver, and none is attached (SetScreenFx before Load)");
 					if (verb.verb == "screenFx.Play" || verb.verb == "screenFx.Stop")
 					{
 						const std::string& profile = verb.Text("profile");
@@ -258,6 +272,7 @@ bool ScenarioDirector::Save(const std::string& path) const
 		if (c.hitType != HitType::None) when["hitType"] = kHitTypeNames[(int)c.hitType];
 		if (!c.attackTag.empty()) when["attackTag"] = c.attackTag;
 		if (!c.victimState.empty()) when["victimState"] = c.victimState;
+		if (!c.victimActor.empty()) when["victimActor"] = c.victimActor;
 		if (!c.victimEffects.empty()) when["victimEffects"] = c.victimEffects;
 		if (!c.verdict.empty()) when["verdict"] = c.verdict;
 		if (!c.event.empty()) when["event"] = c.event;
@@ -269,7 +284,9 @@ bool ScenarioDirector::Save(const std::string& path) const
 			for (const auto& [k, t] : v.texts) vj[k] = t;
 			verbs.push_back(vj);
 		}
-		cues.push_back({ { "id", c.id }, { "name", c.name }, { "when", when }, { "do", verbs } });
+		json cue = { { "id", c.id }, { "name", c.name }, { "when", when }, { "do", verbs } };
+		if (c.also) cue["also"] = true;
+		cues.push_back(cue);
 	}
 	root["cues"] = cues;
 	JsonUtil::RoundAll(root);
@@ -293,7 +310,8 @@ void ScenarioDirector::RequestHitStop(GameObject* who, int frames)
 // ------------------------------------------------------------------------------------------------
 bool ScenarioDirector::Matches(const Cue& cue, const HitResult& hit, const StatusResult* verdict) const
 {
-	if (cue.hitType != hit.type) return false;
+	if (!cue.event.empty()) return false; // an inbox row
+	if (cue.hitType != HitType::None && cue.hitType != hit.type) return false; // no hitType = any hit
 	if (!cue.attackTag.empty())
 	{
 		const IAttacker* attacker = dynamic_cast<const IAttacker*>(hit.attacker);
@@ -301,6 +319,7 @@ bool ScenarioDirector::Matches(const Cue& cue, const HitResult& hit, const Statu
 	}
 	IHitReceiver* victim = dynamic_cast<IHitReceiver*>(hit.victim);
 	if (!cue.victimState.empty() && (victim == nullptr || cue.victimState != victim->StateName())) return false;
+	if (!cue.victimActor.empty() && (victim == nullptr || cue.victimActor != victim->ActorId())) return false;
 	for (const std::string& tag : cue.victimEffects)
 		if (victim == nullptr || victim->Effects() == nullptr || !victim->Effects()->HasTag(tag)) return false;
 	if (!cue.verdict.empty())
@@ -322,25 +341,29 @@ void ScenarioDirector::Resolve(const std::vector<HitResult>& hits, const std::ve
 		if (hit.type == HitType::None) continue;
 		const StatusResult* v = nullptr;
 		for (const StatusResult& s : verdict) if (s.attacker == hit.attacker && s.victim == hit.victim && s.type == hit.type) v = &s;
+		bool decided = false; // the first matching row is the hit's cue; "also" rows play on top and never decide
 		for (const Cue& cue : m_cues)
 		{
-			if (!Matches(cue, hit, v)) continue;
+			if ((decided && !cue.also) || !Matches(cue, hit, v)) continue;
 			Context ctx{ hit.attacker, hit.victim, nullptr, 0 };
 			Play(cue, ctx);
-			break;
+			decided |= !cue.also;
 		}
 	}
 
 	// the inbox: everything actors posted before this point of the tick (D-08)
 	m_inbox.BeginTick();
 	for (const Event* e : m_inbox.Visible())
+	{
+		bool decided = false;
 		for (const Cue& cue : m_cues)
 		{
-			if (cue.event != e->id) continue;
+			if ((decided && !cue.also) || cue.event != e->id) continue;
 			Context ctx{ e->payload.source, e->payload.other, e, 0 };
 			Play(cue, ctx);
-			break;
+			decided |= !cue.also;
 		}
+	}
 	m_inbox.EndTick(ClockSteps{ 1.0f, GameTime::CurveScale(), GameTime::CurveScale() }); // the inbox has no owner: the world's clock
 }
 
@@ -449,7 +472,7 @@ void ScenarioDirector::PlayVerb(const Verb& v, Context& ctx)
 		if (m_screen == nullptr) return;
 		// the loader made sure a "slowMotion" Play follows a sequence.*: no window = that sequence had no pair to run on
 		if (v.Text("length") == "slowMotion") { if (ctx.hasSlowWindow) m_screen->Play(v.Text("profile"), ctx.slowWindow); }
-		else m_screen->Play(v.Text("profile"), ScreenFxWindow{});
+		else m_screen->Play(v.Text("profile"), SlowWindow{}); // open: until screenFx.Stop
 	}
 	else if (name == "screenFx.Stop") { if (m_screen != nullptr) m_screen->Stop(v.Text("profile")); }
 	else if (name == "screenFx.PlayHurtFlash") { if (m_screen != nullptr) m_screen->PlayHurtFlash(); }
@@ -465,9 +488,10 @@ void ScenarioDirector::StartCounter(Context& ctx, const Verb& v)
 	m_counter.knockbackDir = FlatDirection(ctx.attacker->transform->GetPosition(), ctx.victim->transform->GetPosition());
 	m_counter.knockbackDistance = v.Num("knockbackDistance");
 	m_counter.knockbackSeconds = v.Num("knockbackSeconds");
-	// the time Update asks for: 1x through the hit stop, slow, then the linear release (the same numbers it uses)
+	// 1x through the hit stop, slow, then the linear release: Update asks time for it, screenFx.Play shows it
+	m_counter.window = SlowWindow{ m_counter.impactSeconds, m_slow.seconds, m_slow.releaseSeconds };
 	ctx.hasSlowWindow = true;
-	ctx.slowWindow = ScreenFxWindow{ m_counter.impactSeconds, m_slow.seconds, m_slow.releaseSeconds };
+	ctx.slowWindow = m_counter.window;
 	if (m_camera != nullptr)
 	{
 		m_camera->PlayCounterImpact();
@@ -477,9 +501,9 @@ void ScenarioDirector::StartCounter(Context& ctx, const Verb& v)
 
 void ScenarioDirector::StartPerfectDodge(Context& ctx)
 {
-	m_dodge = DodgeRun{ true, 0.0f };
+	m_dodge = DodgeRun{ true, 0.0f, SlowWindow{ 0.0f, m_slow.seconds, 0.0f } }; // slow at once, back to 1x in one step
 	ctx.hasSlowWindow = true;
-	ctx.slowWindow = ScreenFxWindow{ 0.0f, m_slow.seconds, 0.0f }; // slow at once, back to 1x in one step
+	ctx.slowWindow = m_dodge.window;
 	if (m_camera != nullptr) m_camera->PlayDodgeZoom(m_slow.seconds); // once: the zoom stays in as long as the slow-mo
 }
 
@@ -489,14 +513,9 @@ void ScenarioDirector::Update(float realDeltaTime)
 	{
 		// real seconds: impact (1x, the hit stop holds both) -> slow -> release back to 1x
 		m_counter.time += realDeltaTime;
-		const float impactEnd = m_counter.impactSeconds;
-		const float slowEnd = impactEnd + m_slow.seconds;
-		const float releaseEnd = slowEnd + m_slow.releaseSeconds;
 		const float t = m_counter.time;
-		if (t < impactEnd)       RequestTimeScale(1.0f);
-		else if (t < slowEnd)    RequestTimeScale(m_slow.scale);
-		else if (t < releaseEnd) RequestTimeScale(m_slow.scale + (1.0f - m_slow.scale) * ((t - slowEnd) / m_slow.releaseSeconds));
-		else                     RequestTimeScale(1.0f);
+		const float slowEnd = m_counter.window.HoldEnd();
+		RequestTimeScale(ScaleFor(m_counter.window, t));
 
 		if (t >= slowEnd && m_counter.victim != nullptr && !m_counter.knockbackTold)
 		{
@@ -506,7 +525,7 @@ void ScenarioDirector::Update(float realDeltaTime)
 			if (HitMotion* motion = m_counter.victim->GetComponent<HitMotion>())
 				motion->PlayKnockback(m_counter.knockbackDir, m_counter.knockbackDistance, m_counter.knockbackSeconds, t, slowEnd);
 		}
-		if (t >= releaseEnd && t >= slowEnd + m_counter.knockbackSeconds)
+		if (t >= m_counter.window.End() && t >= slowEnd + m_counter.knockbackSeconds)
 		{
 			m_counter.active = false;
 			RequestTimeScale(1.0f);
@@ -515,15 +534,32 @@ void ScenarioDirector::Update(float realDeltaTime)
 	if (m_dodge.active)
 	{
 		m_dodge.time += realDeltaTime;
-		RequestTimeScale(m_slow.scale);
-		if (m_dodge.time >= m_slow.seconds)
-		{
-			m_dodge.active = false;
-			RequestTimeScale(1.0f);
-		}
+		RequestTimeScale(ScaleFor(m_dodge.window, m_dodge.time));
+		if (m_dodge.time >= m_dodge.window.End()) m_dodge.active = false;
 	}
 	// a Fury's slowed world outranks the sequences above (a Fury started inside a slow-mo keeps its own time)
 	if (m_worldSlow.active) RequestTimeScale(m_worldSlow.scale, { m_worldSlow.keep });
+}
+
+float ScenarioDirector::ScaleFor(const SlowWindow& window, float t) const
+{
+	float release = 0.0f;
+	switch (window.At(t, release))
+	{
+	case SlowWindow::Phase::Hold: return m_slow.scale;
+	case SlowWindow::Phase::Release: return m_slow.scale + (1.0f - m_slow.scale) * release;
+	default: return 1.0f; // before (the hit stop runs at 1x) and after
+	}
+}
+
+std::vector<std::string> ScenarioDirector::MissingScreenProfiles() const
+{
+	std::vector<std::string> missing;
+	for (const Cue& cue : m_cues)
+		for (const Verb& v : cue.verbs)
+			if ((v.verb == "screenFx.Play" || v.verb == "screenFx.Stop") && (m_screen == nullptr || !m_screen->HasProfile(v.Text("profile"))))
+				missing.push_back("cue " + cue.id + ": " + v.verb + " names screen profile \"" + v.Text("profile") + "\", not in fight.json screenProfiles");
+	return missing;
 }
 
 void ScenarioDirector::Reset()

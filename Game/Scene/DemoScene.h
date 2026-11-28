@@ -137,6 +137,7 @@ protected: // LookDevScene is a DemoScene in look-dev mode
 	std::string m_fileStatus;                         // the last save / load result, shown in the panels
 	bool m_lookSlowWasHolding = false;
 	void DrawLookFilesUI();                           // save / reload / presets of the look + the tuning
+	std::string ReloadTuning();                       // fight.json again; the status line for the panel
 	void DrawMaterialsUI();
 
 	// Look-dev mode (LookDevScene): the same arena and fighters, the enemy idle (no target = its state machine
