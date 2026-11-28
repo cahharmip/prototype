@@ -60,6 +60,16 @@
       "rows": 1,
       "frames": 1,
       "loop": false
+    },
+    "streak": {
+      "x": 1792,
+      "y": 1024,
+      "w": 256,
+      "h": 256,
+      "cols": 2,
+      "rows": 2,
+      "frames": 4,
+      "loop": false
     }
   }
 }

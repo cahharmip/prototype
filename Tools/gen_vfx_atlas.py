@@ -13,6 +13,8 @@ filtering never bleed one frame into the next.
   wind   4x4 x 128 px  air streaks sliding along +x (axis-aligned quads stretch them along the strike)
   flash  2x2 x 256 px  4 impact stars (random rays), one per cell
   glow   1x1 x 256 px  soft round glow
+  streak 2x2 x 128 px  S16 impact spray: one liquid streak per cell along +x (bright head at +x, thinning tail),
+                       held per particle (randomFrame); the game stretches it along the velocity
 Run: python Tools/gen_vfx_atlas.py   Placeholder art: swap for real sheets later, same layout (or edit the json).
 """
 import json, os
@@ -152,6 +154,27 @@ def glow_cell(n=256):
     return [(np.ones_like(r), a * edge_fade(n))]
 
 
+def streak_cells(n=128, variants=4):
+    """Water-like spray streaks: a thin core with a soft sheath, widest just behind the head, tapering to the tail.
+    Variants differ in thickness, a forked tail and droplet gaps, so a burst of identical quads never reads as clones."""
+    x, y = cell_grid(n)
+    along = (x + 1) * 0.5                                   # 0 tail .. 1 head
+    out = []
+    for v in range(variants):
+        width = 0.10 + 0.05 * v                             # half-thickness of the sheath (cell units)
+        taper = smooth(along * 1.3) * smooth((1 - along) * 9)  # long fade-in from the tail, short round head
+        thick = width * (0.35 + 0.65 * along)
+        sheath = np.exp(-(y / thick) ** 2)
+        core = np.exp(-(y / (thick * 0.3)) ** 2)
+        if v % 2 == 1:                                      # forked tail: two strands that join near the head
+            split = (1 - along) * 0.22
+            sheath = np.maximum(np.exp(-((y - split) / thick) ** 2), np.exp(-((y + split) / thick) ** 2)) * 0.8 + sheath * 0.4
+        gaps = 1 - 0.55 * smooth((np.sin(along * (10 + 5 * v) + v) - 0.6) * 3) * (1 - along)  # droplets break the tail
+        a = np.clip((sheath * 0.55 + core) * taper * gaps, 0, 1)
+        out.append((np.clip(0.7 + 0.3 * core, 0, 1), a * edge_fade(n)))
+    return out
+
+
 atlas = np.zeros((SIZE, SIZE, 4), dtype=np.float64)
 meta = {"size": SIZE, "sheets": {}}
 
@@ -172,6 +195,7 @@ place("ring", ring_frames(), 128, 4, 0, 1024, False)
 place("wind", wind_frames(), 128, 4, 512, 1024, False)
 place("flash", flash_cells(), 256, 2, 1024, 1024, False)
 place("glow", glow_cell(), 256, 1, 1536, 1024, False)
+place("streak", streak_cells(), 128, 2, 1792, 1024, False)  # after the others: their noise (one shared rng) is unchanged
 
 os.makedirs(OUT, exist_ok=True)
 Image.fromarray((np.clip(atlas, 0, 1) * 255 + 0.5).astype(np.uint8), "RGBA").save(os.path.join(OUT, "vfx_atlas.png"))
