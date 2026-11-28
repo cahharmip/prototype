@@ -71,8 +71,24 @@ struct EdgeEcho
 	float mix = 0.95f;                    // share of the scene the echo replaces at full strength
 	float streaks = 0.7f;                 // 0 = an even ring of echo, 1 = broken into drifting rays (wind lines)
 	DirectX::XMFLOAT3 tint{ 1.0f, 0.92f, 1.15f }; // the echo's colour (1 = as the world); a little of the HUD purple
+	// wind rays: value noise around the screen, a coarse octave + a finer one turning the other way (so the ring as a
+	// whole never visibly rotates). Counts are whole numbers: the ring must close with no seam at the left edge.
+	float rayCount = 48.0f;               // rays around the screen (whole)
+	float rayDrift = 1.5f;                // rays per second the coarse octave drifts round
+	float rayContrast = 1.8f;             // how hard the rays cut: echo = saturate(noise * contrast - cut)
+	float rayCut = 0.25f;
+	float rayDetail = 0.4f;               // weight of the finer octave (the coarse one gets the rest)
+	float rayDetailScale = 3.0f;          // the finer octave has this many times the rays (whole)
+	float rayDetailSpeed = 1.3f;          // ... and drifts this many times faster, the other way
+	// gusts: two sine waves around the screen bend the outward flow sideways (counts whole, for the same seam)
+	float gustWaves = 7.0f;
+	float gustSpeed = 2.3f;               // radians per second
+	float gustDetail = 0.4f;              // weight of the second wave
+	float gustDetailWaves = 13.0f;
+	float gustDetailSpeed = 3.7f;         // radians per second, the other way
+	float maxCatchUpSteps = 4.0f;         // a long frame (a hitch) counts as at most this many 1/60 s steps: no trail jump
 	void DrawTuningUI();
-	void Validate(); // clamp to the slider ranges
+	void Validate(); // clamp to the slider ranges, counts to whole numbers
 };
 
 // R08/R09: what the post passes need from the scene's view, handed in with the call (not set beforehand)
@@ -148,11 +164,15 @@ private:
 		int echoFirst;
 		float echoTint[3];
 		float echoStreaks;
+		float rayCount, rayDrift, rayContrast, rayCut;
+		float rayDetail, rayDetailScale, rayDetailSpeed, gustWaves;
+		float gustSpeed, gustDetail, gustDetailWaves, gustDetailSpeed;
 	};
-	static_assert(sizeof(Constants) == 240);
+	static_assert(sizeof(Constants) == 288);
 	static_assert(offsetof(Constants, gradeOn) == 80 && offsetof(Constants, sunUv) == 88);
 	static_assert(offsetof(Constants, shaftColor) == 128 && offsetof(Constants, halfTexel) == 176);
 	static_assert(offsetof(Constants, echoStrength) == 192 && offsetof(Constants, echoTint) == 224);
+	static_assert(offsetof(Constants, rayCount) == 240 && offsetof(Constants, gustSpeed) == 272);
 
 	static constexpr int kBloomLevels = 6;   // half res down to 1/64: the widest glow is about a tenth of the screen
 	Target m_levels[kBloomLevels];

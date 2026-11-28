@@ -5,9 +5,6 @@
 Texture2D<float4> scene : register(REG(t, SLOT_TEX_POST_IN0));   // this frame's HDR scene (full res)
 Texture2D<float4> history : register(REG(t, SLOT_TEX_POST_IN1)); // the echo (EdgeEchoPS, half res)
 
-static const float kRayCells = 48.0f;     // rays around the screen: thin enough to read as lines, not as wedges
-static const float kRayDrift = 1.5f;      // cells per second the rays drift round (the wind shifts)
-
 float Hash1(float x) { return frac(sin(x * 127.1f) * 43758.5453f); }
 // smooth 1D value noise, repeating every `period` cells: the ring of rays closes with no seam at the left edge
 float Noise1(float x, float period)
@@ -27,9 +24,11 @@ float4 main(FullscreenOut i) : SV_Target
     float k = smoothstep(echoInner, echoOuter, r) * echoStrength * echoMix;
     // wind lines: the echo comes through in rays around the centre that drift slowly, so the trails read as air
     // rushing past rather than an even blur. Two octaves, one each way: no visible rotation of the whole ring.
-    float around = (atan2(q.y, q.x) / 6.2831853f + 0.5f) * kRayCells;
-    float rays = Noise1(around + time * kRayDrift, kRayCells) * 0.6f + Noise1(around * 3.0f - time * kRayDrift * 1.3f, kRayCells * 3.0f) * 0.4f;
-    k *= lerp(1.0f, saturate(rays * 1.8f - 0.25f), echoStreaks);
+    float around = (atan2(q.y, q.x) / 6.2831853f + 0.5f) * rayCount;
+    float fineCells = rayCount * rayDetailScale;
+    float rays = Noise1(around + time * rayDrift, rayCount) * (1.0f - rayDetail) +
+                 Noise1(around * rayDetailScale - time * rayDrift * rayDetailSpeed, fineCells) * rayDetail;
+    k *= lerp(1.0f, saturate(rays * rayContrast - rayCut), echoStreaks);
     float3 echo = history.SampleLevel(linearClamp, i.uv, 0).rgb * echoTint;
     return float4(lerp(now, echo, k), 1.0f);
 }

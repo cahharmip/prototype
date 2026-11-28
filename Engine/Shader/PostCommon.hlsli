@@ -47,6 +47,18 @@ cbuffer PostBuffer : register(REG(b, SLOT_CB_POST))
     int echoFirst;       // 1 = no history yet: start from this frame
     float3 echoTint;
     float echoStreaks;   // 0 even ring .. 1 broken into drifting rays
+    float rayCount;      // the echo's wind rays and gusts (EdgeEcho in PostProcess.h says what each one is)
+    float rayDrift;
+    float rayContrast;
+    float rayCut;
+    float rayDetail;
+    float rayDetailScale;
+    float rayDetailSpeed;
+    float gustWaves;
+    float gustSpeed;
+    float gustDetail;
+    float gustDetailWaves;
+    float gustDetailSpeed;
 };
 
 SamplerState linearClamp : register(REG(s, SLOT_SAMP_POST));

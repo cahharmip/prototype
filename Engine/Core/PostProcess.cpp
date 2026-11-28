@@ -13,7 +13,6 @@ namespace
 	constexpr float kSunFadeMargin = 0.5f;    // rays fade out over half a screen past the edge (screen-UV units)
 	constexpr float kTimeWrap = 1000.0f;      // the grain's clock wraps (keeps float precision)
 	constexpr float kEchoStepSeconds = 1.0f / 60.0f; // the echo's numbers are per 1/60 s (the game's tick)
-	constexpr float kEchoMaxSteps = 4.0f;     // a hitch frame counts as at most 4 steps (no trail jump)
 
 	bool Compile(const wchar_t* path, const char* target, ID3DBlob** out, const D3D_SHADER_MACRO* defines = nullptr)
 	{
@@ -165,6 +164,10 @@ void PostProcess::WriteConstants(ID3D11DeviceContext* context, float srcTexelX, 
 	c->echoStrength = m_echo.strength; c->echoPersistence = m_echo.persistence; c->echoPush = m_echo.push; c->echoWobble = m_echo.wobble;
 	c->echoInner = m_echo.inner; c->echoOuter = m_echo.outer; c->echoMix = m_echo.mix; c->echoFirst = m_echoFirst;
 	c->echoTint[0] = m_echo.tint.x; c->echoTint[1] = m_echo.tint.y; c->echoTint[2] = m_echo.tint.z; c->echoStreaks = m_echo.streaks;
+	c->rayCount = m_echo.rayCount; c->rayDrift = m_echo.rayDrift; c->rayContrast = m_echo.rayContrast; c->rayCut = m_echo.rayCut;
+	c->rayDetail = m_echo.rayDetail; c->rayDetailScale = m_echo.rayDetailScale; c->rayDetailSpeed = m_echo.rayDetailSpeed;
+	c->gustWaves = m_echo.gustWaves; c->gustSpeed = m_echo.gustSpeed; c->gustDetail = m_echo.gustDetail;
+	c->gustDetailWaves = m_echo.gustDetailWaves; c->gustDetailSpeed = m_echo.gustDetailSpeed;
 	context->Unmap(m_cb.Get(), 0);
 }
 
@@ -257,7 +260,7 @@ void PostProcess::Apply(ID3D11DeviceContext* context, ID3D11ShaderResourceView* 
 ID3D11ShaderResourceView* PostProcess::ApplyEdgeEcho(ID3D11DeviceContext* context, ID3D11ShaderResourceView* hdr, const EdgeEcho& echo, float frameSeconds)
 {
 	// the per-1/60 s numbers become this frame's step (a 30 fps frame keeps less and drifts further)
-	const float steps = std::clamp(frameSeconds / kEchoStepSeconds, 0.0f, kEchoMaxSteps);
+	const float steps = std::clamp(frameSeconds / kEchoStepSeconds, 0.0f, echo.maxCatchUpSteps);
 	m_echo = echo;
 	m_echo.persistence = std::pow(echo.persistence, steps);
 	m_echo.push = 1.0f - std::pow(1.0f - echo.push, steps);
@@ -287,6 +290,24 @@ void EdgeEcho::DrawTuningUI()
 	ImGui::SliderFloat("Echo mix", &mix, 0.0f, 1.0f);
 	ImGui::SliderFloat("Echo wind streaks", &streaks, 0.0f, 1.0f);
 	ImGui::ColorEdit3("Echo tint", &tint.x, ImGuiColorEditFlags_Float | ImGuiColorEditFlags_HDR);
+	if (ImGui::TreeNode("Echo rays and gusts"))
+	{
+		ImGui::SliderFloat("Rays around", &rayCount, 4.0f, 256.0f, "%.0f");
+		ImGui::SliderFloat("Ray drift (rays/s)", &rayDrift, 0.0f, 10.0f);
+		ImGui::SliderFloat("Ray contrast", &rayContrast, 0.0f, 5.0f);
+		ImGui::SliderFloat("Ray cut", &rayCut, 0.0f, 1.0f);
+		ImGui::SliderFloat("Fine rays weight", &rayDetail, 0.0f, 1.0f);
+		ImGui::SliderFloat("Fine rays x", &rayDetailScale, 1.0f, 8.0f, "%.0f");
+		ImGui::SliderFloat("Fine rays speed x", &rayDetailSpeed, 0.0f, 5.0f);
+		ImGui::SliderFloat("Gust waves", &gustWaves, 0.0f, 32.0f, "%.0f");
+		ImGui::SliderFloat("Gust speed (rad/s)", &gustSpeed, 0.0f, 10.0f);
+		ImGui::SliderFloat("Second gust weight", &gustDetail, 0.0f, 1.0f);
+		ImGui::SliderFloat("Second gust waves", &gustDetailWaves, 0.0f, 64.0f, "%.0f");
+		ImGui::SliderFloat("Second gust speed (rad/s)", &gustDetailSpeed, 0.0f, 10.0f);
+		ImGui::SliderFloat("Hitch catch-up (max steps)", &maxCatchUpSteps, 1.0f, 10.0f);
+		ImGui::TreePop();
+	}
+	Validate(); // the whole-number counts snap while dragging, as the file would have them
 }
 
 void EdgeEcho::Validate()
@@ -302,6 +323,19 @@ void EdgeEcho::Validate()
 	Clamp(mix, 0.0f, 1.0f);
 	Clamp(streaks, 0.0f, 1.0f);
 	Clamp(tint, 0.0f, 4.0f);
+	Clamp(rayCount, 4.0f, 256.0f); rayCount = std::round(rayCount);
+	Clamp(rayDrift, 0.0f, 10.0f);
+	Clamp(rayContrast, 0.0f, 5.0f);
+	Clamp(rayCut, 0.0f, 1.0f);
+	Clamp(rayDetail, 0.0f, 1.0f);
+	Clamp(rayDetailScale, 1.0f, 8.0f); rayDetailScale = std::round(rayDetailScale);
+	Clamp(rayDetailSpeed, 0.0f, 5.0f);
+	Clamp(gustWaves, 0.0f, 32.0f); gustWaves = std::round(gustWaves);
+	Clamp(gustSpeed, 0.0f, 10.0f);
+	Clamp(gustDetail, 0.0f, 1.0f);
+	Clamp(gustDetailWaves, 0.0f, 64.0f); gustDetailWaves = std::round(gustDetailWaves);
+	Clamp(gustDetailSpeed, 0.0f, 10.0f);
+	Clamp(maxCatchUpSteps, 1.0f, 10.0f);
 }
 
 void PostSettings::DrawTuningUI()
