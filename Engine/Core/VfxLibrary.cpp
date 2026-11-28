@@ -261,6 +261,12 @@ int VfxLibrary::PlayLooped(const std::string& name, const VfxContext& ctx)
 
 void VfxLibrary::Stop(int handle) { m_loops.erase(handle); }
 
+void VfxLibrary::Move(int handle, const VfxContext& ctx)
+{
+	auto it = m_loops.find(handle);
+	if (it != m_loops.end()) it->second.ctx = ctx;
+}
+
 void VfxLibrary::StopAll()
 {
 	m_loops.clear();
@@ -297,7 +303,7 @@ void VfxLibrary::Update(float gameDeltaTime)
 		{
 			const Emitter& e = it->second.emitters[i];
 			if (e.rate <= 0.0f) continue;
-			loop.carry[i] += e.rate * dt;
+			loop.carry[i] += e.rate * loop.ctx.rateScale * dt;
 			const int n = (int)loop.carry[i];
 			loop.carry[i] -= n;
 			if (n > 0) SpawnEmitter(e, loop.ctx, n);
@@ -379,7 +385,7 @@ void VfxLibrary::SpawnEmitter(const Emitter& e, const VfxContext& ctx, int count
 		if (XMVectorGetX(XMVector3LengthSq(axis)) < 1e-8f) axis = up;
 		XMStoreFloat3(&s.axis, axis);
 		s.size = pick(e.size) * ctx.scale;
-		s.life = pick(e.life);
+		s.life = pick(e.life) * ctx.lifeScale;
 		s.rotation = pick(e.rotation);
 		s.spin = pick(e.spin);
 		s.gravityScale = e.gravity;
