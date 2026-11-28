@@ -61,6 +61,7 @@
   "events": [
     { "id": "FuryEnded", "name": "Fury ended", "lifetime": "tick", "clock": "real" },
     { "id": "FuryStarted", "name": "Fury started", "lifetime": "tick", "clock": "real" },
+    { "id": "PlayerAttackStarted", "name": "Attack started", "lifetime": "tick", "clock": "real" },
     { "id": "RushReady", "name": "Rush ready to store", "lifetime": "durationFrames", "durationFrames": 30, "clock": "owner" }
   ],
   "modes": [
@@ -107,6 +108,7 @@
                       { "id": "comboStep", "name": "Combo hit", "type": "int", "default": 0, "keepOnRestart": true } ],
           "require": [ { "input": "attack", "is": "pressed" } ],
           "leaveWhen": [ { "current": "cancelWindow", "value": true } ],
+          "onEnter": [ { "do": "Post", "event": "PlayerAttackStarted", "to": "director" } ],
           "exit": [ { "taskDone": true } ],
           "tuning": { "cancelParam": "cancelWindow", "comboParam": "comboStep", "attackTag": "player.strike", "turnSpeed": 30,
             "strikeRange": 2.15, "stepInMax": 1.0, "aimDot": 0.7,
