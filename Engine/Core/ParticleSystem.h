@@ -60,6 +60,13 @@ struct ParticleLook
 	float softDistance = 0.0f;   // m: fades where it meets the scene (soft particles); 0 = off
 	float nearFade = 0.5f;       // m: fades out this close to the camera (no full-screen smoke wall)
 	float aspect = 1.0f;         // length / width (Axis quads, Velocity textured)
+	// s: a Velocity quad also grows this much of its own speed longer, backwards from its head (motion stretch):
+	// long while it flies fast, short as drag slows it. 0 = the fixed aspect only
+	float stretch = 0.0f;
+	// m: drawn this much nearer the camera, on the same screen spot at the same screen size (Niagara's "camera
+	// offset"): a hit effect whose spot is behind a body (the attacker's back, seen over the shoulder) still shows.
+	// It only moves the depth it is tested at. 0 = drawn where it is
+	float cameraOffset = 0.0f;
 	float fps = 0.0f;            // flipbook frames per second; 0 = the whole sheet over the particle's life
 	bool frameBlend = true;      // cross-fade between flipbook frames (no stutter at 0.1x)
 	bool randomStartFrame = false;
@@ -156,6 +163,7 @@ private:
 	{
 		float nearZ, farZ, softOn, pad;
 	};
+	static constexpr float kMinCameraGap = 0.3f; // m: a camera-offset quad stops this far from the eye (past the near plane)
 	bool Push(Particle p);   // false when the buffer is full
 	void EnforceBigBudget(); // once per frame (Update), not per spawn: a storm of hits stays O(n)
 	float CurrentSize(const Particle& p) const;
