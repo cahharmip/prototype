@@ -1,0 +1,9 @@
+# heavy: walk in (same opening as combo.txt), then the 2-hit heavy combo (F11 placeholder): heavy 1 on K,
+# heavy 2 on Triangle pressed inside heavy 1's cancel window (it opens on frame 22 of heavy 1), so both bindings
+# are used. Both hits land on the enemy, tag "player.heavy" (status.json: 2 damage, 3 stagger each).
+# The enemy keeps its 10 s opening cooldown: it only strafes.
+5   stick 0 1          # run at the enemy (locked on)
+64  stick 0 0          # close enough for the step-in
+66  press K            # heavy 1
+96  press Triangle     # -> heavy 2 (heavy 1's cancel window)
+200 end
