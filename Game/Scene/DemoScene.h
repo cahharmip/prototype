@@ -168,10 +168,12 @@ protected: // LookDevScene is a DemoScene in look-dev mode
 
 	// Pushbox (body circles on the floor), see ResolveBodyPush. The circles are the bodies of fight.json's
 	// "stageCollision" (m_tune.stage): the same radius meets the arena walls (S9a) and sizes the camera fade.
-	struct PushHeld { bool player = false, enemy = false; }; // who the stage stopped while being pushed
-	PushHeld ResolveBodyPush(float playerShare);
+	// who the stage stopped, turned or pushed out while being pushed (StageMover::Move's answer for each)
+	struct PushTouchedStage { bool player = false, enemy = false; };
+	PushTouchedStage ResolveBodyPush(float playerShare);
 	void ResolveWalls();
 	float m_playerPushShare = 0.9f; // the enemy is heavier: the player takes 90% of the overlap
-	// closest the two can get = 0.7 + 1.4 = 2.1 m. Enemy combo reaches below that are set to 2.15 (see Enemy.h)
+	// closest the two can get = the player's + the enemy's stageCollision radius. Enemy combo reaches shorter than
+	// that are set just past it (see Enemy.h m_closeReach)
 
 };

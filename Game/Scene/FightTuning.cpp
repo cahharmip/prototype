@@ -2,6 +2,7 @@
 #include "../../Engine/Core/JsonUtil.h"
 #include "../../Engine/Library/imgui/imgui.h"
 #include <cstdio>
+#include <algorithm>
 #include <fstream>
 #include <initializer_list>
 
@@ -10,6 +11,10 @@ using namespace JsonUtil;
 
 namespace
 {
+	// S9a: the least a body's height may stand above stageCollision.stepHeight. Less would leave no band for walls
+	// to block in, i.e. stage collision silently off for that body (a rule, not a tuning)
+	constexpr float kMinBodyAboveStep = 0.1f; // m
+
 	// fight.json keys of the hitVfx rows, in HitWeight::Index order
 	const char* const kWeightKeys[HitWeight::kCount] = { "light", "medium", "heavy", "counter", "finisher" };
 
@@ -223,7 +228,9 @@ bool FightTuning::Load(const std::string& path)
 					s.Keys(*b, bw, { "radius", "height" });
 					s.Num(*b, "radius", body->radius, 0.1f, 3.0f, bw);
 					s.Num(*b, "height", body->height, 0.5f, 6.0f, bw);
-					if (body->height <= next.stage.stepHeight) problems.push_back(bw + ".height must be above stageCollision.stepHeight");
+					if (body->height < next.stage.stepHeight + kMinBodyAboveStep)
+						problems.push_back(bw + ".height = " + Fmt(body->height) + " must be at least stageCollision.stepHeight (" +
+							Fmt(next.stage.stepHeight) + ") + " + Fmt(kMinBodyAboveStep) + " m, or no wall can stop that body");
 				}
 			}
 		}
@@ -307,13 +314,16 @@ void FightTuning::DrawAtmosphereUI()
 void FightTuning::DrawStageUI()
 {
 	ImGui::Checkbox("Stage collision (walls stop the fighters)", &stage.on);
-	ImGui::SliderFloat("Step height (m, lower is walked over)", &stage.stepHeight, 0.0f, 1.0f);
+	// the step can't reach a body's height and a height can't drop to the step: either would switch walls off for
+	// that body, and Save would write a file the next Load refuses
+	const float lowestBody = (std::min)(stage.player.height, stage.enemy.height);
+	ImGui::SliderFloat("Step height (m, lower is walked over)", &stage.stepHeight, 0.0f, (std::min)(1.0f, lowestBody - kMinBodyAboveStep));
 	ImGui::SliderFloat("Skin (m left to the wall)", &stage.skin, 0.001f, 0.05f);
 	ImGui::SliderInt("Slides per step", &stage.maxSlides, 1, 4);
 	ImGui::SliderFloat("Player body radius (m)", &stage.player.radius, 0.1f, 3.0f);
-	ImGui::SliderFloat("Player height (m)", &stage.player.height, 0.5f, 6.0f);
+	ImGui::SliderFloat("Player height (m)", &stage.player.height, (std::max)(0.5f, stage.stepHeight + kMinBodyAboveStep), 6.0f);
 	ImGui::SliderFloat("Enemy body radius (m)", &stage.enemy.radius, 0.1f, 3.0f);
-	ImGui::SliderFloat("Enemy height (m)", &stage.enemy.height, 0.5f, 6.0f);
+	ImGui::SliderFloat("Enemy height (m)", &stage.enemy.height, (std::max)(0.5f, stage.stepHeight + kMinBodyAboveStep), 6.0f);
 }
 
 void FightTuning::Validate()
@@ -350,6 +360,6 @@ void FightTuning::Validate()
 	for (StageBody* body : { &stage.player, &stage.enemy })
 	{
 		Clamp(body->radius, 0.1f, 3.0f);
-		Clamp(body->height, 0.5f, 6.0f);
+		Clamp(body->height, (std::max)(0.5f, stage.stepHeight + kMinBodyAboveStep), 6.0f);
 	}
 }

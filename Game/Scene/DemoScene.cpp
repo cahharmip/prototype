@@ -795,7 +795,7 @@ void DemoScene::DrawHud()
 // line between their centres by the overlap. Pushing only along that line = "collide and slide": walking at an
 // angle into the enemy slides around it instead of stopping dead. The player is lighter, so it takes most of it.
 // The push is a step like any other (StageMover): a wall stops it.
-DemoScene::PushHeld DemoScene::ResolveBodyPush(float playerShare)
+DemoScene::PushTouchedStage DemoScene::ResolveBodyPush(float playerShare)
 {
 	if (m_playerBody == nullptr || m_enemyPtr == nullptr) return {};
 	if (PlayerDead() || m_enemyPtr->IsDead()) return {}; // a body on the floor does not block
@@ -821,19 +821,19 @@ DemoScene::PushHeld DemoScene::ResolveBodyPush(float playerShare)
 	float enemyPush = overlap - playerPush;
 	p.x += nx * playerPush; p.z += nz * playerPush;
 	e.x -= nx * enemyPush;  e.z -= nz * enemyPush;
-	PushHeld held;
-	held.player = StageMover::Move(m_playerBody, p);
-	held.enemy = StageMover::Move(m_enemyPtr, e);
-	return held;
+	PushTouchedStage touched;
+	touched.player = StageMover::Move(m_playerBody, p);
+	touched.enemy = StageMover::Move(m_enemyPtr, e);
+	return touched;
 }
 
 // R11c (review 7 R2): the walls win over the body push. A player pinned to a wall can't take his 90% share, so the
 // enemy takes what is left instead (and the other way round); before, they sank into each other.
 void DemoScene::ResolveWalls()
 {
-	const PushHeld held = ResolveBodyPush(m_playerPushShare);
-	if (held.player && !held.enemy) ResolveBodyPush(0.0f);      // the wall holds him: the enemy moves
-	else if (held.enemy && !held.player) ResolveBodyPush(1.0f); // the wall holds it: the player moves
+	const PushTouchedStage touched = ResolveBodyPush(m_playerPushShare);
+	if (touched.player && !touched.enemy) ResolveBodyPush(0.0f);      // the wall holds him: the enemy moves
+	else if (touched.enemy && !touched.player) ResolveBodyPush(1.0f); // the wall holds it: the player moves
 	// both held (a corner, or each against its own wall): the walls win, the circles stay overlapped this tick
 }
 
