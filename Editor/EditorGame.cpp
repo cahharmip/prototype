@@ -147,12 +147,6 @@ private:
 		ImGui::PushStyleColor(ImGuiCol_WindowBg, EditorStyle::kBackground);
 		ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(16, 10));
 		ImGui::Begin("##topbar", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoBringToFrontOnFocus);
-		ImGui::PushFont(EditorStyle::GetFonts().title);
-		ImGui::TextColored(EditorStyle::kAccent, "BADASS");
-		ImGui::SameLine(0, 6);
-		ImGui::TextUnformatted("EDITOR");
-		ImGui::PopFont();
-		ImGui::SameLine(0, 28);
 		ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(14, 7));
 		if (ImGui::BeginTabBar("##tabs", ImGuiTabBarFlags_FittingPolicyScroll))
 		{
