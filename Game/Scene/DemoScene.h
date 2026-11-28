@@ -91,6 +91,7 @@ protected: // LookDevScene is a DemoScene in look-dev mode
 	ScenarioDirector m_director;
 	static constexpr const char* kStatusPath = "Game/Assets/Tuning/status.json";
 	static constexpr const char* kDirectorPath = "Game/Assets/Tuning/director.json";
+	static constexpr const char* kCameraPath = "Game/Assets/Tuning/camera.json"; // S9b: the lock-on framing, composer, kicks
 	static constexpr const char* kActorsFolder = "Game/Assets/Actors/";
 	static constexpr const char* kPlayerActorId = "player"; // the actor whose body the camera, HUD and flow follow
 	std::vector<std::unique_ptr<ActorRuntime>> m_actors; // every actor file; each has its body in m_objects

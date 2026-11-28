@@ -48,6 +48,15 @@
     <ClCompile Include="Game\Camera\MainCamera.cpp">
       <Filter>Source Files\Game\Camera</Filter>
     </ClCompile>
+    <ClCompile Include="Game\Camera\CameraTuning.cpp">
+      <Filter>Source Files\Game\Camera</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Camera\LockOnRig.cpp">
+      <Filter>Source Files\Game\Camera</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Camera\CameraImpulses.cpp">
+      <Filter>Source Files\Game\Camera</Filter>
+    </ClCompile>
     <ClCompile Include="Game\Scene\DemoScene.cpp">
       <Filter>Source Files\Game\Scene</Filter>
     </ClCompile>

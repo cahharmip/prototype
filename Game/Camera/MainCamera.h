@@ -4,7 +4,11 @@
 #include "../../Engine/Component/HitData.h"
 #include "../../Engine/Core/Perlin1D.h"
 #include "../../Engine/Component/StateMachine.h"
+#include "CameraImpulses.h"
+#include "CameraTuning.h"
+#include "LockOnRig.h"
 #include <functional>
+#include <string>
 
 class StaticCollisionMesh;
 
@@ -50,6 +54,17 @@ public:
 	void KickSideways(float side, float peak);
 	float BaseFov() const { return m_baseFov; }
 
+	// S9b (D-82): the lock-on framing / composer / impulse numbers (camera.json). Refused = the fixed shoulder framing.
+	bool LoadTuning(const std::string& path);
+	bool TuningLoaded() const { return m_tuning.loaded; }
+	bool HasKick(const std::string& id) const { return m_tuning.FindKick(id) != nullptr; }
+	// the Director's verb camera.Kick(name): the camera plays that named shape from camera.json (D-04: it decides how)
+	void Kick(const std::string& id);
+	// width / height of the view: the composer's zones are on the screen, so it needs the screen's width
+	void SetAspect(float aspect) { m_aspect = aspect; }
+	// what the composer did this frame (null while it isn't running): the tuning panel and the scratch logs read it
+	const LockOnRig::Readout* LockReadout() const { return m_lockRigRan ? &m_lockRig.Last() : nullptr; }
+
 private:
 
 	// One camera framing = everything the screen needs. Every state builds one Orbit and hands it to ApplyOrbit().
@@ -74,7 +89,8 @@ private:
 
 	struct LockOnProperties
 	{
-		// Where the camera sits, in the player's own space while facing the enemy (world units from the player's feet)
+		// Only while camera.json is refused (S9b): the old fixed shoulder, where the camera sits in the player's own
+		// space while facing the enemy (world units from the player's feet)
 		float side = 0.6f;            // + = right shoulder, - = left shoulder
 		float up = 1.8f;              // height above the player's feet
 		float back = 1.9f;            // behind the player
@@ -90,9 +106,18 @@ private:
 		float pivotSmoothXZ = 0.12f;   // ground plane: short, so the player never drifts far off centre
 		float pivotSmoothY = 0.25f;    // height: slower, so jumps and hit bounces don't jerk the view
 		float angleSmooth = 0.0f;      // free camera yaw / pitch: 0 = mouse 1:1 (R10b: aim must match the move direction)
-		float lockEyeSmooth = 0.1f;    // lock-on: the eye point behind the shoulder
-		float lockLookSmooth = 0.12f;  // lock-on: the look point on the enemy
-		float distanceSmooth = 0.2f;
+		float lockEyeSmooth = 0.1f;    // lock-on: the eye point behind the shoulder (S9b: the player point the rig orbits)
+		float lockLookSmooth = 0.12f;  // lock-on: the look point on the enemy (S9b: the pitch toward it)
+		float distanceSmooth = 0.2f;   // (S9b: also the lock-on framing's back / up / side / look height)
+	};
+	// S9b: the springs the lock-on rig rides on (R10, the values above): the player point it orbits, the B framing
+	// values, the pitch. The composer reads the damped rig, so its "never off screen" holds on the frame shown.
+	struct LockFollow
+	{
+		DirectX::XMFLOAT3 anchor{}, anchorVelocity{};
+		LockOnRig::Shot shot, shotVelocity;
+		float pitch = 0.0f, pitchVelocity = 0.0f;
+		bool valid = false; // false = the next frame starts the rig fresh (lock-on entered, the enemy came back)
 	};
 	// R10b: lock-on damps the eye and look POINTS (review 5 N1): an orbit around the enemy damped by angle trails
 	// further sideways the further the player is, enough for the player to cover the enemy
@@ -222,6 +247,10 @@ private:
 	};
 
 	void SetupStateMachine();
+	// lock-on with an enemy (S9b): B framing -> R10 springs -> A composer on the damped rig -> ApplyOrbit (E on top);
+	// or the fixed shoulder (camera.json refused)
+	void UpdateLockComposed(const DirectX::XMFLOAT3& playerPos, const DirectX::XMFLOAT3& enemyPos, float axisYawDeg, float deltaTime);
+	void UpdateLockFixed(const DirectX::XMFLOAT3& playerPos, const DirectX::XMFLOAT3& enemyPos, float axisYawDeg, float deltaTime);
 	void UpdateDodgeZoom(float deltaTime);
 	void UpdateShakeAndFov(float deltaTime);
 
@@ -268,6 +297,13 @@ private:
 	FollowDampingProperties m_followDamping;
 	OrbitDamper m_damper;
 	LockDamper m_lockDamper;
+	CameraTuning m_tuning;
+	std::string m_tuningPath;
+	LockOnRig m_lockRig;
+	LockFollow m_lockFollow;
+	bool m_lockRigRan = false;  // the composer ran this frame (its readout is current)
+	CameraImpulses m_impulses;
+	float m_aspect = 16.0f / 9.0f; // until the scene says (SetAspect); the window's default shape
 	CollisionProperties m_collision;
 	FadeProperties m_fade;
 	DirectX::XMFLOAT3 m_shownEye{}; // R11b: where the camera really is this frame (for the fade)
