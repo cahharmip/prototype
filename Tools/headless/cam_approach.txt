@@ -1,0 +1,10 @@
+# cam_approach (S9b): locked-on W toward the enemy until the bodies touch, back off with S, in again. Shows the
+# two-target framing (close: back and up; far: in and lower) and that W, whose basis is the player -> enemy axis
+# and not the camera's composed look, still walks straight at the enemy.
+10  down W             # walk at the enemy (keyboard: the move basis is the camera's m_yaw)
+110 up W
+150 down S             # back off
+300 up S
+340 down W             # in again
+440 up W
+480 end

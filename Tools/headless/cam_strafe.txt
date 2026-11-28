@@ -1,0 +1,9 @@
+# cam_strafe (S9b): a locked-on circle-strafe for the lock-on composer. Right round the enemy, then back left. The
+# camera's composed yaw must hold still while the enemy is in the dead zone and the enemy must never leave the screen
+# (scratch log patch checks/patches/s9b_camlog.py). The enemy keeps its 10 s opening cooldown, then runs in and
+# attacks: that run-in is the composer's fast case.
+10  stick 1 0          # strafe right around it (locked on: A/D circle the enemy)
+330 stick 0 0          # stop: the camera settles
+360 stick -1 0         # strafe left
+690 stick 0 0
+720 end
