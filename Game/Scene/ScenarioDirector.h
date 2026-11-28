@@ -83,6 +83,10 @@ private:
 	void Play(const Cue& cue, Context& ctx);
 	void PlayVerb(const Verb& v, Context& ctx);
 	DirectX::XMFLOAT3 ContactPoint(GameObject* attacker, GameObject* victim) const;
+	// a hit-weight row's effect (vfx.PlayHit's flash or vfx.PlaySplash's spray) exists; a name with no file is logged once
+	bool HasWeightEffect(const std::string& effect) const;
+	// vfx.PlaySplash: the flat attacker -> victim direction tipped by the striking limb's side and upward
+	DirectX::XMFLOAT3 SplashDirection(DirectX::XMFLOAT3 flat, const GameObject* attacker, float swingBias, float lift) const;
 
 	// the one way time is asked for: GameTime's one curve, and the owners (actor bodies) taken off it for now,
 	// who keep 1x (Fury: the world slow, the player normal). Empty = everyone on the curve.

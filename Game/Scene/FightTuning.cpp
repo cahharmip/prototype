@@ -137,7 +137,8 @@ bool FightTuning::Save(const std::string& path) const
 	j["sparkEmissive"] = sparkEmissive;
 	j["blobWithShadows"] = blobWithShadows;
 	for (int i = 0; i < HitWeight::kCount; ++i)
-		j["hitVfx"][kWeightKeys[i]] = { { "effect", hitVfx[i].effect }, { "scale", hitVfx[i].scale } };
+		j["hitVfx"][kWeightKeys[i]] = { { "effect", hitVfx[i].effect }, { "scale", hitVfx[i].scale },
+			{ "splash", hitVfx[i].splash }, { "splashScale", hitVfx[i].splashScale } };
 	RoundAll(j);
 	std::ofstream out(path);
 	if (!out) return false;
@@ -263,6 +264,8 @@ bool FightTuning::Load(const std::string& path)
 			{
 				Get(*row, "effect", hitVfx[i].effect);
 				Get(*row, "scale", hitVfx[i].scale);
+				Get(*row, "splash", hitVfx[i].splash);
+				Get(*row, "splashScale", hitVfx[i].splashScale);
 			}
 	Validate();
 	return true;
@@ -309,6 +312,9 @@ void FightTuning::DrawAtmosphereUI()
 	ImGui::SeparatorText("Hit effects (VFX scale per hit weight)");
 	for (int i = 0; i < HitWeight::kCount; ++i)
 		ImGui::SliderFloat((std::string(kWeightKeys[i]) + ": " + hitVfx[i].effect).c_str(), &hitVfx[i].scale, 0.1f, 4.0f);
+	ImGui::SeparatorText("Impact splash (size per hit weight)");
+	for (int i = 0; i < HitWeight::kCount; ++i)
+		ImGui::SliderFloat((std::string(kWeightKeys[i]) + " splash: " + hitVfx[i].splash).c_str(), &hitVfx[i].splashScale, 0.1f, 4.0f);
 }
 
 void FightTuning::DrawStageUI()
@@ -353,7 +359,7 @@ void FightTuning::Validate()
 	Clamp(emberLifeMax, 0.5f, 8.0f); // max < min is harmless (a lerp), like the sliders allow
 	Clamp(emberHeightMax, 0.5f, 10.0f);
 	Clamp(sparkEmissive, 0.5f, 30.0f);
-	for (HitVfx& row : hitVfx) Clamp(row.scale, 0.1f, 4.0f);
+	for (HitVfx& row : hitVfx) { Clamp(row.scale, 0.1f, 4.0f); Clamp(row.splashScale, 0.1f, 4.0f); }
 	Clamp(stage.stepHeight, 0.0f, 1.0f);
 	Clamp(stage.skin, 0.001f, 0.05f);
 	Clamp(stage.maxSlides, 1, 4);

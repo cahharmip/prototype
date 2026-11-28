@@ -45,6 +45,9 @@ namespace
 		{ "sparks.Burst", { "count", "speed", "speedMinShare", "spread", "length" }, {}, true, false },
 		{ "sparks.KneePressure", { "scale", "jetCount", "ringCount", "bodyRingBack" }, {}, true, false },
 		{ "vfx.PlayHit", {}, { "weight" }, true, false },
+		// S16 (D-92): the directional impact splash of that weight; swingBias tips it toward the striking limb's side
+		// (x the attacker's StrikeSide, so < 0 = across the body, the way a hook travels), lift tips it upward
+		{ "vfx.PlaySplash", { "swingBias", "lift" }, { "weight" }, true, false },
 		{ "vfx.PlayAtEvent", { "offsetY" }, { "effect" }, false, true },
 		{ "sound.Play", {}, { "file" }, true, true },
 		{ "target.HoldForFury", {}, {}, false, true },     // the event source's target is held still
@@ -230,7 +233,7 @@ bool ScenarioDirector::Load(const std::string& path)
 						if (length != "slowMotion" && length != "untilStop") problems.push_back(vw + ": length must be slowMotion / untilStop");
 						else if (length == "slowMotion" && !slowStarted) problems.push_back(vw + ": length slowMotion needs a sequence.Counter / sequence.PerfectDodge before it in this cue");
 					}
-					if (verb.verb == "vfx.PlayHit")
+					if (verb.verb == "vfx.PlayHit" || verb.verb == "vfx.PlaySplash")
 					{
 						const std::string& wname = verb.Text("weight");
 						if (std::none_of(std::begin(kWeightNames), std::end(kWeightNames), [&](const char* n) { return wname == n; }))
@@ -380,6 +383,28 @@ DirectX::XMFLOAT3 ScenarioDirector::ContactPoint(GameObject* attacker, GameObjec
 	return { a.x + (v.x - a.x) * k, a.y + (v.y - a.y) * k + m_contact.height, a.z + (v.z - a.z) * k };
 }
 
+bool ScenarioDirector::HasWeightEffect(const std::string& effect) const
+{
+	if (effect.empty()) return false; // the row plays nothing of this kind (on purpose)
+	if (m_vfx->Has(effect)) return true;
+	static std::unordered_set<std::string> reported; // each missing name once, however many are misspelled
+	if (reported.insert(effect).second) Debug::Log(L"VFX: no effect \"" + Debug::ToWideString(effect.c_str()) + L"\" (fight.json hitVfx names it): nothing played\n");
+	return false;
+}
+
+DirectX::XMFLOAT3 ScenarioDirector::SplashDirection(DirectX::XMFLOAT3 flat, const GameObject* attacker, float swingBias, float lift) const
+{
+	// away from the attacker, tipped toward where the limb travels: the spray reads as the blow carrying on
+	const IAttacker* striker = dynamic_cast<const IAttacker*>(attacker);
+	const float side = striker != nullptr ? striker->StrikeSide() : 0.0f; // 0 = no limb side: straight away
+	using namespace DirectX;
+	const XMVECTOR up = XMVectorSet(0, 1, 0, 0), dir = XMLoadFloat3(&flat);
+	const XMVECTOR right = XMVector3Cross(up, dir);
+	XMFLOAT3 out;
+	XMStoreFloat3(&out, XMVector3Normalize(XMVectorAdd(dir, XMVectorAdd(XMVectorScale(right, side * swingBias), XMVectorScale(up, lift)))));
+	return out;
+}
+
 void ScenarioDirector::PlayVerb(const Verb& v, Context& ctx)
 {
 	const std::string& name = v.verb;
@@ -420,24 +445,21 @@ void ScenarioDirector::PlayVerb(const Verb& v, Context& ctx)
 		if (attacker == nullptr || victim == nullptr || !attacker->StrikePoint(knee)) return;
 		m_sparks.KneePressure(knee, victim->BodyCenter(), { v.Num("scale"), (int)v.Num("jetCount"), (int)v.Num("ringCount"), v.Num("bodyRingBack") });
 	}
-	else if (name == "vfx.PlayHit")
+	else if (name == "vfx.PlayHit" || name == "vfx.PlaySplash")
 	{
 		if (m_vfx == nullptr || m_tune == nullptr || !hasPair) return;
 		int weight = 0;
 		while (weight < HitWeight::kCount && v.Text("weight") != kWeightNames[weight]) ++weight;
 		const FightTuning::HitVfx& row = m_tune->hitVfx[std::clamp(weight, 0, HitWeight::kCount - 1)];
-		if (row.effect.empty()) return;
-		if (!m_vfx->Has(row.effect))
-		{
-			static std::unordered_set<std::string> reported; // each missing name once, however many are misspelled
-			if (reported.insert(row.effect).second) Debug::Log(L"VFX: no effect \"" + Debug::ToWideString(row.effect.c_str()) + L"\" (fight.json hitVfx names it): nothing played\n");
-			return;
-		}
+		const bool splash = name == "vfx.PlaySplash";
+		const std::string& effect = splash ? row.splash : row.effect;
+		if (!HasWeightEffect(effect)) return;
 		VfxContext vc;
-		vc.scale = row.scale;
+		vc.scale = splash ? row.splashScale : row.scale;
 		vc.position = ContactPoint(ctx.attacker, ctx.victim); // the same spot as the sparks
 		vc.direction = FlatDirection(ctx.attacker->transform->GetPosition(), ctx.victim->transform->GetPosition());
-		m_vfx->Play(row.effect, vc);
+		if (splash) vc.direction = SplashDirection(vc.direction, ctx.attacker, v.Num("swingBias"), v.Num("lift"));
+		m_vfx->Play(effect, vc);
 	}
 	else if (name == "vfx.PlayAtEvent")
 	{
