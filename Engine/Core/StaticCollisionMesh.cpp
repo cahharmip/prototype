@@ -44,6 +44,7 @@ void StaticCollisionMesh::Build(const MeshData& mesh, FXMMATRIX world, float max
 	}
 	m_stamp.assign(m_tris.size(), 0);
 	m_query = 0;
+	m_bands.clear(); // the outlines were cut from the old triangles
 }
 
 bool StaticCollisionMesh::Raycast(const XMFLOAT3& from, const XMFLOAT3& to, float& hitFraction) const
@@ -86,6 +87,15 @@ bool StaticCollisionMesh::Raycast(const XMFLOAT3& from, const XMFLOAT3& to, floa
 
 namespace
 {
+	// S9a numbers that are geometry tolerances, not tuning: lengths / areas below these are "zero"
+	constexpr float kNoLength = 1e-12f;  // m or m^2: a zero-length step, edge or contact vector
+	constexpr float kContactLength = 1e-6f; // m: a contact vector shorter than this has no direction
+	constexpr float kOnEdge = 1e-5f;     // m: a centre this close to an edge is ON it (no direction to push along)
+	constexpr float kFlatNormal = 1e-4f; // a triangle normal with less than this sideways faces straight up / down
+	constexpr float kParallel = 1e-9f;   // cross product under which a path and an edge count as parallel
+	constexpr int kPushOutPasses = 4;    // deepest overlap first; a corner needs one pass per wall, +2 spare
+	constexpr size_t kMaxBands = 8;      // cached height bands; the fight uses 2 (player, enemy), sliders add more
+
 	// one side of Sutherland-Hodgman: keeps the part of polygon `in` above (or below) the height y
 	int ClipAtHeight(const XMFLOAT3* in, int count, float y, bool keepAbove, XMFLOAT3* out)
 	{
@@ -110,13 +120,53 @@ namespace
 	{
 		const float abx = b.x - a.x, aby = b.y - a.y;
 		const float len2 = abx * abx + aby * aby;
-		const float t = len2 > 1e-12f ? std::clamp(((p.x - a.x) * abx + (p.y - a.y) * aby) / len2, 0.0f, 1.0f) : 0.0f;
+		const float t = len2 > kNoLength ? std::clamp(((p.x - a.x) * abx + (p.y - a.y) * aby) / len2, 0.0f, 1.0f) : 0.0f;
 		return { a.x + abx * t, a.y + aby * t };
 	}
 }
 
-// every triangle in the cells under the box, cut to lo..hi and seen from above, as outline edges in m_band
-void StaticCollisionMesh::GatherBand(float minX, float maxX, float minZ, float maxZ, float lo, float hi) const
+// every triangle cut to lo..hi and seen from above, once per band: clipping is the expensive part of a move, and a
+// fighter's band only changes when its tuning (or its height above the floor) does
+const StaticCollisionMesh::Band& StaticCollisionMesh::BandFor(float lo, float hi) const
+{
+	for (const Band& band : m_bands)
+		if (band.lo == lo && band.hi == hi) return band;
+	if (m_bands.size() >= kMaxBands) m_bands.erase(m_bands.begin()); // the oldest (a slider dragged past it)
+	Band& band = m_bands.emplace_back();
+	band.lo = lo;
+	band.hi = hi;
+	band.firstEdge.resize(m_tris.size() + 1);
+	for (size_t id = 0; id < m_tris.size(); ++id)
+	{
+		band.firstEdge[id] = (uint32_t)band.edges.size();
+		const Tri& t = m_tris[id];
+		const XMFLOAT3 tri[3] = { t.a, { t.a.x + t.edge1.x, t.a.y + t.edge1.y, t.a.z + t.edge1.z },
+			{ t.a.x + t.edge2.x, t.a.y + t.edge2.y, t.a.z + t.edge2.z } };
+		if ((std::max)({ tri[0].y, tri[1].y, tri[2].y }) < lo || (std::min)({ tri[0].y, tri[1].y, tri[2].y }) > hi) continue;
+		XMFLOAT3 above[4], cut[5]; // a triangle cut by two planes has at most 5 corners
+		const int countAbove = ClipAtHeight(tri, 3, lo, true, above);
+		const int count = countAbove > 0 ? ClipAtHeight(above, countAbove, hi, false, cut) : 0;
+		const float flat = sqrtf(t.normal.x * t.normal.x + t.normal.z * t.normal.z);
+		const XMFLOAT2 normal = flat > kFlatNormal ? XMFLOAT2{ t.normal.x / flat, t.normal.z / flat } : XMFLOAT2{ 0.0f, 0.0f };
+		for (int i = 0; i < count; ++i)
+		{
+			const XMFLOAT3& a = cut[i];
+			const XMFLOAT3& b = cut[(i + 1) % count];
+			band.edges.push_back({ { a.x, a.z }, { b.x, b.z }, normal });
+		}
+	}
+	band.firstEdge[m_tris.size()] = (uint32_t)band.edges.size();
+	// the grid again with only the triangles that have an outline in this band, in the same order, so a move tests
+	// the same edges in the same order as clipping on the fly did (same floats, same result)
+	band.cells.resize(m_cells.size());
+	for (size_t c = 0; c < m_cells.size(); ++c)
+		for (uint32_t id : m_cells[c])
+			if (band.firstEdge[id + 1] > band.firstEdge[id]) band.cells[c].push_back(id);
+	return band;
+}
+
+// the band's edges of the triangles in the cells under the box, into m_band
+void StaticCollisionMesh::GatherBand(const Band& band, float minX, float maxX, float minZ, float maxZ) const
 {
 	m_band.clear();
 	if (++m_query == 0) { std::fill(m_stamp.begin(), m_stamp.end(), 0u); m_query = 1; }
@@ -125,33 +175,39 @@ void StaticCollisionMesh::GatherBand(float minX, float maxX, float minZ, float m
 	const int z0 = cellOf(minZ, m_originZ), z1 = cellOf(maxZ, m_originZ);
 	for (int z = z0; z <= z1; ++z)
 		for (int x = x0; x <= x1; ++x)
-			for (uint32_t id : m_cells[(size_t)z * m_dim + x])
+			for (uint32_t id : band.cells[(size_t)z * m_dim + x])
 			{
 				if (m_stamp[id] == m_query) continue;
 				m_stamp[id] = m_query;
-				const Tri& t = m_tris[id];
-				const XMFLOAT3 tri[3] = { t.a, { t.a.x + t.edge1.x, t.a.y + t.edge1.y, t.a.z + t.edge1.z },
-					{ t.a.x + t.edge2.x, t.a.y + t.edge2.y, t.a.z + t.edge2.z } };
-				if ((std::max)({ tri[0].y, tri[1].y, tri[2].y }) < lo || (std::min)({ tri[0].y, tri[1].y, tri[2].y }) > hi) continue;
-				XMFLOAT3 above[4], band[5]; // a triangle cut by two planes has at most 5 corners
-				const int countAbove = ClipAtHeight(tri, 3, lo, true, above);
-				const int count = countAbove > 0 ? ClipAtHeight(above, countAbove, hi, false, band) : 0;
-				const float flat = sqrtf(t.normal.x * t.normal.x + t.normal.z * t.normal.z);
-				const XMFLOAT2 normal = flat > 1e-4f ? XMFLOAT2{ t.normal.x / flat, t.normal.z / flat } : XMFLOAT2{ 0.0f, 0.0f };
-				for (int i = 0; i < count; ++i)
-				{
-					const XMFLOAT3& a = band[i];
-					const XMFLOAT3& b = band[(i + 1) % count];
-					m_band.push_back({ { a.x, a.z }, { b.x, b.z }, normal });
-				}
+				m_band.insert(m_band.end(), band.edges.begin() + band.firstEdge[id], band.edges.begin() + band.firstEdge[id + 1]);
 			}
 }
 
-// a circle that overlaps an edge is pushed straight out of it, deepest first (a corner needs a pass per wall)
-bool StaticCollisionMesh::PushOutCircle(XMFLOAT2& p, float radius) const
+// how far (0..1) the centre gets along d before its path crosses an edge (1 = it doesn't). A push-out can be long
+// and is not swept, so this keeps it from carrying the centre through a thin wall to its far side.
+float StaticCollisionMesh::CentreReach(XMFLOAT2 p, XMFLOAT2 d) const
+{
+	float first = 1.0f;
+	for (const BandEdge& e : m_band)
+	{
+		const float abx = e.b.x - e.a.x, abz = e.b.y - e.a.y;
+		const float denom = d.x * abz - d.y * abx;
+		if (std::fabs(denom) < kParallel) continue;
+		const float apx = e.a.x - p.x, apz = e.a.y - p.y;
+		const float t = (apx * abz - apz * abx) / denom; // along the path
+		const float u = (apx * d.y - apz * d.x) / denom; // along the edge
+		if (t >= 0.0f && t < first && u >= 0.0f && u <= 1.0f) first = t;
+	}
+	return first;
+}
+
+// a circle that overlaps an edge is pushed straight out of it, deepest first (a corner needs a pass per wall), but
+// never across an edge: it stops a skin short of the first one on the way. If that leaves it overlapping, the sweep
+// still stops every step further into the geometry, so it can only leave the way it came in.
+bool StaticCollisionMesh::PushOutCircle(XMFLOAT2& p, float radius, float skin) const
 {
 	bool moved = false;
-	for (int pass = 0; pass < 4; ++pass)
+	for (int pass = 0; pass < kPushOutPasses; ++pass)
 	{
 		float deepest = 0.0f;
 		XMFLOAT2 push{ 0.0f, 0.0f };
@@ -162,15 +218,19 @@ bool StaticCollisionMesh::PushOutCircle(XMFLOAT2& p, float radius) const
 			const float dist = sqrtf(dx * dx + dz * dz);
 			const float depth = radius - dist;
 			if (depth <= deepest) continue;
-			if (dist > 1e-5f) push = { dx / dist * depth, dz / dist * depth };
+			if (dist > kOnEdge) push = { dx / dist * depth, dz / dist * depth };
 			else if (e.normal.x != 0.0f || e.normal.y != 0.0f) push = { e.normal.x * depth, e.normal.y * depth }; // centre ON the edge
 			else continue;
 			deepest = depth;
 		}
 		if (deepest <= 0.0f) break;
-		p.x += push.x;
-		p.y += push.y;
+		const float reach = CentreReach(p, push);
+		const float share = reach >= 1.0f ? 1.0f : (std::max)(0.0f, reach - skin / deepest);
+		if (share <= 0.0f) break; // an edge right in the way: stay (overlapping) rather than cross it
+		p.x += push.x * share;
+		p.y += push.y * share;
 		moved = true;
+		if (share < 1.0f) break; // stopped short of an edge: another pass would only push at it again
 	}
 	return moved;
 }
@@ -182,7 +242,7 @@ bool StaticCollisionMesh::SweepCircle(XMFLOAT2 p, XMFLOAT2 d, float radius, floa
 	float best = 1.0f;
 	bool hit = false;
 	const float dd = d.x * d.x + d.y * d.y;
-	if (dd < 1e-12f) return false;
+	if (dd < kNoLength) return false;
 	auto roundEnd = [&](XMFLOAT2 c)
 	{
 		const float mx = p.x - c.x, mz = p.y - c.y;
@@ -199,14 +259,14 @@ bool StaticCollisionMesh::SweepCircle(XMFLOAT2 p, XMFLOAT2 d, float radius, floa
 		if (at > best) return;
 		const float hx = mx + d.x * at, hz = mz + d.y * at;
 		const float len = sqrtf(hx * hx + hz * hz);
-		if (len < 1e-6f) return;
+		if (len < kContactLength) return;
 		best = at; hit = true; normal = { hx / len, hz / len };
 	};
 	for (const BandEdge& e : m_band)
 	{
 		const float abx = e.b.x - e.a.x, abz = e.b.y - e.a.y;
 		const float len2 = abx * abx + abz * abz;
-		if (len2 > 1e-12f)
+		if (len2 > kNoLength)
 		{
 			const float len = sqrtf(len2);
 			XMFLOAT2 n{ -abz / len, abx / len };
@@ -235,15 +295,16 @@ bool StaticCollisionMesh::MoveCylinder(XMFLOAT3& feet, const XMFLOAT3& wanted, c
 {
 	const float r = body.radius;
 	if (m_tris.empty() || r <= 0.0f) { feet = wanted; return false; }
+	const Band& band = BandFor(wanted.y + body.bottom, wanted.y + body.top);
 	// every edge the body can touch anywhere along the step, and along a slide (it can turn out of the step's box)
 	const float reach = r + body.skin + sqrtf((wanted.x - feet.x) * (wanted.x - feet.x) + (wanted.z - feet.z) * (wanted.z - feet.z));
-	GatherBand((std::min)(feet.x, wanted.x) - reach, (std::max)(feet.x, wanted.x) + reach,
-		(std::min)(feet.z, wanted.z) - reach, (std::max)(feet.z, wanted.z) + reach, wanted.y + body.bottom, wanted.y + body.top);
+	GatherBand(band, (std::min)(feet.x, wanted.x) - reach, (std::max)(feet.x, wanted.x) + reach,
+		(std::min)(feet.z, wanted.z) - reach, (std::max)(feet.z, wanted.z) + reach);
 	if (m_band.empty()) { feet = wanted; return false; }
 
 	XMFLOAT2 p{ feet.x, feet.z };
 	// a body that starts inside (a spawn spot, a radius just made bigger in the panel) is put out before it moves
-	bool changed = PushOutCircle(p, r);
+	bool changed = PushOutCircle(p, r, body.skin);
 	XMFLOAT2 d{ wanted.x - p.x, wanted.z - p.y };
 	for (int slide = 0; slide <= body.maxSlides; ++slide)
 	{
