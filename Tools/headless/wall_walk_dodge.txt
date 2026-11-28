@@ -1,0 +1,13 @@
+# wall_walk_dodge (S9a): the player runs into the arena's east gate wall, dodges into it twice, slides along it
+# round its end into the concave corner where the wall steps out (x 22.9, z 4.45), then runs and dodges into
+# that corner. Checked by checks/s9a_stage.py dist: the body's centre never comes closer to the stage than its
+# radius. Lock-off camera yaw stays ~44 deg here, so stick (-0.707, 0.707) = world +x.
+5   press R3               # lock-on off: the stick is camera-relative, the camera holds still
+10  stick -0.707 0.707     # run east (+x) toward the gate wall at x 21.2
+280 press Cross            # dodge along the stick: 3 m from x 18, would end 0.5 m past the wall
+360 press Cross            # dodge again while already pressed against the wall
+420 stick 0.125 0.992      # world (0.6, 0.8): slide north along the wall and round its end
+505 stick -0.96 0.288      # world (0.89, -0.46): straight into the corner (both walls at once)
+540 press Cross            # dodge into the corner
+580 stick 0 0
+600 end

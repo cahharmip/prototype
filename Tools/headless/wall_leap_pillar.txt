@@ -1,0 +1,12 @@
+# wall_leap_pillar (S9a): the player stands behind an obelisk's pedestal (x 16.4..17.6, z 6.1..7.3) at (19, 8.2);
+# the forced attack's run-in brings the enemy round the far side of it (its body slides along the pedestal), and
+# at ~5.9 m the player's leap punch pulls him at the enemy straight through the pedestal. Then the enemy's
+# own approach slides it along the pedestal to him. Checked by checks/s9a_stage.py dist (player and enemy).
+5   press R3               # lock-on off: the stick is camera-relative, the camera holds still
+10  stick -0.707 0.707     # run east (+x)
+295 stick 0.695 0.719      # then north (+z) to z 8.2
+413 stick 0 0
+415 press R3               # lock-on back on: the leap needs the target held
+420 enemy_attack basic     # run-in from the arena's middle, round the pedestal
+586 press R1               # leap opener at 5.9 m: its line runs through the pedestal
+700 end

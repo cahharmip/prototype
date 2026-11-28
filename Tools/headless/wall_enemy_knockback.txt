@@ -1,0 +1,18 @@
+# wall_enemy_knockback (S9a): the enemy is driven into the arena's east gate wall (x 21.2) by its own moves, the
+# counter's knockback and the body push. The player runs to the wall; the forced basic attack's run-in stops in
+# front of him (two hooks land: their pushback presses him into the wall). During the roar that follows he strafes
+# round the enemy to its west side, so the wall is behind it. Its next attack steps it back toward the wall; the
+# counter knee (Circle) lands and its 2 m knockback drives it into the wall; then he walks into it (body push).
+# Checked by checks/s9a_stage.py dist (player and enemy). Timings measured with seed 1.
+5   press R3               # lock-on off: the stick is camera-relative, the camera holds still
+10  stick -0.707 0.707     # run east (+x) to the gate wall
+320 stick 0 0
+322 press R3               # lock-on back on
+325 enemy_attack basic     # run-in + hook L + hook R into the player at the wall
+660 stick 1 0              # strafe round the enemy while it roars
+700 enemy_attack basic     # (the roar's own attack still comes first)
+775 stick 0 0              # due west of it now
+866 press Circle           # counter: the knee lands on tick 894 -> knockback east, into the wall
+960 stick 0 1              # walk into the pinned enemy: the body push can't move it, he stops
+1040 stick 0 0
+1060 end
