@@ -15,6 +15,7 @@
 #include "../Actor/Body/ActorBody.h"
 #include "../Actor/Body/BodyMotor.h"
 #include "../GameObject/HitMotion.h"
+#include "../GameObject/StageMover.h"
 #include "../GameObject/IHitReceiver.h"
 #include "EventResolver.h"
 #include "TesterModes.h"
@@ -152,7 +153,11 @@ void DemoScene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Rendere
 		}
 		++it;
 		actor->behavior.Start();
-		if (actor->id == kPlayerActorId) playerBody = body.get();
+		if (actor->id == kPlayerActorId)
+		{
+			playerBody = body.get();
+			body->GetComponent<StageMover>()->SetStage(&m_arenaPtr->GetCollision(), &m_tune.stage, &m_tune.stage.player);
+		}
 		m_objects.push_back(std::move(body)); // before the enemy: the legacy update and hit-check order
 	}
 	m_playerBody = playerBody;
@@ -166,12 +171,13 @@ void DemoScene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Rendere
 	m_enemy->Init(device);
 	m_enemy->transform->SetScale(0.02f, 0.02f, 0.02f);
 	m_enemy->transform->SetPosition(5.0f, 0.0f, 5.0f);
+	m_enemy->GetComponent<StageMover>()->SetStage(&m_arenaPtr->GetCollision(), &m_tune.stage, &m_tune.stage.enemy);
 	Enemy* enemyPtr = m_enemy.get();
 	m_objects.push_back(std::move(m_enemy));
 
 	m_main_camera->SetTargets(m_playerBody, enemyPtr);
 	m_main_camera->SetCollisionWorld(&m_arenaPtr->GetCollision()); // R11 spring arm
-	m_main_camera->SetEnemyBody(m_enemyBodyRadius, m_enemyHeight);
+	m_main_camera->SetEnemyBody(m_tune.stage.enemy.radius, m_tune.stage.enemy.height);
 	if (playerBody != nullptr)
 	{
 		BodyMotor* motor = playerBody->Motor();
@@ -207,7 +213,7 @@ void DemoScene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Rendere
 	{
 		// no player to follow: the camera stands where the player would and watches the enemy
 		m_main_camera->BeginCinematic();
-		m_main_camera->SetCinematicShot({ m_playerSpot.x, m_playerSpot.y + m_playerHeight, m_playerSpot.z }, enemyPtr, m_enemyHeight * 0.5f, 0.0f);
+		m_main_camera->SetCinematicShot({ m_playerSpot.x, m_playerSpot.y + m_tune.stage.player.height, m_playerSpot.z }, enemyPtr, m_tune.stage.enemy.height * 0.5f, 0.0f);
 	}
 	m_lookTick = 0;
 	if (m_lookDev && !ImGuiLayer::Get().IsDebugVisible()) ImGuiLayer::Get().ToggleDebug(); // the panel is the point
@@ -237,17 +243,17 @@ void DemoScene::Update(uint64_t deltaTime)
 	float gameDt = dT_f * GameTime::GetTimeScale();
 	UpdateActors(dT_f); // D-02: input -> actor behavior, before the timelines (UpdateObjects)
 	UpdateObjectsOnChannels(dT_f); // each body on its time channel (Fury: the world slow, the player not)
-	ResolveWalls(); // R11b/c: body push + walls, after everyone moved, before the camera and the hit checks read the positions
+	ResolveWalls(); // R11c: the body push (through the stage, S9a), after everyone moved, before the camera and the hit checks read the positions
 	bool roaring = m_enemyPtr->IsRoaring();
 	if (roaring && !m_enemyWasRoaring && m_flow == Flow::Playing)
 		m_main_camera->Shake(2.0f, m_fightRoarShakeAmplitude, 0.6f, m_roarShakeRampIn); // the roar is cut to 2 s
 	m_enemyWasRoaring = roaring;
-	m_main_camera->SetEnemyBody(m_enemyBodyRadius, m_enemyHeight); // every frame: the sliders can change them
+	m_main_camera->SetEnemyBody(m_tune.stage.enemy.radius, m_tune.stage.enemy.height); // every frame: the sliders can change them
 	m_main_camera->Update(dT_f); // must run after UpdateObjects so it orbits the player's position for THIS frame, not last frame's
 	// R11b: a body the camera is nearly inside is dithered away, not drawn over the whole screen
 	if (MeshRenderer* mesh = m_playerBody != nullptr ? m_playerBody->GetComponent<MeshRenderer>() : nullptr)
-		mesh->SetFade(m_main_camera->OcclusionFade(m_playerBody->transform->GetPosition(), m_playerBodyRadius, m_playerHeight));
-	if (m_enemyPtr->GetLookMesh()) m_enemyPtr->GetLookMesh()->SetFade(m_main_camera->OcclusionFade(m_enemyPtr->transform->GetPosition(), m_enemyBodyRadius, m_enemyHeight));
+		mesh->SetFade(m_main_camera->OcclusionFade(m_playerBody->transform->GetPosition(), m_tune.stage.player.radius, m_tune.stage.player.height));
+	if (m_enemyPtr->GetLookMesh()) m_enemyPtr->GetLookMesh()->SetFade(m_main_camera->OcclusionFade(m_enemyPtr->transform->GetPosition(), m_tune.stage.enemy.radius, m_tune.stage.enemy.height));
 
 	// D-02: Event resolver (collisions -> HitResult) -> Status resolver (the verdict, the only HP writer) ->
 	// Director (cues, with the verdict as context, then its inbox)
@@ -788,18 +794,19 @@ void DemoScene::DrawHud()
 // Pushbox: each character is a circle on the floor. If the two circles overlap, push them apart along the
 // line between their centres by the overlap. Pushing only along that line = "collide and slide": walking at an
 // angle into the enemy slides around it instead of stopping dead. The player is lighter, so it takes most of it.
-void DemoScene::ResolveBodyPush(float playerShare)
+// The push is a step like any other (StageMover): a wall stops it.
+DemoScene::PushHeld DemoScene::ResolveBodyPush(float playerShare)
 {
-	if (m_playerBody == nullptr || m_enemyPtr == nullptr) return;
-	if (PlayerDead() || m_enemyPtr->IsDead()) return; // a body on the floor does not block
+	if (m_playerBody == nullptr || m_enemyPtr == nullptr) return {};
+	if (PlayerDead() || m_enemyPtr->IsDead()) return {}; // a body on the floor does not block
 
 	DirectX::XMFLOAT3 p = m_playerBody->transform->GetPosition();
 	DirectX::XMFLOAT3 e = m_enemyPtr->transform->GetPosition();
 	float dx = p.x - e.x; // enemy -> player
 	float dz = p.z - e.z;
 	float distance = sqrtf(dx * dx + dz * dz);
-	float overlap = m_playerBodyRadius + m_enemyBodyRadius - distance;
-	if (overlap <= 0.0f) return;
+	float overlap = m_tune.stage.player.radius + m_tune.stage.enemy.radius - distance;
+	if (overlap <= 0.0f) return {};
 
 	// exactly on top of each other: no direction to push along, use the enemy's facing
 	float nx = 0.0f, nz = 1.0f;
@@ -814,37 +821,20 @@ void DemoScene::ResolveBodyPush(float playerShare)
 	float enemyPush = overlap - playerPush;
 	p.x += nx * playerPush; p.z += nz * playerPush;
 	e.x -= nx * enemyPush;  e.z -= nz * enemyPush;
-	m_playerBody->transform->SetPosition(p);
-	m_enemyPtr->transform->SetPosition(e);
-}
-
-bool DemoScene::KeepInsideWalls(GameObject* who, float radius)
-{
-	if (who == nullptr || m_arenaPtr == nullptr) return false;
-	const StaticCollisionMesh& walls = m_arenaPtr->GetCollision();
-	DirectX::XMFLOAT3 feet = who->transform->GetPosition();
-	bool moved = false;
-	for (float h : { m_wallProbeLow, m_wallProbeHigh })
-	{
-		DirectX::XMFLOAT3 c{ feet.x, feet.y + h, feet.z };
-		if (walls.PushOutSphere(c, radius)) { feet.x = c.x; feet.z = c.z; moved = true; } // sideways only: the height stays
-	}
-	if (moved) who->transform->SetPosition(feet);
-	return moved;
+	PushHeld held;
+	held.player = StageMover::Move(m_playerBody, p);
+	held.enemy = StageMover::Move(m_enemyPtr, e);
+	return held;
 }
 
 // R11c (review 7 R2): the walls win over the body push. A player pinned to a wall can't take his 90% share, so the
-// enemy gives way instead (and the other way round); before, the wall undid the push and they sank into each other.
+// enemy takes what is left instead (and the other way round); before, they sank into each other.
 void DemoScene::ResolveWalls()
 {
-	ResolveBodyPush(m_playerPushShare);
-	if (!m_keepInsideWalls) return;
-	if (KeepInsideWalls(m_playerBody, m_playerBodyRadius)) ResolveBodyPush(0.0f); // the wall holds him: the enemy moves
-	if (KeepInsideWalls(m_enemyPtr, m_enemyBodyRadius))
-	{
-		ResolveBodyPush(1.0f);                                                     // the wall holds it: the player moves
-		KeepInsideWalls(m_playerBody, m_playerBodyRadius);                          // both walled (a corner): the walls win
-	}
+	const PushHeld held = ResolveBodyPush(m_playerPushShare);
+	if (held.player && !held.enemy) ResolveBodyPush(0.0f);      // the wall holds him: the enemy moves
+	else if (held.enemy && !held.player) ResolveBodyPush(1.0f); // the wall holds it: the player moves
+	// both held (a corner, or each against its own wall): the walls win, the circles stay overlapped this tick
 }
 
 void DemoScene::DrawDebugUI()
@@ -892,14 +882,8 @@ void DemoScene::DrawDebugUI()
 	}
 	if (ImGui::CollapsingHeader("Body push"))
 	{
-		ImGui::SliderFloat("Player body radius", &m_playerBodyRadius, 0.1f, 2.0f);
-		ImGui::SliderFloat("Enemy body radius", &m_enemyBodyRadius, 0.1f, 3.0f);
 		ImGui::SliderFloat("Player share of the push", &m_playerPushShare, 0.0f, 1.0f); // 1 = the enemy never moves
-		ImGui::Checkbox("Keep fighters inside the walls", &m_keepInsideWalls);
-		ImGui::SliderFloat("Wall probe low (m)", &m_wallProbeLow, 0.1f, 1.5f);   // R11b: the two spheres kept out of walls
-		ImGui::SliderFloat("Wall probe high (m)", &m_wallProbeHigh, 0.5f, 2.5f);
-		ImGui::SliderFloat("Player height (fade)", &m_playerHeight, 0.5f, 3.0f);
-		ImGui::SliderFloat("Enemy height (fade)", &m_enemyHeight, 0.5f, 6.0f);
+		m_tune.DrawStageUI(); // fight.json "stageCollision": the bodies and how they meet the arena
 	}
 	if (ImGui::CollapsingHeader("VFX effects") && m_playerBody && m_enemyPtr)
 	{

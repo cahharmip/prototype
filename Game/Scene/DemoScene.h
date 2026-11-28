@@ -166,22 +166,11 @@ protected: // LookDevScene is a DemoScene in look-dev mode
 	bool m_showPlayerBoxes = true;
 	bool m_showEnemyBoxes = true;
 
-	// Pushbox (body circles on the floor), see ResolveBodyPush
-	void ResolveBodyPush(float playerShare);
-	float m_playerBodyRadius = 0.7f;
-	float m_enemyBodyRadius = 1.4f;
-	float m_playerHeight = 1.8f; // R11b: body heights for the camera fade
-	float m_enemyHeight = 3.0f;
-	// R11b: the fighters are kept inside the arena walls (two spheres up the body, pushed out sideways). Before
-	// this they walked through walls and the camera arm started inside them.
-	// Off by default in S1: with proto/main's body radii (0.7 / 1.4 m) the enemy's spawn spot already touches the
-	// arena geometry and would be pushed 0.5 m on tick 0 (a gameplay change this slice must not make). The Director
-	// turns it on together with the pushbox he wants (R11 was tuned with 0.3 / 0.8 m).
-	bool m_keepInsideWalls = false; // TUNE in F1 > Body push
-	float m_wallProbeLow = 0.5f;  // m above the feet
-	float m_wallProbeHigh = 1.3f;
+	// Pushbox (body circles on the floor), see ResolveBodyPush. The circles are the bodies of fight.json's
+	// "stageCollision" (m_tune.stage): the same radius meets the arena walls (S9a) and sizes the camera fade.
+	struct PushHeld { bool player = false, enemy = false; }; // who the stage stopped while being pushed
+	PushHeld ResolveBodyPush(float playerShare);
 	void ResolveWalls();
-	bool KeepInsideWalls(GameObject* who, float radius);
 	float m_playerPushShare = 0.9f; // the enemy is heavier: the player takes 90% of the overlap
 	// closest the two can get = 0.7 + 1.4 = 2.1 m. Enemy combo reaches below that are set to 2.15 (see Enemy.h)
 

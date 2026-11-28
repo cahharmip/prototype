@@ -11,6 +11,7 @@
 #include "../../../Engine/Component/CapsuleCollider.h"
 #include "../../../Engine/Component/SphereCollider.h"
 #include "../../GameObject/HitMotion.h"
+#include "../../GameObject/StageMover.h"
 #include "../../Timeline/ClipTimeline.h"
 #include <filesystem>
 #include <fstream>
@@ -29,6 +30,7 @@ ActorBody::ActorBody()
 	m_playlist = AddComponent<TimelinePlaylist>();
 	m_collider = AddComponent<Collider>();
 	AddComponent<HitMotion>(); // the Director's pushback / knockback verbs move it through this
+	AddComponent<StageMover>(); // its steps meet the arena (S9a); the fight scene gives it the stage
 	m_motor = AddComponent<BodyMotor>();
 }
 

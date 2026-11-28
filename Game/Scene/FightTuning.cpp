@@ -126,6 +126,9 @@ bool FightTuning::Save(const std::string& path) const
 	j["embers"] = { { "on", embersOn }, { "perSecond", embersPerSecond }, { "radius", embersRadius }, { "rise", embersRise },
 		{ "color", Vec3(emberColor) }, { "length", emberLength }, { "width", emberWidth }, { "lifeMin", emberLifeMin },
 		{ "lifeMax", emberLifeMax }, { "heightMax", emberHeightMax } };
+	j["stageCollision"] = { { "on", stage.on }, { "stepHeight", stage.stepHeight }, { "skin", stage.skin }, { "maxSlides", stage.maxSlides },
+		{ "player", { { "radius", stage.player.radius }, { "height", stage.player.height } } },
+		{ "enemy", { { "radius", stage.enemy.radius }, { "height", stage.enemy.height } } } };
 	j["sparkEmissive"] = sparkEmissive;
 	j["blobWithShadows"] = blobWithShadows;
 	for (int i = 0; i < HitWeight::kCount; ++i)
@@ -155,7 +158,7 @@ bool FightTuning::Load(const std::string& path)
 	if (problems.empty())
 	{
 		Strict s{ problems };
-		s.Keys(j, "file", { "screenProfiles", "hurtFlash", "embers", "hitVfx", "sparkEmissive", "blobWithShadows" },
+		s.Keys(j, "file", { "screenProfiles", "hurtFlash", "stageCollision", "embers", "hitVfx", "sparkEmissive", "blobWithShadows" },
 			{ { "slowMo", "it is screenProfiles.slowMo now (vignetteStrength / vignetteWidth / vignetteColor -> bandStrength / bandWidth / bandColor)" } });
 		// the file's profiles replace the code's: a profile the file leaves out is gone (the Director refuses a cue that
 		// names it), rather than playing a look nobody can see in the file
@@ -196,6 +199,34 @@ bool FightTuning::Load(const std::string& path)
 				s.Color(*h, "color", next.hurtFlashColor, 0.0f, 1.0f, "hurtFlash");
 			}
 		}
+		if (const json* c = s.Find(j, "stageCollision", "file"))
+		{
+			if (!c->is_object()) problems.push_back("stageCollision must be an object");
+			else
+			{
+				const std::string where = "stageCollision";
+				s.Keys(*c, where, { "on", "stepHeight", "skin", "maxSlides", "player", "enemy" });
+				if (const json* on = s.Find(*c, "on", where))
+				{
+					if (on->is_boolean()) next.stage.on = on->get<bool>();
+					else problems.push_back(where + ".on must be true or false");
+				}
+				s.Num(*c, "stepHeight", next.stage.stepHeight, 0.0f, 1.0f, where);
+				s.Num(*c, "skin", next.stage.skin, 0.001f, 0.05f, where);
+				s.Int(*c, "maxSlides", next.stage.maxSlides, 1, 4, where);
+				for (auto [key, body] : { std::pair{ "player", &next.stage.player }, std::pair{ "enemy", &next.stage.enemy } })
+				{
+					const std::string bw = where + "." + key;
+					const json* b = s.Find(*c, key, where);
+					if (b == nullptr) continue;
+					if (!b->is_object()) { problems.push_back(bw + " must be an object"); continue; }
+					s.Keys(*b, bw, { "radius", "height" });
+					s.Num(*b, "radius", body->radius, 0.1f, 3.0f, bw);
+					s.Num(*b, "height", body->height, 0.5f, 6.0f, bw);
+					if (body->height <= next.stage.stepHeight) problems.push_back(bw + ".height must be above stageCollision.stepHeight");
+				}
+			}
+		}
 	}
 	if (!problems.empty())
 	{
@@ -210,6 +241,7 @@ bool FightTuning::Load(const std::string& path)
 	hurtFlashStrength = next.hurtFlashStrength;
 	hurtFlashWidth = next.hurtFlashWidth;
 	hurtFlashColor = next.hurtFlashColor;
+	stage = next.stage;
 	if (auto e = j.find("embers"); e != j.end())
 	{
 		Get(*e, "on", embersOn); Get(*e, "perSecond", embersPerSecond); Get(*e, "radius", embersRadius); Get(*e, "rise", embersRise);
@@ -272,6 +304,18 @@ void FightTuning::DrawAtmosphereUI()
 		ImGui::SliderFloat((std::string(kWeightKeys[i]) + ": " + hitVfx[i].effect).c_str(), &hitVfx[i].scale, 0.1f, 4.0f);
 }
 
+void FightTuning::DrawStageUI()
+{
+	ImGui::Checkbox("Stage collision (walls stop the fighters)", &stage.on);
+	ImGui::SliderFloat("Step height (m, lower is walked over)", &stage.stepHeight, 0.0f, 1.0f);
+	ImGui::SliderFloat("Skin (m left to the wall)", &stage.skin, 0.001f, 0.05f);
+	ImGui::SliderInt("Slides per step", &stage.maxSlides, 1, 4);
+	ImGui::SliderFloat("Player body radius (m)", &stage.player.radius, 0.1f, 3.0f);
+	ImGui::SliderFloat("Player height (m)", &stage.player.height, 0.5f, 6.0f);
+	ImGui::SliderFloat("Enemy body radius (m)", &stage.enemy.radius, 0.1f, 3.0f);
+	ImGui::SliderFloat("Enemy height (m)", &stage.enemy.height, 0.5f, 6.0f);
+}
+
 void FightTuning::Validate()
 {
 	using SettingsClamp::Clamp;
@@ -300,4 +344,12 @@ void FightTuning::Validate()
 	Clamp(emberHeightMax, 0.5f, 10.0f);
 	Clamp(sparkEmissive, 0.5f, 30.0f);
 	for (HitVfx& row : hitVfx) Clamp(row.scale, 0.1f, 4.0f);
+	Clamp(stage.stepHeight, 0.0f, 1.0f);
+	Clamp(stage.skin, 0.001f, 0.05f);
+	Clamp(stage.maxSlides, 1, 4);
+	for (StageBody* body : { &stage.player, &stage.enemy })
+	{
+		Clamp(body->radius, 0.1f, 3.0f);
+		Clamp(body->height, 0.5f, 6.0f);
+	}
 }

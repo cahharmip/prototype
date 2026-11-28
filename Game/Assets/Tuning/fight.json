@@ -75,5 +75,19 @@
       "saturation": 0.35
     }
   },
-  "sparkEmissive": 6.0
+  "sparkEmissive": 6.0,
+  "stageCollision": {
+    "enemy": {
+      "height": 3.0,
+      "radius": 1.4
+    },
+    "maxSlides": 3,
+    "on": true,
+    "player": {
+      "height": 1.8,
+      "radius": 0.7
+    },
+    "skin": 0.01,
+    "stepHeight": 0.3
+  }
 }

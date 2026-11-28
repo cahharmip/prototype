@@ -129,6 +129,7 @@
     <ClCompile Include="Game\Scene\HitSparks.cpp" />
     <ClCompile Include="Game\Scene\EventResolver.cpp" />
     <ClCompile Include="Game\GameObject\HitMotion.cpp" />
+    <ClCompile Include="Game\GameObject\StageMover.cpp" />
     <ClCompile Include="Game\Scene\TitleScene.cpp" />
     <ClCompile Include="Game\Timeline\EnemyAttackBasic.cpp" />
     <ClCompile Include="Game\Timeline\EnemyAttackPattern1.cpp" />
@@ -171,6 +172,7 @@
     <ClInclude Include="Game\Timeline\ClipTimeline.h" />
     <ClInclude Include="Game\GameObject\IHitReceiver.h" />
     <ClInclude Include="Game\GameObject\HitMotion.h" />
+    <ClInclude Include="Game\GameObject\StageMover.h" />
     <ClInclude Include="Game\Scene\StatusResolver.h" />
     <ClInclude Include="Game\Scene\ScenarioDirector.h" />
     <ClInclude Include="Game\Scene\ScreenFx.h" />

@@ -16,6 +16,7 @@
 #include "../../Engine/Core/GameTime.h"
 #include "../Scene/StatusResolver.h"
 #include "HitMotion.h"
+#include "StageMover.h"
 
 namespace
 {
@@ -37,6 +38,7 @@ Enemy::Enemy()
 	m_stateMachine = AddComponent<StateMachine<State>>();
 	m_timeline_playlist = AddComponent<TimelinePlaylist>();
 	AddComponent<HitMotion>(); // the Director's pushback / knockback verbs move it through this
+	AddComponent<StageMover>(); // its steps meet the arena (S9a); DemoScene gives it the stage
 	SetName(L"Enemy");
 	// S2a: an attribute set, written only by the Status resolver (Q-06)
 	m_attributes.Declare({ "hp", "HP", (float)kMaxHp, 0.0f, (float)kMaxHp });
@@ -612,7 +614,7 @@ void Enemy::LandAtReach(float reach, float progress, float lastProgress)
 	float step = std::clamp((distance - reach) * framesLeftShare, -m_landMaxStep, m_landMaxStep); // + = step in
 	pos.x += dx / distance * step;
 	pos.z += dz / distance * step;
-	transform->SetPosition(pos);
+	StageMover::Move(this, pos);
 }
 
 // A hitbox switching ON starts a new hit. Without this the whole combo shares one attackId,
@@ -746,7 +748,7 @@ void Enemy::MoveForward(float distance)
 	float yawRad = DirectX::XMConvertToRadians(transform->GetRotation().y);
 	pos.x += sinf(yawRad) * distance;
 	pos.z += cosf(yawRad) * distance;
-	transform->SetPosition(pos);
+	StageMover::Move(this, pos);
 }
 
 // Walk around the target on a circle, keeping the distance. + = to the enemy's right while it faces the target.
@@ -768,7 +770,7 @@ void Enemy::OrbitTarget(float arcLength)
 	float s = sinf(angle);
 	pos.x = targetPos.x + dx * c + dz * s;
 	pos.z = targetPos.z - dx * s + dz * c;
-	transform->SetPosition(pos);
+	StageMover::Move(this, pos);
 }
 
 void Enemy::StartFlinch()
@@ -846,7 +848,7 @@ void Enemy::WarpToStrikeDistance(float reach)
 
 	pos.x += dx / distance * step;
 	pos.z += dz / distance * step;
-	transform->SetPosition(pos);
+	StageMover::Move(this, pos);
 }
 
 void Enemy::TurnTowardTarget(float maxDegrees, float yawOffset)

@@ -86,69 +86,180 @@ bool StaticCollisionMesh::Raycast(const XMFLOAT3& from, const XMFLOAT3& to, floa
 
 namespace
 {
-	// closest point on triangle (a, a+e1, a+e2) to p: Ericson, Real-Time Collision Detection 5.1.5
-	XMVECTOR ClosestOnTriangle(FXMVECTOR p, FXMVECTOR a, FXMVECTOR b, GXMVECTOR c)
+	// one side of Sutherland-Hodgman: keeps the part of polygon `in` above (or below) the height y
+	int ClipAtHeight(const XMFLOAT3* in, int count, float y, bool keepAbove, XMFLOAT3* out)
 	{
-		const XMVECTOR ab = b - a, ac = c - a, ap = p - a;
-		const float d1 = XMVectorGetX(XMVector3Dot(ab, ap)), d2 = XMVectorGetX(XMVector3Dot(ac, ap));
-		if (d1 <= 0.0f && d2 <= 0.0f) return a;
-		const XMVECTOR bp = p - b;
-		const float d3 = XMVectorGetX(XMVector3Dot(ab, bp)), d4 = XMVectorGetX(XMVector3Dot(ac, bp));
-		if (d3 >= 0.0f && d4 <= d3) return b;
-		const float vc = d1 * d4 - d3 * d2;
-		if (vc <= 0.0f && d1 >= 0.0f && d3 <= 0.0f) return a + ab * (d1 / (d1 - d3));
-		const XMVECTOR cp = p - c;
-		const float d5 = XMVectorGetX(XMVector3Dot(ab, cp)), d6 = XMVectorGetX(XMVector3Dot(ac, cp));
-		if (d6 >= 0.0f && d5 <= d6) return c;
-		const float vb = d5 * d2 - d1 * d6;
-		if (vb <= 0.0f && d2 >= 0.0f && d6 <= 0.0f) return a + ac * (d2 / (d2 - d6));
-		const float va = d3 * d6 - d5 * d4;
-		if (va <= 0.0f && (d4 - d3) >= 0.0f && (d5 - d6) >= 0.0f) return b + (c - b) * ((d4 - d3) / ((d4 - d3) + (d5 - d6)));
-		const float denom = 1.0f / (va + vb + vc);
-		return a + ab * (vb * denom) + ac * (vc * denom);
+		int kept = 0;
+		for (int i = 0; i < count; ++i)
+		{
+			const XMFLOAT3& a = in[i];
+			const XMFLOAT3& b = in[(i + 1) % count];
+			const bool inA = keepAbove ? a.y >= y : a.y <= y;
+			const bool inB = keepAbove ? b.y >= y : b.y <= y;
+			if (inA) out[kept++] = a;
+			if (inA != inB)
+			{
+				const float t = (y - a.y) / (b.y - a.y);
+				out[kept++] = { a.x + (b.x - a.x) * t, y, a.z + (b.z - a.z) * t };
+			}
+		}
+		return kept;
+	}
+
+	XMFLOAT2 ClosestOnSegment(XMFLOAT2 p, XMFLOAT2 a, XMFLOAT2 b)
+	{
+		const float abx = b.x - a.x, aby = b.y - a.y;
+		const float len2 = abx * abx + aby * aby;
+		const float t = len2 > 1e-12f ? std::clamp(((p.x - a.x) * abx + (p.y - a.y) * aby) / len2, 0.0f, 1.0f) : 0.0f;
+		return { a.x + abx * t, a.y + aby * t };
 	}
 }
 
-bool StaticCollisionMesh::PushOutSphere(XMFLOAT3& center, float radius, float maxUpNormal) const
+// every triangle in the cells under the box, cut to lo..hi and seen from above, as outline edges in m_band
+void StaticCollisionMesh::GatherBand(float minX, float maxX, float minZ, float maxZ, float lo, float hi) const
 {
-	if (m_tris.empty() || radius <= 0.0f) return false;
+	m_band.clear();
+	if (++m_query == 0) { std::fill(m_stamp.begin(), m_stamp.end(), 0u); m_query = 1; }
 	auto cellOf = [this](float v, float origin) { return std::clamp((int)std::floor((v - origin) / m_cellSize), 0, m_dim - 1); };
-	bool moved = false;
-	for (int pass = 0; pass < 3; ++pass) // a corner = two walls: a pass per wall settles it
-	{
-		if (++m_query == 0) { std::fill(m_stamp.begin(), m_stamp.end(), 0u); m_query = 1; }
-		const XMVECTOR p = XMLoadFloat3(&center);
-		XMVECTOR push = XMVectorZero();
-		const int x0 = cellOf(center.x - radius, m_originX), x1 = cellOf(center.x + radius, m_originX);
-		const int z0 = cellOf(center.z - radius, m_originZ), z1 = cellOf(center.z + radius, m_originZ);
-		float deepest = 0.0f;
-		for (int z = z0; z <= z1; ++z)
-			for (int x = x0; x <= x1; ++x)
-				for (uint32_t id : m_cells[(size_t)z * m_dim + x])
+	const int x0 = cellOf(minX, m_originX), x1 = cellOf(maxX, m_originX);
+	const int z0 = cellOf(minZ, m_originZ), z1 = cellOf(maxZ, m_originZ);
+	for (int z = z0; z <= z1; ++z)
+		for (int x = x0; x <= x1; ++x)
+			for (uint32_t id : m_cells[(size_t)z * m_dim + x])
+			{
+				if (m_stamp[id] == m_query) continue;
+				m_stamp[id] = m_query;
+				const Tri& t = m_tris[id];
+				const XMFLOAT3 tri[3] = { t.a, { t.a.x + t.edge1.x, t.a.y + t.edge1.y, t.a.z + t.edge1.z },
+					{ t.a.x + t.edge2.x, t.a.y + t.edge2.y, t.a.z + t.edge2.z } };
+				if ((std::max)({ tri[0].y, tri[1].y, tri[2].y }) < lo || (std::min)({ tri[0].y, tri[1].y, tri[2].y }) > hi) continue;
+				XMFLOAT3 above[4], band[5]; // a triangle cut by two planes has at most 5 corners
+				const int countAbove = ClipAtHeight(tri, 3, lo, true, above);
+				const int count = countAbove > 0 ? ClipAtHeight(above, countAbove, hi, false, band) : 0;
+				const float flat = sqrtf(t.normal.x * t.normal.x + t.normal.z * t.normal.z);
+				const XMFLOAT2 normal = flat > 1e-4f ? XMFLOAT2{ t.normal.x / flat, t.normal.z / flat } : XMFLOAT2{ 0.0f, 0.0f };
+				for (int i = 0; i < count; ++i)
 				{
-					if (m_stamp[id] == m_query) continue;
-					m_stamp[id] = m_query;
-					const Tri& t = m_tris[id];
-					const XMVECTOR a = XMLoadFloat3(&t.a), e1 = XMLoadFloat3(&t.edge1), e2 = XMLoadFloat3(&t.edge2);
-					const XMVECTOR n = XMLoadFloat3(&t.normal);
-					if (std::fabs(XMVectorGetY(n)) > maxUpNormal) continue; // floor / ceiling: not a wall
-					const XMVECTOR q = ClosestOnTriangle(p, a, a + e1, a + e2);
-					const XMVECTOR full = p - q;
-					const float dist3 = XMVectorGetX(XMVector3Length(full));
-					if (dist3 >= radius) continue; // not touching (in 3D: a ledge overhead doesn't push)
-					// horizontal only: walls push sideways, never up. How far sideways until the sphere just touches:
-					const float dy = XMVectorGetY(full);
-					XMVECTOR away = XMVectorSetY(full, 0.0f);
-					const float dist = XMVectorGetX(XMVector3Length(away));
-					const float depth = sqrtf((std::max)(radius * radius - dy * dy, 0.0f)) - dist;
-					if (depth <= 0.0f) continue;
-					if (dist < 1e-5f) away = XMVectorSetY(n, 0.0f); // the centre is ON the face: use its normal
-					if (XMVectorGetX(XMVector3LengthSq(away)) < 1e-10f) continue;
-					if (depth > deepest) { deepest = depth; push = XMVector3Normalize(away) * depth; } // deepest first, the next pass the rest
+					const XMFLOAT3& a = band[i];
+					const XMFLOAT3& b = band[(i + 1) % count];
+					m_band.push_back({ { a.x, a.z }, { b.x, b.z }, normal });
 				}
+			}
+}
+
+// a circle that overlaps an edge is pushed straight out of it, deepest first (a corner needs a pass per wall)
+bool StaticCollisionMesh::PushOutCircle(XMFLOAT2& p, float radius) const
+{
+	bool moved = false;
+	for (int pass = 0; pass < 4; ++pass)
+	{
+		float deepest = 0.0f;
+		XMFLOAT2 push{ 0.0f, 0.0f };
+		for (const BandEdge& e : m_band)
+		{
+			const XMFLOAT2 q = ClosestOnSegment(p, e.a, e.b);
+			const float dx = p.x - q.x, dz = p.y - q.y;
+			const float dist = sqrtf(dx * dx + dz * dz);
+			const float depth = radius - dist;
+			if (depth <= deepest) continue;
+			if (dist > 1e-5f) push = { dx / dist * depth, dz / dist * depth };
+			else if (e.normal.x != 0.0f || e.normal.y != 0.0f) push = { e.normal.x * depth, e.normal.y * depth }; // centre ON the edge
+			else continue;
+			deepest = depth;
+		}
 		if (deepest <= 0.0f) break;
-		XMStoreFloat3(&center, p + push);
+		p.x += push.x;
+		p.y += push.y;
 		moved = true;
 	}
 	return moved;
+}
+
+// the first moment (t = 0..1 along d) the moving circle touches an edge, and the way out of it at that moment.
+// The circle against a segment = a point against the segment grown by the radius: two lines and two round ends.
+bool StaticCollisionMesh::SweepCircle(XMFLOAT2 p, XMFLOAT2 d, float radius, float& t, XMFLOAT2& normal) const
+{
+	float best = 1.0f;
+	bool hit = false;
+	const float dd = d.x * d.x + d.y * d.y;
+	if (dd < 1e-12f) return false;
+	auto roundEnd = [&](XMFLOAT2 c)
+	{
+		const float mx = p.x - c.x, mz = p.y - c.y;
+		const float b = mx * d.x + mz * d.y;
+		if (b >= 0.0f) return; // moving away from it
+		const float c2 = mx * mx + mz * mz - radius * radius;
+		float at = 0.0f;
+		if (c2 > 0.0f)
+		{
+			const float disc = b * b - dd * c2;
+			if (disc < 0.0f) return;
+			at = (-b - sqrtf(disc)) / dd;
+		}
+		if (at > best) return;
+		const float hx = mx + d.x * at, hz = mz + d.y * at;
+		const float len = sqrtf(hx * hx + hz * hz);
+		if (len < 1e-6f) return;
+		best = at; hit = true; normal = { hx / len, hz / len };
+	};
+	for (const BandEdge& e : m_band)
+	{
+		const float abx = e.b.x - e.a.x, abz = e.b.y - e.a.y;
+		const float len2 = abx * abx + abz * abz;
+		if (len2 > 1e-12f)
+		{
+			const float len = sqrtf(len2);
+			XMFLOAT2 n{ -abz / len, abx / len };
+			float side = (p.x - e.a.x) * n.x + (p.y - e.a.y) * n.y;
+			if (side < 0.0f) { n = { -n.x, -n.y }; side = -side; } // the side the circle is on
+			const float toward = d.x * n.x + d.y * n.y;
+			if (toward < 0.0f)
+			{
+				const float at = (std::max)(0.0f, (side - radius) / -toward);
+				if (at <= best)
+				{
+					const float qx = p.x + d.x * at - e.a.x, qz = p.y + d.y * at - e.a.y;
+					const float u = (qx * abx + qz * abz) / len2;
+					if (u >= 0.0f && u <= 1.0f) { best = at; hit = true; normal = n; }
+				}
+			}
+		}
+		roundEnd(e.a);
+		roundEnd(e.b);
+	}
+	if (hit) t = best;
+	return hit;
+}
+
+bool StaticCollisionMesh::MoveCylinder(XMFLOAT3& feet, const XMFLOAT3& wanted, const Cylinder& body) const
+{
+	const float r = body.radius;
+	if (m_tris.empty() || r <= 0.0f) { feet = wanted; return false; }
+	// every edge the body can touch anywhere along the step, and along a slide (it can turn out of the step's box)
+	const float reach = r + body.skin + sqrtf((wanted.x - feet.x) * (wanted.x - feet.x) + (wanted.z - feet.z) * (wanted.z - feet.z));
+	GatherBand((std::min)(feet.x, wanted.x) - reach, (std::max)(feet.x, wanted.x) + reach,
+		(std::min)(feet.z, wanted.z) - reach, (std::max)(feet.z, wanted.z) + reach, wanted.y + body.bottom, wanted.y + body.top);
+	if (m_band.empty()) { feet = wanted; return false; }
+
+	XMFLOAT2 p{ feet.x, feet.z };
+	// a body that starts inside (a spawn spot, a radius just made bigger in the panel) is put out before it moves
+	bool changed = PushOutCircle(p, r);
+	XMFLOAT2 d{ wanted.x - p.x, wanted.z - p.y };
+	for (int slide = 0; slide <= body.maxSlides; ++slide)
+	{
+		float t = 1.0f;
+		XMFLOAT2 n{};
+		if (!SweepCircle(p, d, r, t, n)) { p.x += d.x; p.y += d.y; break; } // the rest of the step is free
+		changed = true;
+		// stop at the contact, then a skin off the surface along its normal (not back along the step: a shallow
+		// angle would leave almost no gap and the next sweep would start touching)
+		p.x += d.x * t + n.x * body.skin;
+		p.y += d.y * t + n.y * body.skin;
+		const XMFLOAT2 rest{ d.x * (1.0f - t), d.y * (1.0f - t) };
+		const float into = rest.x * n.x + rest.y * n.y;
+		d = { rest.x - n.x * into, rest.y - n.y * into }; // slide: only the part along the surface is left
+	}
+	if (!changed) { feet = wanted; return false; } // bit-exact with no collision: the same position as a plain add
+	feet = { p.x, wanted.y, p.y };
+	return true;
 }

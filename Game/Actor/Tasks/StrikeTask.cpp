@@ -1,5 +1,6 @@
 #include "TaskTuning.h"
 #include "../Body/BodyMotor.h"
+#include "../../GameObject/StageMover.h"
 #include "../../../Engine/Component/TimelinePlaylist.h"
 #include "../../Timeline/PlayerStrikeTimeline.h"
 #include <algorithm>
@@ -172,7 +173,7 @@ namespace
 			--m_memory.stepFramesLeft;
 			pos.x += dx / distance * step;
 			pos.z += dz / distance * step;
-			m_body->transform->SetPosition(pos);
+			StageMover::Move(m_body, pos);
 		}
 
 		void UpdateLeapPull()
@@ -195,7 +196,7 @@ namespace
 			const float step = (std::max)(0.0f, distance - m_tuning.strikeRange) * share; // never pulls it backward
 			pos.x += dx / distance * step;
 			pos.z += dz / distance * step;
-			m_body->transform->SetPosition(pos);
+			StageMover::Move(m_body, pos);
 		}
 
 		struct Tuning

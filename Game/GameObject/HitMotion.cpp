@@ -1,5 +1,6 @@
 #include "HitMotion.h"
 #include "../../Engine/Core/GameObject.h"
+#include "StageMover.h"
 #include <algorithm>
 
 void HitMotion::PlayPushback(DirectX::XMFLOAT3 direction, float distance, float seconds, float delaySeconds)
@@ -26,7 +27,7 @@ void HitMotion::Advance(float realDeltaTime, float worldDeltaTime)
 		DirectX::XMFLOAT3 pos = m_knockback.from;
 		pos.x += m_knockback.dir.x * m_knockback.distance * eased;
 		pos.z += m_knockback.dir.z * m_knockback.distance * eased;
-		owner->transform->SetPosition(pos);
+		StageMover::Move(owner, pos);
 		m_knockback.clock += realDeltaTime;
 		if (t >= 1.0f) m_knockback.active = false;
 	}
@@ -43,7 +44,7 @@ void HitMotion::Advance(float realDeltaTime, float worldDeltaTime)
 			DirectX::XMFLOAT3 pos = owner->transform->GetPosition();
 			pos.x += m_pushback.dir.x * step;
 			pos.z += m_pushback.dir.z * step;
-			owner->transform->SetPosition(pos);
+			StageMover::Move(owner, pos);
 			if (t >= 1.0f) m_pushback.active = false;
 		}
 	}

@@ -2,6 +2,7 @@
 #include "../../Engine/pch.h"
 #include "../../Engine/Core/PostProcess.h"
 #include "../GameObject/HitWeight.h"
+#include "../GameObject/StageMover.h"
 #include <string>
 #include <vector>
 
@@ -62,9 +63,13 @@ struct FightTuning
 	HitVfx hitVfx[HitWeight::kCount] = {
 		{ "hit_light", 1.0f }, { "hit_medium", 1.0f }, { "hit_heavy", 1.0f }, { "hit_counter", 1.0f }, { "hit_finisher", 1.0f } };
 
+	// S9a (D-81) the fighters' bodies against the arena: walls and pillars stop and slide them (StageMover)
+	StageCollisionTuning stage;
+
 	bool Load(const std::string& path); // false = refused (every problem logged), nothing of the file is used
 	bool Save(const std::string& path) const;
 	void DrawFeedbackUI();   // screen profiles + hurt flash
 	void DrawAtmosphereUI(); // embers + sparks + blob
+	void DrawStageUI();      // stage collision + the bodies
 	void Validate();         // clamp to the slider ranges (called by Load)
 };

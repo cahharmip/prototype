@@ -1,5 +1,6 @@
 #include "TaskTuning.h"
 #include "../Body/BodyMotor.h"
+#include "../../GameObject/StageMover.h"
 #include "../../../Engine/Component/TimelinePlaylist.h"
 #include "../../../Engine/Component/BlendSpaceTrack.h"
 #include "../../../Engine/Core/ResourceManager.h"
@@ -85,7 +86,7 @@ namespace
 			DirectX::XMFLOAT3 pos = m_body->transform->GetPosition();
 			pos.x += dir.x * step;
 			pos.z += dir.z * step;
-			m_body->transform->SetPosition(pos);
+			StageMover::Move(m_body, pos);
 			// face where it moves (rot.y = 0 faces local +Z), or the target while locked on: turned toward, not snapped
 			if (motor->UseStrafe()) motor->TurnTowardLockTarget(ctx.deltaTime, m_tuning.turnSpeed);
 			else motor->TurnToward(DirectX::XMConvertToDegrees(atan2f(dir.x, dir.z)), ctx.deltaTime, m_tuning.turnSpeed);
