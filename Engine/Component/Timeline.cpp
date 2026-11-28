@@ -44,6 +44,11 @@ void Timeline::AddTrack(ITimelineTrack* track)
 	m_frameData.push_back(std::move(track));
 }
 
+void Timeline::AddTrackFirst(ITimelineTrack* track)
+{
+	m_frameData.insert(m_frameData.begin(), track);
+}
+
 void Timeline::OnChangeTimeline()
 {
 	for (auto& track : m_frameData)

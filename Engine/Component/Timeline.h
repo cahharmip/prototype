@@ -11,6 +11,10 @@ public:
 
 	void Update(bool advanceUpdate = true);
 	void AddTrack(ITimelineTrack* track);
+	// Tracks update in list order, so where one window ENDS on the frame another STARTS on the same target, the
+	// ending one must come first: its exit write (the default) would otherwise land after the next window's value.
+	// For windows added to a built timeline that end where one of its own windows begins.
+	void AddTrackFirst(ITimelineTrack* track);
 	void OnChangeTimeline();
 	void Reset();
 
