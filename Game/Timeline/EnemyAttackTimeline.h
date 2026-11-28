@@ -12,4 +12,11 @@ public:
 	EnemyAttackTimeline(Animator* animator, BaseCollider* hitbox,
 		InterpolationTimelineTrack::ApplyFunc trackTarget, InterpolationTimelineTrack::ResetFunc resetTracking);
 	~EnemyAttackTimeline() override = default;
+
+	// the swipe's hitbox window [start, end) in 60 Hz timeline frames; a share of the clip, so known only once built
+	int HitboxStart() const { return m_hitboxStart; }
+	int HitboxEnd() const { return m_hitboxEnd; }
+private:
+	int m_hitboxStart = 0;
+	int m_hitboxEnd = 0;
 };
