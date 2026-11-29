@@ -16,6 +16,7 @@ namespace
 	constexpr float kBarInset = 4.0f;      // a bar's gap to its lane's edges
 	constexpr float kRounding = 4.0f;
 	constexpr float kMinLabelSpacing = 46.0f; // pixels between two ruler numbers
+	constexpr float kMinTextWidth = 24.0f;    // a bar narrower than this shows no name (only its tooltip)
 	constexpr float kBarAlpha = 0.88f;
 	constexpr float kFadeAlpha = 0.42f;    // the part of a clip that crossfades in from the one before it
 	constexpr float kHoverLineAlpha = 0.45f;
@@ -361,11 +362,14 @@ void TimelineTab::DrawLanes(const Entry& e)
 			dl->AddRectFilled(a, c, ImGui::GetColorU32(EditorStyle::WithAlpha(b.colour, kBarAlpha)), kRounding);
 			if (b.fadeEnd > b.start)
 				dl->AddRectFilled(a, ImVec2(X((float)b.fadeEnd), c.y), ImGui::GetColorU32(EditorStyle::WithAlpha(EditorStyle::kPanelRaised, 1.0f - kFadeAlpha)), kRounding);
-			const ImVec2 ts = ImGui::CalcTextSize(b.text.c_str());
-			if (!b.text.empty() && ts.x + 10 < c.x - a.x)
+			// the name starts on the solid part (after a crossfade) and is cut at the bar's end, so a short clip still
+			// shows the start of its name; the tooltip has all of it
+			const float solid = b.fadeEnd > b.start ? X((float)b.fadeEnd) : a.x;
+			if (!b.text.empty() && c.x - solid > kMinTextWidth)
 			{
-				const float tx = b.fadeEnd > b.start && ts.x + 10 < c.x - X((float)b.fadeEnd) ? X((float)b.fadeEnd) + 6 : a.x + 6;
-				dl->AddText(ImVec2(tx, y + (h - lineH) * 0.5f), ImGui::GetColorU32(b.fadeEnd > b.start && tx == a.x + 6 ? EditorStyle::kText : EditorStyle::kOnFill), b.text.c_str());
+				dl->PushClipRect(ImVec2(solid, a.y), ImVec2(c.x - 4, c.y), true);
+				dl->AddText(ImVec2(solid + 6, y + (h - lineH) * 0.5f), ImGui::GetColorU32(EditorStyle::kOnFill), b.text.c_str());
+				dl->PopClipRect();
 			}
 			if (ImGui::IsMouseHoveringRect(a, c)) tip = r.label + ": " + b.tip;
 		}
