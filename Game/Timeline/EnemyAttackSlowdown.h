@@ -56,4 +56,9 @@ namespace EnemyAttackSlowdown
 	// Place, then the windows are added to the timelines (one log line each).
 	// false = refused: every problem in one message and NO window is added, so the attacks keep their authored speed.
 	bool Apply(const std::string& path, const std::vector<Attack>& attacks);
+
+	// A reloaded attack: the whole file is checked again (Place, with `own` read from the files), then only
+	// attacks[index]'s windows are added to its timeline. false = refused: `problems` filled, nothing added.
+	bool ApplyOne(const std::string& path, const std::vector<Attack>& attacks, const std::vector<std::vector<Window>>& own,
+		size_t index, std::vector<std::string>& problems);
 }

@@ -6,7 +6,10 @@
 #include "../../Engine/Core/JsonStrict.h"
 #include "../../Engine/Core/ResourceManager.h"
 #include <algorithm>
+#include <cstdio>
+#include <cstdlib>
 #include <fstream>
+#include <sstream>
 
 using nlohmann::json;
 using JsonStrict::Fmt;
@@ -19,6 +22,12 @@ namespace
 	constexpr int kMaxFrames = 3600;
 	// slower than this an attack would look frozen; faster, its frames would be skipped
 	constexpr float kSpeedMin = 0.05f, kSpeedMax = 10.0f;
+	// a tracking window ends between touching the target and the far side of the arena
+	constexpr float kReachMin = 0.1f, kReachMax = 10.0f;
+	// more than the whole error per frame would overshoot the reach
+	constexpr float kWarpGainMin = 0.0f, kWarpGainMax = 1.0f;
+	// a metre per frame (60 m/s) already reads as a teleport
+	constexpr float kMaxStepMin = 0.0f, kMaxStepMax = 1.0f;
 
 	std::string Range(int s, int e) { return std::to_string(s) + "-" + std::to_string(e); }
 
@@ -61,6 +70,63 @@ namespace
 		for (const std::string& p : problems) msg += L"  - " + Debug::ToWideString(p.c_str()) + L"\n";
 		Debug::Log(msg);
 	}
+
+	bool ReadFile(const std::string& path, std::string& text)
+	{
+		std::ifstream in(path, std::ios::binary);
+		if (!in) return false;
+		std::ostringstream all;
+		all << in.rdbuf();
+		text = all.str();
+		return true;
+	}
+
+	// the shortest text that reads back as the same float, with a decimal point so a reader sees a number, not a count
+	std::string Number(float x)
+	{
+		char b[32] = {};
+		for (int digits = 6; digits <= 9; ++digits)
+		{
+			snprintf(b, sizeof(b), "%.*g", digits, x);
+			if (std::strtof(b, nullptr) == x) break;
+		}
+		std::string s = b;
+		if (s.find_first_of(".eE") == std::string::npos) s += ".0";
+		return s;
+	}
+	std::string Text(const std::string& s) { return json(s).dump(); }
+
+	void CheckNames(const TimelineFile::Offer& offer, const TimelineFile::Doc& doc, std::vector<std::string>& problems)
+	{
+		// what could be read is checked too, so a format problem and a name typo show in the same run; an empty name
+		// was already reported by the read
+		auto list = [](const std::vector<std::string>& names)
+			{
+				std::string text;
+				for (const std::string& n : names) text += (text.empty() ? "" : ", ") + n;
+				return text;
+			};
+		auto offered = [](const std::vector<std::string>& names, const std::string& name) { return std::find(names.begin(), names.end(), name) != names.end(); };
+		for (size_t i = 0; i < doc.clips.size(); ++i)
+		{
+			const TimelineFile::Clip& c = doc.clips[i];
+			if (c.clip.empty()) continue;
+			const std::string where = "clips[" + std::to_string(i) + "] \"" + c.clip + "\"";
+			const int frames = offer.clipFrames != nullptr ? offer.clipFrames(c.clip) : -1;
+			if (frames < 0) problems.push_back(where + ": is not one of this owner's clips");
+			else if (c.clipOut > frames)
+				problems.push_back(where + ".clipOut = " + std::to_string(c.clipOut) + ", but the clip has " + std::to_string(frames) + " frames");
+		}
+		for (size_t i = 0; i < doc.tracks.size(); ++i)
+		{
+			const TimelineFile::Track& t = doc.tracks[i];
+			const std::string where = TrackWhere(i, t);
+			if (t.kind == TimelineFile::Kind::Hitbox && !t.hitbox.empty() && !offered(offer.hitboxes, t.hitbox))
+				problems.push_back(where + ".hitbox = \"" + t.hitbox + "\" is not one of this owner's hitboxes (" + list(offer.hitboxes) + ")");
+			if (t.kind == TimelineFile::Kind::Tracking && !t.tracking.empty() && !offered(offer.tracking, t.tracking))
+				problems.push_back(where + ".tracking = \"" + t.tracking + "\" is not one of this owner's tracking behaviours (" + list(offer.tracking) + ")");
+		}
+	}
 }
 
 const char* TimelineFile::KindName(Kind kind)
@@ -76,14 +142,17 @@ const char* TimelineFile::KindName(Kind kind)
 bool TimelineFile::Read(const std::string& path, Doc& doc, std::vector<std::string>& problems)
 {
 	doc = Doc{};
+	std::string text;
+	if (!ReadFile(path, text)) { problems.push_back("cannot open the file"); return false; }
+	return Parse(text, doc, problems);
+}
+
+bool TimelineFile::Parse(const std::string& text, Doc& doc, std::vector<std::string>& problems)
+{
+	doc = Doc{};
 	const size_t before = problems.size();
-	json j;
-	{
-		std::ifstream in(path);
-		if (!in) { problems.push_back("cannot open the file"); return false; }
-		j = json::parse(in, nullptr, false);
-		if (j.is_discarded() || !j.is_object()) { problems.push_back("not a valid JSON object"); return false; }
-	}
+	const json j = json::parse(text, nullptr, false);
+	if (j.is_discarded() || !j.is_object()) { problems.push_back("not a valid JSON object"); return false; }
 	Strict s{ problems };
 	s.Keys(j, "file", { "version", "displayName", "length", "loop", "clips", "tracks" });
 	int version = 0;
@@ -135,7 +204,7 @@ bool TimelineFile::Read(const std::string& path, Doc& doc, std::vector<std::stri
 			Str(s, t, "id", track.id, where);
 			where = TrackWhere(i, track);
 			if (track.kind == Kind::Hitbox) s.Keys(t, where, { "type", "id", "start", "end", "note", "hitbox", "swipe" });
-			else if (track.kind == Kind::Tracking) s.Keys(t, where, { "type", "id", "start", "end", "note", "tracking" });
+			else if (track.kind == Kind::Tracking) s.Keys(t, where, { "type", "id", "start", "end", "note", "tracking", "reach", "warpGain", "maxStep" });
 			else s.Keys(t, where, { "type", "id", "start", "end", "note", "speed" });
 			s.Int(t, "start", track.start, 0, length - 1, where);
 			s.Int(t, "end", track.end, track.start + 1, length, where);
@@ -145,7 +214,13 @@ bool TimelineFile::Read(const std::string& path, Doc& doc, std::vector<std::stri
 				Str(s, t, "hitbox", track.hitbox, where);
 				JsonStrict::Bool(s, t, "swipe", track.swipe, where);
 			}
-			else if (track.kind == Kind::Tracking) Str(s, t, "tracking", track.tracking, where);
+			else if (track.kind == Kind::Tracking)
+			{
+				Str(s, t, "tracking", track.tracking, where);
+				s.Num(t, "reach", track.reach.reach, kReachMin, kReachMax, where);
+				s.Num(t, "warpGain", track.reach.warpGain, kWarpGainMin, kWarpGainMax, where);
+				s.Num(t, "maxStep", track.reach.maxStep, kMaxStepMin, kMaxStepMax, where);
+			}
 			else s.Num(t, "speed", track.speed, kSpeedMin, kSpeedMax, where);
 			for (const Track& other : doc.tracks)
 				if (!track.id.empty() && other.id == track.id) problems.push_back(where + ": the id \"" + track.id + "\" is used twice");
@@ -168,35 +243,52 @@ bool TimelineFile::Check(const std::string& path, const Offer& offer, Doc& doc, 
 {
 	const size_t before = problems.size();
 	Read(path, doc, problems);
-	// what could be read is checked too, so a format problem and a name typo show in the same run; an empty name was
-	// already reported by Read
-	auto list = [](const std::vector<std::string>& names)
-		{
-			std::string text;
-			for (const std::string& n : names) text += (text.empty() ? "" : ", ") + n;
-			return text;
-		};
-	auto offered = [](const std::vector<std::string>& names, const std::string& name) { return std::find(names.begin(), names.end(), name) != names.end(); };
-	for (size_t i = 0; i < doc.clips.size(); ++i)
-	{
-		const Clip& c = doc.clips[i];
-		if (c.clip.empty()) continue;
-		const std::string where = "clips[" + std::to_string(i) + "] \"" + c.clip + "\"";
-		const int frames = offer.clipFrames != nullptr ? offer.clipFrames(c.clip) : -1;
-		if (frames < 0) problems.push_back(where + ": is not one of this owner's clips");
-		else if (c.clipOut > frames)
-			problems.push_back(where + ".clipOut = " + std::to_string(c.clipOut) + ", but the clip has " + std::to_string(frames) + " frames");
-	}
-	for (size_t i = 0; i < doc.tracks.size(); ++i)
-	{
-		const Track& t = doc.tracks[i];
-		const std::string where = TrackWhere(i, t);
-		if (t.kind == Kind::Hitbox && !t.hitbox.empty() && !offered(offer.hitboxes, t.hitbox))
-			problems.push_back(where + ".hitbox = \"" + t.hitbox + "\" is not one of this owner's hitboxes (" + list(offer.hitboxes) + ")");
-		if (t.kind == Kind::Tracking && !t.tracking.empty() && !offered(offer.tracking, t.tracking))
-			problems.push_back(where + ".tracking = \"" + t.tracking + "\" is not one of this owner's tracking behaviours (" + list(offer.tracking) + ")");
-	}
+	CheckNames(offer, doc, problems);
 	return problems.size() == before;
+}
+
+bool TimelineFile::CheckText(const std::string& text, const Offer& offer, Doc& doc, std::vector<std::string>& problems)
+{
+	const size_t before = problems.size();
+	Parse(text, doc, problems);
+	CheckNames(offer, doc, problems);
+	return problems.size() == before;
+}
+
+std::string TimelineFile::ToText(const Doc& doc)
+{
+	auto i = [](int x) { return std::to_string(x); };
+	std::string out = "{\n";
+	out += "  \"version\": " + i(kVersion) + ",\n";
+	out += "  \"displayName\": " + Text(doc.displayName) + ",\n";
+	out += "  \"length\": " + i(doc.length) + ",\n";
+	out += std::string("  \"loop\": ") + (doc.loop ? "true" : "false") + ",\n";
+	out += "  \"clips\": [";
+	for (size_t k = 0; k < doc.clips.size(); ++k)
+	{
+		const Clip& c = doc.clips[k];
+		out += std::string(k == 0 ? "\n" : ",\n") + "    { \"clip\": " + Text(c.clip) + ", \"start\": " + i(c.start) + ", \"clipIn\": " + i(c.clipIn) +
+			", \"clipOut\": " + i(c.clipOut) + " }";
+	}
+	out += doc.clips.empty() ? "],\n" : "\n  ],\n";
+	out += "  \"tracks\": [";
+	for (size_t k = 0; k < doc.tracks.size(); ++k)
+	{
+		const Track& t = doc.tracks[k];
+		out += std::string(k == 0 ? "\n" : ",\n") + "    { \"type\": " + Text(KindName(t.kind)) + ", \"id\": " + Text(t.id);
+		if (t.kind == Kind::Hitbox) out += ", \"hitbox\": " + Text(t.hitbox);
+		if (t.kind == Kind::Tracking) out += ", \"tracking\": " + Text(t.tracking);
+		out += ", \"start\": " + i(t.start) + ", \"end\": " + i(t.end);
+		if (t.kind == Kind::Hitbox) out += std::string(", \"swipe\": ") + (t.swipe ? "true" : "false");
+		if (t.kind == Kind::Tracking)
+			out += ", \"reach\": " + Number(t.reach.reach) + ", \"warpGain\": " + Number(t.reach.warpGain) + ", \"maxStep\": " + Number(t.reach.maxStep);
+		if (t.kind == Kind::PlaySpeed) out += ", \"speed\": " + Number(t.speed);
+		if (!t.note.empty()) out += ",\n      \"note\": " + Text(t.note);
+		out += " }";
+	}
+	out += doc.tracks.empty() ? "]\n" : "\n  ]\n";
+	out += "}\n";
+	return out;
 }
 
 Timeline* TimelineFile::Load(const std::string& path, const Bindings& bindings, Doc& doc)
@@ -228,7 +320,9 @@ Timeline* TimelineFile::Load(const std::string& path, const Bindings& bindings, 
 		else if (t.kind == Kind::Tracking)
 		{
 			const Slot slot = tracking(t.tracking);
-			timeline->AddTrack(new InterpolationTimelineTrack(t.start, t.end, slot.apply, slot.reset));
+			const Reach reach = t.reach;
+			auto apply = slot.apply;
+			timeline->AddTrack(new InterpolationTimelineTrack(t.start, t.end, [apply, reach](float x) { apply(x, reach); }, slot.reset));
 		}
 		else timeline->AddTrack(new PlaySpeedTrack(timeline, t.start, t.end, t.speed));
 	}

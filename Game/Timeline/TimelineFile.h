@@ -1,6 +1,7 @@
 #pragma once
 #include "../../Engine/Component/Timeline.h"
 #include "../../Engine/Component/InterpolationTimelineTrack.h"
+#include <functional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -12,16 +13,26 @@ class BaseCollider;
 // file edit the game reads at load, never a rebuild. The tracks are the kinds the C++ timelines used:
 //   clips      the animation: clips in a row, the later one crossfades in where two overlap (AnimationTimelineTrack)
 //   "hitbox"   an attack box is on in [start, end) and off outside it (StateTimelineTrack<bool>)
-//   "tracking" the owner turns / slides toward its target, t = 0..1 over [start, end) (InterpolationTimelineTrack)
+//   "tracking" the owner turns / slides toward its target, t = 0..1 over [start, end) (InterpolationTimelineTrack);
+//              the window carries how far from the target it ends (reach) and how fast it may slide there
 //   "playSpeed" the timeline plays `speed` timeline frames per tick in [start, end) (PlaySpeedTrack)
 // Clock: every frame number is a 60 Hz TIMELINE frame. A play-speed window (and the time scale) changes how many
 // world ticks a frame lasts, never which frame a window opens on.
 // The file names a hitbox or a tracking behaviour; the owner binds those names to its colliders and functions, so
 // the file can never reach what the owner doesn't offer. Tracks are added in file order, the animation last.
+// The editor writes the same format (ToText) and checks it with the same functions before it saves.
 namespace TimelineFile
 {
 	enum class Kind { Hitbox, Tracking, PlaySpeed };
 	const char* KindName(Kind kind); // the file's word for it
+
+	// a tracking window's numbers, per window: the same behaviour can end at a different distance in another attack
+	struct Reach
+	{
+		float reach = 0.0f;    // metres, centre to centre: where the target stands when the window ends
+		float warpGain = 0.0f; // share of the remaining distance error removed per frame (the warp behaviours)
+		float maxStep = 0.0f;  // metres per timeline frame at most, so it slides instead of teleporting
+	};
 
 	struct Clip
 	{
@@ -40,6 +51,7 @@ namespace TimelineFile
 		std::string hitbox;   // hitbox: which attack box
 		bool swipe = false;   // hitbox: this hit is the swipe clip (it gets no slow wind-up)
 		std::string tracking; // tracking: which behaviour
+		Reach reach;          // tracking: its numbers
 		float speed = 1.0f;   // playSpeed: timeline frames per tick
 		std::string note;     // free text for the people reading the file
 	};
@@ -55,6 +67,10 @@ namespace TimelineFile
 	// The file alone: every key known, present, the right type, in range; no two windows on one target overlap.
 	// false = every problem listed (field + why); `doc` then holds only what could be read.
 	bool Read(const std::string& path, Doc& doc, std::vector<std::string>& problems);
+	bool Parse(const std::string& text, Doc& doc, std::vector<std::string>& problems); // Read, on text in memory
+
+	// The text the editor saves: one clip / track per line, numbers written so they read back exactly
+	std::string ToText(const Doc& doc);
 
 	// The names an owner offers a file, and each clip's length in frames (-1 = no such clip)
 	struct Offer
@@ -66,10 +82,11 @@ namespace TimelineFile
 	// Read, then every name and clip range checked against the offer; the problems of both kinds in one list, so one
 	// run shows everything wrong with a file. The game (Load) and the editor's tab call this same check.
 	bool Check(const std::string& path, const Offer& offer, Doc& doc, std::vector<std::string>& problems);
+	bool CheckText(const std::string& text, const Offer& offer, Doc& doc, std::vector<std::string>& problems);
 
 	struct Slot
 	{
-		InterpolationTimelineTrack::ApplyFunc apply;
+		std::function<void(float t, const Reach& reach)> apply; // gets the window's own numbers
 		InterpolationTimelineTrack::ResetFunc reset; // called on every frame outside the window, like the C++ tracks
 	};
 	struct Bindings

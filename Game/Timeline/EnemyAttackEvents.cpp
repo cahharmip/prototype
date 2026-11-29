@@ -42,7 +42,8 @@ namespace
 	}
 }
 
-EnemyAttackEvents::Names EnemyAttackEvents::Attach(const std::string& path, const std::vector<EnemyAttackSlowdown::Attack>& attacks, const Post& post)
+EnemyAttackEvents::Names EnemyAttackEvents::Attach(const std::string& path, const std::vector<EnemyAttackSlowdown::Attack>& attacks, const Post& post,
+	const std::string& only)
 {
 	std::vector<std::string> hitNames, refused;
 	for (const EnemyAttackSlowdown::Attack& a : attacks)
@@ -64,6 +65,7 @@ EnemyAttackEvents::Names EnemyAttackEvents::Attach(const std::string& path, cons
 	for (const EnemyAttackSlowdown::Attack& attack : attacks)
 	{
 		if (attack.refused) continue; // it never plays an attack, so it has no beats
+		if (!only.empty() && attack.timeline != only) continue;
 		const std::string timeline = attack.timeline;
 		attack.target->AddTrack(new EventTimelineTrack(0, 0, [post, timeline] { post("EnemyAttackStarted", timeline); }, nullptr));
 		names.push_back({ "EnemyAttackStarted", timeline });

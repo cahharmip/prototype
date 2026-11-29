@@ -179,7 +179,7 @@ void DemoScene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Rendere
 
 	m_enemy = std::make_unique<Enemy>();
 	m_enemy->Init(device);
-	m_enemy->transform->SetScale(0.02f, 0.02f, 0.02f);
+	m_enemy->transform->SetScale(EnemyAttackFiles::kModelScale, EnemyAttackFiles::kModelScale, EnemyAttackFiles::kModelScale);
 	m_enemy->transform->SetPosition(5.0f, 0.0f, 5.0f);
 	m_enemy->GetComponent<StageMover>()->SetStage(&m_arenaPtr->GetCollision(), &m_tune.stage, &m_tune.stage.enemy);
 	Enemy* enemyPtr = m_enemy.get();
@@ -306,6 +306,8 @@ void DemoScene::Update(uint64_t deltaTime)
 	m_rageGauge.Update(dT_f);
 
 	if (InputManager::Get().IsKeyPressed(VK_F1)) ImGuiLayer::Get().ToggleDebug();
+	// the enemy repeats one attack (enemy_attack_test.json names the key), so a saved timeline change can be watched again and again
+	if (const int key = m_enemyPtr->RepeatAttackKey(); key >= 0 && InputManager::Get().IsKeyPressed(key)) m_enemyPtr->CycleRepeatAttack();
 	UpdateFlow(dT_f);
 
 	if (Headless::Active()) HeadlessLogTick(HeadlessPlayerJson(m_playerBody, m_actors), m_enemyPtr);

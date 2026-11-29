@@ -209,3 +209,20 @@ bool EnemyAttackSlowdown::Apply(const std::string& path, const std::vector<Attac
 	Debug::Log(log);
 	return true;
 }
+
+bool EnemyAttackSlowdown::ApplyOne(const std::string& path, const std::vector<Attack>& attacks, const std::vector<std::vector<Window>>& own,
+	size_t index, std::vector<std::string>& problems)
+{
+	const Plan plan = Place(path, attacks, own);
+	if (!plan.problems.empty()) { problems.insert(problems.end(), plan.problems.begin(), plan.problems.end()); return false; }
+	const Attack& a = attacks[index];
+	std::wstring log = L"Enemy attack slowdown for the reloaded " + Debug::ToWideString(a.timeline.c_str()) + L":";
+	for (const Placed& p : plan.windows)
+	{
+		if (p.attack != &a) continue;
+		a.target->AddTrack(new PlaySpeedTrack(a.target, p.window.start, p.window.end, p.window.speed));
+		log += L" " + Debug::ToWideString((p.hit + " slow " + Range(p.window.start, p.window.end) + " x" + Fmt(p.window.speed)).c_str());
+	}
+	Debug::Log(log + L"\n");
+	return true;
+}

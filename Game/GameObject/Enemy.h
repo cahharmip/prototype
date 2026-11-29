@@ -14,6 +14,10 @@
 #include "../Actor/Runtime/Attributes.h"
 #include "../Actor/Runtime/Event.h"
 #include "../Timeline/EnemyAttackEvents.h"
+#include "../Timeline/EnemyAttackFiles.h"
+#include "../Timeline/EnemyAttackTest.h"
+#include "../Timeline/TimelineFile.h"
+#include <filesystem>
 #include <unordered_map>
 #include <random>
 #include "../../Engine/Core/Headless.h"
@@ -82,6 +86,10 @@ public:
 	float HeadlessFrame() const { return m_timeline_playlist->CurrentFrame(); }
 	// the next attack (run-in or after a roar) is this timeline and the cooldown ends now; the enemy's own states bring it in
 	void ForceNextAttack(const std::string& timeline) { m_headlessAttack = timeline; m_attackCooldown = 0.0f; }
+	// tuning help (enemy_attack_test.json): every attack is the same one, so a change can be watched again and again;
+	// each call moves to the next attack (EnemyAttackFiles::kNames), after the last one it is off
+	void CycleRepeatAttack();
+	int RepeatAttackKey() const { return m_test.repeatKey; } // -1 = none (the file was refused)
 	MeshRenderer* GetLookMesh() { return m_mesh; } // R05/R07: Materials panel (one material per slot)
 	bool SaveMaterials() { return m_materials != nullptr && SaveMaterialSet(*m_materials); } // R09: the panel's Save
 	bool MaterialFileLoaded() const { return m_materials != nullptr && m_materials->loaded; } // R09c: false = defaults shown
@@ -106,12 +114,17 @@ private:
 	void SetupStateMachine();
 	bool CanStartAttack() const;
 	float DistanceToTarget() const;
-	void TrackTarget(float progress, bool landExactly = false);
-	void TrackTargetCombo(float progress, float reach);
+	void TrackTarget(float progress, const TimelineFile::Reach& reach, bool landExactly);
+	void TrackTargetCombo(float progress, const TimelineFile::Reach& reach);
 	void TurnTowardTarget(float maxDegrees, float yawOffset = 0.0f);
 	void UpdateHeadTwist(float deltaTime);
-	void WarpToStrikeDistance(float reach);
-	void LandAtReach(float reach, float progress, float lastProgress);
+	void WarpToStrikeDistance(const TimelineFile::Reach& reach);
+	void LandAtReach(float reach, float maxStep, float progress, float lastProgress);
+	// The attack files while the game runs: a saved file is read again (its save time is checked every
+	// m_test.fileCheckTicks) and plays from that attack's next start; a refused one leaves the old one playing
+	void WatchAttackFiles();
+	void ReloadAttack(size_t index);
+	void UseReloadedAttack(const std::string& name);
 	void UpdateAttackIds();
 	void EmitSlamRing(DirectX::XMFLOAT3 center);
 	void PostToDirector(const char* id, const std::string& name);
@@ -127,7 +140,7 @@ private:
 	void ReadVerdicts(); // its board: what the Status resolver decided last tick -> its own reactions
 
 	MeshRenderer* m_mesh = nullptr;
-	const std::string m_materialPath = "Game/Assets/Materials/monster.mat.json"; // R09
+	const std::string m_materialPath = EnemyAttackFiles::kMaterialFile; // shared with the editor's preview
 	MaterialSet* m_materials = nullptr; // R09b: the shared set (ResourceManager), same objects in every scene
 	Collider* m_collider = nullptr;
 	struct HurtboxDef
@@ -177,18 +190,7 @@ private:
 	float m_trackDegPerFrame = 6.0f;
 	float m_lastTrackProgress = -1.0f;
 	float m_lastComboProgress = -1.0f;
-	bool m_landSwipe = false;    // pattern 2's swipe: TrackTarget lands exactly instead of the gain warp
-	float m_comboReach = 2.5f;   // TUNE: distance the punches / hooks / slam slide to while tracking (pattern 2's 2nd hit)
-	// Each combo hit's own distance (centre to centre) = where its hand box ENDS in front of the enemy, minus 0.3 m
-	// so the fist stops on the chest, not the spine. Measured in a scratch run (11/12, hand box centre on the
-	// enemy's facing line). The enemy lands on it exactly by the end of the tracking window before that hit.
-	float m_hookReach = 2.25f;   // pattern 1, hit 2: hand ends 2.55 m out
-	float m_thrustReach = 5.45f; // pattern 1, hit 3: the thrust clip lunges the hand from 2.5 to 5.8 m, so the enemy backs off first
-	float m_punchReach = 2.2f;   // pattern 3, hit 1: hand ends 2.52 m out
-	float m_closeReach = 2.15f;  // pattern 3, hit 2 (ends 1.78 m) and the slam (1.57 m): inside the pushbox, so stand at its edge;
-	                             // the boxes (0.5 m hands, 1.2 m slam) still reach the player there
-	float m_landMaxStep = 0.2f;  // world units per frame cap while landing on a reach
-	float m_slamRadius = 1.2f;
+	float m_slamRadius = EnemyAttackFiles::kHitboxShapes[EnemyAttackFiles::kSlam].radius; // F1 tunes it live
 	ParticleSystem* m_particles = nullptr;
 	int m_slamRingPoints = 16;   // bursts around the edge: the ring shows the slam radius
 	int m_nextAttack = 0;        // cycles through the attacks
@@ -213,9 +215,7 @@ private:
 	float m_flinchTime = -1.0f;     // game seconds since the flinch started, not counting a hit stop; < 0 = none
 	float m_flinchSeconds = 0.25f;
 
-	// Strike distance warp (wind-up only). The swipe clip has a baked forward lunge: the hand lands
-	// ~150-175 cm (file units) in front of the origin = ~3.0-3.5 world units at scale 0.02 (anim_probe, 10/25).
-	float m_strikeReach = 3.32f;      // TUNE: target distance at release = hand reach at the slam's lowest point (measured in-engine, 10/25)
+	// The swipe's wind-up turn (its reach and warp are its tracking window's numbers in the attack file)
 	float m_strikeYawOffset = 45.6f; // TUNE: the slam lands -45.6 deg off the facing (measured in-engine, 10/25), so the body aims +45.6
 	// Face stays on the target while the body twists (neck counter-rotation, wind-up only)
 	DirectX::XMFLOAT3 m_headTwistAxis{ 0.0f, 1.0f, 0.0f }; // TUNE by eye: neck-local axis that turns the head left/right
@@ -224,14 +224,10 @@ private:
 	float m_headTwistDeg = 0.0f;
 	bool m_trackedThisFrame = false;
 	bool m_headTwistApplied = false;
-	float m_warpGain = 0.15f;        // share of the remaining distance error removed per wind-up frame
-	float m_warpMaxStep = 0.1f;      // world units per frame cap, so it slides instead of teleporting
 
 	// TODO: replace with the real bone name from the monster_model.fbx skeleton.
 	std::string m_neckBoneName = "mixamorig:Neck";
 	std::string m_bendBoneName = "mixamorig:Spine"; // hurt / countered / flinch bend (was mixamorig:LeftLeg)
-	std::string m_handBoneName = "mixamorig:LeftHand";
-	std::string m_rightHandBoneName = "mixamorig:RightHand";
 
 	// Directional reactions (enemy_reactions.json): the hit lambda reads which way each blow carries it (m_lastHit);
 	// a reaction that starts keeps that blow's lean until it is over, so a later hit never swings a bend mid-way
@@ -239,4 +235,21 @@ private:
 	HitReaction::Lean m_lastHit;
 	HitReaction::Lean m_lean[(int)HitReaction::Kind::Count];
 	std::unordered_map<const GameObject*, uint32_t> m_lastHitAttackId;
+
+	// its attacks as built from the files, in EnemyAttackFiles::kNames order
+	struct AttackFile
+	{
+		std::string path;
+		std::filesystem::file_time_type stamp{}; // the save time it was read at
+		TimelineFile::Doc doc;                   // what plays now: its play-speed windows place the slow wind-ups
+		Timeline* reloaded = nullptr;            // a newer file, waiting for this attack's next start
+		TimelineFile::Doc reloadedDoc;
+	};
+	std::vector<AttackFile> m_attackFiles;
+	std::vector<EnemyAttackSlowdown::Attack> m_attacks; // the same order: the hits the slow wind-ups and beats were placed from
+	TimelineFile::Bindings m_attackBindings;           // kept: a reloaded file binds to the same colliders and functions
+	bool m_slowdownApplied = false;                    // enemy_attacks.json loaded: a reloaded attack gets its wind-ups too
+	EnemyAttackTest::Tuning m_test;
+	int m_fileCheckTick = 0;
+	int m_repeatAttack = -1;                           // index into EnemyAttackFiles::kNames, -1 = its own picks
 };

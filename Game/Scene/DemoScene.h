@@ -181,6 +181,6 @@ protected: // LookDevScene is a DemoScene in look-dev mode
 	void ResolveWalls();
 	float m_playerPushShare = 0.9f; // the enemy is heavier: the player takes 90% of the overlap
 	// closest the two can get = the player's + the enemy's stageCollision radius. Enemy combo reaches shorter than
-	// that are set just past it (see Enemy.h m_closeReach)
+	// that are set just past it (the closeReach tracking windows' reach in attack_pattern3.timeline)
 
 };

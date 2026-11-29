@@ -9,8 +9,9 @@
     { "clip": "monster_swipe", "start": 54, "clipIn": 0, "clipOut": 160 }
   ],
   "tracks": [
-    { "type": "tracking", "id": "toHook", "tracking": "comboReach", "start": 23, "end": 40 },
-    { "type": "tracking", "id": "aimSwipe", "tracking": "swipeLand", "start": 54, "end": 111 },
+    { "type": "tracking", "id": "toHook", "tracking": "comboReach", "start": 23, "end": 40, "reach": 2.5, "warpGain": 0.15, "maxStep": 0.2 },
+    { "type": "tracking", "id": "aimSwipe", "tracking": "swipeLand", "start": 54, "end": 111, "reach": 3.32, "warpGain": 0.15, "maxStep": 0.2,
+      "note": "the swipe's hand reach at its lowest point (measured in-engine, 10/25)" },
     { "type": "hitbox", "id": "punch", "hitbox": "rightHand", "start": 15, "end": 23, "swipe": false },
     { "type": "hitbox", "id": "hookLeft", "hitbox": "leftHand", "start": 43, "end": 53, "swipe": false },
     { "type": "hitbox", "id": "swipe", "hitbox": "leftHand", "start": 128, "end": 149, "swipe": true },

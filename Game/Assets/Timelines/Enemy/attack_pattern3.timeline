@@ -10,9 +10,12 @@
     { "type": "hitbox", "id": "rightHand", "hitbox": "rightHand", "start": 36, "end": 52, "swipe": false },
     { "type": "hitbox", "id": "leftHand", "hitbox": "leftHand", "start": 89, "end": 103, "swipe": false },
     { "type": "hitbox", "id": "slam", "hitbox": "slam", "start": 139, "end": 153, "swipe": false },
-    { "type": "tracking", "id": "toRight", "tracking": "punchReach", "start": 0, "end": 22 },
-    { "type": "tracking", "id": "toLeft", "tracking": "closeReach", "start": 55, "end": 81 },
-    { "type": "tracking", "id": "toSlam", "tracking": "closeReach", "start": 103, "end": 122 },
+    { "type": "tracking", "id": "toRight", "tracking": "punchReach", "start": 0, "end": 22, "reach": 2.2, "warpGain": 0.15, "maxStep": 0.2,
+      "note": "the right hand's box ends 2.52 m out; 0.3 m less, so the fist stops on the chest" },
+    { "type": "tracking", "id": "toLeft", "tracking": "closeReach", "start": 55, "end": 81, "reach": 2.15, "warpGain": 0.15, "maxStep": 0.2,
+      "note": "the hand ends 1.78 m out: inside the pushbox, so it stands at the pushbox edge; the 0.5 m box still reaches" },
+    { "type": "tracking", "id": "toSlam", "tracking": "closeReach", "start": 103, "end": 122, "reach": 2.15, "warpGain": 0.15, "maxStep": 0.2,
+      "note": "the slam ends 1.57 m out: inside the pushbox, so it stands at the pushbox edge; the 1.2 m box still reaches" },
     { "type": "playSpeed", "id": "slamSnap", "start": 132, "end": 148, "speed": 2.3 }
   ]
 }

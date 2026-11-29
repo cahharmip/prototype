@@ -22,5 +22,7 @@ namespace EnemyAttackEvents
 
 	// Adds the tracks. A refused file (every problem in one message) adds the timing beats but no impact.
 	// Returns every (event id, name) the tracks can post, so the Director can refuse a row naming none of them.
-	Names Attach(const std::string& path, const std::vector<EnemyAttackSlowdown::Attack>& attacks, const Post& post);
+	// `only` = add the tracks to that attack alone (a reloaded file); the impacts are still checked against every attack.
+	Names Attach(const std::string& path, const std::vector<EnemyAttackSlowdown::Attack>& attacks, const Post& post,
+		const std::string& only = "");
 }

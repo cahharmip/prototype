@@ -13,6 +13,9 @@ public:
 	// the earlier owner playing someone else's tracks, so callers check Has() first and report their own problem.
 	bool AddTimeline(Timeline* timeline, std::string name);
 	bool Has(const std::string& timelineName) const { return m_playlist.count(timelineName) != 0; }
+	// a new timeline under a name that has one (a file read again): the old one is deleted. false (and the new one is
+	// deleted) when the name is unknown or the old one is playing now: its tracks would vanish mid-play.
+	bool Replace(const std::string& name, Timeline* timeline);
 	void Freeze(int frame);
 	void Unfreeze() { m_isFreezing = false; m_freeze_counter = -1; } // ends any freeze now
 

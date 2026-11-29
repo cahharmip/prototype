@@ -43,6 +43,21 @@ bool TimelinePlaylist::AddTimeline(Timeline* timeline, std::string name)
 	return true;
 }
 
+bool TimelinePlaylist::Replace(const std::string& name, Timeline* timeline)
+{
+	auto it = m_playlist.find(name);
+	if (it == m_playlist.end() || it->second == m_current_timeline)
+	{
+		Debug::Log(L"TimelinePlaylist: \"" + std::wstring(name.begin(), name.end()) + L"\" is " +
+			(it == m_playlist.end() ? L"unknown" : L"playing") + L", the new timeline is refused\n");
+		delete timeline;
+		return false;
+	}
+	delete it->second;
+	it->second = timeline;
+	return true;
+}
+
 void TimelinePlaylist::Freeze(int frame)
 {
 	if (m_freeze_counter < frame)

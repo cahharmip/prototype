@@ -90,6 +90,9 @@
     <ClCompile Include="Game\Timeline\EnemyAttackEvents.cpp">
       <Filter>Source Files\Game\Timeline</Filter>
     </ClCompile>
+    <ClCompile Include="Game\Timeline\EnemyAttackTest.cpp">
+      <Filter>Source Files\Game\Timeline</Filter>
+    </ClCompile>
     <ClCompile Include="Game\Timeline\TimelineFile.cpp">
       <Filter>Source Files\Game\Timeline</Filter>
     </ClCompile>
