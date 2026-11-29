@@ -8,6 +8,7 @@
 #include "../../Engine/Core/Sound.h"
 #include "../../Engine/Core/VfxLibrary.h"
 #include "../Actor/Runtime/Effects.h"
+#include "../Actor/Runtime/RenamedIds.h"
 #include "../Camera/MainCamera.h"
 #include "BodyAura.h"
 #include "../GameObject/HitMotion.h"
@@ -61,7 +62,7 @@ namespace
 		{ "screenFx.Play", {}, { "profile", "length" }, true, true },
 		{ "screenFx.Stop", {}, { "profile" }, true, true },
 		{ "screenFx.PlayHurtFlash", {}, {}, true, true },
-		// S12: an event source's body (Badass Mode, the Rush stacks)
+		// an event source's body (Rage Mode, the Rush stacks)
 		{ "aura.Follow", {}, { "profile" }, false, true },          // level = the event's value (an effect's stacks), 0 = off
 		{ "vfx.PlayAtSource", { "offsetY" }, { "effect" }, false, true }, // at the source's feet + offsetY, facing its way
 	};
@@ -111,6 +112,7 @@ bool ScenarioDirector::Load(const std::string& path)
 			ss << f.rdbuf();
 			root = json::parse(ss.str(), nullptr, false);
 			if (root.is_discarded() || !root.is_object()) problems.push_back("not a valid JSON object");
+			else RenamedIds::Check(root, problems);
 		}
 	}
 	Slow slow;
@@ -479,7 +481,7 @@ void ScenarioDirector::PlayVerb(const Verb& v, Context& ctx)
 	{
 		ctx.hitStopFrames = (int)v.Num("frames");
 		RequestHitStop(ctx.attacker, ctx.hitStopFrames);
-		// an event row (Badass Mode's release) may name no other side: the moment holds for whoever the source fights
+		// an event row (Rage Mode's release) may name no other side: the moment holds for whoever the source fights
 		GameObject* other = ctx.victim;
 		if (other == nullptr)
 			if (const IAttacker* source = dynamic_cast<const IAttacker*>(ctx.attacker)) other = source->CurrentTarget();

@@ -53,15 +53,15 @@
     { "id": "dodge", "name": "Dodge", "buttons": ["Space", "Cross"], "bufferFrames": 10 },
     { "id": "lockOn", "name": "Lock on", "buttons": ["F", "R3"], "bufferFrames": 0 },
     { "id": "store", "name": "Store Rush", "buttons": ["R", "L1"], "bufferFrames": 0 },
-    { "id": "badass", "name": "Badass Mode", "buttons": ["Q", "L2"], "bufferFrames": 10 },
+    { "id": "rage", "name": "Rage Mode", "buttons": ["Q", "L2"], "bufferFrames": 10 },
     { "id": "move", "name": "Move", "axis": { "up": ["W"], "down": ["S"], "left": ["A"], "right": ["D"], "stick": "Left" }, "bufferFrames": 0 }
   ],
   "effects": [
     { "id": "adrenalineRush", "name": "Adrenaline Rush", "tag": "rush", "maxStacks": 3,
       "durationFrames": 600, "clock": "owner", "announce": "RushStacksChanged",
       "modifiers": [ { "attribute": "moveSpeed", "op": "multiplyPerStack", "amount": 0.25 } ] },
-    { "id": "badassMode", "name": "Badass Mode", "tag": "badass", "maxStacks": 1,
-      "durationFrames": 600, "clock": "owner", "announce": "BadassModeChanged",
+    { "id": "rageMode", "name": "Rage Mode", "tag": "rage", "maxStacks": 1,
+      "durationFrames": 600, "clock": "owner", "announce": "RageModeChanged",
       "modifiers": [ { "attribute": "damageDealt", "op": "multiply", "amount": 1.5 },
                      { "attribute": "moveSpeed", "op": "multiply", "amount": 1.2 } ] }
   ],
@@ -71,8 +71,8 @@
     { "id": "PlayerAttackStarted", "name": "Attack started", "lifetime": "tick", "clock": "real" },
     { "id": "RushReady", "name": "Rush ready to store", "lifetime": "durationFrames", "durationFrames": 30, "clock": "owner" },
     { "id": "RushStacksChanged", "name": "Rush stacks changed", "lifetime": "tick", "clock": "real" },
-    { "id": "BadassStarted", "name": "Badass Mode released", "lifetime": "tick", "clock": "real" },
-    { "id": "BadassModeChanged", "name": "Badass Mode on / off", "lifetime": "tick", "clock": "real" }
+    { "id": "RageStarted", "name": "Rage Mode released", "lifetime": "tick", "clock": "real" },
+    { "id": "RageModeChanged", "name": "Rage Mode on / off", "lifetime": "tick", "clock": "real" }
   ],
   "modes": [
     { "id": "rushGain", "name": "Rush gain", "default": "auto", "headlessFlag": "--rush-mode",
@@ -101,13 +101,13 @@
           "exit": [ { "taskDone": true } ],
           "tuning": { "armorParam": "armor", "attackTag": "player.counter", "stanceClip": "counter_prepare",
             "strikeClip": "counter_knee", "hitbox": "rightKnee", "active": { "start": 28, "end": 34 }, "turnSpeed": 30 } },
-        { "id": "badassActivating", "name": "Badass Mode activation", "task": "Pose", "leaveWhen": "never",
+        { "id": "rageActivating", "name": "Rage Mode activation", "task": "Pose", "leaveWhen": "never",
           "params": [ { "id": "armor", "name": "Armor", "type": "bool", "default": false } ],
-          "require": [ { "input": "badass", "is": "pressed" }, { "attribute": "rage", "op": ">=", "value": "max" },
-                       { "effect": "badassMode", "not": true } ],
-          "onEnter": [ { "do": "AddEffect", "effect": "badassMode" } ],
+          "require": [ { "input": "rage", "is": "pressed" }, { "attribute": "rage", "op": ">=", "value": "max" },
+                       { "effect": "rageMode", "not": true } ],
+          "onEnter": [ { "do": "AddEffect", "effect": "rageMode" } ],
           "exit": [ { "taskDone": true } ],
-          "tuning": { "clip": "counter_prepare", "frames": 36, "releaseFrame": 14, "releaseEvent": "BadassStarted", "turnSpeed": 30,
+          "tuning": { "clip": "counter_prepare", "frames": 36, "releaseFrame": 14, "releaseEvent": "RageStarted", "turnSpeed": 30,
             "armorParam": "armor", "armor": { "start": 0, "end": 36 } } },
         { "id": "fury", "name": "Fury", "leaveWhen": "never",
           "task": "FuryStrike",

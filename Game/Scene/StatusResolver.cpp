@@ -3,6 +3,7 @@
 #include "../../Engine/Core/GameObject.h"
 #include "../Actor/Runtime/Actor.h"
 #include "../Actor/Runtime/Attributes.h"
+#include "../Actor/Runtime/RenamedIds.h"
 #include "../GameObject/IAttacker.h"
 #include "../GameObject/IHitReceiver.h"
 #include <algorithm>
@@ -29,6 +30,7 @@ bool StatusResolver::Load(const std::string& path)
 		ss << f.rdbuf();
 		root = json::parse(ss.str(), nullptr, false);
 		if (root.is_discarded() || !root.is_object()) problems.push_back("not a valid JSON object");
+		else RenamedIds::Check(root, problems);
 	}
 
 	std::vector<AttackRow> attacks;

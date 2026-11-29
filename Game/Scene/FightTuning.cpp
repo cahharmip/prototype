@@ -1,6 +1,7 @@
 #include "FightTuning.h"
 #include "../../Engine/Core/JsonUtil.h"
 #include "../../Engine/Core/JsonStrict.h"
+#include "../Actor/Runtime/RenamedIds.h"
 #include "../../Engine/Library/imgui/imgui.h"
 #include <cstdio>
 #include <algorithm>
@@ -103,6 +104,7 @@ bool FightTuning::Load(const std::string& path)
 		{
 			j = json::parse(in, nullptr, false);
 			if (j.is_discarded() || !j.is_object()) problems.push_back("not a valid JSON object");
+			else RenamedIds::Check(j, problems);
 		}
 	}
 	// read into a copy: a refused file changes nothing (the code defaults at start, the last good values on a reload)
