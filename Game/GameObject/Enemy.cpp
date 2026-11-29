@@ -280,7 +280,7 @@ void Enemy::SetupCollider()
 			}
 			result.type = HitType::Normal;
 			// Stagger gauge: only a FULL gauge sends it to Hurt (even out of an attack: that's the reward).
-			// Already reacting (Hurt / Countered): the hit does damage only.
+			// Already reacting (Hurt / Countered): the hit does damage only, unless the attacker's mode breaks it anyway.
 			State current = m_stateMachine->GetCurrentState();
 			result.staggerable = current != State::Hurt && current != State::Countered;
 			return result;
@@ -527,7 +527,8 @@ void Enemy::SetupStateMachine()
 	countered.SetOnExit([this] { m_attackCooldown = m_attackCooldownTime; m_characterStatus.isCountered = false;});
 	countered.AddTransition(State::Strafing, [this] { return m_timeline_playlist->IsCurrentFinished(); });
 
-	// Hurt: only when the stagger gauge is full (see SetupCollider). Hits in here do damage but don't restart it.
+	// Hurt: only when the stagger gauge is full (see SetupCollider). Hits in here do damage but don't restart it,
+	// except a break the attacker's mode forces (ReadVerdicts restarts the clip).
 	StateNode<State> hurt(L"Hurt");
 	hurt.SetOnEnter([this] { m_timeline_playlist->Play("hurt", true); });
 	hurt.SetOnExit([this] { m_attackCooldown = m_attackCooldownTime; });
@@ -977,11 +978,18 @@ void Enemy::ReadVerdicts()
 		m_timeline_playlist->Freeze(kCounterHoldMaxFrames + 10);
 		Debug::Log(L"Enemy : Counter!\n");
 	}
-	if (m_events.Has(StatusResolver::kStaggerBroke))
+	// a forced break while Countered is ignored: the counter's knockback is the player's reward and plays out
+	if (m_events.Has(StatusResolver::kStaggerBroke) && m_stateMachine->GetCurrentState() != State::Countered)
 	{
 		m_characterStatus.isHurt = true;
 		StartLean(HitReaction::Kind::Hurt);
 		Debug::Log(L"Enemy : staggered\n");
+		// already in Hurt, the state machine does not re-enter it: start the clip (and its bend) again from frame 0
+		if (m_stateMachine->GetCurrentState() == State::Hurt && !IsDead())
+		{
+			m_timeline_playlist->Play("hurt", true);
+			Debug::Log(L"Enemy : hurt restarted\n");
+		}
 	}
 	if (m_events.Has(StatusResolver::kFlinched)) StartFlinch();
 	m_events.EndTick(ClockSteps{ 1.0f, GameTime::GetTimeScale(), GameTime::GetTimeScale() });

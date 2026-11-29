@@ -297,14 +297,14 @@ std::vector<StatusResult> StatusResolver::Resolve(const std::vector<HitResult>& 
 		if (hpSlot >= 0 && r.damage > 0.0f) attrs.SetBase(key, hpSlot, attrs.Base(hpSlot) - r.damage);
 		r.hpAfter = hpSlot >= 0 ? attrs.Value(hpSlot) : 0.0f;
 
-		// stagger: only a hit type that adds it, only on a victim not already reacting (its classification); a victim
-		// already in its hurt reaction is not restarted by the mode either, so a combo does not pin it in place
+		// stagger: only a hit type that adds it, only on a victim not already reacting (its classification); an
+		// attacker in the mode breaks it even then, because in the mode every blow is meant to hurt again
 		const int staggerSlot = attrs.Find(m_stagger);
-		if (type.addsStagger && hit.staggerable && staggerSlot >= 0 && attack != nullptr)
+		const bool modeBreaks = m_rage.modeBreaksStagger && InMode(hit.attacker);
+		if (type.addsStagger && (hit.staggerable || modeBreaks) && staggerSlot >= 0 && attack != nullptr)
 		{
 			const float next = attrs.Base(staggerSlot) + attack->stagger;
 			const float limit = attrs.ValueOr(m_staggerMax, attrs.Max(staggerSlot));
-			const bool modeBreaks = m_rage.modeBreaksStagger && InMode(hit.attacker);
 			// 5. flags
 			if (next >= limit || modeBreaks) { r.staggerBroke = true; attrs.SetBase(key, staggerSlot, 0.0f); }
 			else { r.flinched = true; attrs.SetBase(key, staggerSlot, next); }
