@@ -2,6 +2,7 @@
 #include "../../Engine/Core/MaterialFile.h"
 #include "../../Engine/Core/ResourceManager.h"
 #include "../../Engine/Library/imgui/imgui.h"
+#include "ArenaParts.h"
 
 void Arena::Init(ID3D11Device* device)
 {
@@ -14,6 +15,7 @@ void Arena::Init(ID3D11Device* device)
 		MessageBox(nullptr, L"Arena: Model Load failed", L"Error", MB_OK);
 	}
 
+	HideParts(); // before Init: Init uploads the index order, BuildCollision reads the same trimmed data
 	GameObject::Init(device);
 
 	// R09: the material (shading model + parameters) from its file
@@ -29,6 +31,29 @@ void Arena::Init(ID3D11Device* device)
 
 	SetName(L"Arena");
 	BuildCollision();
+}
+
+void Arena::HideParts()
+{
+	std::vector<ArenaHiddenPart> parts;
+	if (const std::vector<std::string> problems = LoadArenaHiddenParts(m_partsPath, parts); !problems.empty())
+	{
+		std::wstring msg = L"ARENA PARTS REFUSED " + Debug::ToWideString(m_partsPath.c_str()) + L" (" + std::to_wstring(problems.size()) +
+			L" problems, no part is hidden):\n";
+		for (const std::string& p : problems) msg += L"  - " + Debug::ToWideString(p.c_str()) + L"\n";
+		Debug::Log(msg);
+		return;
+	}
+	for (const ArenaHiddenPart& part : parts)
+	{
+		const std::wstring name = L"\"" + Debug::ToWideString(part.name.c_str()) + L"\"";
+		const MeshRenderer::TrimResult r = m_mesh->RemoveTrianglesInside(part.boxMinCm, part.boxMaxCm);
+		if (r.alreadyApplied) Debug::Log(L"Arena: hidden part " + name + L" already applied (cached model)\n");
+		// the box meets nothing: the model or the file changed, and the part the Director removed may be back
+		else if (r.dropped == 0) Debug::Log(L"ARENA PART STALE " + name + L": its box holds no triangle of the model, nothing hidden (fix "
+			+ Debug::ToWideString(m_partsPath.c_str()) + L")\n");
+		else Debug::Log(L"Arena: hidden part " + name + L": " + std::to_wstring(r.dropped) + L" triangles\n");
+	}
 }
 
 void Arena::BuildCollision()
