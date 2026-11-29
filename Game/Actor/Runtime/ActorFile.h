@@ -43,6 +43,18 @@ std::unique_ptr<ActorRuntime> LoadActorText(const std::string& text, const std::
 	std::vector<std::string>& problems);
 std::unique_ptr<ActorRuntime> LoadActorFile(const std::string& path, const ActorLoadContext& ctx, std::vector<std::string>& problems);
 
+// an actor file that does not run, with every problem it has, never only the first. The log and the title screen both show it
+// through Heading() + one "- <problem>" line each, so the two always read the same.
+struct RefusedActorFile
+{
+	std::string file;
+	std::vector<std::string> problems;
+	std::string Heading() const; // "ACTOR REFUSED <file> (<n> problems, nothing of it runs):"
+};
+// one log message: the heading, then "  - <problem>" per line
+void LogRefusedActor(const RefusedActorFile& refused);
+
 // every *.actor.json in the folder (a missing folder = 0 actors). Each refused file is logged once with all its
-// problems; the ones that load are returned, started.
-std::vector<std::unique_ptr<ActorRuntime>> LoadActorFolder(const std::string& folder, const ActorLoadContext& ctx);
+// problems (and added to `refused` when given); the ones that load are returned, started.
+std::vector<std::unique_ptr<ActorRuntime>> LoadActorFolder(const std::string& folder, const ActorLoadContext& ctx,
+	std::vector<RefusedActorFile>* refused = nullptr);

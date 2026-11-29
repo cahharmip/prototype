@@ -669,7 +669,20 @@ std::unique_ptr<ActorRuntime> LoadActorFile(const std::string& path, const Actor
 	return LoadActorText(ss.str(), path, ctx, problems);
 }
 
-std::vector<std::unique_ptr<ActorRuntime>> LoadActorFolder(const std::string& folder, const ActorLoadContext& ctx)
+std::string RefusedActorFile::Heading() const
+{
+	return "ACTOR REFUSED " + file + " (" + std::to_string(problems.size()) + " problems, nothing of it runs):";
+}
+
+void LogRefusedActor(const RefusedActorFile& refused)
+{
+	std::wstring msg = Debug::ToWideString(refused.Heading().c_str()) + L"\n";
+	for (const std::string& line : refused.problems) msg += L"  - " + Debug::ToWideString(line.c_str()) + L"\n";
+	Debug::Log(msg);
+}
+
+std::vector<std::unique_ptr<ActorRuntime>> LoadActorFolder(const std::string& folder, const ActorLoadContext& ctx,
+	std::vector<RefusedActorFile>* refused)
 {
 	std::vector<std::unique_ptr<ActorRuntime>> actors;
 	std::error_code ec;
@@ -683,13 +696,12 @@ std::vector<std::unique_ptr<ActorRuntime>> LoadActorFolder(const std::string& fo
 	std::sort(files.begin(), files.end()); // a fixed order: the same actor list on every machine
 	for (const std::filesystem::path& p : files)
 	{
-		std::vector<std::string> problems;
-		std::unique_ptr<ActorRuntime> actor = LoadActorFile(p.string(), ctx, problems);
+		RefusedActorFile verdict{ p.string(), {} };
+		std::unique_ptr<ActorRuntime> actor = LoadActorFile(verdict.file, ctx, verdict.problems);
 		if (!actor)
 		{
-			std::wstring msg = L"ACTOR REFUSED " + p.wstring() + L" (" + std::to_wstring(problems.size()) + L" problems, nothing of it runs):\n";
-			for (const std::string& line : problems) msg += L"  - " + Debug::ToWideString(line.c_str()) + L"\n";
-			Debug::Log(msg);
+			LogRefusedActor(verdict);
+			if (refused != nullptr) refused->push_back(std::move(verdict));
 			continue;
 		}
 		if (ctx.startBehavior) actor->behavior.Start();
