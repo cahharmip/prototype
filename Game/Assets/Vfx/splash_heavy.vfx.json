@@ -1,223 +1,40 @@
 {
   "emitters": [
     {
-      "sheet": "streak",
+      "sheet": "vapor",
       "quad": "velocity",
       "clock": "real",
-      "additive": 1,
-      "emissive": 5.5,
-      "count": 22,
-      "delay": 0,
+      "additive": 0.1,
+      "emissive": 0.85,
+      "count": 2,
       "life": [
-        0.15,
-        0.28
+        0.35,
+        0.48
       ],
       "size": [
-        0.12,
-        0.2
+        1.56,
+        1.95
       ],
-      "aspect": 3,
-      "velocityStretch": 0.035,
-      "speed": [
-        8,
-        17
-      ],
-      "shape": "sphere",
-      "radius": 0.05,
-      "velocity": "cone",
-      "basis": "dir",
-      "spread": 68,
-      "offsetAlong": 0.0,
-      "drag": 7,
-      "gravity": 0.35,
-      "randomFrame": true,
-      "sizeOverLife": [
-        [
-          0,
-          1
-        ],
-        [
-          1,
-          0.55
-        ]
-      ],
-      "alphaOverLife": [
-        [
-          0,
-          1
-        ],
-        [
-          0.55,
-          0.85
-        ],
-        [
-          1,
-          0
-        ]
-      ],
-      "color": [
-        [
-          0,
-          [
-            1,
-            1,
-            1,
-            1
-          ]
-        ],
-        [
-          0.25,
-          [
-            0.72,
-            0.86,
-            1,
-            1
-          ]
-        ],
-        [
-          1,
-          [
-            0.35,
-            0.58,
-            1,
-            1
-          ]
-        ]
-      ],
-      "keepColor": true,
-      "cameraOffset": 1.5,
-      "nearFade": 0.3
-    },
-    {
-      "sheet": "streak",
-      "quad": "velocity",
-      "clock": "real",
-      "additive": 1,
-      "emissive": 7,
-      "count": 6,
-      "delay": 0,
-      "life": [
-        0.17,
-        0.28
-      ],
-      "size": [
-        0.2,
-        0.28
-      ],
-      "aspect": 3,
-      "velocityStretch": 0.045,
-      "speed": [
-        12,
-        19
-      ],
-      "shape": "sphere",
-      "radius": 0.05,
-      "velocity": "cone",
-      "basis": "dir",
-      "spread": 28,
-      "offsetAlong": 0.0,
-      "drag": 7,
-      "gravity": 0.35,
-      "randomFrame": true,
-      "sizeOverLife": [
-        [
-          0,
-          1
-        ],
-        [
-          1,
-          0.55
-        ]
-      ],
-      "alphaOverLife": [
-        [
-          0,
-          1
-        ],
-        [
-          0.55,
-          0.85
-        ],
-        [
-          1,
-          0
-        ]
-      ],
-      "color": [
-        [
-          0,
-          [
-            1,
-            1,
-            1,
-            1
-          ]
-        ],
-        [
-          0.25,
-          [
-            0.72,
-            0.86,
-            1,
-            1
-          ]
-        ],
-        [
-          1,
-          [
-            0.35,
-            0.58,
-            1,
-            1
-          ]
-        ]
-      ],
-      "keepColor": true,
-      "cameraOffset": 1.5,
-      "nearFade": 0.3
-    },
-    {
-      "sheet": "smoke",
-      "quad": "billboard",
-      "clock": "real",
-      "additive": 0.8,
-      "emissive": 2.2,
-      "count": 4,
-      "life": [
-        0.26,
-        0.36
-      ],
-      "size": [
-        0.45,
-        0.65
-      ],
+      "aspect": 2.3,
       "speed": [
         1.8,
         3.5
       ],
       "shape": "sphere",
-      "radius": 0.12,
+      "radius": 0.08,
       "velocity": "cone",
       "basis": "dir",
-      "spread": 55,
-      "drag": 5,
-      "offsetAlong": 0.15,
-      "rotation": [
-        0,
-        360
-      ],
-      "spin": [
-        -60,
-        60
-      ],
+      "spread": 30,
+      "drag": 3.5,
+      "offsetAlong": 0.31,
       "sizeOverLife": [
         [
           0,
-          0.45
+          0.8
         ],
         [
           1,
-          1.6
+          1.4
         ]
       ],
       "alphaOverLife": [
@@ -226,8 +43,12 @@
           0
         ],
         [
-          0.12,
-          0.55
+          0.08,
+          0.72
+        ],
+        [
+          0.55,
+          0.576
         ],
         [
           1,
@@ -235,41 +56,238 @@
         ]
       ],
       "color": [
-        0.62,
-        0.78,
-        1,
-        1
+        [
+          0,
+          [
+            0.88,
+            0.94,
+            1,
+            1
+          ]
+        ],
+        [
+          0.4,
+          [
+            0.7,
+            0.82,
+            1,
+            1
+          ]
+        ],
+        [
+          1,
+          [
+            0.52,
+            0.66,
+            0.92,
+            1
+          ]
+        ]
+      ],
+      "keepColor": true,
+      "cameraOffset": 2.5,
+      "nearFade": 0.8
+    },
+    {
+      "sheet": "vaporB",
+      "quad": "velocity",
+      "clock": "real",
+      "additive": 0.1,
+      "emissive": 0.85,
+      "count": 1,
+      "life": [
+        0.35,
+        0.48
+      ],
+      "size": [
+        1.43,
+        1.82
+      ],
+      "aspect": 2.3,
+      "speed": [
+        1.8,
+        3.5
+      ],
+      "shape": "sphere",
+      "radius": 0.08,
+      "velocity": "cone",
+      "basis": "dir",
+      "spread": 30,
+      "drag": 3.5,
+      "offsetAlong": 0.28,
+      "sizeOverLife": [
+        [
+          0,
+          0.8
+        ],
+        [
+          1,
+          1.4
+        ]
+      ],
+      "alphaOverLife": [
+        [
+          0,
+          0
+        ],
+        [
+          0.08,
+          0.72
+        ],
+        [
+          0.55,
+          0.576
+        ],
+        [
+          1,
+          0
+        ]
+      ],
+      "color": [
+        [
+          0,
+          [
+            0.88,
+            0.94,
+            1,
+            1
+          ]
+        ],
+        [
+          0.4,
+          [
+            0.7,
+            0.82,
+            1,
+            1
+          ]
+        ],
+        [
+          1,
+          [
+            0.52,
+            0.66,
+            0.92,
+            1
+          ]
+        ]
+      ],
+      "keepColor": true,
+      "cameraOffset": 2.5,
+      "nearFade": 0.8
+    },
+    {
+      "sheet": "streak",
+      "quad": "velocity",
+      "clock": "real",
+      "additive": 1,
+      "emissive": 2.4,
+      "count": 12,
+      "delay": 0,
+      "life": [
+        0.13,
+        0.24
+      ],
+      "size": [
+        0.08,
+        0.13
+      ],
+      "aspect": 3,
+      "velocityStretch": 0.03,
+      "speed": [
+        7,
+        14
+      ],
+      "shape": "sphere",
+      "radius": 0.05,
+      "velocity": "cone",
+      "basis": "dir",
+      "spread": 38,
+      "drag": 7,
+      "gravity": 0.35,
+      "randomFrame": true,
+      "sizeOverLife": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          0.55
+        ]
+      ],
+      "alphaOverLife": [
+        [
+          0,
+          1
+        ],
+        [
+          0.55,
+          0.8
+        ],
+        [
+          1,
+          0
+        ]
+      ],
+      "color": [
+        [
+          0,
+          [
+            0.95,
+            0.98,
+            1,
+            1
+          ]
+        ],
+        [
+          0.3,
+          [
+            0.7,
+            0.84,
+            1,
+            1
+          ]
+        ],
+        [
+          1,
+          [
+            0.4,
+            0.6,
+            1,
+            1
+          ]
+        ]
       ],
       "keepColor": true,
       "cameraOffset": 1.5,
-      "nearFade": 0.6
+      "nearFade": 0.3
     },
     {
       "sheet": "glow",
       "quad": "velocity",
       "clock": "real",
       "additive": 1,
-      "emissive": 9,
-      "count": 5,
+      "emissive": 4,
+      "count": 4,
       "life": [
         0.3,
         0.45
       ],
       "size": [
-        0.035,
-        0.06
+        0.025,
+        0.04
       ],
       "aspect": 1.5,
-      "velocityStretch": 0.02,
+      "velocityStretch": 0.015,
       "speed": [
         4,
-        9
+        8
       ],
       "shape": "point",
       "velocity": "cone",
       "basis": "dir",
-      "spread": 130,
-      "offsetAlong": 0.0,
+      "spread": 110,
       "drag": 2.5,
       "gravity": 1.0,
       "alphaOverLife": [

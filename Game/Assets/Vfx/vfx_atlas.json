@@ -70,6 +70,26 @@
       "rows": 2,
       "frames": 4,
       "loop": false
+    },
+    "vapor": {
+      "x": 0,
+      "y": 1536,
+      "w": 1024,
+      "h": 512,
+      "cols": 4,
+      "rows": 2,
+      "frames": 8,
+      "loop": false
+    },
+    "vaporB": {
+      "x": 1024,
+      "y": 1536,
+      "w": 1024,
+      "h": 512,
+      "cols": 4,
+      "rows": 2,
+      "frames": 8,
+      "loop": false
     }
   }
 }
