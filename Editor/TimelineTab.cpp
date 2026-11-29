@@ -151,13 +151,44 @@ namespace
 	}
 }
 
-void TimelineTab::Init(ID3D11Device* device, ID3D11DeviceContext* context, Renderer* renderer, const std::string& actorId,
-	const std::string& actorFile)
+void TimelineTab::Init(ID3D11Device* device, ID3D11DeviceContext* context, Renderer* renderer, ActorWorkspace* workspace)
 {
-	m_actorId = actorId;
-	m_actorFile = actorFile;
+	m_ws = workspace;
 	m_preview.Init(device, context, renderer);
-	Reload();
+	FollowSelection();
+}
+
+void TimelineTab::SelectActor(const std::string& actorId)
+{
+	m_ws->Select(actorId);
+	FollowSelection();
+}
+
+void TimelineTab::FollowSelection()
+{
+	const int a = m_ws->Selected();
+	const std::string id = a >= 0 ? m_ws->At(a).Id() : std::string();
+	if (m_followed && id == m_actorId) return;
+	// the list on screen is kept whole, not only its unsaved files: picked again, it opens on the file it showed
+	if (m_followed) m_kept[m_actorId] = { std::move(m_entries), m_selected };
+	m_followed = true;
+	m_entries.clear();
+	m_selected = 0;
+	if (auto k = m_kept.find(id); k != m_kept.end())
+	{
+		m_entries = std::move(k->second.entries);
+		m_selected = k->second.selected;
+		m_kept.erase(k);
+	}
+	m_actorId = id;
+	// an actor added in the Actor tab and not saved yet has no file: no body to read (the game has none either)
+	m_actorFile = a >= 0 && !m_ws->At(a).diskText.empty() ? m_ws->At(a).path : std::string();
+	m_track = m_clip = -1;
+	m_frame = 0;
+	m_frameAccum = 0.0f;
+	m_playing = false;
+	EndDrag();
+	Reload(); // the files may have changed while another actor was on screen; its unsaved changes stay
 }
 
 void TimelineTab::ReadBody()
@@ -167,7 +198,7 @@ void TimelineTab::ReadBody()
 	std::vector<std::string> problems;
 	m_body = {};
 	m_offer = ActorTimelines::OfferOf(m_body);
-	if (m_actorFile.empty()) return; // no actor has a timeline folder: nothing is refused, the tab lists none
+	if (m_actorFile.empty()) return; // no actor, or one never saved: nothing is refused, the tab lists none
 	if (!ActorBody::ParseBodyFile(m_actorFile, m_body, problems))
 	{
 		std::wstring msg = L"TIMELINE TAB: the body of \"" + Debug::ToWideString(m_actorId.c_str()) + L"\" (" + Debug::ToWideString(m_actorFile.c_str()) +
@@ -215,7 +246,10 @@ void TimelineTab::Reload()
 	m_selected = 0;
 	if (!keep.empty()) Select(keep);
 	for (Entry& e : m_entries) Refresh(e);
-	m_status = "Read " + std::to_string(m_entries.size()) + " files" + (kept > 0 ? ", " + std::to_string(kept) + " with unsaved changes kept" : "");
+	// an actor with no timelines still gets its (empty) plan: none of another actor's wind-ups is left over
+	ReadSlowdownFile();
+	PlaceSlowWindows();
+	m_status = "Read " + std::to_string(m_entries.size()) + " timeline files of " + (m_actorId.empty() ? "no actor" : m_actorId) + (kept > 0 ? ", " + std::to_string(kept) + " with unsaved changes kept" : "");
 }
 
 void TimelineTab::ReadSlowdownFile()
@@ -330,7 +364,10 @@ int TimelineTab::SlowWindowCount(const std::string& name) const
 
 int TimelineTab::DirtyCount() const
 {
-	return (int)std::count_if(m_entries.begin(), m_entries.end(), [](const Entry& e) { return e.Dirty(); });
+	auto dirty = [](const std::vector<Entry>& list) { return (int)std::count_if(list.begin(), list.end(), [](const Entry& e) { return e.Dirty(); }); };
+	int n = dirty(m_entries);
+	for (const auto& [id, kept] : m_kept) n += dirty(kept.entries);
+	return n;
 }
 
 // ---- edits ------------------------------------------------------------------------------------------------------
@@ -576,6 +613,7 @@ float TimelineTab::SpeedAt(const Entry& e, int frame) const
 
 void TimelineTab::Tick(float seconds)
 {
+	FollowSelection();
 	const Entry* e = Selected();
 	if (e == nullptr || !m_playing || e->doc.length <= 0) return;
 	// the timeline's own clock: 60 timeline frames a second at speed 1, as the game plays it with no slow motion
@@ -617,6 +655,7 @@ void TimelineTab::HandleKeys()
 
 void TimelineTab::Draw(ImVec2 origin, ImVec2 size)
 {
+	FollowSelection();
 	HandleKeys();
 	const float middleWidth = size.x - kListWidth - kSideWidth - 2 * kPanelGap;
 	EditorStyle::Hairlines(origin, ImVec2(origin.x + size.x - kSideWidth, origin.y + size.y)); // not under the preview: it would cover the model
@@ -634,7 +673,7 @@ void TimelineTab::Draw(ImVec2 origin, ImVec2 size)
 	if (BeginPanel("##timeline_body", ImVec2(origin.x + kListWidth + kPanelGap, origin.y), ImVec2(middleWidth, size.y), true))
 	{
 		if (e != nullptr) DrawBody(*e, ImGui::GetContentRegionAvail());
-		else EditorStyle::Hint("No timeline files found.");
+		else EditorStyle::Hint(NoTimelinesHint().c_str());
 	}
 	ImGui::End();
 	ImGui::PopStyleVar();
@@ -643,7 +682,7 @@ void TimelineTab::Draw(ImVec2 origin, ImVec2 size)
 	const ImVec2 sidePos(origin.x + size.x - kSideWidth, origin.y);
 	if (BeginPanel("##timeline_preview", sidePos, ImVec2(kSideWidth, kPreviewHeight), false))
 	{
-		if (e != nullptr) DrawPreview(*e, sidePos, ImVec2(kSideWidth, kPreviewHeight));
+		DrawPreview(e, sidePos, ImVec2(kSideWidth, kPreviewHeight));
 	}
 	ImGui::End();
 
@@ -660,9 +699,32 @@ void TimelineTab::Draw(ImVec2 origin, ImVec2 size)
 	Commit();
 }
 
+std::string TimelineTab::NoTimelinesHint() const
+{
+	if (m_actorId.empty()) return "No actors yet. Add one in the Actor Editor first.";
+	return "No timelines yet: nothing in " + ActorTimelines::FolderOf(m_actorId) + ". Moves still built in code show up here once they are "
+		+ ActorTimelines::kExtension + " files.";
+}
+
 void TimelineTab::DrawList(ImVec2 size)
 {
-	EditorStyle::SectionTitle("Enemy attacks");
+	// the editor's one selected actor: picking another here picks it in every tab
+	EditorStyle::SectionTitle("Actor");
+	const int actor = m_ws->Selected();
+	ImGui::SetNextItemWidth(-1);
+	if (ImGui::BeginCombo("##actor", actor >= 0 ? m_ws->At(actor).Name().c_str() : "(no actors)"))
+	{
+		for (int i = 0; i < m_ws->Count(); ++i)
+		{
+			const ActorDocument& d = m_ws->At(i);
+			ImGui::PushID(i);
+			if (ImGui::Selectable((d.Name() + (d.dirty ? "  *" : "")).c_str(), i == actor)) SelectActor(d.Id());
+			ImGui::PopID();
+		}
+		ImGui::EndCombo();
+	}
+	ImGui::Dummy(ImVec2(0, 8));
+	EditorStyle::SectionTitle("Timelines");
 	ImGui::Dummy(ImVec2(0, 4));
 	for (size_t i = 0; i < m_entries.size(); ++i)
 	{
@@ -1000,12 +1062,18 @@ void TimelineTab::DrawLanes(Entry& e)
 	ImGui::NewLine();
 }
 
-void TimelineTab::DrawPreview(Entry& e, ImVec2 pos, ImVec2 size)
+void TimelineTab::DrawPreview(const Entry* e, ImVec2 pos, ImVec2 size)
 {
-	if (!m_body.model.empty()) m_preview.SetModel(m_body.model, m_body.materials, m_body.scale); // refused body: no model to show
+	// the selected actor's own model, materials and scale; a refused body (or no actor) shows nothing
+	m_preview.SetModel(m_body.model, m_body.materials, m_body.scale);
+	const Doc none;
+	const Doc& doc = e != nullptr ? e->doc : none;
 	std::vector<ModelPreview::TimelineClip> clips;
-	for (const Clip& c : e.doc.clips)
+	for (const Clip& c : doc.clips)
 		if (const char* file = ClipFileOf(m_body, c.clip)) clips.push_back({ file, c.start, c.clipIn, c.clipOut });
+	// no timeline to play: it stands in its stand clip, as the Actor tab shows it
+	if (e == nullptr)
+		if (const char* file = ClipFileOf(m_body, m_body.standClip)) clips.push_back({ file, 0, 0, -1 });
 	m_preview.ShowTimeline(clips, (float)m_frame);
 
 	// the attack boxes on at this frame (the selected hitbox bar's box faint when it is off), the actor's own shapes
@@ -1014,9 +1082,9 @@ void TimelineTab::DrawPreview(Entry& e, ImVec2 pos, ImVec2 size)
 	for (const std::string& box : m_offer.hitboxes)
 	{
 		bool active = false, selected = false;
-		for (int i = 0; i < (int)e.doc.tracks.size(); ++i)
+		for (int i = 0; i < (int)doc.tracks.size(); ++i)
 		{
-			const Track& t = e.doc.tracks[i];
+			const Track& t = doc.tracks[i];
 			if (t.kind != Kind::Hitbox || t.hitbox != box) continue;
 			active |= m_frame >= t.start && m_frame < t.end;
 			selected |= i == m_track;
@@ -1041,7 +1109,7 @@ void TimelineTab::DrawPreview(Entry& e, ImVec2 pos, ImVec2 size)
 	// tracking: the reach of the selected tracking bar, else of the one running at this frame
 	const Track* reach = nullptr;
 	if (const Track* t = SelectedTrack(); t != nullptr && t->kind == Kind::Tracking) reach = t;
-	for (const Track& t : e.doc.tracks)
+	for (const Track& t : doc.tracks)
 		if (reach == nullptr && t.kind == Kind::Tracking && m_frame >= t.start && m_frame < t.end) reach = &t;
 	m_preview.SetReachMarker(reach != nullptr ? reach->reach.reach : 0.0f);
 

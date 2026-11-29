@@ -3,14 +3,16 @@
 #include "../Game/Timeline/TimelineFile.h"
 #include "../Game/Actor/Body/ActorBody.h"
 #include "../Engine/Library/imgui/imgui.h"
+#include "ActorDocument.h"
 #include "ModelPreview.h"
 #include <filesystem>
+#include <map>
 #include <string>
 #include <vector>
 
 class Renderer;
 
-// The Timeline Editor tab: an actor's timelines (Game/Assets/Timelines/<actor id>/*.timeline) as lanes on a frame
+// The Timeline Editor tab: the selected actor's timelines (Game/Assets/Timelines/<actor id>/*.timeline) as lanes on a frame
 // ruler, edited in place: drag a bar's middle to move it, its edges to set its start / end (a clip's left edge trims
 // its first frame); the selected bar's numbers in the panel on the right; add / delete bars. The model preview plays
 // the attack's clips with the engine's own AnimationTimelineTrack at the frame under the playhead, the attack boxes on
@@ -45,8 +47,10 @@ public:
 	TimelineTab(const TimelineTab&) = delete;
 	TimelineTab& operator=(const TimelineTab&) = delete;
 
-	// the actor whose timelines it shows (its id names its timeline folder; its file holds its body)
-	void Init(ID3D11Device* device, ID3D11DeviceContext* context, Renderer* renderer, const std::string& actorId, const std::string& actorFile);
+	// it shows the workspace's selected actor (its id names its timeline folder; its file holds its body)
+	void Init(ID3D11Device* device, ID3D11DeviceContext* context, Renderer* renderer, ActorWorkspace* workspace);
+	// picks the editor's one selected actor (ActorWorkspace::Select): every tab shows it ("" = the first actor)
+	void SelectActor(const std::string& actorId);
 	void Reload();               // every file again, from disk; an attack with unsaved changes keeps them
 	void Tick(float seconds);    // playback, on the editor's fixed 60 Hz tick
 	void Draw(ImVec2 origin, ImVec2 size);
@@ -54,7 +58,7 @@ public:
 	void Select(const std::string& name);
 	const Entry* Selected() const;
 	int SlowWindowCount(const std::string& name) const; // the slow wind-ups the game adds to this attack at load
-	int DirtyCount() const;
+	int DirtyCount() const; // every actor's timelines, the ones not on screen too
 	const std::string& Status() const { return m_status; }
 
 	// The edits the panel and the lanes make (the mouse calls the same functions), on the selected attack.
@@ -79,6 +83,14 @@ public:
 	bool Save();                 // false = refused: the problems are in Selected()->problems (and the log)
 
 private:
+	// a timeline list as the tab left it: an actor picked again gets its unsaved changes and its selected file back
+	struct Kept
+	{
+		std::vector<Entry> entries;
+		int selected = 0;
+	};
+
+	void FollowSelection();      // another actor picked (here or in another tab): its timelines, its body
 	Entry* Current();
 	void Refresh(Entry& e);      // problems + slow wind-ups for doc as it is now
 	void Commit();               // after this frame's edits: an undo step when a gesture ended, problems refreshed
@@ -92,19 +104,23 @@ private:
 	void DrawBody(Entry& e, ImVec2 size);
 	void DrawTransport(Entry& e);
 	void DrawLanes(Entry& e);
-	void DrawPreview(Entry& e, ImVec2 pos, ImVec2 size);
+	void DrawPreview(const Entry* e, ImVec2 pos, ImVec2 size); // null: the actor standing (it has no timelines)
+	std::string NoTimelinesHint() const;
 	void DrawInspector(Entry& e);
 	void DrawTrackInspector(Entry& e, TimelineFile::Track& t);
 	void DrawClipInspector(Entry& e, TimelineFile::Clip& c);
 	void DrawProblems(const Entry& e);
 	void ReadBody(); // the actor's body section (m_body) and the offer built from it, again from disk
 
+	ActorWorkspace* m_ws = nullptr;
 	std::vector<Entry> m_entries;
 	int m_selected = 0;
+	std::map<std::string, Kept> m_kept; // by actor id: the lists of the actors not on screen
 	// Place keeps pointers into m_attacks: both are rebuilt together in Replace and never touched in between
 	std::vector<EnemyAttackSlowdown::Attack> m_attacks;
 	EnemyAttackSlowdown::Plan m_slow;
-	std::string m_actorId, m_actorFile; // "" = no actor has timelines: the tab lists none
+	std::string m_actorId, m_actorFile; // "" = no actors: the tab lists none
+	bool m_followed = false; // FollowSelection has run once (the first actor may have the id "")
 	ActorBody::BodyDef m_body; // the actor's body section: its clips, model and boxes
 	TimelineFile::Offer m_offer;
 	// every text in the tuning files, with its file: a hit other data names ("<attack>.<hit>") is looked up here

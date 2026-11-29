@@ -10,7 +10,6 @@
 #include "../Engine/Library/imgui/imgui.h"
 #include "../Game/Actor/Runtime/Motion.h"
 #include "../Game/Actor/Runtime/Task.h"
-#include "../Game/Timeline/ActorTimelines.h"
 #include "../Game/Scene/StatusResolver.h"
 #include "ActorDocument.h"
 #include "ActorTab.h"
@@ -61,14 +60,10 @@ public:
 		m_workspace.Configure(actorContext);
 		m_preview.Init(device, context, renderer);
 		m_workspace.LoadFolder(kActorsFolder);
-		// the Actor and Behavior tabs show the workspace's one selected actor (the first in file order until one is picked)
+		// every tab shows the workspace's one selected actor (the first in file order until one is picked)
 		m_actorTab.Init(&m_workspace, &m_preview);
 		m_behaviorTab.Init(&m_workspace);
-		// the first actor (file order) with a timeline folder: no C++ name picks it (one selection for every tab comes later)
-		std::string timelineActor, timelineFile;
-		for (int i = 0; i < m_workspace.Count() && timelineActor.empty(); ++i)
-			if (const ActorDocument& d = m_workspace.At(i); !d.refused && !ActorTimelines::NamesOf(d.Id()).empty()) { timelineActor = d.Id(); timelineFile = d.path; }
-		m_timelineTab.Init(device, context, renderer, timelineActor, timelineFile);
+		m_timelineTab.Init(device, context, renderer, &m_workspace);
 		m_message = "Loaded " + std::to_string(m_workspace.Count()) + " actor" + (m_workspace.Count() == 1 ? "" : "s") + " from " + kActorsFolder;
 	}
 
