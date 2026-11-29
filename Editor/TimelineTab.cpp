@@ -70,9 +70,9 @@ namespace
 	std::string Speed(float x) { char b[32]; snprintf(b, sizeof(b), "x%g", x); return b; }
 	std::string Metres(float x) { char b[32]; snprintf(b, sizeof(b), "%.2f m", x); return b; }
 
-	const char* ClipFileOf(const std::string& clip)
+	const char* ClipFileOf(const ActorBody::BodyDef& body, const std::string& clip)
 	{
-		for (const EnemyAttackFiles::ClipFile& c : EnemyAttackFiles::kClips) if (clip == c.name) return c.path;
+		for (const ActorBody::ClipDef& c : body.clips) if (clip == c.id) return c.file.c_str();
 		return nullptr;
 	}
 
@@ -153,7 +153,17 @@ namespace
 void TimelineTab::Init(ID3D11Device* device, ID3D11DeviceContext* context, Renderer* renderer)
 {
 	m_preview.Init(device, context, renderer);
-	m_offer = EnemyAttackFiles::OfferFromFiles();
+	// the enemy's body as the game reads it (same parser): its clips are what a file may name, its colliders the boxes
+	std::vector<std::string> problems;
+	if (!ActorBody::ParseBodyFile(EnemyAttackFiles::kActorFile, m_body, problems))
+	{
+		std::wstring msg = L"TIMELINE TAB: the enemy's body (" + Debug::ToWideString(EnemyAttackFiles::kActorFile) + L") is refused (" +
+			std::to_wstring(problems.size()) + L" problems), no clip is known:\n";
+		for (const std::string& p : problems) msg += L"  - " + Debug::ToWideString(p.c_str()) + L"\n";
+		Debug::Log(msg);
+		m_body = {};
+	}
+	m_offer = EnemyAttackFiles::OfferFromFiles(m_body);
 	Reload();
 }
 
@@ -977,10 +987,10 @@ void TimelineTab::DrawLanes(Entry& e)
 
 void TimelineTab::DrawPreview(Entry& e, ImVec2 pos, ImVec2 size)
 {
-	m_preview.SetModel(EnemyAttackFiles::kModelFile, EnemyAttackFiles::kMaterialFile, EnemyAttackFiles::kModelScale);
+	m_preview.SetModel(m_body.model, m_body.materials, m_body.scale);
 	std::vector<ModelPreview::TimelineClip> clips;
 	for (const Clip& c : e.doc.clips)
-		if (const char* file = ClipFileOf(c.clip)) clips.push_back({ file, c.start, c.clipIn, c.clipOut });
+		if (const char* file = ClipFileOf(m_body, c.clip)) clips.push_back({ file, c.start, c.clipIn, c.clipOut });
 	m_preview.ShowTimeline(clips, (float)m_frame);
 
 	// the attack boxes on at this frame (the selected hitbox bar's box faint when it is off), the enemy's own shapes
@@ -997,14 +1007,15 @@ void TimelineTab::DrawPreview(Entry& e, ImVec2 pos, ImVec2 size)
 			selected |= i == m_track;
 		}
 		if (!active && !selected) continue;
-		const EnemyAttackFiles::HitboxShape& s = EnemyAttackFiles::kHitboxShapes[k];
+		auto s = std::find_if(m_body.colliders.begin(), m_body.colliders.end(), [&](const ActorBody::ColliderDef& d) { return d.id == EnemyAttackFiles::kHitboxes[k]; });
+		if (s == m_body.colliders.end()) continue; // the game refuses that body: nothing to draw
 		ModelPreview::ColliderShape c;
-		c.bone = s.bone;
-		c.bone2 = s.bone2 != nullptr ? s.bone2 : "";
-		c.capsule = s.bone2 == nullptr;
-		c.radius = s.radius;
-		c.halfHeight = s.halfHeight;
-		c.offset = { 0.0f, s.offsetY, 0.0f };
+		c.bone = s->Between() ? s->betweenA : s->bone;
+		c.bone2 = s->betweenB;
+		c.capsule = !s->sphere;
+		c.radius = s->radius;
+		c.halfHeight = s->halfHeight;
+		c.offset = s->offset;
 		c.attack = true;
 		c.enabled = active;
 		shapes.push_back(c);
@@ -1064,8 +1075,8 @@ void TimelineTab::DrawInspector(Entry& e)
 	ImGui::SetNextItemWidth(260);
 	if (ImGui::BeginCombo("##addclip", "+ Clip (after the last one)"))
 	{
-		for (const EnemyAttackFiles::ClipFile& c : EnemyAttackFiles::kClips)
-			if (ImGui::Selectable(c.name)) AddClip(c.name);
+		for (const ActorBody::ClipDef& c : m_body.clips)
+			if (ImGui::Selectable(c.id.c_str())) AddClip(c.id);
 		ImGui::EndCombo();
 	}
 	EditorStyle::Hint("A new bar starts at the playhead. A new hitbox also needs its line in enemy_attacks.json (Save says so).");
@@ -1145,8 +1156,8 @@ void TimelineTab::DrawClipInspector(Entry& e, Clip& c)
 	ImGui::SetNextItemWidth(-1);
 	if (ImGui::BeginCombo("##clipname", c.clip.c_str()))
 	{
-		for (const EnemyAttackFiles::ClipFile& f : EnemyAttackFiles::kClips)
-			if (ImGui::Selectable(f.name, c.clip == f.name)) { c.clip = f.name; c.clipIn = 0; c.clipOut = (std::max)(1, m_offer.clipFrames(c.clip)); }
+		for (const ActorBody::ClipDef& f : m_body.clips)
+			if (ImGui::Selectable(f.id.c_str(), c.clip == f.id)) { c.clip = f.id; c.clipIn = 0; c.clipOut = (std::max)(1, m_offer.clipFrames(c.clip)); }
 		ImGui::EndCombo();
 	}
 	const int source = (std::max)(1, m_offer.clipFrames(c.clip));

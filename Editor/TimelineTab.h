@@ -1,6 +1,7 @@
 #pragma once
 #include "../Game/Timeline/EnemyAttackSlowdown.h"
 #include "../Game/Timeline/TimelineFile.h"
+#include "../Game/Actor/Body/ActorBody.h"
 #include "../Engine/Library/imgui/imgui.h"
 #include "ModelPreview.h"
 #include <filesystem>
@@ -100,6 +101,7 @@ private:
 	// Place keeps pointers into m_attacks: both are rebuilt together in Replace and never touched in between
 	std::vector<EnemyAttackSlowdown::Attack> m_attacks;
 	EnemyAttackSlowdown::Plan m_slow;
+	ActorBody::BodyDef m_body; // the enemy's body section (EnemyAttackFiles::kActorFile): its clips, model and boxes
 	TimelineFile::Offer m_offer;
 	// every text in the tuning files, with its file: a hit other data names ("<attack>.<hit>") is looked up here
 	// (read at Reload, so a drag doesn't read a dozen files every frame)
