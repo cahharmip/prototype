@@ -5,6 +5,7 @@
 #include "../../Engine/Core/ImGuiLayer.h"
 #include "../../Engine/Library/imgui/imgui.h"
 #include "../Actor/Body/ActorBody.h"
+#include "FightCast.h"
 #include <algorithm>
 #include <cmath>
 
@@ -37,6 +38,9 @@ void TitleScene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Render
 	m_fighter->transform->SetPosition(2.5f, -12.0f, 0.0f);
 	m_fighter->transform->SetScale(0.08f, 0.08f, 0.08f);
 	m_fighter->transform->SetRotation(0.0f, m_fighterYaw, 0.0f);
+
+	// each open: a file fixed while the game ran shows as fixed when the title comes back
+	m_refused = FightCast::RefusedFiles(m_device);
 }
 
 void TitleScene::Update(uint64_t deltaTime)
@@ -100,6 +104,8 @@ void TitleScene::DrawTitleText()
 	ImVec2 ts = font->CalcTextSizeA(30.0f, FLT_MAX, 0.0f, prompt);
 	dl->AddText(font, 30.0f, ImVec2(x + 4.0f, H * 0.30f + 200.0f), IM_COL32(235, 230, 225, (int)(255 * pulse)), prompt);
 
+	DrawRefusedFiles(dl, font, x + 4.0f, H * 0.30f + 200.0f + m_refusedGap);
+
 	if (m_fadeTime >= 0.0f)
 	{
 		float a = std::clamp(m_fadeTime / m_fadeSeconds, 0.0f, 1.0f);
@@ -107,8 +113,51 @@ void TitleScene::DrawTitleText()
 	}
 }
 
+void TitleScene::DrawRefusedFiles(ImDrawList* dl, ImFont* font, float x, float top)
+{
+	if (m_refused.empty()) return;
+	const ImU32 headingColor = IM_COL32(235, 90, 80, 255); // the title's red, lifted to read on the dark panel
+	const ImU32 lineColor = IM_COL32(235, 230, 225, 255);
+	struct Line { std::string text; ImU32 color; };
+	std::vector<Line> lines;
+	for (const RefusedActorFile& file : m_refused)
+	{
+		lines.push_back({ file.Heading(), headingColor });
+		for (const std::string& p : file.problems) lines.push_back({ "- " + p, lineColor });
+	}
+
+	// wrapped to the column; what does not fit above the window's edge is counted on one last line, never cut mid-line
+	const float wrap = (float)m_width - m_refusedEdge - x - 2.0f * m_refusedPad;
+	const float bottom = (float)m_height - m_refusedEdge - m_refusedPad;
+	const float lineGap = m_refusedTextSize * 0.25f;
+	auto heightOf = [&](const std::string& text) { return font->CalcTextSizeA(m_refusedTextSize, FLT_MAX, wrap, text.c_str()).y; };
+	const float moreHeight = heightOf("x");
+	size_t shown = 0;
+	float y = top + m_refusedPad;
+	for (; shown < lines.size(); ++shown)
+	{
+		const float h = heightOf(lines[shown].text);
+		const bool last = shown + 1 == lines.size();
+		if (y + h + (last ? 0.0f : lineGap + moreHeight) > bottom) break;
+		y += h + lineGap;
+	}
+	const std::string more = shown < lines.size() ? "... " + std::to_string(lines.size() - shown) + " more lines (the log has every one)" : "";
+	if (!more.empty()) y += moreHeight + lineGap;
+
+	dl->AddRectFilled(ImVec2(x - m_refusedPad, top), ImVec2(x + wrap + m_refusedPad, y - lineGap + m_refusedPad), IM_COL32(10, 8, 12, 210));
+	dl->AddRectFilled(ImVec2(x - m_refusedPad, top), ImVec2(x - m_refusedPad + 4.0f, y - lineGap + m_refusedPad), IM_COL32(200, 40, 40, 255));
+	float ly = top + m_refusedPad;
+	for (size_t i = 0; i < shown; ++i)
+	{
+		dl->AddText(font, m_refusedTextSize, ImVec2(x, ly), lines[i].color, lines[i].text.c_str(), nullptr, wrap);
+		ly += heightOf(lines[i].text) + lineGap;
+	}
+	if (!more.empty()) dl->AddText(font, m_refusedTextSize, ImVec2(x, ly), lineColor, more.c_str(), nullptr, wrap);
+}
+
 void TitleScene::Dispose()
 {
+	m_refused.clear();
 	m_objects.clear();
 	m_fighter = nullptr;
 	m_main_camera.reset();
