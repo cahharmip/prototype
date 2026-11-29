@@ -81,6 +81,12 @@ namespace
 		const float dx = to.x - from.x, dz = to.z - from.z, len = sqrtf(dx * dx + dz * dz);
 		return len > FLT_EPSILON ? DirectX::XMFLOAT3{ dx / len, 0.0f, dz / len } : DirectX::XMFLOAT3{ 0.0f, 0.0f, 1.0f };
 	}
+	// where a hit moves its victim: the way the victim read the blow (so the slide follows its lean), else straight away
+	DirectX::XMFLOAT3 PushDirection(DirectX::XMFLOAT3 hitDirection, const GameObject* attacker, const GameObject* victim)
+	{
+		if (hitDirection.x != 0.0f || hitDirection.z != 0.0f) return hitDirection;
+		return FlatDirection(attacker->transform->GetPosition(), victim->transform->GetPosition());
+	}
 }
 
 float ScenarioDirector::Verb::Num(const char* key) const
@@ -395,6 +401,7 @@ void ScenarioDirector::Resolve(const std::vector<HitResult>& hits, const std::ve
 		{
 			if ((decided && !cue.also) || !Matches(cue, hit, v)) continue;
 			Context ctx{ hit.attacker, hit.victim, nullptr, 0 };
+			ctx.hitDirection = hit.direction;
 			Play(cue, ctx);
 			decided |= !cue.also;
 		}
@@ -493,7 +500,7 @@ void ScenarioDirector::PlayVerb(const Verb& v, Context& ctx)
 		HitMotion* motion = ctx.victim->GetComponent<HitMotion>();
 		if (motion == nullptr) return; // a body that can't be pushed (none today)
 		const float delay = ctx.hitStopFrames * (float)TimestepConfig::kSecondsPerUpdate; // waits out this cue's freeze
-		motion->PlayPushback(FlatDirection(ctx.attacker->transform->GetPosition(), ctx.victim->transform->GetPosition()), v.Num("distance"), v.Num("seconds"), delay);
+		motion->PlayPushback(PushDirection(ctx.hitDirection, ctx.attacker, ctx.victim), v.Num("distance"), v.Num("seconds"), delay);
 	}
 	else if (name == "camera.Shake") { if (m_camera) m_camera->Shake(v.Num("seconds"), v.Num("amplitude")); }
 	else if (name == "camera.Kick") { if (m_camera) m_camera->Kick(v.Text("kick")); }
@@ -596,7 +603,7 @@ void ScenarioDirector::StartCounter(Context& ctx, const Verb& v)
 	m_counter.attacker = ctx.attacker;
 	m_counter.victim = ctx.victim;
 	m_counter.impactSeconds = ctx.hitStopFrames * (float)TimestepConfig::kSecondsPerUpdate; // the freeze of this cue
-	m_counter.knockbackDir = FlatDirection(ctx.attacker->transform->GetPosition(), ctx.victim->transform->GetPosition());
+	m_counter.knockbackDir = PushDirection(ctx.hitDirection, ctx.attacker, ctx.victim);
 	m_counter.knockbackDistance = v.Num("knockbackDistance");
 	m_counter.knockbackSeconds = v.Num("knockbackSeconds");
 	// 1x through the hit stop, slow, then the linear release: Update asks time for it, screenFx.Play shows it

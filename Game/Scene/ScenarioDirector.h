@@ -84,6 +84,8 @@ private:
 		GameObject* victim = nullptr;
 		const Event* event = nullptr;
 		int hitStopFrames = 0; // what this cue's time.HitStop asked for: the pushback and the counter wait it out
+		// the hit's own push direction (the victim read it: where the attacker stood, the attack's side); zero = none
+		DirectX::XMFLOAT3 hitDirection{};
 		// the slow-mo this cue's sequence.* started (real seconds from now): screenFx.Play "slowMotion" plays for it
 		bool hasSlowWindow = false;
 		SlowWindow slowWindow;
