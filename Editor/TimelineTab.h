@@ -85,7 +85,7 @@ private:
 	void DrawList(ImVec2 size);
 	void DrawBody(Entry& e, ImVec2 size);
 	void DrawTransport(Entry& e);
-	void DrawLanes(Entry& e, float height);
+	void DrawLanes(Entry& e);
 	void DrawPreview(Entry& e, ImVec2 pos, ImVec2 size);
 	void DrawInspector(Entry& e);
 	void DrawTrackInspector(Entry& e, TimelineFile::Track& t);

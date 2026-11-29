@@ -18,16 +18,7 @@ using JsonStrict::Strict;
 namespace
 {
 	constexpr int kVersion = 1;
-	// a minute of timeline: far past any attack, short enough that a typo'd extra digit is caught
-	constexpr int kMaxFrames = 3600;
-	// slower than this an attack would look frozen; faster, its frames would be skipped
-	constexpr float kSpeedMin = 0.05f, kSpeedMax = 10.0f;
-	// a tracking window ends between touching the target and the far side of the arena
-	constexpr float kReachMin = 0.1f, kReachMax = 10.0f;
-	// more than the whole error per frame would overshoot the reach
-	constexpr float kWarpGainMin = 0.0f, kWarpGainMax = 1.0f;
-	// a metre per frame (60 m/s) already reads as a teleport
-	constexpr float kMaxStepMin = 0.0f, kMaxStepMax = 1.0f;
+	using namespace TimelineFile::Limits;
 
 	std::string Range(int s, int e) { return std::to_string(s) + "-" + std::to_string(e); }
 

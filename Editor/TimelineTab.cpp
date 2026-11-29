@@ -16,6 +16,7 @@ namespace
 	using TimelineFile::Doc;
 	using TimelineFile::Kind;
 	using TimelineFile::Track;
+	using namespace TimelineFile::Limits;
 
 	constexpr float kListWidth = 300.0f;   // the attack list on the left
 	constexpr float kSideWidth = 450.0f;   // the preview + the selected bar's panel on the right; the lanes take the rest
@@ -37,7 +38,7 @@ namespace
 	constexpr float kRulerRoom = 0.12f;    // the ruler runs this far past the length, so a clip can be dragged past it
 	constexpr size_t kUndoSteps = 200;
 	constexpr int kNewBarFrames = 10;      // a new bar's length
-	// what a tracking bar's numbers may be set to here; the file check (TimelineFile) has the same limits
+	// how much a number moves per pixel dragged on its field
 	constexpr float kReachDragStep = 0.01f, kGainDragStep = 0.005f, kStepDragStep = 0.005f, kSpeedDragStep = 0.01f;
 
 	// one colour per kind of lane, from the editor palette, so a lane's kind reads before its name
@@ -670,7 +671,7 @@ void TimelineTab::DrawBody(Entry& e, ImVec2 size)
 
 	DrawTransport(e);
 	EditorStyle::BeginCard("##lanes");
-	DrawLanes(e, ImGui::GetContentRegionAvail().y);
+	DrawLanes(e);
 	EditorStyle::EndCard();
 }
 
@@ -692,7 +693,7 @@ void TimelineTab::DrawTransport(Entry& e)
 	ImGui::PopStyleColor();
 }
 
-void TimelineTab::DrawLanes(Entry& e, float availHeight)
+void TimelineTab::DrawLanes(Entry& e)
 {
 	const Doc& d = e.doc;
 	const int length = (std::max)(d.length, 1);
@@ -909,7 +910,6 @@ void TimelineTab::DrawLanes(Entry& e, float availHeight)
 	key("play speed", ColourOf(Kind::PlaySpeed));
 	key("added at load", kAddedColour);
 	ImGui::NewLine();
-	(void)availHeight;
 }
 
 void TimelineTab::DrawPreview(Entry& e, ImVec2 pos, ImVec2 size)
@@ -1011,7 +1011,7 @@ void TimelineTab::DrawInspector(Entry& e)
 	EditorStyle::SectionTitle("Timeline");
 	ImGui::SetNextItemWidth(140);
 	ImGui::InputInt("Length (frames)", &e.doc.length);
-	e.doc.length = std::clamp(e.doc.length, 1, 3600);
+	e.doc.length = std::clamp(e.doc.length, 1, kMaxFrames);
 	ImGui::SameLine();
 	if (EditorStyle::QuietButton("= clips end") && ClipsEnd(e.doc) > 0) e.doc.length = ClipsEnd(e.doc);
 }
@@ -1051,21 +1051,21 @@ void TimelineTab::DrawTrackInspector(Entry& e, Track& t)
 	{
 		pick("Behaviour", t.tracking, EnemyAttackFiles::kTracking, std::size(EnemyAttackFiles::kTracking));
 		ImGui::SetNextItemWidth(200);
-		ImGui::DragFloat("Reach (m)", &t.reach.reach, kReachDragStep, 0.1f, 10.0f, "%.2f");
+		ImGui::DragFloat("Reach (m)", &t.reach.reach, kReachDragStep, kReachMin, kReachMax, "%.2f");
 		EditorStyle::Hint("Where the player stands when the window ends, centre to centre. The ring in the preview.");
 		const bool warps = t.tracking == EnemyAttackFiles::kTracking[0];
 		ImGui::BeginDisabled(!warps);
 		ImGui::SetNextItemWidth(200);
-		ImGui::DragFloat("Warp gain", &t.reach.warpGain, kGainDragStep, 0.0f, 1.0f, "%.3f");
+		ImGui::DragFloat("Warp gain", &t.reach.warpGain, kGainDragStep, kWarpGainMin, kWarpGainMax, "%.3f");
 		ImGui::EndDisabled();
 		EditorStyle::Hint(warps ? "Share of the gap closed per frame." : "Only the swipe behaviour uses it; the others land exactly on the reach.");
 		ImGui::SetNextItemWidth(200);
-		ImGui::DragFloat("Max step (m / frame)", &t.reach.maxStep, kStepDragStep, 0.0f, 1.0f, "%.3f");
+		ImGui::DragFloat("Max step (m / frame)", &t.reach.maxStep, kStepDragStep, kMaxStepMin, kMaxStepMax, "%.3f");
 	}
 	else
 	{
 		ImGui::SetNextItemWidth(200);
-		ImGui::DragFloat("Speed (x)", &t.speed, kSpeedDragStep, 0.05f, 10.0f, "%.2f");
+		ImGui::DragFloat("Speed (x)", &t.speed, kSpeedDragStep, kSpeedMin, kSpeedMax, "%.2f");
 	}
 	char note[256];
 	snprintf(note, sizeof(note), "%s", t.note.c_str());
