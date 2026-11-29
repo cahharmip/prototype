@@ -209,6 +209,7 @@ void DemoScene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Rendere
 	m_aura.Load(kAuraPath); // after the VFX library: it checks its effect names
 	m_rageGauge.Load(kRageGaugePath);
 	m_director.SetAura(&m_aura);
+	m_director.SetEventNames(enemyPtr->DirectorEventNames());
 	m_director.Load(kDirectorPath);
 	m_director.Reset();
 	for (auto& actor : m_actors) actor->directorInbox = &m_director.Inbox();

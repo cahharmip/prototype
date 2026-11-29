@@ -30,7 +30,7 @@
   ],
   "framingProfiles": [
     { "id": "enemyWindup", "name": "Enemy winds up a big blow: pull back and up, the whole movement in the shot",
-      "back": 1.2, "up": 0.6, "lookUp": 0.5, "limbShare": 0.0, "inSeconds": 0.35, "holdSeconds": 1.5, "outSeconds": 0.5 },
+      "back": 1.2, "up": 0.6, "lookUp": 0.5, "limbShare": 0.0, "inSeconds": 0.35, "holdSeconds": 4.0, "outSeconds": 0.5 },
     { "id": "enemyActive", "name": "Enemy's blow is live: lean toward the striking limb",
       "back": 0.3, "up": 0.15, "lookUp": 0.0, "limbShare": 0.35, "inSeconds": 0.08, "holdSeconds": 0.25, "outSeconds": 0.5 },
     { "id": "roarPushIn", "name": "Enemy roars: a small push in on it",

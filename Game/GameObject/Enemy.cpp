@@ -11,7 +11,6 @@
 #include "../Timeline/EnemyAttackPattern2.h"
 #include "../Timeline/EnemyAttackPattern3.h"
 #include "../Timeline/EnemyAttackSlowdown.h"
-#include "../../Engine/Component/EventTimelineTrack.h"
 #include "IAttacker.h"
 #include "../../Engine/Library/imgui/imgui.h"
 #include "../../Engine/Core/ParticleSystem.h"
@@ -441,7 +440,10 @@ void Enemy::SetupAnimation()
 			{ "slam", P3::kSlamHitboxEnabledStart, P3::kSlamHitboxEnabledEnd, false } } },
 	};
 	EnemyAttackSlowdown::Apply(EnemyAttackSlowdown::kPath, attacks);
-	AddDirectorEvents(attacks);
+	m_directorEventNames = EnemyAttackEvents::Attach(EnemyAttackEvents::kPath, attacks,
+		[this](const char* id, const std::string& name) { PostToDirector(id, name); });
+	m_directorEventNames.push_back({ "EnemyRoar", "" });
+	for (const EnemyAttackSlowdown::Attack& a : attacks) m_directorEventNames.push_back({ "EnemyAttackEnded", a.timeline });
 
 	// Between attacks. Run / strafe loop until the state leaves; the roar is cut to its loud part.
 	Timeline* run = new OneShotTimeline(m_animator, "monster_run");
@@ -532,7 +534,11 @@ void Enemy::SetupStateMachine()
 			m_timeline_playlist->Play(m_pendingAttack);
 		}
 	);
-	attacking.SetOnExit([this] { m_attackCooldown = m_attackCooldownTime;});
+	attacking.SetOnExit([this]
+		{
+			m_attackCooldown = m_attackCooldownTime;
+			PostToDirector("EnemyAttackEnded", m_pendingAttack); // however it ends: a reaction to its wind-up lets go
+		});
 	attacking.AddTransition(State::Strafing, [this] { return m_timeline_playlist->IsCurrentFinished(); });
 
 	StateNode<State> countered(L"Countered");
@@ -672,34 +678,9 @@ void Enemy::UpdateAttackIds()
 			// The Collider component ran BEFORE the timeline switched this box on, so its center is still old
 			// (the slam's is still 0,0,0). Move it to the bone now, before DemoScene checks the hits.
 			attackColliders[i]->Update(0.0f);
-			if (attackColliders[i] == m_slamHitbox)
-			{
-				EmitSlamRing(m_slamHitbox->GetCenterPosition());
-				PostToDirector("EnemyImpact", std::string(m_pendingAttack) + ".slam"); // the hands meet the ground
-			}
+			if (attackColliders[i] == m_slamHitbox) EmitSlamRing(m_slamHitbox->GetCenterPosition());
 		}
 		m_attackColliderWasOn[i] = on;
-	}
-}
-
-void Enemy::AddDirectorEvents(const std::vector<EnemyAttackSlowdown::Attack>& attacks)
-{
-	// the frames are the timelines' own (the collider windows the slowdown list names), never a second copy of them.
-	// A hit's wind-up runs from the end of the hit before it (or the attack's start) to its collider opening.
-	for (const EnemyAttackSlowdown::Attack& attack : attacks)
-	{
-		const std::string timeline = attack.timeline;
-		attack.target->AddTrack(new EventTimelineTrack(0, 0, [this, timeline] { PostToDirector("EnemyAttackStarted", timeline); }, nullptr));
-		std::vector<EnemyAttackSlowdown::Hit> hits = attack.hits;
-		std::sort(hits.begin(), hits.end(), [](const auto& a, const auto& b) { return a.colliderStart < b.colliderStart; });
-		int windupStart = 0;
-		for (const EnemyAttackSlowdown::Hit& hit : hits)
-		{
-			const std::string name = timeline + "." + hit.id;
-			attack.target->AddTrack(new EventTimelineTrack(windupStart, windupStart, [this, name] { PostToDirector("EnemyHitWindup", name); }, nullptr));
-			attack.target->AddTrack(new EventTimelineTrack(hit.colliderStart, hit.colliderStart, [this, name] { PostToDirector("EnemyHitActive", name); }, nullptr));
-			windupStart = hit.colliderEnd;
-		}
 	}
 }
 

@@ -45,6 +45,8 @@ public:
 	void SetVfx(VfxLibrary* vfx, const FightTuning* tuning) { m_vfx = vfx; m_tune = tuning; }
 	void SetScreenFx(ScreenFx* screen) { m_screen = screen; } // before Load: the loader checks the profile names
 	void SetAura(BodyAura* aura) { m_aura = aura; }           // before Load: the loader checks the profile names
+	// before Load: every (event id, name) actors can post; a row's when.name must match one of its event's names
+	void SetEventNames(std::vector<std::pair<std::string, std::string>> names) { m_eventNames = std::move(names); }
 
 	EventBoard& Inbox() { return m_inbox; } // actors post here (D-08)
 	// once per tick, after the Status resolver: the hit cues, then the inbox (events posted earlier this tick)
@@ -148,6 +150,7 @@ private:
 	const FightTuning* m_tune = nullptr;
 	ScreenFx* m_screen = nullptr;
 	BodyAura* m_aura = nullptr;
+	std::vector<std::pair<std::string, std::string>> m_eventNames;
 	std::string m_path;
 	std::string m_fileStatus;
 };

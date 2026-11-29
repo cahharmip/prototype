@@ -201,6 +201,13 @@
       ]
     },
     {
+      "id": "enemy_attack_ended", "name": "The enemy's attack is over (finished, countered, hurt or dead): a wind-up pull back still on lets go",
+      "when": { "event": "EnemyAttackEnded" },
+      "do": [
+        { "verb": "camera.Release", "profile": "enemyWindup" }
+      ]
+    },
+    {
       "id": "enemy_roar", "name": "The enemy roars before an attack: a small push in",
       "when": { "event": "EnemyRoar" },
       "do": [

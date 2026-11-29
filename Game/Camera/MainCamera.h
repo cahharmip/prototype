@@ -66,7 +66,8 @@ public:
 	// the Director's verb camera.Frame(name): that framing profile from camera.json on top of the lock-on framing.
 	// subject = whose open attack box a leaning profile favours. Presentation only: the move basis never sees it.
 	void Frame(const std::string& id, const GameObject* subject);
-	const FramingLayer& Framing() const { return m_framing; }
+	// the Director's verb camera.Release(name): that profile fades out now (a profile not running: nothing happens)
+	void ReleaseFraming(const std::string& id) { m_framing.Release(id); }
 	// width / height of the view: the composer's zones are on the screen, so it needs the screen's width
 	void SetAspect(float aspect) { m_aspect = aspect; }
 	// what the composer did this frame (null while it isn't running): the tuning panel and the scratch logs read it

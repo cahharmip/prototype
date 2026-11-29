@@ -22,12 +22,14 @@ public:
 
 	// subject: whose open attack box a profile with a limbShare leans toward (the hit's attacker / the event's source)
 	void Play(const CameraTuning::FramingProfile& profile, const GameObject* subject);
+	// the moment it was for is over (the blow went live, the attack ended): it fades out from where it is now. The
+	// hold is only a safety for a release that never comes; it runs on real time, the moment on the enemy's
+	void Release(const std::string& id);
 	void Update(float realDeltaTime);
 	Offsets Evaluate() const;
 	// the point the lean goes to: the subject's open attack box now, else the last one seen (a box that closes while the
 	// profile fades out must not pull the point back in one frame). False = none seen since the layer went quiet.
 	bool LimbPoint(DirectX::XMFLOAT3& out);
-	void Clear() { m_running.clear(); m_subject = nullptr; m_hasLimb = false; }
 	int Running() const { return (int)m_running.size(); }
 
 private:

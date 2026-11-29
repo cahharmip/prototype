@@ -47,6 +47,7 @@ namespace
 		// a framing profile from camera.json on the lock-on framing; a profile that leans on a limb leans toward the
 		// open attack box of the hit's attacker / the event's source
 		{ "camera.Frame", {}, { "profile" }, true, true },
+		{ "camera.Release", {}, { "profile" }, true, true }, // that profile's moment is over: it fades out now
 		{ "sparks.Burst", { "count", "speed", "speedMinShare", "spread", "length" }, {}, true, false },
 		{ "sparks.KneePressure", { "scale", "jetCount", "ringCount", "bodyRingBack" }, {}, true, false },
 		{ "vfx.PlayHit", {}, { "weight" }, true, false },
@@ -196,6 +197,11 @@ bool ScenarioDirector::Load(const std::string& path)
 					!cue.victimActor.empty() || !cue.victimEffects.empty() || !cue.verdict.empty();
 				if (cue.hasValue && !isEvent) problems.push_back(where + ": \"value\" belongs to an event row (the event's number)");
 				if (!cue.eventName.empty() && !isEvent) problems.push_back(where + ": \"name\" belongs to an event row (the event's name)");
+				else if (!cue.eventName.empty() &&
+					std::none_of(m_eventNames.begin(), m_eventNames.end(), [&](const auto& n) { return n.first == cue.event && !n.second.empty() && TagMatches(cue.eventName, n.second); }))
+					problems.push_back(where + ": no " + cue.event + " is ever named \"" + cue.eventName + "\"" +
+						(std::any_of(m_eventNames.begin(), m_eventNames.end(), [&](const auto& n) { return n.first == cue.event && !n.second.empty(); })
+							? " (a typo? the names are \"<timeline>\" or \"<timeline>.<hit>\", e.g. attack_pattern3.slam)" : " (that event carries no name)"));
 				if (isEvent && hitColumns) problems.push_back(where + ": an event row names no hit column (hitType, attackTag, victimState, victimActor, victimEffects, verdict)");
 				if (!isEvent && !hitColumns) problems.push_back(where + ": \"when\" needs an event, or at least one hit column (hitType, attackTag, victimState, victimActor, victimEffects, verdict)");
 				if (auto also = cj.find("also"); also != cj.end())
@@ -263,7 +269,7 @@ bool ScenarioDirector::Load(const std::string& path)
 					// must not silence every cue here
 					if (verb.verb == "camera.Kick" && m_camera != nullptr && m_camera->TuningLoaded() && !m_camera->HasKick(verb.Text("kick")))
 						problems.push_back(vw + ": no camera kick \"" + verb.Text("kick") + "\" (camera.json kicks)");
-					if (verb.verb == "camera.Frame" && m_camera != nullptr && m_camera->TuningLoaded() && !m_camera->HasFramingProfile(verb.Text("profile")))
+					if ((verb.verb == "camera.Frame" || verb.verb == "camera.Release") && m_camera != nullptr && m_camera->TuningLoaded() && !m_camera->HasFramingProfile(verb.Text("profile")))
 						problems.push_back(vw + ": no camera framing profile \"" + verb.Text("profile") + "\" (camera.json framingProfiles)");
 					if (verb.verb == "vfx.PlayHit" || verb.verb == "vfx.PlaySplash")
 					{
@@ -507,6 +513,7 @@ void ScenarioDirector::PlayVerb(const Verb& v, Context& ctx)
 	else if (name == "camera.Shake") { if (m_camera) m_camera->Shake(v.Num("seconds"), v.Num("amplitude")); }
 	else if (name == "camera.Kick") { if (m_camera) m_camera->Kick(v.Text("kick")); }
 	else if (name == "camera.Frame") { if (m_camera) m_camera->Frame(v.Text("profile"), ctx.attacker); }
+	else if (name == "camera.Release") { if (m_camera) m_camera->ReleaseFraming(v.Text("profile")); }
 	else if (name == "camera.KickSideways")
 	{
 		const IAttacker* attacker = dynamic_cast<const IAttacker*>(ctx.attacker);

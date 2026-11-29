@@ -12,7 +12,7 @@
 #include "IHitReceiver.h"
 #include "../Actor/Runtime/Attributes.h"
 #include "../Actor/Runtime/Event.h"
-#include "../Timeline/EnemyAttackSlowdown.h"
+#include "../Timeline/EnemyAttackEvents.h"
 #include <unordered_map>
 #include <random>
 #include "../../Engine/Core/Headless.h"
@@ -33,9 +33,11 @@ public:
 	// no target (no player in the scene, the intro, look-dev): its states stay in Idle, nothing reads a target
 	void SetTarget(GameObject* target) { m_target = target; }
 	void SetParticles(ParticleSystem* particles) { m_particles = particles; }
-	// SlamLanded goes here (the Director plays its dust), and each attack's beats: EnemyAttackStarted, EnemyHitWindup,
-	// EnemyHitActive, EnemyImpact (named "<timeline>" / "<timeline>.<hit>") and EnemyRoar, so the camera can react
+	// SlamLanded goes here (the Director plays its dust), and each attack's beats (EnemyAttackEvents.h), EnemyRoar and
+	// EnemyAttackEnded "<timeline>" (it left the attack: finished, countered, hurt or dead), so the camera can react
 	void SetDirectorInbox(EventBoard* inbox) { m_directorInbox = inbox; }
+	// every (event id, name) it can post, for the Director's load check of a row's when.name
+	const EnemyAttackEvents::Names& DirectorEventNames() const { return m_directorEventNames; }
 	// Intro (DemoScene drives it; the enemy has no target yet, so its state machine stays in Idle):
 	void PlayIntroHold();     // the roar's first loud frame, held: the pose while it falls
 	void PlayIntroRoar();     // the roar (cut, see m_roarClipIn / Out)
@@ -108,9 +110,8 @@ private:
 	void LandAtReach(float reach, float progress, float lastProgress);
 	void UpdateAttackIds();
 	void EmitSlamRing(DirectX::XMFLOAT3 center);
-	// tracks on the built attack timelines that post each beat to the Director at the timeline's own frames
-	void AddDirectorEvents(const std::vector<EnemyAttackSlowdown::Attack>& attacks);
 	void PostToDirector(const char* id, const std::string& name);
+	EnemyAttackEvents::Names m_directorEventNames;
 	const char* PickAttack();
 	void MoveForward(float distance);
 	void OrbitTarget(float arcLength);

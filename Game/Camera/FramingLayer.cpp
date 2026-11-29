@@ -50,6 +50,16 @@ void FramingLayer::Play(const CameraTuning::FramingProfile& profile, const GameO
 	m_subject = subject;
 }
 
+void FramingLayer::Release(const std::string& id)
+{
+	for (Run& r : m_running)
+		if (r.profile.id == id && r.releasedAt < 0.0f)
+		{
+			r.releasedWeight = Weight(r);
+			r.releasedAt = r.time;
+		}
+}
+
 void FramingLayer::Update(float dt)
 {
 	for (Run& r : m_running) r.time += dt;
