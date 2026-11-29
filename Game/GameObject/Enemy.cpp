@@ -11,6 +11,7 @@
 #include "../Timeline/EnemyAttackPattern2.h"
 #include "../Timeline/EnemyAttackPattern3.h"
 #include "../Timeline/EnemyAttackSlowdown.h"
+#include "../../Engine/Component/EventTimelineTrack.h"
 #include "IAttacker.h"
 #include "../../Engine/Library/imgui/imgui.h"
 #include "../../Engine/Core/ParticleSystem.h"
@@ -18,6 +19,7 @@
 #include "../Scene/StatusResolver.h"
 #include "HitMotion.h"
 #include "StageMover.h"
+#include <algorithm>
 
 namespace
 {
@@ -420,7 +422,7 @@ void Enemy::SetupAnimation()
 	// S10 / D-84: every hit's wind-up plays slower (enemy_attacks.json). The hits are each timeline's own collider
 	// windows (true = the swipe clip, which D-84 exempts); its own play-speed windows are read from the timeline.
 	using P1 = EnemyAttackPattern1; using P2 = EnemyAttackPattern2; using P3 = EnemyAttackPattern3; using B = EnemyAttackBasic;
-	EnemyAttackSlowdown::Apply(EnemyAttackSlowdown::kPath, {
+	const std::vector<EnemyAttackSlowdown::Attack> attacks = {
 		{ "attack", swipe, { { "swipe", swipe->HitboxStart(), swipe->HitboxEnd(), true } } },
 		{ "attack_basic", basic, {
 			{ "hookLeft", B::kLeftColliderEnabledStart, B::kLeftColliderEnabledEnd, false },
@@ -437,7 +439,9 @@ void Enemy::SetupAnimation()
 			{ "rightHand", P3::kRightHitboxEnabledStart, P3::kRightHitboxEnabledEnd, false },
 			{ "leftHand", P3::kLeftHitboxEnabledStart, P3::kLeftHitboxEnabledEnd, false },
 			{ "slam", P3::kSlamHitboxEnabledStart, P3::kSlamHitboxEnabledEnd, false } } },
-	});
+	};
+	EnemyAttackSlowdown::Apply(EnemyAttackSlowdown::kPath, attacks);
+	AddDirectorEvents(attacks);
 
 	// Between attacks. Run / strafe loop until the state leaves; the roar is cut to its loud part.
 	Timeline* run = new OneShotTimeline(m_animator, "monster_run");
@@ -514,6 +518,7 @@ void Enemy::SetupStateMachine()
 			m_pendingAttack = PickAttack();
 			ApplyHeadlessAttack(); // headless: after the normal pick, so the rng stream stays the same as an unforced run
 			m_timeline_playlist->Play("roar_once", true);
+			PostToDirector("EnemyRoar", "");
 		}
 	);
 	roaring.SetOnUpdate([this](float deltaTime) { TurnTowardTarget(m_trackDegPerFrame); });
@@ -667,10 +672,57 @@ void Enemy::UpdateAttackIds()
 			// The Collider component ran BEFORE the timeline switched this box on, so its center is still old
 			// (the slam's is still 0,0,0). Move it to the bone now, before DemoScene checks the hits.
 			attackColliders[i]->Update(0.0f);
-			if (attackColliders[i] == m_slamHitbox) EmitSlamRing(m_slamHitbox->GetCenterPosition());
+			if (attackColliders[i] == m_slamHitbox)
+			{
+				EmitSlamRing(m_slamHitbox->GetCenterPosition());
+				PostToDirector("EnemyImpact", std::string(m_pendingAttack) + ".slam"); // the hands meet the ground
+			}
 		}
 		m_attackColliderWasOn[i] = on;
 	}
+}
+
+void Enemy::AddDirectorEvents(const std::vector<EnemyAttackSlowdown::Attack>& attacks)
+{
+	// the frames are the timelines' own (the collider windows the slowdown list names), never a second copy of them.
+	// A hit's wind-up runs from the end of the hit before it (or the attack's start) to its collider opening.
+	for (const EnemyAttackSlowdown::Attack& attack : attacks)
+	{
+		const std::string timeline = attack.timeline;
+		attack.target->AddTrack(new EventTimelineTrack(0, 0, [this, timeline] { PostToDirector("EnemyAttackStarted", timeline); }, nullptr));
+		std::vector<EnemyAttackSlowdown::Hit> hits = attack.hits;
+		std::sort(hits.begin(), hits.end(), [](const auto& a, const auto& b) { return a.colliderStart < b.colliderStart; });
+		int windupStart = 0;
+		for (const EnemyAttackSlowdown::Hit& hit : hits)
+		{
+			const std::string name = timeline + "." + hit.id;
+			attack.target->AddTrack(new EventTimelineTrack(windupStart, windupStart, [this, name] { PostToDirector("EnemyHitWindup", name); }, nullptr));
+			attack.target->AddTrack(new EventTimelineTrack(hit.colliderStart, hit.colliderStart, [this, name] { PostToDirector("EnemyHitActive", name); }, nullptr));
+			windupStart = hit.colliderEnd;
+		}
+	}
+}
+
+void Enemy::PostToDirector(const char* id, const std::string& name)
+{
+	if (m_directorInbox == nullptr) return;
+	Event e;
+	e.id = id;
+	e.lifetime = EventLifetime::Tick;
+	e.clock = DurationClock::World;
+	e.payload.source = this;
+	e.payload.other = m_target;
+	e.payload.position = transform->GetPosition();
+	e.payload.name = name;
+	m_directorInbox->Post(e);
+}
+
+bool Enemy::StrikePoint(DirectX::XMFLOAT3& out) const
+{
+	// the slam box first: during the slam both hands are in it too
+	for (const BaseCollider* box : { (const BaseCollider*)m_slamHitbox, (const BaseCollider*)m_rightHandHitbox, (const BaseCollider*)m_handHitbox })
+		if (box != nullptr && box->IsEnabled()) { out = box->GetCenterPosition(); return true; }
+	return false;
 }
 
 DirectX::XMFLOAT3 Enemy::BodyCenter() const

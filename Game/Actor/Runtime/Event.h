@@ -34,6 +34,7 @@ struct EventPayload
 	GameObject* other = nullptr;  // the other side (the victim ...), may be null
 	DirectX::XMFLOAT3 position{}; // where it happened, when that means something (a slam's centre)
 	float value = 0.0f;           // one number (damage dealt ...)
+	std::string name;             // which one, when the id alone doesn't say (an enemy attack: "attack_pattern3.slam")
 };
 
 struct Event
