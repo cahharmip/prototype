@@ -476,16 +476,27 @@ bool TimelineTab::Save()
 		Debug::Log(msg);
 		return false;
 	}
+	// written whole to <file>.tmp, then put in the file's place in one step: the game's save-time check never reads a
+	// half-written file, and a failed write leaves the old file as it was. The game watches only the .timeline names.
+	const std::string tmp = e->path + ".tmp";
 	{
-		std::ofstream out(e->path, std::ios::binary | std::ios::trunc);
+		std::ofstream out(tmp, std::ios::binary | std::ios::trunc);
 		out << e->text;
-		if (!out) { m_status = "Could not write " + e->path; return false; }
+		out.flush();
+		if (!out) { out.close(); DeleteFileA(tmp.c_str()); m_status = "Could not write " + tmp + ": nothing changed"; return false; }
+	}
+	if (!MoveFileExW(Debug::ToWideString(tmp.c_str()).c_str(), Debug::ToWideString(e->path.c_str()).c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
+	{
+		DeleteFileA(tmp.c_str());
+		// the game may be reading the file this instant: the old file is untouched, a second Save goes through
+		m_status = "Could not replace " + e->path + " (in use?): nothing changed, press Save again";
+		return false;
 	}
 	e->disk = e->doc;
 	e->diskProblems.clear();
 	e->diskText = e->text;
 	m_status = "Saved " + e->path + ": the game uses it from the enemy's next start of this attack";
-	Debug::Log(Debug::ToWideString(("Timeline tab: saved " + e->path + "\n").c_str()));
+	Debug::Log(Debug::ToWideString(("Timeline tab: saved " + e->path + " (written to " + tmp + ", then put in its place)\n").c_str()));
 	return true;
 }
 
