@@ -17,7 +17,7 @@
         0.24
       ],
       "aspect": 3,
-      "stretch": 0.045,
+      "velocityStretch": 0.045,
       "speed": [
         10,
         22
@@ -105,7 +105,7 @@
         0.34
       ],
       "aspect": 3,
-      "stretch": 0.055,
+      "velocityStretch": 0.055,
       "speed": [
         15,
         24
@@ -193,7 +193,7 @@
         0.2
       ],
       "aspect": 3,
-      "stretch": 0.035,
+      "velocityStretch": 0.035,
       "speed": [
         7,
         13
@@ -348,7 +348,7 @@
         0.06
       ],
       "aspect": 1.5,
-      "stretch": 0.02,
+      "velocityStretch": 0.02,
       "speed": [
         5,
         11

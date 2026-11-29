@@ -62,7 +62,7 @@ struct ParticleLook
 	float aspect = 1.0f;         // length / width (Axis quads, Velocity textured)
 	// s: a Velocity quad also grows this much of its own speed longer, backwards from its head (motion stretch):
 	// long while it flies fast, short as drag slows it. 0 = the fixed aspect only
-	float stretch = 0.0f;
+	float velocityStretch = 0.0f;
 	// m: drawn this much nearer the camera, on the same screen spot at the same screen size (Niagara's "camera
 	// offset"): a hit effect whose spot is behind a body (the attacker's back, seen over the shoulder) still shows.
 	// It only moves the depth it is tested at. 0 = drawn where it is
