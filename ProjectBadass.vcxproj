@@ -122,9 +122,11 @@
     <ClCompile Include="Game\Actor\Runtime\InputActions.cpp" />
     <ClCompile Include="Game\Actor\Runtime\Effects.cpp" />
     <ClCompile Include="Game\Actor\Runtime\Task.cpp" />
+    <ClCompile Include="Game\Actor\Runtime\Motion.cpp" />
     <ClCompile Include="Game\Actor\Runtime\Behavior.cpp" />
     <ClCompile Include="Game\Actor\Runtime\ActorFile.cpp" />
     <ClCompile Include="Game\Actor\Tasks\*.cpp" />
+    <ClCompile Include="Game\Actor\Motions\*.cpp" />
     <ClCompile Include="Game\Actor\Body\ActorBody.cpp" />
     <ClCompile Include="Game\Actor\Body\BodyMotor.cpp" />
     <ClCompile Include="Game\Timeline\ClipTimeline.cpp" />
@@ -176,6 +178,7 @@
     <ClInclude Include="Game\Actor\Runtime\Effects.h" />
     <ClInclude Include="Game\Actor\Runtime\Attributes.h" />
     <ClInclude Include="Game\Actor\Runtime\Task.h" />
+    <ClInclude Include="Game\Actor\Runtime\Motion.h" />
     <ClInclude Include="Game\Actor\Runtime\Behavior.h" />
     <ClInclude Include="Game\Actor\Runtime\Actor.h" />
     <ClInclude Include="Game\Actor\Runtime\ActorFile.h" />

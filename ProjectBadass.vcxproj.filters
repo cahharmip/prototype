@@ -117,6 +117,9 @@
     <ClCompile Include="Game\Actor\Runtime\Task.cpp">
       <Filter>Source Files\Game\Actor</Filter>
     </ClCompile>
+    <ClCompile Include="Game\Actor\Runtime\Motion.cpp">
+      <Filter>Source Files\Game\Actor</Filter>
+    </ClCompile>
     <ClCompile Include="Game\Actor\Runtime\Behavior.cpp">
       <Filter>Source Files\Game\Actor</Filter>
     </ClCompile>
@@ -124,6 +127,9 @@
       <Filter>Source Files\Game\Actor</Filter>
     </ClCompile>
     <ClCompile Include="Game\Actor\Tasks\*.cpp">
+      <Filter>Source Files\Game\Actor</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Actor\Motions\*.cpp">
       <Filter>Source Files\Game\Actor</Filter>
     </ClCompile>
     <ClCompile Include="Game\Actor\Body\ActorBody.cpp">
@@ -246,6 +252,9 @@
       <Filter>Source Files\Game\Actor</Filter>
     </ClInclude>
     <ClInclude Include="Game\Actor\Runtime\Task.h">
+      <Filter>Source Files\Game\Actor</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Actor\Runtime\Motion.h">
       <Filter>Source Files\Game\Actor</Filter>
     </ClInclude>
     <ClInclude Include="Game\Actor\Runtime\Behavior.h">
