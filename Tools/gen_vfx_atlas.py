@@ -52,11 +52,13 @@ def cell_grid(n):
     return (x + 0.5) / n * 2 - 1, (y + 0.5) / n * 2 - 1  # -1..1, y down
 
 
-def edge_fade(n):
-    """1 inside, 0 within GUTTER px of the edge (smooth): nothing reaches the neighbours."""
-    d = np.minimum.reduce([np.arange(n)[None, :].repeat(n, 0), np.arange(n)[::-1][None, :].repeat(n, 0),
-                           np.arange(n)[:, None].repeat(n, 1), np.arange(n)[::-1][:, None].repeat(n, 1)]).astype(float)
-    return np.clip((d - GUTTER) / (GUTTER * 2), 0, 1)
+def edge_fade(w, h=None):
+    """1 inside, 0 within GUTTER px of the edge (smooth): nothing reaches the neighbours. A w x h cell (h = w if
+    left out: the square sheets)."""
+    h = h or w
+    xs = np.minimum(np.arange(w), np.arange(w)[::-1])[None, :].repeat(h, 0)
+    ys = np.minimum(np.arange(h), np.arange(h)[::-1])[:, None].repeat(w, 1)
+    return np.clip((np.minimum(xs, ys).astype(float) - GUTTER) / (GUTTER * 2), 0, 1)
 
 
 def smooth(t):
@@ -178,13 +180,6 @@ def streak_cells(n=128, variants=4):
     return out
 
 
-def rect_fade(w, h):
-    """edge_fade for a w x h cell."""
-    xs = np.minimum(np.arange(w), np.arange(w)[::-1])[None, :].repeat(h, 0)
-    ys = np.minimum(np.arange(h), np.arange(h)[::-1])[:, None].repeat(w, 1)
-    return np.clip((np.minimum(xs, ys).astype(float) - GUTTER) / (GUTTER * 2), 0, 1)
-
-
 def plume_frames(w=256, h=128, frames=16):
     """A torn spray plume streaming one way (+x) from a root at the left edge. Each strand reaches a different
     length, so the far edge is torn fingers, not a round front. RGB is low where the body is dense and high in
@@ -220,7 +215,7 @@ def plume_frames(w=256, h=128, frames=16):
         a = np.clip(density * 2.0, 0, 1)
         edge = np.clip(1 - density * 2.2, 0, 1)            # thin = bright, dense = dark
         hi = smooth((st - 0.58) * 6)                        # bright strand lines inside the body
-        out.append((np.clip(0.3 + 0.45 * edge + 0.5 * hi, 0, 1), a * rect_fade(w, h)))
+        out.append((np.clip(0.3 + 0.45 * edge + 0.5 * hi, 0, 1), a * edge_fade(w, h)))
     return out
 
 
