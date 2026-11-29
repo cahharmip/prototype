@@ -45,9 +45,9 @@ namespace
 		{ "sparks.Burst", { "count", "speed", "speedMinShare", "spread", "length" }, {}, true, false },
 		{ "sparks.KneePressure", { "scale", "jetCount", "ringCount", "bodyRingBack" }, {}, true, false },
 		{ "vfx.PlayHit", {}, { "weight" }, true, false },
-		// S16 (D-92): the directional impact splash of that weight; swingBias tips it toward the striking limb's side
-		// (x the attacker's StrikeSide, so < 0 = across the body, the way a hook travels), lift tips it upward
-		{ "vfx.PlaySplash", { "swingBias", "lift" }, { "weight" }, true, false },
+		// D-92: the directional impact splash of that weight, sprayed away from the attacker. swingDegrees turns it
+		// toward the striking limb's side (StrikeSide; < 0 = across the body, the way a hook travels), liftDegrees up
+		{ "vfx.PlaySplash", { "swingDegrees", "liftDegrees" }, { "weight" }, true, false },
 		{ "vfx.PlayAtEvent", { "offsetY" }, { "effect" }, false, true },
 		{ "sound.Play", {}, { "file" }, true, true },
 		{ "target.HoldForFury", {}, {}, false, true },     // the event source's target is held still
@@ -239,6 +239,24 @@ bool ScenarioDirector::Load(const std::string& path)
 						if (std::none_of(std::begin(kWeightNames), std::end(kWeightNames), [&](const char* n) { return wname == n; }))
 							problems.push_back(vw + ": weight must be Light / Medium / Heavy / Counter / Finisher");
 					}
+					if (verb.verb == "vfx.PlaySplash")
+					{
+						// a tip past these turns the spray sideways / straight up: no longer "away from the attacker"
+						const float swing = verb.Num("swingDegrees"), lift = verb.Num("liftDegrees");
+						if (!(swing >= -kSplashSwingMaxDeg && swing <= kSplashSwingMaxDeg))
+							problems.push_back(vw + ": swingDegrees must be in -" + std::to_string((int)kSplashSwingMaxDeg) + " .. " + std::to_string((int)kSplashSwingMaxDeg));
+						if (!(lift >= -kSplashLiftMaxDeg && lift <= kSplashLiftMaxDeg))
+							problems.push_back(vw + ": liftDegrees must be in -" + std::to_string((int)kSplashLiftMaxDeg) + " .. " + std::to_string((int)kSplashLiftMaxDeg));
+						// the effect the weight's row names must exist now, not first be missed on a hit
+						int weight = 0;
+						while (weight < HitWeight::kCount && verb.Text("weight") != kWeightNames[weight]) ++weight;
+						if (weight < HitWeight::kCount && m_tune != nullptr && m_vfx != nullptr)
+						{
+							const std::string& effect = m_tune->hitVfx[weight].splash;
+							if (!effect.empty() && !m_vfx->Has(effect))
+								problems.push_back(vw + ": no effect \"" + effect + "\" (fight.json hitVfx." + kWeightNames[weight] + ".splash names it; Game/Assets/Vfx/<name>.vfx.json)");
+						}
+					}
 					cue.verbs.push_back(std::move(verb));
 				}
 				cues.push_back(std::move(cue));
@@ -392,16 +410,18 @@ bool ScenarioDirector::HasWeightEffect(const std::string& effect) const
 	return false;
 }
 
-DirectX::XMFLOAT3 ScenarioDirector::SplashDirection(DirectX::XMFLOAT3 flat, const GameObject* attacker, float swingBias, float lift) const
+DirectX::XMFLOAT3 ScenarioDirector::SplashDirection(DirectX::XMFLOAT3 flat, const GameObject* attacker, float swingDegrees, float liftDegrees) const
 {
-	// away from the attacker, tipped toward where the limb travels: the spray reads as the blow carrying on
+	// away from the attacker, turned toward where the limb travels: the spray reads as the blow carrying on
 	const IAttacker* striker = dynamic_cast<const IAttacker*>(attacker);
 	const float side = striker != nullptr ? striker->StrikeSide() : 0.0f; // 0 = no limb side: straight away
 	using namespace DirectX;
 	const XMVECTOR up = XMVectorSet(0, 1, 0, 0), dir = XMLoadFloat3(&flat);
-	const XMVECTOR right = XMVector3Cross(up, dir);
+	const XMVECTOR right = XMVector3Cross(dir, up); // the world is right-handed (the camera's LookAtRH): dir x up = the body's right
+	const float yaw = XMConvertToRadians(side * swingDegrees), pitch = XMConvertToRadians(liftDegrees);
+	const XMVECTOR flatTurned = XMVectorAdd(XMVectorScale(dir, cosf(yaw)), XMVectorScale(right, sinf(yaw)));
 	XMFLOAT3 out;
-	XMStoreFloat3(&out, XMVector3Normalize(XMVectorAdd(dir, XMVectorAdd(XMVectorScale(right, side * swingBias), XMVectorScale(up, lift)))));
+	XMStoreFloat3(&out, XMVector3Normalize(XMVectorAdd(XMVectorScale(flatTurned, cosf(pitch)), XMVectorScale(up, sinf(pitch)))));
 	return out;
 }
 
@@ -458,7 +478,7 @@ void ScenarioDirector::PlayVerb(const Verb& v, Context& ctx)
 		vc.scale = splash ? row.splashScale : row.scale;
 		vc.position = ContactPoint(ctx.attacker, ctx.victim); // the same spot as the sparks
 		vc.direction = FlatDirection(ctx.attacker->transform->GetPosition(), ctx.victim->transform->GetPosition());
-		if (splash) vc.direction = SplashDirection(vc.direction, ctx.attacker, v.Num("swingBias"), v.Num("lift"));
+		if (splash) vc.direction = SplashDirection(vc.direction, ctx.attacker, v.Num("swingDegrees"), v.Num("liftDegrees"));
 		m_vfx->Play(effect, vc);
 	}
 	else if (name == "vfx.PlayAtEvent")

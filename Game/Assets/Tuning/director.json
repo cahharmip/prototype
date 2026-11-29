@@ -41,7 +41,7 @@
       "also": true,
       "when": { "hitType": "Normal", "attackTag": "player.strike" },
       "do": [
-        { "verb": "vfx.PlaySplash", "weight": "Light", "swingBias": -0.45, "lift": 0.45 }
+        { "verb": "vfx.PlaySplash", "weight": "Light", "swingDegrees": -24.2, "liftDegrees": 22.3 }
       ]
     },
     {
@@ -49,7 +49,7 @@
       "also": true,
       "when": { "hitType": "Normal", "attackTag": "player.fury" },
       "do": [
-        { "verb": "vfx.PlaySplash", "weight": "Finisher", "swingBias": -0.45, "lift": 0.45 }
+        { "verb": "vfx.PlaySplash", "weight": "Finisher", "swingDegrees": -24.2, "liftDegrees": 22.3 }
       ]
     },
     {
@@ -57,7 +57,7 @@
       "also": true,
       "when": { "hitType": "Normal", "attackTag": "enemy.*" },
       "do": [
-        { "verb": "vfx.PlaySplash", "weight": "Heavy", "swingBias": 0.0, "lift": 0.45 }
+        { "verb": "vfx.PlaySplash", "weight": "Heavy", "swingDegrees": 0.0, "liftDegrees": 24.2 }
       ]
     },
     {
@@ -78,7 +78,7 @@
         { "verb": "sparks.Burst", "count": 40, "speed": 14.0, "speedMinShare": 0.1, "spread": 1.1, "length": 4.0 },
         { "verb": "sparks.KneePressure", "scale": 1.0, "jetCount": 40, "ringCount": 36, "bodyRingBack": 0.5 },
         { "verb": "vfx.PlayHit", "weight": "Counter" },
-        { "verb": "vfx.PlaySplash", "weight": "Counter", "swingBias": -0.45, "lift": 0.45 },
+        { "verb": "vfx.PlaySplash", "weight": "Counter", "swingDegrees": -24.2, "liftDegrees": 24.2 },
         { "verb": "sound.Play", "file": "counter_hit.wav" }
       ]
     },
