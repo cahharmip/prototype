@@ -124,6 +124,7 @@
                       { "id": "comboStep", "name": "Heavy combo hit", "type": "int", "default": 0, "keepOnRestart": true } ],
           "require": [ { "input": "heavy", "is": "pressed" } ],
           "leaveWhen": [ { "current": "cancelWindow", "value": true } ],
+          "onEnter": [ { "do": "Post", "event": "PlayerAttackStarted", "to": "director" } ],
           "exit": [ { "taskDone": true } ],
           "tuning": { "cancelParam": "cancelWindow", "comboParam": "comboStep", "attackTag": "player.heavy", "turnSpeed": 30,
             "strikeRange": 2.15, "stepInMax": 1.0, "aimDot": 0.7,
