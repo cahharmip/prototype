@@ -3,7 +3,6 @@
 #include "../../../Engine/Component/TimelinePlaylist.h"
 #include "../../../Engine/Component/AnimationTimelineTrack.h"
 #include "../../../Engine/Component/EventTimelineTrack.h"
-#include "../../../Engine/Component/StateTimelineTrack.h"
 #include "../../../Engine/Core/ResourceManager.h"
 
 // Pose: a short held pose that builds up to one moment (the Rage Mode activation; a taunt or a roar later).
@@ -33,10 +32,13 @@ namespace
 			if (hasParam != hasWindow) problems.push_back("tuning \"armorParam\" and \"armor\" come together (an armored pose names its param and its window)");
 			else if (hasParam)
 			{
-				std::string armorParam;
-				if (TaskTuning::Text(tuning, "armorParam", armorParam, problems)) m_armor.Bind(schema, instance, armorParam, problems);
-				if (TaskTuning::Frames(tuning, "armor", m_tuning.armor, problems) && (m_tuning.armor.start < 0 || m_tuning.armor.end > m_tuning.frames))
-					problems.push_back("tuning \"armor\" must be inside the pose (0 .. frames)");
+				TaskTuning::BindArmor(tuning, schema, instance, m_armor, problems);
+				if (TaskTuning::Frames(tuning, "armor", m_tuning.armor, problems))
+				{
+					if (m_tuning.armor.start < 0 || m_tuning.armor.end > m_tuning.frames) problems.push_back("tuning \"armor\" must be inside the pose (0 .. frames)");
+					// an empty window is armor that never turns on: drop "armorParam" + "armor" instead
+					if (m_tuning.armor.end == m_tuning.armor.start) problems.push_back("tuning \"armor\" is empty (end == start): an unarmored pose leaves out armorParam and armor");
+				}
 				m_hasArmor = true;
 			}
 		}
@@ -55,8 +57,7 @@ namespace
 			tl->AddTrack(anim);
 			tl->AddTrack(new EventTimelineTrack(m_tuning.releaseFrame, m_tuning.releaseFrame + 1, [this] { Release(); }, nullptr));
 			if (m_hasArmor)
-				tl->AddTrack(new StateTimelineTrack<bool>(m_tuning.armor.start, m_tuning.armor.end, true, false,
-					[this](const bool& on) { m_armor.Set(on); }));
+				tl->AddTrack(TaskTuning::ArmorTrack(m_tuning.armor, m_armor));
 			m_timeline = "pose." + m_tuning.clip + "." + m_tuning.releaseEvent; // two Pose states on one body don't share a name
 			m_body->Playlist()->AddTimeline(tl, m_timeline);
 		}

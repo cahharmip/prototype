@@ -17,8 +17,7 @@ namespace
 	public:
 		void Configure(const nlohmann::json& tuning, const std::vector<ParamDecl>& schema, ParamTable& instance, std::vector<std::string>& problems) override
 		{
-			std::string armorParam;
-			if (TaskTuning::Text(tuning, "armorParam", armorParam, problems)) m_armor.Bind(schema, instance, armorParam, problems);
+			TaskTuning::BindArmor(tuning, schema, instance, m_armor, problems);
 			TaskTuning::Text(tuning, "attackTag", m_tuning.attackTag, problems);
 			TaskTuning::Text(tuning, "stanceClip", m_tuning.stanceClip, problems);
 			TaskTuning::Text(tuning, "strikeClip", m_tuning.strikeClip, problems);
@@ -43,8 +42,7 @@ namespace
 			tl->isLooping = false;
 			tl->AddTrack(new StateTimelineTrack<bool>(m_tuning.active.start, m_tuning.active.end, true, false,
 				[hitbox](const bool& enabled) { hitbox->SetEnable(enabled); }));
-			tl->AddTrack(new StateTimelineTrack<bool>(m_tuning.active.start, m_tuning.active.end, true, false,
-				[this](const bool& on) { m_armor.Set(on); }));
+			tl->AddTrack(TaskTuning::ArmorTrack(m_tuning.active, m_armor));
 			// the stance ends on the exact pose the knee starts from, so the two clips join without a snap
 			AnimationTimelineTrack* anim = new AnimationTimelineTrack(m_body->GetAnimator());
 			anim->AddClip(&stance, 0);
