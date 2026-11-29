@@ -86,7 +86,8 @@ bool StatusResolver::Load(const std::string& path)
 				if (s == it->end() || !s->is_boolean()) problems.push_back(w + ": \"addsStagger\" must be true / false");
 				else hitTypes[t].addsStagger = s->get<bool>();
 			}
-		// "rage": { "attribute", "onLanding": { per hit type }, "onTaken": { per hit type }, "onParry", "modeEffectTag" }
+		// "rage": { "attribute", "onLanding": { per hit type }, "onTaken": { per hit type }, "onParry", "modeEffectTag",
+		//           "modeBreaksStagger" }
 		auto rj = root.find("rage");
 		if (rj == root.end() || !rj->is_object()) problems.push_back("file: \"rage\" (the meter's gains, D-61) is missing");
 		else
@@ -94,6 +95,9 @@ bool StatusResolver::Load(const std::string& path)
 			text(*rj, "attribute", rage.attribute, "rage");
 			text(*rj, "modeEffectTag", rage.modeEffectTag, "rage");
 			number(*rj, "onParry", rage.onParry, "rage");
+			auto breaks = rj->find("modeBreaksStagger");
+			if (breaks == rj->end() || !breaks->is_boolean()) problems.push_back("rage: \"modeBreaksStagger\" must be true / false (does a hit from an attacker in the mode always break the stagger gauge)");
+			else rage.modeBreaksStagger = breaks->get<bool>();
 			for (const auto& [key, table] : { std::pair<const char*, float*>{ "onLanding", rage.onLanding }, { "onTaken", rage.onTaken } })
 			{
 				auto tj = rj->find(key);
@@ -293,14 +297,16 @@ std::vector<StatusResult> StatusResolver::Resolve(const std::vector<HitResult>& 
 		if (hpSlot >= 0 && r.damage > 0.0f) attrs.SetBase(key, hpSlot, attrs.Base(hpSlot) - r.damage);
 		r.hpAfter = hpSlot >= 0 ? attrs.Value(hpSlot) : 0.0f;
 
-		// stagger: only a hit type that adds it, only on a victim not already reacting (its classification)
+		// stagger: only a hit type that adds it, only on a victim not already reacting (its classification); a victim
+		// already in its hurt reaction is not restarted by the mode either, so a combo does not pin it in place
 		const int staggerSlot = attrs.Find(m_stagger);
 		if (type.addsStagger && hit.staggerable && staggerSlot >= 0 && attack != nullptr)
 		{
 			const float next = attrs.Base(staggerSlot) + attack->stagger;
 			const float limit = attrs.ValueOr(m_staggerMax, attrs.Max(staggerSlot));
+			const bool modeBreaks = m_rage.modeBreaksStagger && InMode(hit.attacker);
 			// 5. flags
-			if (next >= limit) { r.staggerBroke = true; attrs.SetBase(key, staggerSlot, 0.0f); }
+			if (next >= limit || modeBreaks) { r.staggerBroke = true; attrs.SetBase(key, staggerSlot, 0.0f); }
 			else { r.flinched = true; attrs.SetBase(key, staggerSlot, next); }
 		}
 		r.died = hpSlot >= 0 && hpJustBefore > 0.0f && r.hpAfter <= 0.0f;

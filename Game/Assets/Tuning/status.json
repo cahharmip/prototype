@@ -14,7 +14,8 @@
   "rage": { "attribute": "rage", "modeEffectTag": "rage",
     "onLanding": { "Normal": 1, "Counter": 25, "Absorbed": 0, "PerfectDodge": 0 },
     "onTaken": { "Normal": 5, "Counter": 5, "Absorbed": 0, "PerfectDodge": 10 },
-    "onParry": 30 },
+    "onParry": 30,
+    "modeBreaksStagger": true },
   "verdictEvents": [
     { "id": "Damaged", "name": "Took damage", "lifetime": "tick", "clock": "world" },
     { "id": "Died", "name": "Died", "lifetime": "tick", "clock": "world" },

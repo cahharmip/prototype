@@ -20,6 +20,8 @@ class ActorRuntime;
 //                 reactions decide what to DO with them (D-03: the verdict enters no state itself)
 //   7. rage       (D-61) the attacker gains for landing, the victim for being hit, per hit type; nobody gains while
 //                 the mode the meter pays for is on (its drain is the meter, see DrainMeters)
+//   An attacker in that mode (rage.modeBreaksStagger) breaks the victim's stagger with any hit that adds stagger, as
+//   if the gauge were full: the mode's promise is that every blow sends the enemy into its hurt reaction.
 // Its numbers are data: Game/Assets/Tuning/status.json (refused as a whole with every problem listed, Q-13).
 struct StatusResult
 {
@@ -81,6 +83,7 @@ private:
 		float onTaken[5] = {};
 		float onParry = 0.0f;
 		std::string modeEffectTag; // the effect the full meter pays for: no gain while it is on, the meter drains with it
+		bool modeBreaksStagger = false; // while the attacker is in that mode, every stagger-adding hit breaks the gauge
 	};
 	bool InMode(GameObject* body) const;
 	void GainRage(GameObject* body, float amount, const AttributeWriteKey& key) const;
