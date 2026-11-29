@@ -15,6 +15,7 @@
 #include "BehaviorTab.h"
 #include "EditorStyle.h"
 #include "ModelPreview.h"
+#include "TimelineTab.h"
 #include <string>
 
 namespace
@@ -32,7 +33,7 @@ namespace
 	const char* kTabTodo[kTabCount] = {
 		"",
 		"Animation Editor: preview clips, bend and trim them, mark events on the clip.",
-		"Timeline Editor: tracks that turn hitboxes, sounds and effects on and off per frame.",
+		"",
 		"",
 		"Scenario Editor: what the Director tells the camera, time and effects when something happens.",
 		"Playground: run an actor in a test arena with fake input and watch its rules decide.",
@@ -59,6 +60,7 @@ public:
 		m_workspace.LoadFolder(kActorsFolder);
 		m_actorTab.Init(&m_workspace, &m_preview);
 		m_behaviorTab.Init(&m_workspace);
+		m_timelineTab.Init();
 		m_message = "Loaded " + std::to_string(m_workspace.Count()) + " actor" + (m_workspace.Count() == 1 ? "" : "s") + " from " + kActorsFolder;
 	}
 
@@ -97,6 +99,7 @@ public:
 			}
 		}
 		else if (m_tab == kBehavior) m_behaviorTab.Draw(bodyPos, bodySize);
+		else if (m_tab == kTimeline) m_timelineTab.Draw(bodyPos, bodySize);
 		else DrawTodoTab(bodyPos, bodySize);
 		DrawFooter();
 		DrawDialogs();
@@ -258,6 +261,7 @@ private:
 	ModelPreview m_preview;
 	ActorTab m_actorTab;
 	BehaviorTab m_behaviorTab;
+	TimelineTab m_timelineTab;
 	std::string m_message;
 	std::string m_refusal;
 	bool m_showRefusal = false;
