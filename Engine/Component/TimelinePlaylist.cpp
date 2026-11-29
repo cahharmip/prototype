@@ -31,9 +31,16 @@ void TimelinePlaylist::Update(float deltatime)
 	}
 }
 
-void TimelinePlaylist::AddTimeline(Timeline* timeline, std::string name)
+bool TimelinePlaylist::AddTimeline(Timeline* timeline, std::string name)
 {
-	m_playlist[name] = std::move(timeline);
+	if (Has(name))
+	{
+		Debug::Log(L"TimelinePlaylist: \"" + std::wstring(name.begin(), name.end()) + L"\" is taken, the new timeline is refused\n");
+		delete timeline;
+		return false;
+	}
+	m_playlist[name] = timeline;
+	return true;
 }
 
 void TimelinePlaylist::Freeze(int frame)

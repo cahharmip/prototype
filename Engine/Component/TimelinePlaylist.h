@@ -9,7 +9,9 @@ public:
 	void Init(ID3D11Device* device) override;
 	void Update(float deltatime) override;
 	void Play(std::string timelineName, bool restartIfAlreadyPlaying = false);
-	void AddTimeline(Timeline* timeline, std::string name);
+	// false (and the timeline is deleted) when the name is taken: the first one stays. A silent overwrite would leave
+	// the earlier owner playing someone else's tracks, so callers check Has() first and report their own problem.
+	bool AddTimeline(Timeline* timeline, std::string name);
 	bool Has(const std::string& timelineName) const { return m_playlist.count(timelineName) != 0; }
 	void Freeze(int frame);
 	void Unfreeze() { m_isFreezing = false; m_freeze_counter = -1; } // ends any freeze now
