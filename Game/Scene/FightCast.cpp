@@ -4,7 +4,11 @@
 #include "../Actor/Runtime/Motion.h"
 #include <algorithm>
 
-void FightCast::Build(ID3D11Device* device, const std::vector<std::string>& externalEvents)
+void FightCast::Build(ID3D11Device* device, const std::vector<std::string>& externalEvents) { Run(device, externalEvents); }
+
+void FightCast::Check(const std::vector<std::string>& externalEvents) { Run(nullptr, externalEvents); }
+
+void FightCast::Run(ID3D11Device* device, const std::vector<std::string>& externalEvents)
 {
 	{
 		static bool s_registered = false; // the registries outlive scene restarts
@@ -19,11 +23,12 @@ void FightCast::Build(ID3D11Device* device, const std::vector<std::string>& exte
 	for (std::unique_ptr<ActorRuntime>& actor : actors)
 	{
 		if (actor->id == kEnemyActorId) { enemyActor = std::move(actor); continue; } // its body is built after the others
-		RefusedActorFile verdict{ actor->file, {} };
+		RefusedActorFile verdict(actor->file);
 		std::unique_ptr<ActorBody> body = std::make_unique<ActorBody>();
 		if (body->Load(actor->file, verdict.problems))
 		{
-			body->Init(device);
+			if (device != nullptr) body->Init(device);
+			else body->Assemble(); // the Tasks need its colliders and clips, not its GPU buffers
 			body->AttachActor(actor.get());
 			actor->behavior.BindTasks(verdict.problems);
 		}
@@ -38,7 +43,7 @@ void FightCast::Build(ID3D11Device* device, const std::vector<std::string>& exte
 	}
 	if (enemyActor != nullptr)
 	{
-		RefusedActorFile verdict{ enemyActor->file, {} };
+		RefusedActorFile verdict(enemyActor->file);
 		enemy = std::make_unique<Enemy>();
 		if (!enemy->Load(enemyActor->id, enemyActor->file, verdict.problems))
 		{
@@ -50,11 +55,11 @@ void FightCast::Build(ID3D11Device* device, const std::vector<std::string>& exte
 	std::stable_sort(refused.begin(), refused.end(), [](const RefusedActorFile& a, const RefusedActorFile& b) { return a.file < b.file; });
 }
 
-std::vector<RefusedActorFile> FightCast::RefusedFiles(ID3D11Device* device)
+std::vector<RefusedActorFile> FightCast::RefusedFiles()
 {
 	StatusResolver status;
 	status.Load(kStatusPath);
 	FightCast cast;
-	cast.Build(device, status.VerdictEventIds());
+	cast.Check(status.VerdictEventIds());
 	return std::move(cast.refused);
 }

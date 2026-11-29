@@ -1,5 +1,6 @@
 #pragma once
 #include "Actor.h"
+#include <filesystem>
 #include <memory>
 #include <string>
 #include <vector>
@@ -43,10 +44,13 @@ std::unique_ptr<ActorRuntime> LoadActorText(const std::string& text, const std::
 	std::vector<std::string>& problems);
 std::unique_ptr<ActorRuntime> LoadActorFile(const std::string& path, const ActorLoadContext& ctx, std::vector<std::string>& problems);
 
-// an actor file that does not run, with every problem it has, never only the first. The log and the title screen both show it
-// through Heading() + one "- <problem>" line each, so the two always read the same.
+// an actor file that does not run, with every problem it has, never only the first. The log and the title screen both
+// show it through Heading() + one "- <problem>" line each, so the two always read the same.
 struct RefusedActorFile
 {
+	// `file` is UTF-8 (what the log's converter and the title's font read): a path from the file system converts
+	// right whatever its letters, where the narrow path the loader opens is in the system code page
+	explicit RefusedActorFile(const std::filesystem::path& path);
 	std::string file;
 	std::vector<std::string> problems;
 	std::string Heading() const; // "ACTOR REFUSED <file> (<n> problems, nothing of it runs):"
@@ -54,7 +58,7 @@ struct RefusedActorFile
 // one log message: the heading, then "  - <problem>" per line
 void LogRefusedActor(const RefusedActorFile& refused);
 
-// every *.actor.json in the folder (a missing folder = 0 actors). Each refused file is logged once with all its
-// problems (and added to `refused` when given); the ones that load are returned, started.
+// every *.actor.json in the folder (a missing folder = 0 actors). Each call logs each refused file it finds, with all
+// its problems (and adds it to `refused` when given); the ones that load are returned, started.
 std::vector<std::unique_ptr<ActorRuntime>> LoadActorFolder(const std::string& folder, const ActorLoadContext& ctx,
 	std::vector<RefusedActorFile>* refused = nullptr);

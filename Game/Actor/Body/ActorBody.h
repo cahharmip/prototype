@@ -107,6 +107,10 @@ public:
 	// editor's verdict on a body is this, so the editor and the game can never disagree on what a body is
 	static bool CheckBodyText(const std::string& actorText, std::vector<std::string>& problems);
 	void Init(ID3D11Device* device) override;
+	// the part of Init with no GPU work: its colliders, the skeleton on its model, its stand clip. Init runs it last;
+	// a body that is only checked (does the fight refuse this file?) runs only this, so its Tasks bind against the
+	// same colliders and clips the fight gives them. Call it OR Init, once.
+	void Assemble();
 	// the actor that owns this body (its brain: input, behavior, attributes). Null = a body on display (the title)
 	void AttachActor(ActorRuntime* actor);
 	ActorRuntime* Actor() const { return m_actor; }

@@ -222,6 +222,12 @@ void ActorBody::Init(ID3D11Device* device)
 	if (!m_loaded) return; // refused (already reported): an empty body, nothing to draw or hit
 	const std::wstring shader = Debug::ToWideString(m_def.vertexShader.c_str());
 	ApplyMaterialSet(device, *m_mesh, *m_materials, shader.c_str());
+	Assemble();
+}
+
+void ActorBody::Assemble()
+{
+	if (!m_loaded) return;
 	SetupColliders();
 	m_skeleton->BindMesh(m_mesh->GetMeshData());
 	// what it stands in until a state plays something (and all it ever plays on the title)

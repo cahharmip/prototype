@@ -40,7 +40,7 @@ void TitleScene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Render
 	m_fighter->transform->SetRotation(0.0f, m_fighterYaw, 0.0f);
 
 	// each open: a file fixed while the game ran shows as fixed when the title comes back
-	m_refused = FightCast::RefusedFiles(m_device);
+	m_refused = FightCast::RefusedFiles();
 }
 
 void TitleScene::Update(uint64_t deltaTime)

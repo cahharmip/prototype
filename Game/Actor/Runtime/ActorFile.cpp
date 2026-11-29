@@ -669,6 +669,12 @@ std::unique_ptr<ActorRuntime> LoadActorFile(const std::string& path, const Actor
 	return LoadActorText(ss.str(), path, ctx, problems);
 }
 
+RefusedActorFile::RefusedActorFile(const std::filesystem::path& path)
+{
+	const std::u8string utf8 = path.u8string();
+	file.assign(utf8.begin(), utf8.end());
+}
+
 std::string RefusedActorFile::Heading() const
 {
 	return "ACTOR REFUSED " + file + " (" + std::to_string(problems.size()) + " problems, nothing of it runs):";
@@ -696,8 +702,8 @@ std::vector<std::unique_ptr<ActorRuntime>> LoadActorFolder(const std::string& fo
 	std::sort(files.begin(), files.end()); // a fixed order: the same actor list on every machine
 	for (const std::filesystem::path& p : files)
 	{
-		RefusedActorFile verdict{ p.string(), {} };
-		std::unique_ptr<ActorRuntime> actor = LoadActorFile(verdict.file, ctx, verdict.problems);
+		RefusedActorFile verdict(p);
+		std::unique_ptr<ActorRuntime> actor = LoadActorFile(p.string(), ctx, verdict.problems);
 		if (!actor)
 		{
 			LogRefusedActor(verdict);
