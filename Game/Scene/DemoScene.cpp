@@ -476,7 +476,7 @@ void DemoScene::Draw(uint64_t deltaTime)
 	if (m_lookDev && m_lookDrain > 0.0f) drain = m_lookDrain;
 
 	FrameView view;
-	view.view = m_camera->GetViewMatrix();
+	view.view = m_camera->GetShaderViewMatrix();
 	view.projection = m_camera->GetProjectionMatrix(m_width, m_height);
 	view.cameraPos = m_main_camera->transform->GetPosition();
 	view.nearZ = m_camera->GetNearZ();

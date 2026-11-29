@@ -18,7 +18,20 @@ void CameraComponent::Update(float deltatime)
 	m_at.z = pos.z + cosf(pitchRad) * cosf(yawRad);
 }
 
-DirectX::XMMATRIX CameraComponent::GetViewMatrix() const
+DirectX::XMVECTOR CameraComponent::Forward() const
+{
+	DirectX::XMFLOAT3 pos = owner->transform->GetPosition();
+	const DirectX::XMVECTOR d = DirectX::XMVectorSubtract(DirectX::XMLoadFloat3(&m_at), DirectX::XMLoadFloat3(&pos));
+	return DirectX::XMVector3Normalize(d);
+}
+
+DirectX::XMVECTOR CameraComponent::Right() const
+{
+	// right-handed: forward x up points right (the view matrix is LookAtRH with the same up)
+	return DirectX::XMVector3Normalize(DirectX::XMVector3Cross(Forward(), DirectX::XMLoadFloat3(&m_up)));
+}
+
+DirectX::XMMATRIX CameraComponent::GetShaderViewMatrix() const
 {
 	DirectX::XMFLOAT3 pos = owner->transform->GetPosition();
 	return DirectX::XMMatrixTranspose(
