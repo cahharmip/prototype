@@ -59,6 +59,9 @@ public:
 	const Entry* Selected() const;
 	int SlowWindowCount(const std::string& name) const; // the slow wind-ups the game adds to this attack at load
 	int DirtyCount() const; // every actor's timelines, the ones not on screen too
+	// the display names of the actors those unsaved timelines belong to ("Enemy, Boss"): Save saves only the list on
+	// screen, so the footer says whose files they are
+	std::string DirtyActors() const;
 	const std::string& Status() const { return m_status; }
 
 	// The edits the panel and the lanes make (the mouse calls the same functions), on the selected attack.
@@ -90,7 +93,8 @@ private:
 		int selected = 0;
 	};
 
-	void FollowSelection();      // another actor picked (here or in another tab): its timelines, its body
+	void FollowSelection();      // another actor picked (here or in another tab), or its file saved: its timelines, its body
+	void DropGoneActors();       // the kept lists of actors no longer in the workspace (logged when they held changes)
 	Entry* Current();
 	void Refresh(Entry& e);      // problems + slow wind-ups for doc as it is now
 	void Commit();               // after this frame's edits: an undo step when a gesture ended, problems refreshed
@@ -121,6 +125,7 @@ private:
 	EnemyAttackSlowdown::Plan m_slow;
 	std::string m_actorId, m_actorFile; // "" = no actors: the tab lists none
 	bool m_followed = false; // FollowSelection has run once (the first actor may have the id "")
+	std::filesystem::file_time_type m_actorSaveTime{}; // m_actorFile's save time when the body was read
 	ActorBody::BodyDef m_body; // the actor's body section: its clips, model and boxes
 	TimelineFile::Offer m_offer;
 	// every text in the tuning files, with its file: a hit other data names ("<attack>.<hit>") is looked up here

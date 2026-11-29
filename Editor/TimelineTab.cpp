@@ -1,4 +1,5 @@
 #include "TimelineTab.h"
+#include "ActorPicker.h"
 #include "EditorStyle.h"
 #include "../Game/Timeline/ActorTimelines.h"
 #include "../Game/Actor/Runtime/Motion.h"
@@ -164,11 +165,48 @@ void TimelineTab::SelectActor(const std::string& actorId)
 	FollowSelection();
 }
 
+namespace
+{
+	std::filesystem::file_time_type SaveTimeOf(const std::string& file)
+	{
+		std::error_code ec;
+		const auto t = file.empty() ? std::filesystem::file_time_type{} : std::filesystem::last_write_time(file, ec);
+		return ec ? std::filesystem::file_time_type{} : t;
+	}
+
+	int DirtyIn(const std::vector<TimelineTab::Entry>& list)
+	{
+		return (int)std::count_if(list.begin(), list.end(), [](const TimelineTab::Entry& e) { return e.Dirty(); });
+	}
+}
+
+void TimelineTab::DropGoneActors()
+{
+	for (auto k = m_kept.begin(); k != m_kept.end();)
+	{
+		if (m_ws->Find(k->first) >= 0) { ++k; continue; }
+		const int dirty = DirtyIn(k->second.entries);
+		if (dirty > 0)
+			Debug::Log(Debug::ToWideString(("Timeline tab: actor \"" + k->first + "\" left the actor folder: its unsaved timelines (" + std::to_string(dirty) +
+				") have no actor to be saved for and were dropped\n").c_str()));
+		k = m_kept.erase(k);
+	}
+}
+
 void TimelineTab::FollowSelection()
 {
+	DropGoneActors(); // an editor Reload or the undo of an add can take an actor away
 	const int a = m_ws->Selected();
 	const std::string id = a >= 0 ? m_ws->At(a).Id() : std::string();
-	if (m_followed && id == m_actorId) return;
+	// an actor added in the Actor tab and not saved yet has no file: no body to read (the game has none either)
+	const std::string file = a >= 0 && m_ws->At(a).OnDisk() ? m_ws->At(a).path : std::string();
+	if (m_followed && id == m_actorId)
+	{
+		// its file saved (the Actor tab's Save, or outside the editor): the body is read again and the timelines are
+		// checked against it, as the game would load them now
+		if (file != m_actorFile || SaveTimeOf(file) != m_actorSaveTime) { m_actorFile = file; Reload(); }
+		return;
+	}
 	// the list on screen is kept whole, not only its unsaved files: picked again, it opens on the file it showed
 	if (m_followed) m_kept[m_actorId] = { std::move(m_entries), m_selected };
 	m_followed = true;
@@ -181,8 +219,7 @@ void TimelineTab::FollowSelection()
 		m_kept.erase(k);
 	}
 	m_actorId = id;
-	// an actor added in the Actor tab and not saved yet has no file: no body to read (the game has none either)
-	m_actorFile = a >= 0 && !m_ws->At(a).diskText.empty() ? m_ws->At(a).path : std::string();
+	m_actorFile = file;
 	m_track = m_clip = -1;
 	m_frame = 0;
 	m_frameAccum = 0.0f;
@@ -198,6 +235,7 @@ void TimelineTab::ReadBody()
 	std::vector<std::string> problems;
 	m_body = {};
 	m_offer = ActorTimelines::OfferOf(m_body);
+	m_actorSaveTime = SaveTimeOf(m_actorFile);
 	if (m_actorFile.empty()) return; // no actor, or one never saved: nothing is refused, the tab lists none
 	if (!ActorBody::ParseBodyFile(m_actorFile, m_body, problems))
 	{
@@ -364,10 +402,22 @@ int TimelineTab::SlowWindowCount(const std::string& name) const
 
 int TimelineTab::DirtyCount() const
 {
-	auto dirty = [](const std::vector<Entry>& list) { return (int)std::count_if(list.begin(), list.end(), [](const Entry& e) { return e.Dirty(); }); };
-	int n = dirty(m_entries);
-	for (const auto& [id, kept] : m_kept) n += dirty(kept.entries);
+	int n = DirtyIn(m_entries);
+	for (const auto& [id, kept] : m_kept) n += DirtyIn(kept.entries);
 	return n;
+}
+
+std::string TimelineTab::DirtyActors() const
+{
+	std::string names;
+	auto add = [&](const std::string& id)
+		{
+			const int a = m_ws->Find(id);
+			names += (names.empty() ? "" : ", ") + (a >= 0 ? m_ws->At(a).Name() : id);
+		};
+	if (DirtyIn(m_entries) > 0) add(m_actorId);
+	for (const auto& [id, kept] : m_kept) if (DirtyIn(kept.entries) > 0) add(id);
+	return names;
 }
 
 // ---- edits ------------------------------------------------------------------------------------------------------
@@ -710,19 +760,7 @@ void TimelineTab::DrawList(ImVec2 size)
 {
 	// the editor's one selected actor: picking another here picks it in every tab
 	EditorStyle::SectionTitle("Actor");
-	const int actor = m_ws->Selected();
-	ImGui::SetNextItemWidth(-1);
-	if (ImGui::BeginCombo("##actor", actor >= 0 ? m_ws->At(actor).Name().c_str() : "(no actors)"))
-	{
-		for (int i = 0; i < m_ws->Count(); ++i)
-		{
-			const ActorDocument& d = m_ws->At(i);
-			ImGui::PushID(i);
-			if (ImGui::Selectable((d.Name() + (d.dirty ? "  *" : "")).c_str(), i == actor)) SelectActor(d.Id());
-			ImGui::PopID();
-		}
-		ImGui::EndCombo();
-	}
+	if (std::string chosen; ActorPicker("##actor", *m_ws, -1, chosen)) SelectActor(chosen);
 	ImGui::Dummy(ImVec2(0, 8));
 	EditorStyle::SectionTitle("Timelines");
 	ImGui::Dummy(ImVec2(0, 4));

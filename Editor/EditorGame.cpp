@@ -230,7 +230,8 @@ private:
 		ImGui::Dummy(ImVec2(12, 0));
 		ImGui::SameLine();
 		if (dirty == 0) ImGui::TextUnformatted("No unsaved changes");
-		else ImGui::Text("Unsaved changes (%d %s%s)", dirty, timeline ? "attack timeline" : "actor", dirty == 1 ? "" : "s");
+		else if (timeline) ImGui::Text("Unsaved changes (%d timeline%s of %s)", dirty, dirty == 1 ? "" : "s", m_timelineTab.DirtyActors().c_str());
+		else ImGui::Text("Unsaved changes (%d actor%s)", dirty, dirty == 1 ? "" : "s");
 		ImGui::SameLine(0, 30);
 		ImGui::PushStyleColor(ImGuiCol_Text, EditorStyle::kTextMuted);
 		ImGui::TextUnformatted(timeline ? m_timelineTab.Status().c_str() : m_message.c_str());

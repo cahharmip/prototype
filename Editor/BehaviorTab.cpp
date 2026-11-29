@@ -1,4 +1,5 @@
 #include "BehaviorTab.h"
+#include "ActorPicker.h"
 #include "EditorStyle.h"
 #include "../Game/Actor/Runtime/Task.h"
 #include <algorithm>
@@ -395,10 +396,7 @@ void BehaviorTab::DrawTopBar(int a, float width)
 	ImGui::TextUnformatted("Actor");
 	ImGui::PopFont();
 	ImGui::SameLine();
-	std::vector<Pick> actors;
-	for (int i = 0; i < m_ws->Count(); ++i) actors.push_back({ m_ws->At(i).Id(), m_ws->At(i).Name() + (m_ws->At(i).dirty ? "  *" : "") });
-	std::string chosen;
-	if (PickCombo("##actor", actors, m_ws->SelectedId(), chosen, 200, "(no actors)")) SelectActor(chosen);
+	if (std::string chosen; ActorPicker("##actor", *m_ws, 200, chosen)) SelectActor(chosen);
 
 	ImGui::SameLine(0, 24);
 	ImGui::PushFont(EditorStyle::GetFonts().heading);
