@@ -1,4 +1,5 @@
 #include "ModelPreview.h"
+#include "../Engine/Component/AnimationTimelineTrack.h"
 #include "../Engine/Component/Animator.h"
 #include "../Engine/Component/CameraComponent.h"
 #include "../Engine/Component/MeshRenderer.h"
@@ -32,6 +33,10 @@ namespace
 	constexpr XMFLOAT4 kColliderSelected{ 1.0f, 0.22f, 0.04f, 1.0f };
 	constexpr XMFLOAT4 kAttackColor{ 0.95f, 0.75f, 0.10f, 1.0f }; // what hits, apart from where it gets hit
 	constexpr XMFLOAT4 kColliderOff{ 0.32f, 0.36f, 0.34f, 1.0f };  // off until a Task turns it on: present, not loud
+	constexpr XMFLOAT4 kReachColor{ 0.10f, 0.55f, 0.95f, 1.0f };    // the tracking reach: not a box colour
+	constexpr int kReachSegments = 72;
+	// the stand-in target at the reach: about the player's size, so a reach reads as "the player stands here"
+	constexpr float kTargetRadius = 0.35f, kTargetHeight = 1.8f;
 
 	bool Exists(const std::string& path)
 	{
@@ -145,6 +150,25 @@ void ModelPreview::SetClip(const std::string& clipFile)
 	m_needFrame = true;
 }
 
+void ModelPreview::ShowTimeline(const std::vector<TimelineClip>& clips, float frame)
+{
+	if (!m_body) return;
+	m_clipFile.clear(); // no looping clip: Tick leaves the pose alone
+	m_clipKey.clear();
+	ResourceManager& rm = ResourceManager::GetInstance();
+	AnimationTimelineTrack track(m_body->animator);
+	for (const TimelineClip& c : clips)
+	{
+		if (!Exists(c.file)) continue;
+		// the same key rule as SetClip: the frames are baked against this model
+		const std::string key = "editor|" + m_modelFile + "|" + c.file;
+		if (!rm.LoadAnimation(c.file, key, m_modelFile)) continue;
+		track.AddClip(&rm.GetAnimationData(key.c_str()), c.start, c.clipIn, c.clipOut);
+	}
+	if (track.GetClips().empty()) { m_body->skeleton->ComputePose(); return; } // the bind pose
+	track.UpdateAt(frame);
+}
+
 void ModelPreview::Tick(float seconds)
 {
 	if (m_body && !m_clipKey.empty()) m_body->Update(seconds); // the animator loops the clip on its own time
@@ -198,6 +222,13 @@ void ModelPreview::DrawColliders()
 	for (const ColliderShape& c : m_colliders)
 	{
 		const XMFLOAT4& color = c.selected ? kColliderSelected : !c.enabled ? kColliderOff : c.attack ? kAttackColor : kColliderColor;
+		if (!c.bone2.empty())
+		{
+			XMFLOAT3 p;
+			XMStoreFloat3(&p, (m_body->skeleton->GetBoneWorldTransform(c.bone).r[3] + m_body->skeleton->GetBoneWorldTransform(c.bone2).r[3]) * 0.5f);
+			m_lines.DrawSphere(p, c.radius, color);
+			continue;
+		}
 		if (c.onLimb)
 		{
 			// ActorBody::PlaceOnLimb: from the joint along from -> joint, between back and reach (world metres)
@@ -224,6 +255,20 @@ void ModelPreview::DrawColliders()
 		XMStoreFloat3(&b, center + axis * c.halfHeight);
 		m_lines.DrawCapsule(a, b, c.radius, color);
 	}
+}
+
+void ModelPreview::DrawReach()
+{
+	if (!m_body || m_reach <= 0.0f) return;
+	const XMFLOAT3 at = m_body->transform->GetPosition();
+	const float y = 0.004f; // above the grid
+	for (int i = 0; i < kReachSegments; ++i)
+	{
+		const float a = XM_2PI * i / kReachSegments, b = XM_2PI * (i + 1) / kReachSegments;
+		m_lines.AddLine({ at.x + m_reach * std::sin(a), y, at.z + m_reach * std::cos(a) }, { at.x + m_reach * std::sin(b), y, at.z + m_reach * std::cos(b) }, kReachColor);
+	}
+	m_lines.AddLine({ at.x, y, at.z }, { at.x, y, at.z + m_reach }, kReachColor);
+	m_lines.DrawCapsule({ at.x, kTargetRadius, at.z + m_reach }, { at.x, kTargetHeight - kTargetRadius, at.z + m_reach }, kTargetRadius, kReachColor);
 }
 
 void ModelPreview::Draw(float x, float y, float width, float height, bool mouseOver)
@@ -268,6 +313,7 @@ void ModelPreview::Draw(float x, float y, float width, float height, bool mouseO
 	if (m_body) m_renderer->DrawObject(m_body.get());
 	DrawGrid();
 	DrawColliders();
+	DrawReach();
 	m_renderer->UpdateObject(m_context, XMMatrixIdentity()); // the lines are in world space
 	m_lines.Flush(m_context);
 	m_renderer->EndView();

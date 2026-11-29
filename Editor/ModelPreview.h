@@ -22,6 +22,7 @@ public:
 		// the game's two placements (ActorBody): on a bone (bone, halfHeight, offset) or along a limb, past the joint
 		// (bone = the limb's from, joint, reach, back), drawn by the same rule so the designer sees the game's shape
 		std::string bone, joint;
+		std::string bone2;                      // not empty: a sphere halfway between bone and bone2 (the enemy's slam)
 		bool onLimb = false;
 		bool capsule = true;
 		float radius = 0.1f, halfHeight = 0.0f; // metres
@@ -38,6 +39,17 @@ public:
 	void SetModel(const std::string& modelFile, const std::string& materialFile, float scale);
 	void SetClip(const std::string& clipFile); // "" = the bind pose
 	void SetColliders(std::vector<ColliderShape> colliders) { m_colliders = std::move(colliders); }
+	// a timeline's clips instead of one looping clip (the Timeline tab): the engine's own AnimationTimelineTrack poses
+	// the body at `frame`, so the preview is the pose the game plays on that timeline frame
+	struct TimelineClip
+	{
+		std::string file; // the .anim
+		int start = 0, clipIn = 0, clipOut = 0;
+	};
+	void ShowTimeline(const std::vector<TimelineClip>& clips, float frame);
+	// a tracking window's reach: a ring on the floor round the body and a stand-in target where the body faces (+Z);
+	// metres, <= 0 = none
+	void SetReachMarker(float reach) { m_reach = reach; }
 
 	void Tick(float seconds);  // the clip's time, on the editor's fixed 60 Hz tick
 	// orbit (right / left drag), zoom (wheel) while the mouse is over the rect; then draws into it (pixels)
@@ -59,6 +71,7 @@ private:
 	void Frame(); // camera distance / target from the shown pose
 	void DrawGrid();
 	void DrawColliders();
+	void DrawReach();
 
 	ID3D11Device* m_device = nullptr;
 	ID3D11DeviceContext* m_context = nullptr;
@@ -74,6 +87,7 @@ private:
 	std::string m_status;
 	std::vector<ColliderShape> m_colliders;
 	bool m_needFrame = false;
+	float m_reach = 0.0f;
 
 	// orbit camera (degrees / metres)
 	float m_yaw = 35.0f, m_pitch = 12.0f, m_distance = 3.0f;

@@ -1,117 +1,114 @@
 #include "TimelineTab.h"
 #include "EditorStyle.h"
 #include "../Game/Timeline/EnemyAttackFiles.h"
+#include "../Engine/Core/JsonUtil.h"
 #include <algorithm>
 #include <cfloat>
+#include <cmath>
 #include <cstdio>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
 
 namespace
 {
-	constexpr float kListWidth = 320.0f;   // the attack list on the left; the lanes take the rest
+	using TimelineFile::Clip;
+	using TimelineFile::Doc;
+	using TimelineFile::Kind;
+	using TimelineFile::Track;
+
+	constexpr float kListWidth = 300.0f;   // the attack list on the left
+	constexpr float kSideWidth = 450.0f;   // the preview + the selected bar's panel on the right; the lanes take the rest
+	constexpr float kPreviewHeight = 380.0f;
 	constexpr float kPanelGap = 1.0f;
-	constexpr float kLabelWidth = 250.0f;  // the lane names column
+	constexpr float kLabelWidth = 190.0f;  // the lane names column
 	constexpr float kRulerHeight = 30.0f;
 	constexpr float kLaneHeight = 30.0f;
 	constexpr float kSectionHeight = 30.0f;
 	constexpr float kBarInset = 4.0f;      // a bar's gap to its lane's edges
 	constexpr float kRounding = 4.0f;
 	constexpr float kMinLabelSpacing = 46.0f; // pixels between two ruler numbers
-	constexpr float kMinTextWidth = 24.0f;    // a bar narrower than this shows no name (only its tooltip)
+	constexpr float kMinTextWidth = 24.0f;    // a bar narrower than this shows no text (only its tooltip)
+	constexpr float kEdgeGrab = 6.0f;      // pixels at a bar's ends that resize it instead of moving it
 	constexpr float kBarAlpha = 0.88f;
 	constexpr float kFadeAlpha = 0.42f;    // the part of a clip that crossfades in from the one before it
+	constexpr float kTrimAlpha = 0.16f;    // the cut-off rest of a trimmed clip, behind its bar
 	constexpr float kHoverLineAlpha = 0.45f;
+	constexpr float kRulerRoom = 0.12f;    // the ruler runs this far past the length, so a clip can be dragged past it
+	constexpr size_t kUndoSteps = 200;
+	constexpr int kNewBarFrames = 10;      // a new bar's length
+	// what a tracking bar's numbers may be set to here; the file check (TimelineFile) has the same limits
+	constexpr float kReachDragStep = 0.01f, kGainDragStep = 0.005f, kStepDragStep = 0.005f, kSpeedDragStep = 0.01f;
 
 	// one colour per kind of lane, from the editor palette, so a lane's kind reads before its name
-	const ImVec4& ColourOf(TimelineFile::Kind kind)
+	const ImVec4& ColourOf(Kind kind)
 	{
 		switch (kind)
 		{
-		case TimelineFile::Kind::Hitbox: return EditorStyle::kChipMode; // not the error red: a hitbox is not a problem
-		case TimelineFile::Kind::Tracking: return EditorStyle::kChipAttribute;
+		case Kind::Hitbox: return EditorStyle::kChipMode; // not the error red: a hitbox is not a problem
+		case Kind::Tracking: return EditorStyle::kChipAttribute;
 		default: return EditorStyle::kChipEffect;
 		}
 	}
 	const ImVec4& kClipColour = EditorStyle::kAccent;
 	const ImVec4& kAddedColour = EditorStyle::kWarn; // windows the game adds at load, not written in the file
+	const ImVec4& kPlayheadColour = EditorStyle::kBad;
 
-	struct Bar
+	const char* KindLabel(Kind kind)
 	{
-		int start = 0, end = 0; // [start, end) timeline frames
-		int fadeEnd = -1;       // a clip: [start, fadeEnd) crossfades in (-1 = none)
-		ImVec4 colour;
-		std::string text;       // inside the bar, when it fits
-		std::string tip;
-	};
-	struct Row
-	{
-		std::string label, sub; // sub: muted, after the label
-		bool section = false;   // a heading row, no lane
-		std::vector<Bar> bars;
-	};
-
-	std::string Frames(int s, int e)
-	{
-		return "frames " + std::to_string(s) + "-" + std::to_string(e) + " (" + std::to_string(e - s) + " f)";
+		switch (kind)
+		{
+		case Kind::Hitbox: return "Hitbox (attack box on)";
+		case Kind::Tracking: return "Tracking (turn + slide to the player)";
+		default: return "Play speed";
+		}
 	}
+
+	std::string Frames(int s, int e) { return "frames " + std::to_string(s) + "-" + std::to_string(e) + " (" + std::to_string(e - s) + " f)"; }
 	std::string Speed(float x) { char b[32]; snprintf(b, sizeof(b), "x%g", x); return b; }
+	std::string Metres(float x) { char b[32]; snprintf(b, sizeof(b), "%.2f m", x); return b; }
 
-	std::vector<Row> RowsOf(const TimelineTab::Entry& e, const EnemyAttackSlowdown::Plan& slow)
+	const char* ClipFileOf(const std::string& clip)
 	{
-		const TimelineFile::Doc& d = e.doc;
-		std::vector<Row> rows;
-		rows.push_back({ "Animation", "clips in a row", true, {} });
-		std::vector<TimelineFile::Clip> clips = d.clips;
-		std::stable_sort(clips.begin(), clips.end(), [](const auto& a, const auto& b) { return a.start < b.start; });
-		for (size_t i = 0; i < clips.size(); ++i)
-		{
-			const TimelineFile::Clip& c = clips[i];
-			Bar bar{ c.start, c.End(), -1, kClipColour, c.clip, "" };
-			bar.tip = c.clip + "\n" + Frames(c.start, c.End()) + " = clip frames " + std::to_string(c.clipIn) + "-" + std::to_string(c.clipOut);
-			if (i > 0 && clips[i - 1].End() > c.start)
-			{
-				bar.fadeEnd = (std::min)(clips[i - 1].End(), c.End());
-				bar.tip += "\ncrossfades in from " + clips[i - 1].clip + " over " + Frames(c.start, bar.fadeEnd);
-			}
-			rows.push_back({ "clip " + std::to_string(i + 1), "", false, { bar } });
-		}
+		for (const EnemyAttackFiles::ClipFile& c : EnemyAttackFiles::kClips) if (clip == c.name) return c.path;
+		return nullptr;
+	}
 
-		rows.push_back({ "Tracks", "in the file", true, {} });
-		for (const TimelineFile::Track& t : d.tracks)
-		{
-			Bar bar{ t.start, t.end, -1, ColourOf(t.kind), "", "" };
-			std::string sub;
-			if (t.kind == TimelineFile::Kind::Hitbox)
-			{
-				sub = t.hitbox + (t.swipe ? ", swipe" : "");
-				bar.text = "hit";
-				bar.tip = "hitbox \"" + t.hitbox + "\" is on, " + Frames(t.start, t.end) + (t.swipe ? "\nthe swipe clip: no slow wind-up" : "");
-			}
-			else if (t.kind == TimelineFile::Kind::Tracking)
-			{
-				sub = t.tracking;
-				bar.text = "track";
-				bar.tip = "turns + slides toward the player (" + t.tracking + "), " + Frames(t.start, t.end);
-			}
-			else
-			{
-				sub = "play speed " + Speed(t.speed);
-				bar.text = Speed(t.speed);
-				bar.tip = "plays " + Speed(t.speed) + ", " + Frames(t.start, t.end);
-			}
-			if (!t.note.empty()) bar.tip += "\n" + t.note;
-			rows.push_back({ t.id, sub, false, { bar } });
-		}
+	int ClipsEnd(const Doc& d)
+	{
+		int end = 0;
+		for (const Clip& c : d.clips) end = (std::max)(end, c.End());
+		return end;
+	}
 
-		rows.push_back({ "Added when the game loads", "", true, {} });
-		Row added{ "slow wind-ups", "enemy_attacks.json", false, {} };
-		for (const EnemyAttackSlowdown::Placed& p : slow.windows)
+	// the clip that `index` crossfades in from: the latest-starting earlier clip still playing at its start
+	int FadeFrom(const Doc& d, size_t index)
+	{
+		const Clip& c = d.clips[index];
+		int best = -1;
+		for (size_t i = 0; i < d.clips.size(); ++i)
 		{
-			if (p.attack->timeline != e.name) continue;
-			added.bars.push_back({ p.window.start, p.window.end, -1, kAddedColour, Speed(p.window.speed),
-				"slow wind-up before hit \"" + p.hit + "\": " + Frames(p.window.start, p.window.end) + " at " + Speed(p.window.speed) + p.note });
+			const Clip& o = d.clips[i];
+			if (i == index || o.start >= c.start || o.End() <= c.start) continue;
+			if (best < 0 || o.start > d.clips[best].start) best = (int)i;
 		}
-		rows.push_back(added);
-		return rows;
+		return best;
+	}
+
+	std::string UniqueId(const Doc& d, const char* base)
+	{
+		for (int i = 1; ; ++i)
+		{
+			const std::string id = base + std::to_string(i);
+			if (std::none_of(d.tracks.begin(), d.tracks.end(), [&](const Track& t) { return t.id == id; })) return id;
+		}
+	}
+
+	// every string in a JSON value, for the hit names other files use
+	void Strings(const nlohmann::json& j, std::vector<std::string>& out)
+	{
+		if (j.is_string()) out.push_back(j.get<std::string>());
+		else if (j.is_array() || j.is_object()) for (const auto& v : j) Strings(v, out);
 	}
 
 	int RulerStep(float pixelsPerFrame)
@@ -120,41 +117,144 @@ namespace
 			if (step * pixelsPerFrame >= kMinLabelSpacing) return step;
 		return 1000;
 	}
+
+	bool BeginPanel(const char* id, ImVec2 pos, ImVec2 size, bool background)
+	{
+		ImGui::SetNextWindowPos(pos);
+		ImGui::SetNextWindowSize(size);
+		const ImGuiWindowFlags flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings |
+			ImGuiWindowFlags_NoBringToFrontOnFocus | (background ? 0 : ImGuiWindowFlags_NoBackground);
+		return ImGui::Begin(id, nullptr, flags);
+	}
+}
+
+void TimelineTab::Init(ID3D11Device* device, ID3D11DeviceContext* context, Renderer* renderer)
+{
+	m_preview.Init(device, context, renderer);
+	m_offer = EnemyAttackFiles::OfferFromFiles();
+	Reload();
 }
 
 void TimelineTab::Reload()
 {
 	const std::string keep = Selected() != nullptr ? Selected()->name : "";
-	m_entries.clear();
-	const TimelineFile::Offer offer = EnemyAttackFiles::OfferFromFiles();
+	std::vector<Entry> old;
+	old.swap(m_entries);
+	int kept = 0;
 	for (const char* name : EnemyAttackFiles::kNames)
 	{
-		Entry e{ name, EnemyAttackFiles::PathOf(name), {}, {} };
-		TimelineFile::Check(e.path, offer, e.doc, e.problems);
+		Entry e;
+		e.name = name;
+		e.path = EnemyAttackFiles::PathOf(name);
+		TimelineFile::Check(e.path, m_offer, e.disk, e.diskProblems);
+		e.diskText = TimelineFile::ToText(e.disk);
+		e.doc = e.disk;
+		for (Entry& o : old)
+			if (o.name == e.name && o.Dirty()) { e.doc = o.doc; e.undo = o.undo; ++kept; } // unsaved work is never dropped by a reload
+		e.text = TimelineFile::ToText(e.doc);
+		e.committed = e.doc;
 		m_entries.push_back(e);
 	}
-	// the slow wind-ups, placed by the game's own rule from the files' hitbox and play-speed windows
+	m_tuningTexts.clear();
+	std::error_code ec;
+	for (const auto& file : std::filesystem::directory_iterator(std::filesystem::path(EnemyAttackSlowdown::kPath).parent_path(), ec))
+	{
+		if (file.path().extension() != ".json") continue;
+		std::ifstream in(file.path());
+		const nlohmann::json j = nlohmann::json::parse(in, nullptr, false);
+		if (j.is_discarded()) continue; // that file's own loader reports it
+		std::vector<std::string> texts;
+		Strings(j, texts);
+		for (const std::string& t : texts) m_tuningTexts.push_back({ file.path().generic_string(), t });
+	}
+	m_selected = 0;
+	if (!keep.empty()) Select(keep);
+	for (Entry& e : m_entries) Refresh(e);
+	m_status = "Read " + std::to_string(m_entries.size()) + " files" + (kept > 0 ? ", " + std::to_string(kept) + " with unsaved changes kept" : "");
+}
+
+void TimelineTab::PlaceSlowWindows()
+{
+	// the slow wind-ups, placed by the game's own rule from the docs' hitbox and play-speed windows
 	m_attacks.clear();
 	std::vector<std::vector<EnemyAttackSlowdown::Window>> own;
 	for (const Entry& e : m_entries)
 	{
-		const bool refused = !e.problems.empty();
+		const bool refused = !e.Editable();
 		m_attacks.push_back({ e.name, nullptr, refused ? std::vector<EnemyAttackSlowdown::Hit>{} : EnemyAttackFiles::HitsOf(e.doc), refused });
-		std::vector<EnemyAttackSlowdown::Window> windows;
-		if (!refused)
-			for (const TimelineFile::Track& t : e.doc.tracks)
-				if (t.kind == TimelineFile::Kind::PlaySpeed) windows.push_back({ t.start, t.end, t.speed });
-		own.push_back(windows);
+		own.push_back(refused ? std::vector<EnemyAttackSlowdown::Window>{} : EnemyAttackFiles::OwnWindowsOf(e.doc));
 	}
 	m_slow = EnemyAttackSlowdown::Place(EnemyAttackSlowdown::kPath, m_attacks, own);
-	m_selected = 0;
-	if (!keep.empty()) Select(keep);
+}
+
+std::vector<std::string> TimelineTab::ProblemsOf(const Entry& e) const
+{
+	std::vector<std::string> problems;
+	// 1. the file, through the game's own check, on the exact text Save would write
+	TimelineFile::Doc read;
+	TimelineFile::CheckText(TimelineFile::ToText(e.doc), m_offer, read, problems);
+	if (!problems.empty()) return problems;
+
+	// 2. enemy_attacks.json against this doc and the OTHER attacks as the game will read them (their files on disk)
+	std::vector<EnemyAttackSlowdown::Attack> attacks;
+	std::vector<std::vector<EnemyAttackSlowdown::Window>> own;
+	for (const Entry& o : m_entries)
+	{
+		const Doc& d = &o == &e ? e.doc : o.disk;
+		const bool refused = &o != &e && !o.diskProblems.empty();
+		attacks.push_back({ o.name, nullptr, refused ? std::vector<EnemyAttackSlowdown::Hit>{} : EnemyAttackFiles::HitsOf(d), refused });
+		own.push_back(refused ? std::vector<EnemyAttackSlowdown::Window>{} : EnemyAttackFiles::OwnWindowsOf(d));
+	}
+	const EnemyAttackSlowdown::Plan plan = EnemyAttackSlowdown::Place(EnemyAttackSlowdown::kPath, attacks, own);
+	for (const std::string& p : plan.problems)
+		problems.push_back(std::string(EnemyAttackSlowdown::kPath) + ": " + p + " (every hit needs its line there)");
+
+	// 3. a hit other data names ("<attack>.<hit>": the Director's rows, the impacts) must still exist, or the game
+	// refuses that file at its next start
+	const std::string prefix = e.name + ".";
+	for (const auto& [file, n] : m_tuningTexts)
+	{
+		if (n.rfind(prefix, 0) != 0) continue;
+		const std::string hit = n.substr(prefix.size());
+		const bool has = std::any_of(e.doc.tracks.begin(), e.doc.tracks.end(), [&](const Track& t) { return t.kind == Kind::Hitbox && t.id == hit; });
+		const std::string line = file + " names the hit \"" + n + "\": no hitbox bar \"" + hit + "\" in this attack";
+		if (!has && std::find(problems.begin(), problems.end(), line) == problems.end()) problems.push_back(line);
+	}
+	return problems;
+}
+
+void TimelineTab::Refresh(Entry& e)
+{
+	e.text = TimelineFile::ToText(e.doc);
+	e.problems = e.Editable() ? ProblemsOf(e) : e.diskProblems;
+	PlaceSlowWindows();
+}
+
+void TimelineTab::Commit()
+{
+	Entry* e = Current();
+	if (e == nullptr) return;
+	const std::string text = TimelineFile::ToText(e->doc);
+	const bool gesture = m_drag != Drag::None || ImGui::IsAnyItemActive();
+	if (text != e->text) Refresh(*e);
+	// one undo step per gesture (a whole drag, a typed number), taken when it ends
+	if (!gesture && TimelineFile::ToText(e->committed) != text)
+	{
+		e->undo.push_back(e->committed);
+		if (e->undo.size() > kUndoSteps) e->undo.erase(e->undo.begin());
+		e->committed = e->doc;
+	}
 }
 
 void TimelineTab::Select(const std::string& name)
 {
 	for (size_t i = 0; i < m_entries.size(); ++i)
-		if (m_entries[i].name == name) m_selected = (int)i;
+		if (m_entries[i].name == name && m_selected != (int)i) { m_selected = (int)i; m_track = m_clip = -1; m_frame = 0; m_playing = false; }
+}
+
+TimelineTab::Entry* TimelineTab::Current()
+{
+	return m_selected >= 0 && m_selected < (int)m_entries.size() ? &m_entries[m_selected] : nullptr;
 }
 
 const TimelineTab::Entry* TimelineTab::Selected() const
@@ -169,33 +269,305 @@ int TimelineTab::SlowWindowCount(const std::string& name) const
 	return n;
 }
 
+int TimelineTab::DirtyCount() const
+{
+	return (int)std::count_if(m_entries.begin(), m_entries.end(), [](const Entry& e) { return e.Dirty(); });
+}
+
+// ---- edits ------------------------------------------------------------------------------------------------------
+
+void TimelineTab::SelectTrack(int index) { m_track = index; m_clip = -1; }
+void TimelineTab::SelectClip(int index) { m_clip = index; m_track = -1; }
+
+void TimelineTab::SetFrame(int frame)
+{
+	const Entry* e = Selected();
+	m_frame = e != nullptr ? std::clamp(frame, 0, (std::max)(0, e->doc.length - 1)) : 0;
+}
+
+TimelineFile::Track* TimelineTab::SelectedTrack()
+{
+	Entry* e = Current();
+	return e != nullptr && m_track >= 0 && m_track < (int)e->doc.tracks.size() ? &e->doc.tracks[m_track] : nullptr;
+}
+
+TimelineFile::Clip* TimelineTab::SelectedClip()
+{
+	Entry* e = Current();
+	return e != nullptr && m_clip >= 0 && m_clip < (int)e->doc.clips.size() ? &e->doc.clips[m_clip] : nullptr;
+}
+
+void TimelineTab::BeginDrag(Drag mode, bool clip, int index, int frame)
+{
+	Entry* e = Current();
+	if (e == nullptr || !e->Editable()) return;
+	m_drag = mode;
+	m_dragClip = clip;
+	m_dragIndex = index;
+	m_dragGrab = frame;
+	m_laneFrames = LaneFrames(*e);
+	if (mode == Drag::Scrub || index < 0) return;
+	if (clip) SelectClip(index); else SelectTrack(index);
+	if (clip) { const Clip& c = e->doc.clips[index]; m_dragStart0 = c.start; m_dragEnd0 = c.End(); m_dragIn0 = c.clipIn; }
+	else { const Track& t = e->doc.tracks[index]; m_dragStart0 = t.start; m_dragEnd0 = t.end; }
+}
+
+// the playground's drag rules: a clip's left edge trims its first frame (its content stays where it is), its right
+// edge its last; a track's edges set its start / end; the playhead follows what moved, so the preview shows it
+void TimelineTab::DragTo(int f)
+{
+	Entry* e = Current();
+	if (e == nullptr || m_drag == Drag::None) return;
+	m_playing = false;
+	const int length = (std::max)(1, e->doc.length);
+	const int delta = f - m_dragGrab;
+	if (m_drag == Drag::Scrub) { SetFrame(f); return; }
+	if (m_dragClip && m_dragIndex >= 0 && m_dragIndex < (int)e->doc.clips.size())
+	{
+		Clip& c = e->doc.clips[m_dragIndex];
+		const int source = (std::max)(1, m_offer.clipFrames(c.clip));
+		if (m_drag == Drag::Move) { c.start = (std::max)(0, m_dragStart0 + delta); m_frame = c.start; }
+		else if (m_drag == Drag::Start)
+		{
+			const int in = std::clamp(m_dragIn0 + delta, (std::max)(0, m_dragIn0 - m_dragStart0), c.clipOut - 1);
+			c.start = m_dragStart0 + (in - m_dragIn0);
+			c.clipIn = in;
+			m_frame = c.start;
+		}
+		else if (m_drag == Drag::End) { c.clipOut = std::clamp(c.clipIn + (f - c.start), c.clipIn + 1, source); m_frame = c.End() - 1; }
+	}
+	else if (!m_dragClip && m_dragIndex >= 0 && m_dragIndex < (int)e->doc.tracks.size())
+	{
+		Track& t = e->doc.tracks[m_dragIndex];
+		if (m_drag == Drag::Move)
+		{
+			const int span = m_dragEnd0 - m_dragStart0;
+			t.start = std::clamp(m_dragStart0 + delta, 0, (std::max)(0, length - span));
+			t.end = t.start + span;
+			m_frame = t.start;
+		}
+		else if (m_drag == Drag::Start) { t.start = std::clamp(f, 0, t.end - 1); m_frame = t.start; }
+		else if (m_drag == Drag::End) { t.end = std::clamp(f, t.start + 1, length); m_frame = t.end - 1; } // the LAST frame it is on
+	}
+	SetFrame(m_frame);
+}
+
+void TimelineTab::EndDrag() { m_drag = Drag::None; m_dragIndex = -1; }
+
+void TimelineTab::AddTrack(Kind kind)
+{
+	Entry* e = Current();
+	if (e == nullptr || !e->Editable()) return;
+	Track t;
+	t.kind = kind;
+	const int length = (std::max)(1, e->doc.length);
+	t.start = std::clamp(m_frame, 0, length - 1);
+	t.end = (std::min)(t.start + kNewBarFrames, length);
+	if (kind == Kind::Hitbox) { t.id = UniqueId(e->doc, "hit"); t.hitbox = EnemyAttackFiles::kHitboxes[0]; }
+	else if (kind == Kind::Tracking)
+	{
+		t.id = UniqueId(e->doc, "track");
+		t.tracking = EnemyAttackFiles::kTracking[2]; // face + land on the reach: what most windows do
+		// the numbers of a tracking bar that already exists (this attack's first, else any attack's): a starting point
+		// the game accepts, never numbers made up here
+		std::vector<const Doc*> docs{ &e->doc };
+		for (const Entry& o : m_entries) docs.push_back(&o.disk);
+		for (const Doc* d : docs)
+			for (const Track& x : d->tracks)
+				if (x.kind == Kind::Tracking && t.reach.reach == 0.0f) t.reach = x.reach;
+	}
+	else { t.id = UniqueId(e->doc, "speed"); t.speed = 1.0f; }
+	e->doc.tracks.push_back(t);
+	SelectTrack((int)e->doc.tracks.size() - 1);
+	m_status = "Added " + t.id + " at frame " + std::to_string(t.start);
+}
+
+void TimelineTab::DuplicateTrack(int index)
+{
+	Entry* e = Current();
+	if (e == nullptr || !e->Editable() || index < 0 || index >= (int)e->doc.tracks.size()) return;
+	Track copy = e->doc.tracks[index];
+	copy.id = UniqueId(e->doc, (copy.id + "_").c_str());
+	e->doc.tracks.insert(e->doc.tracks.begin() + index + 1, copy);
+	SelectTrack(index + 1);
+}
+
+void TimelineTab::DeleteTrack(int index)
+{
+	Entry* e = Current();
+	if (e == nullptr || !e->Editable() || index < 0 || index >= (int)e->doc.tracks.size()) return;
+	m_status = "Deleted " + e->doc.tracks[index].id;
+	e->doc.tracks.erase(e->doc.tracks.begin() + index);
+	m_track = -1;
+}
+
+void TimelineTab::AddClip(const std::string& clip)
+{
+	Entry* e = Current();
+	const int frames = m_offer.clipFrames(clip);
+	if (e == nullptr || !e->Editable() || frames <= 0) return;
+	Clip c{ clip, ClipsEnd(e->doc), 0, frames }; // right after the last clip
+	e->doc.clips.push_back(c);
+	SelectClip((int)e->doc.clips.size() - 1);
+	m_status = "Added " + clip + " (" + std::to_string(frames) + " frames) at frame " + std::to_string(c.start);
+}
+
+void TimelineTab::DeleteClip(int index)
+{
+	Entry* e = Current();
+	if (e == nullptr || !e->Editable() || index < 0 || index >= (int)e->doc.clips.size()) return;
+	e->doc.clips.erase(e->doc.clips.begin() + index);
+	m_clip = -1;
+}
+
+void TimelineTab::Undo()
+{
+	Entry* e = Current();
+	if (e == nullptr || e->undo.empty()) return;
+	e->doc = e->undo.back();
+	e->undo.pop_back();
+	e->committed = e->doc;
+	m_track = m_track < (int)e->doc.tracks.size() ? m_track : -1;
+	m_clip = m_clip < (int)e->doc.clips.size() ? m_clip : -1;
+	Refresh(*e);
+	m_status = "Undone";
+}
+
+void TimelineTab::Revert()
+{
+	Entry* e = Current();
+	if (e == nullptr || !e->Dirty()) return;
+	e->undo.push_back(e->doc); // a revert can be undone
+	e->doc = e->disk;
+	e->committed = e->doc;
+	m_track = m_clip = -1;
+	Refresh(*e);
+	m_status = "Back to the file on disk";
+}
+
+bool TimelineTab::Save()
+{
+	Entry* e = Current();
+	if (e == nullptr) return false;
+	Refresh(*e);
+	if (!e->problems.empty())
+	{
+		m_status = "Not saved: the game would refuse it (" + std::to_string(e->problems.size()) + " problem" + (e->problems.size() == 1 ? "" : "s") + ", listed above)";
+		std::wstring msg = L"TIMELINE TAB SAVE REFUSED " + Debug::ToWideString(e->path.c_str()) + L" (" + std::to_wstring(e->problems.size()) + L" problems, nothing written):\n";
+		for (const std::string& p : e->problems) msg += L"  - " + Debug::ToWideString(p.c_str()) + L"\n";
+		Debug::Log(msg);
+		return false;
+	}
+	{
+		std::ofstream out(e->path, std::ios::binary | std::ios::trunc);
+		out << e->text;
+		if (!out) { m_status = "Could not write " + e->path; return false; }
+	}
+	e->disk = e->doc;
+	e->diskProblems.clear();
+	e->diskText = e->text;
+	m_status = "Saved " + e->path + ": the game uses it from the enemy's next start of this attack";
+	Debug::Log(Debug::ToWideString(("Timeline tab: saved " + e->path + "\n").c_str()));
+	return true;
+}
+
+// ---- playback ---------------------------------------------------------------------------------------------------
+
+float TimelineTab::SpeedAt(const Entry& e, int frame) const
+{
+	if (!m_honourSpeed) return 1.0f;
+	float speed = 1.0f;
+	for (const Track& t : e.doc.tracks)
+		if (t.kind == Kind::PlaySpeed && frame >= t.start && frame < t.end) speed = t.speed;
+	for (const EnemyAttackSlowdown::Placed& p : m_slow.windows)
+		if (p.attack->timeline == e.name && frame >= p.window.start && frame < p.window.end) speed = p.window.speed;
+	return speed;
+}
+
+void TimelineTab::Tick(float seconds)
+{
+	const Entry* e = Selected();
+	if (e == nullptr || !m_playing || e->doc.length <= 0) return;
+	// the timeline's own clock: 60 timeline frames a second at speed 1, as the game plays it with no slow motion
+	m_frameAccum += seconds * 60.0f * SpeedAt(*e, m_frame);
+	while (m_frameAccum >= 1.0f)
+	{
+		m_frameAccum -= 1.0f;
+		m_frame = (m_frame + 1) % e->doc.length;
+	}
+}
+
+int TimelineTab::LaneFrames(const Entry& e) const
+{
+	const int length = (std::max)(1, e.doc.length);
+	return (std::max)(length, ClipsEnd(e.doc)) + (int)std::ceil(length * kRulerRoom);
+}
+
+void TimelineTab::HandleKeys()
+{
+	const ImGuiIO& io = ImGui::GetIO();
+	if (io.WantTextInput) return; // typing a number: the keys belong to the field
+	Entry* e = Current();
+	if (e == nullptr) return;
+	if (io.KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_S)) Save();
+	if (io.KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_Z)) Undo();
+	if (io.KeyCtrl) return;
+	const int length = (std::max)(1, e->doc.length);
+	if (ImGui::IsKeyPressed(ImGuiKey_Space)) m_playing = !m_playing;
+	if (ImGui::IsKeyPressed(ImGuiKey_RightArrow)) { m_playing = false; m_frame = (m_frame + 1) % length; }
+	if (ImGui::IsKeyPressed(ImGuiKey_LeftArrow)) { m_playing = false; m_frame = (m_frame - 1 + length) % length; }
+	if (Track* t = SelectedTrack(); t != nullptr && e->Editable())
+	{
+		if (ImGui::IsKeyPressed(ImGuiKey_LeftBracket)) t->start = (std::min)(m_frame, t->end - 1);       // [ : starts here
+		if (ImGui::IsKeyPressed(ImGuiKey_RightBracket)) t->end = (std::max)(m_frame + 1, t->start + 1); // ] : its last frame is here
+	}
+}
+
+// ---- drawing ----------------------------------------------------------------------------------------------------
+
 void TimelineTab::Draw(ImVec2 origin, ImVec2 size)
 {
-	EditorStyle::Hairlines(origin, ImVec2(origin.x + size.x, origin.y + size.y));
-	const ImGuiWindowFlags flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoBringToFrontOnFocus;
+	HandleKeys();
+	const float middleWidth = size.x - kListWidth - kSideWidth - 2 * kPanelGap;
+	EditorStyle::Hairlines(origin, ImVec2(origin.x + size.x - kSideWidth, origin.y + size.y)); // not under the preview: it would cover the model
 
-	ImGui::SetNextWindowPos(origin);
-	ImGui::SetNextWindowSize(ImVec2(kListWidth, size.y));
 	ImGui::PushStyleColor(ImGuiCol_WindowBg, EditorStyle::kPanel);
 	ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(16, 14));
-	ImGui::Begin("##timeline_list", nullptr, flags);
-	DrawList(ImGui::GetContentRegionAvail());
+	if (BeginPanel("##timeline_list", origin, ImVec2(kListWidth, size.y), true)) DrawList(ImGui::GetContentRegionAvail());
 	ImGui::End();
 	ImGui::PopStyleVar();
 	ImGui::PopStyleColor();
 
-	const ImVec2 bodyPos(origin.x + kListWidth + kPanelGap, origin.y);
-	const ImVec2 bodySize(size.x - kListWidth - kPanelGap, size.y);
-	ImGui::SetNextWindowPos(bodyPos);
-	ImGui::SetNextWindowSize(bodySize);
+	Entry* e = Current();
 	ImGui::PushStyleColor(ImGuiCol_WindowBg, EditorStyle::kBackground);
 	ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(18, 16));
-	ImGui::Begin("##timeline_body", nullptr, flags);
-	if (const Entry* e = Selected()) DrawTimeline(*e, ImGui::GetContentRegionAvail());
-	else EditorStyle::Hint("No timeline files found.");
+	if (BeginPanel("##timeline_body", ImVec2(origin.x + kListWidth + kPanelGap, origin.y), ImVec2(middleWidth, size.y), true))
+	{
+		if (e != nullptr) DrawBody(*e, ImGui::GetContentRegionAvail());
+		else EditorStyle::Hint("No timeline files found.");
+	}
 	ImGui::End();
 	ImGui::PopStyleVar();
 	ImGui::PopStyleColor();
+
+	const ImVec2 sidePos(origin.x + size.x - kSideWidth, origin.y);
+	if (BeginPanel("##timeline_preview", sidePos, ImVec2(kSideWidth, kPreviewHeight), false))
+	{
+		if (e != nullptr) DrawPreview(*e, sidePos, ImVec2(kSideWidth, kPreviewHeight));
+	}
+	ImGui::End();
+
+	ImGui::PushStyleColor(ImGuiCol_WindowBg, EditorStyle::kPanel);
+	ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(16, 14));
+	if (BeginPanel("##timeline_inspector", ImVec2(sidePos.x, sidePos.y + kPreviewHeight + kPanelGap), ImVec2(kSideWidth, size.y - kPreviewHeight - kPanelGap), true))
+	{
+		if (e != nullptr) DrawInspector(*e);
+	}
+	ImGui::End();
+	ImGui::PopStyleVar();
+	ImGui::PopStyleColor();
+
+	Commit();
 }
 
 void TimelineTab::DrawList(ImVec2 size)
@@ -208,58 +580,87 @@ void TimelineTab::DrawList(ImVec2 size)
 		ImGui::PushID((int)i);
 		const ImVec2 p = ImGui::GetCursorScreenPos();
 		const float rowH = ImGui::GetTextLineHeight() * 2.0f + 12.0f;
-		if (ImGui::Selectable("##entry", m_selected == (int)i, ImGuiSelectableFlags_AllowOverlap, ImVec2(0, rowH))) m_selected = (int)i;
+		if (ImGui::Selectable("##entry", m_selected == (int)i, ImGuiSelectableFlags_AllowOverlap, ImVec2(0, rowH))) Select(e.name);
 		ImDrawList* dl = ImGui::GetWindowDrawList();
-		const std::string title = e.problems.empty() ? e.doc.displayName : e.name;
+		const bool readable = e.Editable();
+		const std::string title = (readable ? e.doc.displayName : e.name) + (e.Dirty() ? "  *" : "");
 		dl->AddText(ImVec2(p.x + 8, p.y + 5), ImGui::GetColorU32(EditorStyle::kText), title.c_str());
 		const int slow = SlowWindowCount(e.name);
-		const std::string sub = e.problems.empty() ? e.name + EnemyAttackFiles::kExtension + ", " + std::to_string(e.doc.length) + " f" +
-			(slow > 0 ? ", " + std::to_string(slow) + " slow" : "")
-			: "refused (" + std::to_string(e.problems.size()) + " problems)";
-		dl->AddText(ImVec2(p.x + 8, p.y + 7 + ImGui::GetTextLineHeight()),
-			ImGui::GetColorU32(e.problems.empty() ? EditorStyle::kTextMuted : EditorStyle::kBad), sub.c_str());
+		std::string sub;
+		ImVec4 colour = EditorStyle::kTextMuted;
+		if (!readable) { sub = "refused (" + std::to_string(e.diskProblems.size()) + " problems)"; colour = EditorStyle::kBad; }
+		else if (e.Dirty()) { sub = "unsaved changes" + (e.problems.empty() ? std::string() : ", " + std::to_string(e.problems.size()) + " problems"); colour = e.problems.empty() ? EditorStyle::kWarn : EditorStyle::kBad; }
+		else sub = e.name + EnemyAttackFiles::kExtension + ", " + std::to_string(e.doc.length) + " f" + (slow > 0 ? ", " + std::to_string(slow) + " slow" : "");
+		dl->AddText(ImVec2(p.x + 8, p.y + 7 + ImGui::GetTextLineHeight()), ImGui::GetColorU32(colour), sub.c_str());
 		ImGui::PopID();
 	}
 	ImGui::Dummy(ImVec2(0, 8));
 	if (EditorStyle::QuietButton("Reload files")) Reload();
 	ImGui::Dummy(ImVec2(0, 4));
-	EditorStyle::Hint("Read-only for now: change a .timeline file in a text editor, then press Reload files. The game reads the same files when it starts.");
+	EditorStyle::Hint("Reload reads every file again; an attack with unsaved changes keeps them.");
+	ImGui::Dummy(ImVec2(0, 10));
+	EditorStyle::SectionTitle("Keys");
+	ImGui::Dummy(ImVec2(0, 2));
+	EditorStyle::Hint("Space  play / pause\nLeft / Right  one frame\n[ / ]  the selected bar starts / ends here\nCtrl+S  save    Ctrl+Z  undo\n"
+		"Drag a bar's middle to move it, an edge to set its start or end. Drag the ruler to scrub.\n"
+		"Preview: drag to orbit, wheel to zoom, double-click to frame.");
 }
 
-void TimelineTab::DrawTimeline(const Entry& e, ImVec2 size)
+void TimelineTab::DrawProblems(const Entry& e)
 {
-	ImGui::PushFont(EditorStyle::GetFonts().title);
-	ImGui::TextUnformatted(e.problems.empty() ? e.doc.displayName.c_str() : e.name.c_str());
+	if (e.problems.empty()) return;
+	const bool refusedOnDisk = !e.Editable();
+	ImGui::PushStyleColor(ImGuiCol_ChildBg, refusedOnDisk ? EditorStyle::kRefusedCard : EditorStyle::kProblemCard);
+	ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(16, 12));
+	ImGui::BeginChild("##problems", ImVec2(0, 0), ImGuiChildFlags_Border | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysUseWindowPadding);
+	ImGui::PushFont(EditorStyle::GetFonts().heading);
+	if (refusedOnDisk) ImGui::TextColored(EditorStyle::kBad, "This timeline file is refused (%d problem%s)", (int)e.problems.size(), e.problems.size() == 1 ? "" : "s");
+	else ImGui::TextColored(EditorStyle::kBad, "Save would be refused (%d problem%s)", (int)e.problems.size(), e.problems.size() == 1 ? "" : "s");
 	ImGui::PopFont();
-	ImGui::PushStyleColor(ImGuiCol_Text, EditorStyle::kTextMuted);
-	if (e.problems.empty())
-		ImGui::Text("%s    %d frames (60 Hz timeline frames)    %s", e.path.c_str(), e.doc.length, e.doc.loop ? "loops" : "plays once");
-	else ImGui::TextUnformatted(e.path.c_str());
+	EditorStyle::Hint(refusedOnDisk ? "The game refuses it too and skips this attack. Fix the file in a text editor, then press Reload files."
+		: "The game would refuse the file as it is now. Fix these, then save.");
+	for (const std::string& p : e.problems) ImGui::BulletText("%s", p.c_str());
+	ImGui::EndChild();
+	ImGui::PopStyleVar();
 	ImGui::PopStyleColor();
-	ImGui::Dummy(ImVec2(0, 6));
+	ImGui::Dummy(ImVec2(0, 4));
+}
 
-	if (!e.problems.empty())
-	{
-		ImGui::PushStyleColor(ImGuiCol_ChildBg, EditorStyle::kRefusedCard);
-		ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(16, 14));
-		ImGui::BeginChild("##refused", ImVec2(0, 0), ImGuiChildFlags_Border | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysUseWindowPadding);
-		ImGui::PushFont(EditorStyle::GetFonts().heading);
-		ImGui::TextColored(EditorStyle::kBad, "This timeline file is refused (%d problem%s)", (int)e.problems.size(), e.problems.size() == 1 ? "" : "s");
-		ImGui::PopFont();
-		EditorStyle::Hint("The game refuses it too and skips this attack. Fix the file, then press Reload files.");
-		ImGui::Separator();
-		for (const std::string& p : e.problems) ImGui::BulletText("%s", p.c_str());
-		ImGui::EndChild();
-		ImGui::PopStyleVar();
-		ImGui::PopStyleColor();
-		return;
-	}
+void TimelineTab::DrawBody(Entry& e, ImVec2 size)
+{
+	// title row: the attack, its unsaved marker, the file actions on the right
+	ImGui::PushFont(EditorStyle::GetFonts().title);
+	ImGui::TextUnformatted(e.Editable() ? e.doc.displayName.c_str() : e.name.c_str());
+	ImGui::PopFont();
+	if (e.Dirty()) { ImGui::SameLine(0, 12); EditorStyle::Chip("unsaved", EditorStyle::kWarn); }
+	const float buttons = 3 * 86.0f + 2 * ImGui::GetStyle().ItemSpacing.x;
+	ImGui::SameLine(size.x - buttons);
+	ImGui::BeginDisabled(e.undo.empty());
+	if (ImGui::Button("Undo", ImVec2(86, 0))) Undo();
+	ImGui::EndDisabled();
+	ImGui::SameLine();
+	ImGui::BeginDisabled(!e.Dirty());
+	if (ImGui::Button("Revert", ImVec2(86, 0))) Revert();
+	ImGui::EndDisabled();
+	ImGui::SameLine();
+	ImGui::BeginDisabled(!e.Editable());
+	if (EditorStyle::AccentButton("Save", ImVec2(86, 0))) Save();
+	ImGui::EndDisabled();
+
+	ImGui::PushStyleColor(ImGuiCol_Text, EditorStyle::kTextMuted);
+	ImGui::Text("%s    %d frames (60 Hz timeline frames)    %s", e.path.c_str(), e.doc.length, e.doc.loop ? "loops" : "plays once");
+	ImGui::TextUnformatted(m_status.c_str());
+	ImGui::PopStyleColor();
+	ImGui::Dummy(ImVec2(0, 4));
+
+	DrawProblems(e);
+	if (!e.Editable()) return;
 	if (!m_slow.problems.empty())
 	{
 		ImGui::PushStyleColor(ImGuiCol_ChildBg, EditorStyle::kWarningCard);
 		ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(16, 12));
 		ImGui::BeginChild("##slow_refused", ImVec2(0, 0), ImGuiChildFlags_Border | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysUseWindowPadding);
-		ImGui::TextColored(EditorStyle::kWarn, "%s is refused, so no attack gets a slow wind-up:", EnemyAttackSlowdown::kPath);
+		ImGui::TextColored(EditorStyle::kWarn, "%s is refused for these timelines, so no attack would get a slow wind-up:", EnemyAttackSlowdown::kPath);
 		for (const std::string& p : m_slow.problems) ImGui::BulletText("%s", p.c_str());
 		ImGui::EndChild();
 		ImGui::PopStyleVar();
@@ -267,72 +668,102 @@ void TimelineTab::DrawTimeline(const Entry& e, ImVec2 size)
 		ImGui::Dummy(ImVec2(0, 4));
 	}
 
+	DrawTransport(e);
 	EditorStyle::BeginCard("##lanes");
-	DrawLanes(e);
+	DrawLanes(e, ImGui::GetContentRegionAvail().y);
 	EditorStyle::EndCard();
-
-	// the legend: a lane's colour is its kind
-	auto key = [](const char* text, const ImVec4& colour)
-	{
-		const ImVec2 p = ImGui::GetCursorScreenPos();
-		const float h = ImGui::GetTextLineHeight();
-		ImGui::GetWindowDrawList()->AddRectFilled(ImVec2(p.x, p.y + 3), ImVec2(p.x + 22, p.y + h - 3),
-			ImGui::GetColorU32(EditorStyle::WithAlpha(colour, kBarAlpha)), kRounding);
-		ImGui::Dummy(ImVec2(28, h));
-		ImGui::SameLine(0, 0);
-		ImGui::TextUnformatted(text);
-		ImGui::SameLine(0, 22);
-	};
-	key("clip", kClipColour);
-	key("hitbox on", ColourOf(TimelineFile::Kind::Hitbox));
-	key("tracking", ColourOf(TimelineFile::Kind::Tracking));
-	key("play speed", ColourOf(TimelineFile::Kind::PlaySpeed));
-	key("added at load", kAddedColour);
-	ImGui::NewLine();
-	ImGui::Dummy(ImVec2(0, 4));
-	EditorStyle::Hint("Frames are 60 Hz timeline frames, [start, end). A play-speed window and the slow wind-ups change how long a "
-		"frame lasts in the game, never which frame a window opens on. The Director's beats (attack started, hit wind-up, "
-		"hit active, impact) are posted at each hitbox's frames; enemy_attack_events.json names the impacts.");
 }
 
-void TimelineTab::DrawLanes(const Entry& e)
+void TimelineTab::DrawTransport(Entry& e)
 {
-	const int length = (std::max)(e.doc.length, 1);
-	const std::vector<Row> rows = RowsOf(e, m_slow);
+	const int length = (std::max)(1, e.doc.length);
+	if (EditorStyle::AccentButton(m_playing ? "Pause" : "Play", ImVec2(86, 0))) m_playing = !m_playing;
+	ImGui::SameLine();
+	if (ImGui::Button("|<", ImVec2(36, 0))) { m_playing = false; m_frame = 0; }
+	ImGui::SameLine();
+	ImGui::SetNextItemWidth(220);
+	int frame = m_frame;
+	if (ImGui::SliderInt("##frame", &frame, 0, length - 1, "frame %d")) { m_playing = false; SetFrame(frame); }
+	ImGui::SameLine();
+	ImGui::Checkbox("Play-speed windows change the preview", &m_honourSpeed);
+	ImGui::SameLine();
+	ImGui::PushStyleColor(ImGuiCol_Text, EditorStyle::kTextMuted);
+	ImGui::Text("x%.2f here", SpeedAt(e, m_frame));
+	ImGui::PopStyleColor();
+}
+
+void TimelineTab::DrawLanes(Entry& e, float availHeight)
+{
+	const Doc& d = e.doc;
+	const int length = (std::max)(d.length, 1);
+	if (m_drag == Drag::None) m_laneFrames = LaneFrames(e);
+
+	// the rows: a heading, the clips (file order), a heading, the tracks (file order), the windows added at load
+	struct Row { bool section = false; std::string label, sub; bool clip = false; int index = -1; };
+	std::vector<Row> rows;
+	rows.push_back({ true, "Animation", "clips in a row" });
+	for (int i = 0; i < (int)d.clips.size(); ++i) rows.push_back({ false, "clip " + std::to_string(i + 1), d.clips[i].clip, true, i });
+	rows.push_back({ true, "Tracks", "in the file" });
+	for (int i = 0; i < (int)d.tracks.size(); ++i)
+	{
+		const Track& t = d.tracks[i];
+		std::string sub = t.kind == Kind::Hitbox ? t.hitbox + (t.swipe ? ", swipe" : "")
+			: t.kind == Kind::Tracking ? t.tracking + ", " + Metres(t.reach.reach) : "play speed " + Speed(t.speed);
+		rows.push_back({ false, t.id, sub, false, i });
+	}
+	rows.push_back({ true, "Added when the game loads", "" });
+	rows.push_back({ false, "slow wind-ups", "enemy_attacks.json", false, -1 });
+
 	ImDrawList* dl = ImGui::GetWindowDrawList();
 	const ImVec2 origin = ImGui::GetCursorScreenPos();
 	const float width = ImGui::GetContentRegionAvail().x;
 	const float x0 = origin.x + kLabelWidth;
 	const float laneW = (std::max)(width - kLabelWidth - 6.0f, 60.0f);
-	const float ppf = laneW / (float)length;
+	const float ppf = laneW / (float)(std::max)(1, m_laneFrames);
 	auto X = [&](float frame) { return x0 + frame * ppf; };
+	auto FrameAt = [&](float x) { return (int)std::lround((x - x0) / ppf); };
 	float height = kRulerHeight;
 	for (const Row& r : rows) height += r.section ? kSectionHeight : kLaneHeight;
 	const float lineH = ImGui::GetTextLineHeight();
 	ImFont* heading = EditorStyle::GetFonts().heading != nullptr ? EditorStyle::GetFonts().heading : ImGui::GetFont();
 
-	// ruler: a number every `step` frames, a small tick every step / 5 when there is room
+	// the canvas takes the mouse (one item for the whole lane area)
+	ImGui::InvisibleButton("##lane_canvas", ImVec2(width, (std::max)(height, 1.0f)));
+	const bool hovered = ImGui::IsItemHovered();
+	const ImVec2 mouse = ImGui::GetIO().MousePos;
+
+	// past the timeline's length: darker, so a clip dragged out there reads as outside
+	dl->AddRectFilled(ImVec2(X((float)length), origin.y), ImVec2(x0 + laneW, origin.y + height), ImGui::GetColorU32(EditorStyle::kRowAlt));
 	const int step = RulerStep(ppf);
 	const int minor = step >= 5 && step / 5 * ppf >= 6.0f ? step / 5 : step;
 	const ImU32 lineCol = ImGui::GetColorU32(EditorStyle::kLine);
 	const ImU32 textMuted = ImGui::GetColorU32(EditorStyle::kTextMuted);
-	for (int f = 0; f <= length; f += minor)
+	for (int f = 0; f <= m_laneFrames; f += minor)
 	{
 		const bool major = f % step == 0;
 		dl->AddLine(ImVec2(X((float)f), origin.y + kRulerHeight - (major ? 9.0f : 5.0f)), ImVec2(X((float)f), origin.y + kRulerHeight), lineCol);
-		if (major)
-		{
-			const std::string n = std::to_string(f);
-			dl->AddText(ImVec2(X((float)f) - ImGui::CalcTextSize(n.c_str()).x * 0.5f, origin.y + 2), textMuted, n.c_str());
-			// a faint guide down through the lanes, so a window's frame can be read off the ruler
-			dl->AddLine(ImVec2(X((float)f), origin.y + kRulerHeight), ImVec2(X((float)f), origin.y + height),
-				ImGui::GetColorU32(EditorStyle::WithAlpha(EditorStyle::kLine, 0.45f)));
-		}
+		if (!major) continue;
+		const std::string n = std::to_string(f);
+		dl->AddText(ImVec2(X((float)f) - ImGui::CalcTextSize(n.c_str()).x * 0.5f, origin.y + 2), textMuted, n.c_str());
+		dl->AddLine(ImVec2(X((float)f), origin.y + kRulerHeight), ImVec2(X((float)f), origin.y + height), ImGui::GetColorU32(EditorStyle::WithAlpha(EditorStyle::kLine, 0.45f)));
 	}
 	dl->AddLine(ImVec2(x0, origin.y + kRulerHeight), ImVec2(x0 + laneW, origin.y + kRulerHeight), lineCol);
+	dl->AddLine(ImVec2(X((float)length), origin.y), ImVec2(X((float)length), origin.y + height), ImGui::GetColorU32(EditorStyle::kTextMuted), 1.5f);
 	dl->AddText(ImVec2(origin.x, origin.y + 2), textMuted, "frame");
 
+	auto barText = [&](ImVec2 a, ImVec2 c, float from, const std::string& text, float y, float h)
+	{
+		if (text.empty() || c.x - from <= kMinTextWidth) return;
+		dl->PushClipRect(ImVec2(from, a.y), ImVec2(c.x - 4, c.y), true);
+		dl->AddText(ImVec2(from + 6, y + (h - lineH) * 0.5f), ImGui::GetColorU32(EditorStyle::kOnFill), text.c_str());
+		dl->PopClipRect();
+	};
+
+	// rows, and what the mouse is over
 	std::string tip;
+	int hoverIndex = -1;
+	bool hoverClip = false;
+	Drag hoverMode = Drag::None;
 	float y = origin.y + kRulerHeight;
 	for (size_t i = 0; i < rows.size(); ++i)
 	{
@@ -340,8 +771,7 @@ void TimelineTab::DrawLanes(const Entry& e)
 		const float h = r.section ? kSectionHeight : kLaneHeight;
 		if (r.section)
 		{
-			dl->AddText(heading, EditorStyle::kHeadingSize, ImVec2(origin.x, y + h - lineH - 4),
-				ImGui::GetColorU32(EditorStyle::kText), r.label.c_str());
+			dl->AddText(heading, EditorStyle::kHeadingSize, ImVec2(origin.x, y + h - lineH - 4), ImGui::GetColorU32(EditorStyle::kText), r.label.c_str());
 			if (!r.sub.empty())
 			{
 				const float w = heading->CalcTextSizeA(EditorStyle::kHeadingSize, FLT_MAX, 0.0f, r.label.c_str()).x;
@@ -350,7 +780,8 @@ void TimelineTab::DrawLanes(const Entry& e)
 			y += h;
 			continue;
 		}
-		if (i % 2 == 0) dl->AddRectFilled(ImVec2(origin.x, y), ImVec2(x0 + laneW, y + h), ImGui::GetColorU32(EditorStyle::kRowAlt));
+		const bool selected = r.index >= 0 && (r.clip ? r.index == m_clip : r.index == m_track);
+		dl->AddRectFilled(ImVec2(origin.x, y), ImVec2(x0 + laneW, y + h), ImGui::GetColorU32(selected ? EditorStyle::kAccentDim : (i % 2 == 0 ? EditorStyle::kRowAlt : ImVec4(0, 0, 0, 0))));
 		dl->AddText(ImVec2(origin.x + 12, y + (h - lineH) * 0.5f), ImGui::GetColorU32(EditorStyle::kText), r.label.c_str());
 		if (!r.sub.empty())
 		{
@@ -359,34 +790,335 @@ void TimelineTab::DrawLanes(const Entry& e)
 			dl->AddText(ImVec2(origin.x + 12 + w + 8, y + (h - lineH) * 0.5f), textMuted, r.sub.c_str());
 			dl->PopClipRect();
 		}
-		for (const Bar& b : r.bars)
+		const bool rowHovered = hovered && mouse.y >= y && mouse.y < y + h;
+
+		int s = 0, en = 0;
+		if (r.clip)
 		{
-			const ImVec2 a(X((float)b.start), y + kBarInset), c(X((float)b.end), y + h - kBarInset);
-			dl->AddRectFilled(a, c, ImGui::GetColorU32(EditorStyle::WithAlpha(b.colour, kBarAlpha)), kRounding);
-			if (b.fadeEnd > b.start)
-				dl->AddRectFilled(a, ImVec2(X((float)b.fadeEnd), c.y), ImGui::GetColorU32(EditorStyle::WithAlpha(EditorStyle::kPanelRaised, 1.0f - kFadeAlpha)), kRounding);
-			// the name starts on the solid part (after a crossfade) and is cut at the bar's end, so a short clip still
-			// shows the start of its name; the tooltip has all of it
-			const float solid = b.fadeEnd > b.start ? X((float)b.fadeEnd) : a.x;
-			if (!b.text.empty() && c.x - solid > kMinTextWidth)
+			const Clip& c = d.clips[r.index];
+			s = c.start; en = c.End();
+			// the whole source clip, faint: what the trim cut off
+			const int source = m_offer.clipFrames(c.clip);
+			if (source > 0)
+				dl->AddRectFilled(ImVec2((std::max)(x0, X((float)(c.start - c.clipIn))), y + kBarInset + 3), ImVec2((std::min)(x0 + laneW, X((float)(c.start - c.clipIn + source))), y + h - kBarInset - 3),
+					ImGui::GetColorU32(EditorStyle::WithAlpha(kClipColour, kTrimAlpha)), kRounding);
+			const ImVec2 a(X((float)s), y + kBarInset), b(X((float)en), y + h - kBarInset);
+			dl->AddRectFilled(a, b, ImGui::GetColorU32(EditorStyle::WithAlpha(kClipColour, kBarAlpha)), kRounding);
+			const int from = FadeFrom(d, (size_t)r.index);
+			float solid = a.x;
+			if (from >= 0)
 			{
-				dl->PushClipRect(ImVec2(solid, a.y), ImVec2(c.x - 4, c.y), true);
-				dl->AddText(ImVec2(solid + 6, y + (h - lineH) * 0.5f), ImGui::GetColorU32(EditorStyle::kOnFill), b.text.c_str());
-				dl->PopClipRect();
+				const int fadeEnd = (std::min)(d.clips[from].End(), en);
+				dl->AddRectFilled(a, ImVec2(X((float)fadeEnd), b.y), ImGui::GetColorU32(EditorStyle::WithAlpha(EditorStyle::kPanelRaised, 1.0f - kFadeAlpha)), kRounding);
+				solid = X((float)fadeEnd);
 			}
-			if (ImGui::IsMouseHoveringRect(a, c)) tip = r.label + ": " + b.tip;
+			barText(a, b, solid, c.clip + "  clip " + std::to_string(c.clipIn) + "-" + std::to_string(c.clipOut), y, h);
+			if (selected) dl->AddRect(a, b, ImGui::GetColorU32(EditorStyle::kText), kRounding, 0, 2.0f);
+			if (rowHovered && mouse.x >= a.x && mouse.x <= b.x)
+				tip = c.clip + "\n" + Frames(s, en) + " = clip frames " + std::to_string(c.clipIn) + "-" + std::to_string(c.clipOut) +
+				(from >= 0 ? "\ncrossfades in from " + d.clips[from].clip : "");
+		}
+		else if (r.index >= 0)
+		{
+			const Track& t = d.tracks[r.index];
+			s = t.start; en = t.end;
+			const ImVec2 a(X((float)s), y + kBarInset), b(X((float)en), y + h - kBarInset);
+			dl->AddRectFilled(a, b, ImGui::GetColorU32(EditorStyle::WithAlpha(ColourOf(t.kind), kBarAlpha)), kRounding);
+			if (t.kind == Kind::Tracking) dl->AddLine(ImVec2(a.x, b.y - 1), ImVec2(b.x, a.y + 1), ImGui::GetColorU32(EditorStyle::WithAlpha(EditorStyle::kOnFill, 0.5f)), 1.5f); // t ramps 0 -> 1
+			const std::string text = t.kind == Kind::Hitbox ? "hit " + std::to_string(s) + "-" + std::to_string(en)
+				: t.kind == Kind::Tracking ? Metres(t.reach.reach) + "  " + std::to_string(s) + "-" + std::to_string(en) : Speed(t.speed);
+			barText(a, b, a.x, text, y, h);
+			if (selected) dl->AddRect(a, b, ImGui::GetColorU32(EditorStyle::kText), kRounding, 0, 2.0f);
+			if (rowHovered && mouse.x >= a.x && mouse.x <= b.x)
+			{
+				tip = t.kind == Kind::Hitbox ? "hitbox \"" + t.hitbox + "\" is on, " + Frames(s, en) + (t.swipe ? "\nthe swipe clip: no slow wind-up" : "")
+					: t.kind == Kind::Tracking ? "turns + slides toward the player (" + t.tracking + "), " + Frames(s, en) + "\nends " + Metres(t.reach.reach) + " from the player"
+					: "plays " + Speed(t.speed) + ", " + Frames(s, en);
+				if (!t.note.empty()) tip += "\n" + t.note;
+			}
+		}
+		else
+		{
+			for (const EnemyAttackSlowdown::Placed& p : m_slow.windows)
+			{
+				if (p.attack->timeline != e.name) continue;
+				const ImVec2 a(X((float)p.window.start), y + kBarInset), b(X((float)p.window.end), y + h - kBarInset);
+				dl->AddRectFilled(a, b, ImGui::GetColorU32(EditorStyle::WithAlpha(kAddedColour, kBarAlpha)), kRounding);
+				barText(a, b, a.x, Speed(p.window.speed), y, h);
+				if (rowHovered && mouse.x >= a.x && mouse.x <= b.x)
+					tip = "slow wind-up before hit \"" + p.hit + "\": " + Frames(p.window.start, p.window.end) + " at " + Speed(p.window.speed) + p.note +
+					"\nplaced by the game from the hit's frames: move the hit and it moves along";
+			}
+		}
+		// the mouse: an edge resizes, the middle moves, the empty lane scrubs (the slow wind-ups are the game's, not editable)
+		if (rowHovered && mouse.x >= x0 - kEdgeGrab)
+		{
+			hoverMode = Drag::Scrub;
+			if (r.index >= 0)
+			{
+				const float xs = X((float)s), xe = X((float)en), zone = (std::min)(kEdgeGrab, (xe - xs) / 3.0f);
+				if (std::fabs(mouse.x - xe) <= zone) { hoverMode = Drag::End; hoverIndex = r.index; hoverClip = r.clip; }
+				else if (std::fabs(mouse.x - xs) <= zone) { hoverMode = Drag::Start; hoverIndex = r.index; hoverClip = r.clip; }
+				else if (mouse.x > xs && mouse.x < xe) { hoverMode = Drag::Move; hoverIndex = r.index; hoverClip = r.clip; }
+			}
 		}
 		y += h;
 	}
+	if (hovered && mouse.y < origin.y + kRulerHeight && mouse.x >= x0) hoverMode = Drag::Scrub;
 
-	// the frame under the mouse
-	const ImVec2 m = ImGui::GetIO().MousePos;
-	if (m.x >= x0 && m.x <= x0 + laneW && m.y >= origin.y && m.y <= origin.y + height)
+	// the playhead
+	const float phx = X((float)m_frame + 0.5f);
+	dl->AddLine(ImVec2(phx, origin.y), ImVec2(phx, origin.y + height), ImGui::GetColorU32(kPlayheadColour), 2.0f);
+	dl->AddTriangleFilled(ImVec2(phx - 6, origin.y), ImVec2(phx + 6, origin.y), ImVec2(phx, origin.y + 9), ImGui::GetColorU32(kPlayheadColour));
+
+	if (m_drag == Drag::None && (hoverMode == Drag::Start || hoverMode == Drag::End)) ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeEW);
+	if (hovered && ImGui::IsMouseClicked(ImGuiMouseButton_Left) && hoverMode != Drag::None)
 	{
-		const int f = (std::min)((int)((m.x - x0) / ppf), length - 1);
-		dl->AddLine(ImVec2(X((float)f), origin.y), ImVec2(X((float)f), origin.y + height),
-			ImGui::GetColorU32(EditorStyle::WithAlpha(EditorStyle::kAccent, kHoverLineAlpha)), 2.0f);
-		ImGui::SetTooltip("frame %d%s%s", f, tip.empty() ? "" : "\n", tip.c_str());
+		const int f = std::clamp(FrameAt(mouse.x), 0, m_laneFrames);
+		if (hoverMode == Drag::Scrub) { m_track = m_clip = -1; BeginDrag(Drag::Scrub, false, -1, f); DragTo(f); }
+		else BeginDrag(hoverMode, hoverClip, hoverIndex, f);
 	}
-	ImGui::Dummy(ImVec2(width, height));
+	if (m_drag != Drag::None)
+	{
+		if (ImGui::IsMouseDown(ImGuiMouseButton_Left)) DragTo(std::clamp(FrameAt(mouse.x), 0, m_laneFrames));
+		else EndDrag();
+	}
+
+	if (hovered && mouse.x >= x0)
+	{
+		const int f = std::clamp((int)((mouse.x - x0) / ppf), 0, m_laneFrames);
+		dl->AddLine(ImVec2(X((float)f), origin.y), ImVec2(X((float)f), origin.y + height), ImGui::GetColorU32(EditorStyle::WithAlpha(EditorStyle::kAccent, kHoverLineAlpha)), 1.0f);
+		if (m_drag == Drag::None) ImGui::SetTooltip("frame %d%s%s", f, tip.empty() ? "" : "\n", tip.c_str());
+	}
+
+	// the legend: a lane's colour is its kind
+	ImGui::Dummy(ImVec2(0, 6));
+	auto key = [](const char* text, const ImVec4& colour)
+	{
+		const ImVec2 p = ImGui::GetCursorScreenPos();
+		const float h = ImGui::GetTextLineHeight();
+		ImGui::GetWindowDrawList()->AddRectFilled(ImVec2(p.x, p.y + 3), ImVec2(p.x + 22, p.y + h - 3), ImGui::GetColorU32(EditorStyle::WithAlpha(colour, kBarAlpha)), kRounding);
+		ImGui::Dummy(ImVec2(28, h));
+		ImGui::SameLine(0, 0);
+		ImGui::TextUnformatted(text);
+		ImGui::SameLine(0, 22);
+	};
+	key("clip", kClipColour);
+	key("hitbox on", ColourOf(Kind::Hitbox));
+	key("tracking", ColourOf(Kind::Tracking));
+	key("play speed", ColourOf(Kind::PlaySpeed));
+	key("added at load", kAddedColour);
+	ImGui::NewLine();
+	(void)availHeight;
+}
+
+void TimelineTab::DrawPreview(Entry& e, ImVec2 pos, ImVec2 size)
+{
+	m_preview.SetModel(EnemyAttackFiles::kModelFile, EnemyAttackFiles::kMaterialFile, EnemyAttackFiles::kModelScale);
+	std::vector<ModelPreview::TimelineClip> clips;
+	for (const Clip& c : e.doc.clips)
+		if (const char* file = ClipFileOf(c.clip)) clips.push_back({ file, c.start, c.clipIn, c.clipOut });
+	m_preview.ShowTimeline(clips, (float)m_frame);
+
+	// the attack boxes on at this frame (the selected hitbox bar's box faint when it is off), the enemy's own shapes
+	std::vector<ModelPreview::ColliderShape> shapes;
+	std::string on;
+	for (size_t k = 0; k < std::size(EnemyAttackFiles::kHitboxes); ++k)
+	{
+		bool active = false, selected = false;
+		for (int i = 0; i < (int)e.doc.tracks.size(); ++i)
+		{
+			const Track& t = e.doc.tracks[i];
+			if (t.kind != Kind::Hitbox || t.hitbox != EnemyAttackFiles::kHitboxes[k]) continue;
+			active |= m_frame >= t.start && m_frame < t.end;
+			selected |= i == m_track;
+		}
+		if (!active && !selected) continue;
+		const EnemyAttackFiles::HitboxShape& s = EnemyAttackFiles::kHitboxShapes[k];
+		ModelPreview::ColliderShape c;
+		c.bone = s.bone;
+		c.bone2 = s.bone2 != nullptr ? s.bone2 : "";
+		c.capsule = s.bone2 == nullptr;
+		c.radius = s.radius;
+		c.halfHeight = s.halfHeight;
+		c.offset = { 0.0f, s.offsetY, 0.0f };
+		c.attack = true;
+		c.enabled = active;
+		shapes.push_back(c);
+		if (active) on += std::string(on.empty() ? "" : ", ") + EnemyAttackFiles::kHitboxes[k];
+	}
+	m_preview.SetColliders(shapes);
+
+	// tracking: the reach of the selected tracking bar, else of the one running at this frame
+	const Track* reach = nullptr;
+	if (const Track* t = SelectedTrack(); t != nullptr && t->kind == Kind::Tracking) reach = t;
+	for (const Track& t : e.doc.tracks)
+		if (reach == nullptr && t.kind == Kind::Tracking && m_frame >= t.start && m_frame < t.end) reach = &t;
+	m_preview.SetReachMarker(reach != nullptr ? reach->reach.reach : 0.0f);
+
+	const bool hovered = ImGui::IsWindowHovered();
+	m_preview.Draw(pos.x, pos.y, size.x, size.y, hovered);
+
+	ImDrawList* dl = ImGui::GetWindowDrawList();
+	dl->AddRectFilled(pos, ImVec2(pos.x + size.x, pos.y + 40), ImGui::GetColorU32(EditorStyle::kViewportBar));
+	ImGui::PushStyleColor(ImGuiCol_Text, EditorStyle::kViewportText); // the overlay sits on the dark render, not on a panel
+	ImGui::SetCursorScreenPos(ImVec2(pos.x + 14, pos.y + 9));
+	ImGui::PushFont(EditorStyle::GetFonts().heading);
+	ImGui::Text("Preview  frame %d", m_frame);
+	ImGui::PopFont();
+	ImGui::SetCursorScreenPos(ImVec2(pos.x + 14, pos.y + size.y - 2 * ImGui::GetTextLineHeightWithSpacing() - 8));
+	ImGui::PushStyleColor(ImGuiCol_Text, EditorStyle::kViewportTextMuted);
+	ImGui::Text("hitbox on: %s", on.empty() ? "none" : on.c_str());
+	if (reach != nullptr) ImGui::Text("ring: %s ends %s from the player", reach->id.c_str(), Metres(reach->reach.reach).c_str());
+	else ImGui::TextUnformatted("ring: no tracking bar here");
+	ImGui::PopStyleColor();
+	if (!m_preview.Status().empty())
+	{
+		ImGui::SetCursorScreenPos(ImVec2(pos.x + 14, pos.y + size.y * 0.5f));
+		ImGui::TextUnformatted(m_preview.Status().c_str());
+	}
+	ImGui::PopStyleColor();
+}
+
+void TimelineTab::DrawInspector(Entry& e)
+{
+	if (!e.Editable()) { EditorStyle::Hint("A refused file is shown read-only."); return; }
+	if (Track* t = SelectedTrack()) DrawTrackInspector(e, *t);
+	else if (Clip* c = SelectedClip()) DrawClipInspector(e, *c);
+	else
+	{
+		EditorStyle::SectionTitle("Selected bar");
+		EditorStyle::Hint("Click a bar in the lanes to edit its frames and numbers.");
+	}
+
+	ImGui::Dummy(ImVec2(0, 10));
+	EditorStyle::SectionTitle("Add");
+	if (EditorStyle::QuietButton("+ Hitbox")) AddTrack(Kind::Hitbox);
+	ImGui::SameLine();
+	if (EditorStyle::QuietButton("+ Tracking")) AddTrack(Kind::Tracking);
+	ImGui::SameLine();
+	if (EditorStyle::QuietButton("+ Play speed")) AddTrack(Kind::PlaySpeed);
+	ImGui::SetNextItemWidth(260);
+	if (ImGui::BeginCombo("##addclip", "+ Clip (after the last one)"))
+	{
+		for (const EnemyAttackFiles::ClipFile& c : EnemyAttackFiles::kClips)
+			if (ImGui::Selectable(c.name)) AddClip(c.name);
+		ImGui::EndCombo();
+	}
+	EditorStyle::Hint("A new bar starts at the playhead. A new hitbox also needs its line in enemy_attacks.json (Save says so).");
+
+	ImGui::Dummy(ImVec2(0, 10));
+	EditorStyle::SectionTitle("Timeline");
+	ImGui::SetNextItemWidth(140);
+	ImGui::InputInt("Length (frames)", &e.doc.length);
+	e.doc.length = std::clamp(e.doc.length, 1, 3600);
+	ImGui::SameLine();
+	if (EditorStyle::QuietButton("= clips end") && ClipsEnd(e.doc) > 0) e.doc.length = ClipsEnd(e.doc);
+}
+
+void TimelineTab::DrawTrackInspector(Entry& e, Track& t)
+{
+	EditorStyle::SectionTitle(("Bar \"" + t.id + "\"").c_str());
+	EditorStyle::Chip(KindLabel(t.kind), ColourOf(t.kind));
+	ImGui::Dummy(ImVec2(0, 2));
+	const int length = (std::max)(1, e.doc.length);
+	ImGui::SetNextItemWidth(130);
+	if (ImGui::InputInt("Start", &t.start)) t.start = std::clamp(t.start, 0, t.end - 1);
+	ImGui::SameLine();
+	if (ImGui::SmallButton("= playhead  [")) t.start = (std::min)(m_frame, t.end - 1);
+	ImGui::SetNextItemWidth(130);
+	if (ImGui::InputInt("End", &t.end)) t.end = std::clamp(t.end, t.start + 1, length);
+	ImGui::SameLine();
+	if (ImGui::SmallButton("= playhead + 1  ]")) t.end = (std::max)(m_frame + 1, t.start + 1);
+	ImGui::PushStyleColor(ImGuiCol_Text, EditorStyle::kTextMuted);
+	ImGui::Text("On %s; the end frame is the first one off", Frames(t.start, t.end).c_str());
+	ImGui::PopStyleColor();
+
+	auto pick = [](const char* label, std::string& value, const char* const* names, size_t count)
+	{
+		ImGui::SetNextItemWidth(200);
+		if (!ImGui::BeginCombo(label, value.c_str())) return;
+		for (size_t i = 0; i < count; ++i)
+			if (ImGui::Selectable(names[i], value == names[i])) value = names[i];
+		ImGui::EndCombo();
+	};
+	if (t.kind == Kind::Hitbox)
+	{
+		pick("Attack box", t.hitbox, EnemyAttackFiles::kHitboxes, std::size(EnemyAttackFiles::kHitboxes));
+		ImGui::Checkbox("The swipe (gets no slow wind-up)", &t.swipe);
+	}
+	else if (t.kind == Kind::Tracking)
+	{
+		pick("Behaviour", t.tracking, EnemyAttackFiles::kTracking, std::size(EnemyAttackFiles::kTracking));
+		ImGui::SetNextItemWidth(200);
+		ImGui::DragFloat("Reach (m)", &t.reach.reach, kReachDragStep, 0.1f, 10.0f, "%.2f");
+		EditorStyle::Hint("Where the player stands when the window ends, centre to centre. The ring in the preview.");
+		const bool warps = t.tracking == EnemyAttackFiles::kTracking[0];
+		ImGui::BeginDisabled(!warps);
+		ImGui::SetNextItemWidth(200);
+		ImGui::DragFloat("Warp gain", &t.reach.warpGain, kGainDragStep, 0.0f, 1.0f, "%.3f");
+		ImGui::EndDisabled();
+		EditorStyle::Hint(warps ? "Share of the gap closed per frame." : "Only the swipe behaviour uses it; the others land exactly on the reach.");
+		ImGui::SetNextItemWidth(200);
+		ImGui::DragFloat("Max step (m / frame)", &t.reach.maxStep, kStepDragStep, 0.0f, 1.0f, "%.3f");
+	}
+	else
+	{
+		ImGui::SetNextItemWidth(200);
+		ImGui::DragFloat("Speed (x)", &t.speed, kSpeedDragStep, 0.05f, 10.0f, "%.2f");
+	}
+	char note[256];
+	snprintf(note, sizeof(note), "%s", t.note.c_str());
+	ImGui::SetNextItemWidth(-1);
+	if (ImGui::InputTextWithHint("##note", "note (free text)", note, sizeof(note))) t.note = note;
+
+	ImGui::Dummy(ImVec2(0, 4));
+	const int index = m_track;
+	if (EditorStyle::QuietButton("Duplicate")) { DuplicateTrack(index); return; }
+	ImGui::SameLine();
+	if (EditorStyle::QuietButton("Delete bar")) { DeleteTrack(index); return; }
+}
+
+void TimelineTab::DrawClipInspector(Entry& e, Clip& c)
+{
+	EditorStyle::SectionTitle(("Clip " + std::to_string(m_clip + 1)).c_str());
+	ImGui::SetNextItemWidth(-1);
+	if (ImGui::BeginCombo("##clipname", c.clip.c_str()))
+	{
+		for (const EnemyAttackFiles::ClipFile& f : EnemyAttackFiles::kClips)
+			if (ImGui::Selectable(f.name, c.clip == f.name)) { c.clip = f.name; c.clipIn = 0; c.clipOut = (std::max)(1, m_offer.clipFrames(c.clip)); }
+		ImGui::EndCombo();
+	}
+	const int source = (std::max)(1, m_offer.clipFrames(c.clip));
+	ImGui::SetNextItemWidth(130);
+	if (ImGui::InputInt("Start (timeline)", &c.start)) c.start = (std::max)(0, c.start);
+	ImGui::SetNextItemWidth(130);
+	if (ImGui::InputInt("Clip in", &c.clipIn)) c.clipIn = std::clamp(c.clipIn, 0, c.clipOut - 1);
+	ImGui::SetNextItemWidth(130);
+	if (ImGui::InputInt("Clip out", &c.clipOut)) c.clipOut = std::clamp(c.clipOut, c.clipIn + 1, source);
+	ImGui::PushStyleColor(ImGuiCol_Text, EditorStyle::kTextMuted);
+	ImGui::Text("Timeline %d-%d plays clip frames %d-%d (of %d)", c.start, c.End(), c.clipIn, c.clipOut, source);
+	ImGui::PopStyleColor();
+
+	// the clip before this one (by start)
+	int prev = -1;
+	for (size_t i = 0; i < e.doc.clips.size(); ++i)
+		if ((int)i != m_clip && e.doc.clips[i].start < c.start && (prev < 0 || e.doc.clips[i].start > e.doc.clips[prev].start)) prev = (int)i;
+	if (prev >= 0)
+	{
+		const Clip& p = e.doc.clips[prev];
+		const int gap = c.start - p.End();
+		if (gap > 0) ImGui::Text("After clip %d: a %d frame gap (it holds its last frame)", prev + 1, gap);
+		else if (gap == 0) ImGui::Text("Right after clip %d (a cut, no blend)", prev + 1);
+		else ImGui::Text("Crossfades in from clip %d over %d frames", prev + 1, -gap);
+		if (EditorStyle::QuietButton("Cut after previous")) c.start = p.End();
+		ImGui::SameLine();
+		if (EditorStyle::QuietButton("Crossfade")) c.start = (std::max)(p.start + 1, p.End() - m_blendFrames);
+		ImGui::SameLine();
+		ImGui::SetNextItemWidth(90);
+		if (ImGui::InputInt("frames##blend", &m_blendFrames)) m_blendFrames = (std::max)(1, m_blendFrames);
+	}
+	else EditorStyle::Hint("The first clip.");
+	ImGui::Dummy(ImVec2(0, 4));
+	if (EditorStyle::QuietButton("Delete clip")) DeleteClip(m_clip);
 }

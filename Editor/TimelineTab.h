@@ -2,14 +2,21 @@
 #include "../Game/Timeline/EnemyAttackSlowdown.h"
 #include "../Game/Timeline/TimelineFile.h"
 #include "../Engine/Library/imgui/imgui.h"
+#include "ModelPreview.h"
 #include <string>
 #include <vector>
 
-// The Timeline Editor tab, read-only for now: the enemy's attack timelines (Game/Assets/Timelines/Enemy/*.timeline)
-// drawn as lanes on a frame ruler: the clips, every track of the file, and the slow wind-ups the game adds at load
-// (placed by the game's own code from enemy_attacks.json, so the tab shows what the game will play). The files are
-// checked with the game's own check against the names the enemy offers (EnemyAttackFiles), so a file the tab calls
-// broken is one the game refuses too, and the other way round.
+class Renderer;
+
+// The Timeline Editor tab: the enemy's attack timelines (Game/Assets/Timelines/Enemy/*.timeline) as lanes on a frame
+// ruler, edited in place: drag a bar's middle to move it, its edges to set its start / end (a clip's left edge trims
+// its first frame); the selected bar's numbers in the panel on the right; add / delete bars. The model preview plays
+// the attack's clips with the engine's own AnimationTimelineTrack at the frame under the playhead, the attack boxes on
+// at that frame, and a tracking bar's reach as a ring with a stand-in target. The slow wind-ups the game adds at load
+// are drawn from the game's own placement rule. Save writes the file only when the game's own checks pass: the file
+// check against the names the enemy offers (EnemyAttackFiles), enemy_attacks.json's hit list, and every tuning file
+// that names one of its hits; anything else is listed and nothing is written. The game reads a saved file again
+// before the enemy's next start of that attack.
 class TimelineTab
 {
 public:
@@ -17,31 +24,99 @@ public:
 	{
 		std::string name; // the attack's playlist name = the file name
 		std::string path;
-		TimelineFile::Doc doc;
-		std::vector<std::string> problems; // not empty = the game refuses it, for these reasons
+		TimelineFile::Doc doc;              // what the tab shows and edits
+		TimelineFile::Doc disk;             // the file as it is on disk (its check: diskProblems)
+		std::vector<std::string> diskProblems; // not empty = the game refuses the file on disk; the tab shows it read-only
+		std::string diskText;               // ToText(disk): doc differs = unsaved changes
+		std::string text;                   // ToText(doc), as of the last change
+		std::vector<std::string> problems;  // what the game would refuse if doc were saved now
+		std::vector<TimelineFile::Doc> undo;
+		TimelineFile::Doc committed;        // doc before the gesture now going on (one drag = one undo step)
+		bool Dirty() const { return text != diskText; }
+		bool Editable() const { return diskProblems.empty() || Dirty(); }
 	};
+	enum class Drag { None, Move, Start, End, Scrub };
 
 	TimelineTab() = default;
 	// Place keeps pointers into m_attacks: a copy would point into the original
 	TimelineTab(const TimelineTab&) = delete;
 	TimelineTab& operator=(const TimelineTab&) = delete;
 
-	void Init() { Reload(); }
-	void Reload(); // every file again, from disk
+	void Init(ID3D11Device* device, ID3D11DeviceContext* context, Renderer* renderer);
+	void Reload();               // every file again, from disk; an attack with unsaved changes keeps them
+	void Tick(float seconds);    // playback, on the editor's fixed 60 Hz tick
 	void Draw(ImVec2 origin, ImVec2 size);
-	void Select(const std::string& name);
 
+	void Select(const std::string& name);
 	const Entry* Selected() const;
 	int SlowWindowCount(const std::string& name) const; // the slow wind-ups the game adds to this attack at load
+	int DirtyCount() const;
+	const std::string& Status() const { return m_status; }
+
+	// The edits the panel and the lanes make (the mouse calls the same functions), on the selected attack.
+	void SelectTrack(int index);
+	void SelectClip(int index);
+	void SetFrame(int frame);
+	TimelineFile::Track* SelectedTrack();
+	TimelineFile::Clip* SelectedClip();
+	// a bar drag: grab at timeline frame `frame` (the bar is the selected track / clip), move the mouse to `frame`
+	void BeginDrag(Drag mode, bool clip, int index, int frame);
+	void DragTo(int frame);
+	void EndDrag();
+	void AddTrack(TimelineFile::Kind kind);
+	void DuplicateTrack(int index);
+	void DeleteTrack(int index);
+	void AddClip(const std::string& clip);
+	void DeleteClip(int index);
+	void Undo();
+	void Revert();               // drop the selected attack's changes
+	bool Save();                 // false = refused: the problems are in Selected()->problems (and the log)
 
 private:
+	Entry* Current();
+	void Refresh(Entry& e);      // problems + slow wind-ups for doc as it is now
+	void Commit();               // after this frame's edits: an undo step when a gesture ended, problems refreshed
+	std::vector<std::string> ProblemsOf(const Entry& e) const;
+	void PlaceSlowWindows();     // the slow wind-ups the game would add, from the docs as the tab shows them
+	float SpeedAt(const Entry& e, int frame) const;          // the timeline's play speed at a frame, wind-ups included
+	int LaneFrames(const Entry& e) const;
+	void HandleKeys();
+
 	void DrawList(ImVec2 size);
-	void DrawTimeline(const Entry& e, ImVec2 size);
-	void DrawLanes(const Entry& e);
+	void DrawBody(Entry& e, ImVec2 size);
+	void DrawTransport(Entry& e);
+	void DrawLanes(Entry& e, float height);
+	void DrawPreview(Entry& e, ImVec2 pos, ImVec2 size);
+	void DrawInspector(Entry& e);
+	void DrawTrackInspector(Entry& e, TimelineFile::Track& t);
+	void DrawClipInspector(Entry& e, TimelineFile::Clip& c);
+	void DrawProblems(const Entry& e);
 
 	std::vector<Entry> m_entries;
 	int m_selected = 0;
-	// Place keeps pointers into m_attacks: both are rebuilt together in Reload and never touched in between
+	// Place keeps pointers into m_attacks: both are rebuilt together in Replace and never touched in between
 	std::vector<EnemyAttackSlowdown::Attack> m_attacks;
 	EnemyAttackSlowdown::Plan m_slow;
+	TimelineFile::Offer m_offer;
+	// every text in the tuning files, with its file: a hit other data names ("<attack>.<hit>") is looked up here
+	// (read at Reload, so a drag doesn't read a dozen files every frame)
+	std::vector<std::pair<std::string, std::string>> m_tuningTexts;
+
+	int m_track = -1;            // the selected bar: a track, or
+	int m_clip = -1;             // a clip (only one of the two is >= 0)
+	int m_frame = 0;             // the playhead, timeline frames
+	bool m_playing = false;
+	float m_frameAccum = 0.0f;
+	bool m_honourSpeed = true;   // play-speed windows and the slow wind-ups change the preview's speed, as in the game
+	int m_blendFrames = 10;      // "Crossfade with previous" overlap
+
+	Drag m_drag = Drag::None;
+	bool m_dragClip = false;
+	int m_dragIndex = -1;
+	int m_dragGrab = 0;
+	int m_dragStart0 = 0, m_dragEnd0 = 0, m_dragIn0 = 0;
+	int m_laneFrames = 0;        // the ruler's scale, frozen while dragging so the lanes don't rescale under the mouse
+
+	ModelPreview m_preview;
+	std::string m_status;
 };

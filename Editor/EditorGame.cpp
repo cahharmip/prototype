@@ -60,7 +60,7 @@ public:
 		m_workspace.LoadFolder(kActorsFolder);
 		m_actorTab.Init(&m_workspace, &m_preview);
 		m_behaviorTab.Init(&m_workspace);
-		m_timelineTab.Init();
+		m_timelineTab.Init(device, context, renderer);
 		m_message = "Loaded " + std::to_string(m_workspace.Count()) + " actor" + (m_workspace.Count() == 1 ? "" : "s") + " from " + kActorsFolder;
 	}
 
@@ -79,6 +79,7 @@ public:
 	void Update(uint64_t deltaTime) override
 	{
 		m_preview.Tick(deltaTime / 1000000.0f); // the fixed 60 Hz tick: the clip plays at game speed
+		if (m_tab == kTimeline) m_timelineTab.Tick(deltaTime / 1000000.0f);
 	}
 
 	void Draw(uint64_t) override
@@ -119,7 +120,7 @@ private:
 		if (io.KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_S)) Save();
 	}
 
-	// Undo / Reload / Save act on the actor files; the read-only Timeline tab shows none of those files, so there they
+	// Undo / Reload / Save act on the actor files; the Timeline tab has its own (on its attack files), so there these
 	// would look like they act on what is on screen
 	bool ActorFileActions() const { return m_tab != kTimeline; }
 
@@ -222,17 +223,18 @@ private:
 		ImGui::PushStyleColor(ImGuiCol_WindowBg, EditorStyle::kBackground);
 		ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(16, 5));
 		ImGui::Begin("##footer", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoBringToFrontOnFocus);
-		const int dirty = m_workspace.DirtyCount();
+		const bool timeline = m_tab == kTimeline; // the footer speaks of the files the tab on screen edits
+		const int dirty = timeline ? m_timelineTab.DirtyCount() : m_workspace.DirtyCount();
 		const ImVec2 p = ImGui::GetCursorScreenPos();
 		ImGui::GetWindowDrawList()->AddCircleFilled(ImVec2(p.x + 5, p.y + ImGui::GetTextLineHeight() * 0.5f + 1), 4.0f,
 			ImGui::GetColorU32(dirty ? EditorStyle::kWarn : EditorStyle::kGood));
 		ImGui::Dummy(ImVec2(12, 0));
 		ImGui::SameLine();
 		if (dirty == 0) ImGui::TextUnformatted("No unsaved changes");
-		else ImGui::Text("Unsaved changes (%d actor%s)", dirty, dirty == 1 ? "" : "s");
+		else ImGui::Text("Unsaved changes (%d %s%s)", dirty, timeline ? "attack timeline" : "actor", dirty == 1 ? "" : "s");
 		ImGui::SameLine(0, 30);
 		ImGui::PushStyleColor(ImGuiCol_Text, EditorStyle::kTextMuted);
-		ImGui::TextUnformatted(m_message.c_str());
+		ImGui::TextUnformatted(timeline ? m_timelineTab.Status().c_str() : m_message.c_str());
 		ImGui::PopStyleColor();
 		ImGui::End();
 		ImGui::PopStyleVar();
