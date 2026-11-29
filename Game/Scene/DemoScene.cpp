@@ -11,7 +11,7 @@
 #include "../../Engine/Core/Headless.h"
 #include <cstdio>
 #include "../../Engine/Core/GpuProfiler.h"
-#include "../Actor/Runtime/ActorFile.h"
+#include "FightCast.h"
 #include "../Actor/Body/ActorBody.h"
 #include "../Actor/Body/BodyMotor.h"
 #include "../GameObject/HitMotion.h"
@@ -74,14 +74,6 @@ static void HeadlessLogTick(const std::string& player, Enemy* e)
 	Headless::WriteLine(line + whyNot + "}");
 }
 
-// one message listing every problem of an actor file that does not run, so one look shows all there is to fix
-static void LogRefusedActor(const std::string& file, const std::vector<std::string>& problems)
-{
-	std::wstring msg = L"ACTOR REFUSED " + Debug::ToWideString(file.c_str()) + L" (" + std::to_wstring(problems.size()) + L" problems, nothing of it runs):\n";
-	for (const std::string& p : problems) msg += L"  - " + Debug::ToWideString(p.c_str()) + L"\n";
-	Debug::Log(msg);
-}
-
 void DemoScene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Renderer* renderer, UINT width, UINT height)
 {
 	m_width = width;
@@ -133,52 +125,26 @@ void DemoScene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Rendere
 	// only after that, so a Task's Enter plays on a body that is there.
 	m_playerBody = nullptr;
 	m_playerScript = nullptr;
-	{
-		static bool s_registered = false; // the registries outlive scene restarts
-		if (!s_registered) { TaskRegistry::RegisterGameTasks(); MotionRegistry::RegisterGameMotions(); s_registered = true; }
-	}
-	m_status.Load(kStatusPath);
-	ActorLoadContext actorContext;
-	actorContext.externalEvents = m_status.VerdictEventIds();
-	actorContext.startBehavior = false;
-	m_actors = LoadActorFolder(kActorsFolder, actorContext);
+	m_status.Load(FightCast::kStatusPath);
+	// every actor file, checked and built the one way the title's list of refused files is made too
+	FightCast cast;
+	cast.Build(device, m_status.VerdictEventIds());
 	ActorBody* playerBody = nullptr;
-	// the enemy's actor: its body is the C++ Enemy (its states and brain are still that class's), built after the
-	// others; with no states in its file its actor is not ticked with them
-	std::unique_ptr<ActorRuntime> enemyActor;
-	// Q-13: the body section and the names the Tasks give it are checked here, together, so a broken actor gets ONE
-	// refusal listing all of it and never runs (it is dropped with its body)
-	for (auto it = m_actors.begin(); it != m_actors.end();)
+	for (FightCast::Member& member : cast.members)
 	{
-		std::unique_ptr<ActorRuntime>& actor = *it;
-		if (actor->id == kEnemyActorId) { enemyActor = std::move(actor); it = m_actors.erase(it); continue; }
-		std::unique_ptr<ActorBody> body = std::make_unique<ActorBody>();
-		std::vector<std::string> problems;
-		if (body->Load(actor->file, problems))
+		ActorBody* body = member.body.get();
+		body->transform->SetPosition(m_playerSpot.x, m_playerSpot.y, m_playerSpot.z);
+		const float scale = body->DefaultScale();
+		body->transform->SetScale(scale, scale, scale);
+		body->Motor()->SetCamera(m_camera);
+		member.actor->behavior.Start();
+		if (member.actor->id == kPlayerActorId)
 		{
-			body->Init(device);
-			body->transform->SetPosition(m_playerSpot.x, m_playerSpot.y, m_playerSpot.z);
-			const float scale = body->DefaultScale();
-			body->transform->SetScale(scale, scale, scale);
-			body->Motor()->SetCamera(m_camera);
-			body->AttachActor(actor.get());
-			actor->behavior.BindTasks(problems);
-		}
-		if (!problems.empty())
-		{
-			LogRefusedActor(actor->file, problems);
-			body.reset(); // first: its timelines call into the actor's Tasks
-			it = m_actors.erase(it);
-			continue;
-		}
-		++it;
-		actor->behavior.Start();
-		if (actor->id == kPlayerActorId)
-		{
-			playerBody = body.get();
+			playerBody = body;
 			body->GetComponent<StageMover>()->SetStage(&m_arenaPtr->GetCollision(), &m_tune.stage, &m_tune.stage.player);
 		}
-		m_objects.push_back(std::move(body)); // before the enemy: the legacy update and hit-check order
+		m_actors.push_back(std::move(member.actor));
+		m_objects.push_back(std::move(member.body)); // before the enemy: the legacy update and hit-check order
 	}
 	m_playerBody = playerBody;
 	m_status.CheckActors(m_actors); // the rage names in status.json against the actors that made it (Q-13)
@@ -190,26 +156,17 @@ void DemoScene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Rendere
 
 	// no enemy (its file refused or missing): the fight runs without one, nothing reads it
 	Enemy* enemyPtr = nullptr;
-	if (enemyActor == nullptr) Debug::Log(L"DemoScene: no \"" + Debug::ToWideString(kEnemyActorId) + L"\" actor in " + Debug::ToWideString(kActorsFolder) + L": the fight has no enemy\n");
-	else
+	if (cast.enemyActor == nullptr) Debug::Log(L"DemoScene: no \"" + Debug::ToWideString(FightCast::kEnemyActorId) + L"\" actor in " + Debug::ToWideString(FightCast::kActorsFolder) + L": the fight has no enemy\n");
+	else if (cast.enemy != nullptr) // null: its load check refused it (logged)
 	{
-		m_enemy = std::make_unique<Enemy>();
-		std::vector<std::string> problems;
-		if (m_enemy->Load(enemyActor->id, enemyActor->file, problems))
-		{
-			m_enemy->Init(device);
-			const float scale = m_enemy->DefaultScale();
-			m_enemy->transform->SetScale(scale, scale, scale);
-			m_enemy->transform->SetPosition(5.0f, 0.0f, 5.0f);
-			m_enemy->GetComponent<StageMover>()->SetStage(&m_arenaPtr->GetCollision(), &m_tune.stage, &m_tune.stage.enemy);
-			enemyPtr = m_enemy.get();
-			m_objects.push_back(std::move(m_enemy));
-		}
-		else
-		{
-			LogRefusedActor(enemyActor->file, problems);
-			m_enemy.reset();
-		}
+		m_enemy = std::move(cast.enemy);
+		m_enemy->Init(device);
+		const float scale = m_enemy->DefaultScale();
+		m_enemy->transform->SetScale(scale, scale, scale);
+		m_enemy->transform->SetPosition(5.0f, 0.0f, 5.0f);
+		m_enemy->GetComponent<StageMover>()->SetStage(&m_arenaPtr->GetCollision(), &m_tune.stage, &m_tune.stage.enemy);
+		enemyPtr = m_enemy.get();
+		m_objects.push_back(std::move(m_enemy));
 	}
 
 	m_main_camera->SetTargets(m_playerBody, enemyPtr);
@@ -241,7 +198,7 @@ void DemoScene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Rendere
 	m_director.SetAura(&m_aura);
 	// no enemy: none of its attacks posts, so the Director skips its rows naming them (as for one refused attack file)
 	m_director.SetEventNames(enemyPtr != nullptr ? enemyPtr->DirectorEventNames() : EnemyAttackEvents::Names{});
-	m_director.SetRefusedSources(enemyPtr != nullptr ? enemyPtr->RefusedAttacks() : ActorTimelines::NamesOf(kEnemyActorId));
+	m_director.SetRefusedSources(enemyPtr != nullptr ? enemyPtr->RefusedAttacks() : ActorTimelines::NamesOf(FightCast::kEnemyActorId));
 	m_director.Load(kDirectorPath);
 	m_director.Reset();
 	for (auto& actor : m_actors) actor->directorInbox = &m_director.Inbox();

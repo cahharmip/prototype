@@ -147,6 +147,9 @@
     <ClCompile Include="Game\Scene\StatusResolver.cpp">
       <Filter>Source Files\Game\Scene</Filter>
     </ClCompile>
+    <ClCompile Include="Game\Scene\FightCast.cpp">
+      <Filter>Source Files\Game\Scene</Filter>
+    </ClCompile>
     <ClCompile Include="Game\Scene\ScenarioDirector.cpp">
       <Filter>Source Files\Game\Scene</Filter>
     </ClCompile>
@@ -291,6 +294,9 @@
       <Filter>Source Files\Game\GameObject</Filter>
     </ClInclude>
     <ClInclude Include="Game\Scene\StatusResolver.h">
+      <Filter>Source Files\Game\Scene</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Scene\FightCast.h">
       <Filter>Source Files\Game\Scene</Filter>
     </ClInclude>
     <ClInclude Include="Game\Scene\ScenarioDirector.h">
