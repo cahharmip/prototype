@@ -1,40 +1,40 @@
 {
   "emitters": [
     {
-      "sheet": "vapor",
+      "sheet": "plume",
       "quad": "velocity",
       "clock": "real",
-      "additive": 0.1,
-      "emissive": 0.85,
+      "additive": 0.2,
+      "emissive": 1.15,
       "count": 1,
       "life": [
-        0.33,
-        0.45
+        0.38,
+        0.5
       ],
       "size": [
-        1.17,
-        1.43
+        1.08,
+        1.35
       ],
-      "aspect": 2.3,
+      "aspect": 4.6,
       "speed": [
-        1.5,
-        3.0
+        3,
+        5
       ],
       "shape": "sphere",
-      "radius": 0.08,
+      "radius": 0.06,
       "velocity": "cone",
       "basis": "dir",
-      "spread": 30,
-      "drag": 3.5,
-      "offsetAlong": 0.23,
+      "spread": 12,
+      "drag": 1.0,
+      "pivot": -0.94,
       "sizeOverLife": [
         [
           0,
-          0.8
+          0.75
         ],
         [
           1,
-          1.4
+          1.3
         ]
       ],
       "alphaOverLife": [
@@ -43,12 +43,12 @@
           0
         ],
         [
-          0.08,
-          0.72
+          0.06,
+          0.92
         ],
         [
-          0.55,
-          0.576
+          0.6,
+          0.736
         ],
         [
           1,
@@ -59,17 +59,17 @@
         [
           0,
           [
-            0.88,
-            0.94,
+            0.8,
+            0.9,
             1,
             1
           ]
         ],
         [
-          0.4,
+          0.35,
           [
+            0.55,
             0.7,
-            0.82,
             1,
             1
           ]
@@ -77,8 +77,8 @@
         [
           1,
           [
+            0.38,
             0.52,
-            0.66,
             0.92,
             1
           ]
@@ -86,43 +86,43 @@
       ],
       "keepColor": true,
       "cameraOffset": 2.5,
-      "nearFade": 0.8
+      "nearFade": 0
     },
     {
-      "sheet": "vaporB",
+      "sheet": "plumeB",
       "quad": "velocity",
       "clock": "real",
-      "additive": 0.1,
-      "emissive": 0.85,
+      "additive": 0.2,
+      "emissive": 1.15,
       "count": 1,
       "life": [
-        0.33,
-        0.45
+        0.38,
+        0.5
       ],
       "size": [
-        1.04,
-        1.3
+        0.99,
+        1.26
       ],
-      "aspect": 2.3,
+      "aspect": 4.6,
       "speed": [
-        1.5,
-        3.0
+        3,
+        5
       ],
       "shape": "sphere",
-      "radius": 0.08,
+      "radius": 0.06,
       "velocity": "cone",
       "basis": "dir",
-      "spread": 30,
-      "drag": 3.5,
-      "offsetAlong": 0.2,
+      "spread": 12,
+      "drag": 1.0,
+      "pivot": -0.94,
       "sizeOverLife": [
         [
           0,
-          0.8
+          0.75
         ],
         [
           1,
-          1.4
+          1.3
         ]
       ],
       "alphaOverLife": [
@@ -131,12 +131,12 @@
           0
         ],
         [
-          0.08,
-          0.72
+          0.06,
+          0.92
         ],
         [
-          0.55,
-          0.576
+          0.6,
+          0.736
         ],
         [
           1,
@@ -147,17 +147,17 @@
         [
           0,
           [
-            0.88,
-            0.94,
+            0.8,
+            0.9,
             1,
             1
           ]
         ],
         [
-          0.4,
+          0.35,
           [
+            0.55,
             0.7,
-            0.82,
             1,
             1
           ]
@@ -165,8 +165,8 @@
         [
           1,
           [
+            0.38,
             0.52,
-            0.66,
             0.92,
             1
           ]
@@ -174,7 +174,7 @@
       ],
       "keepColor": true,
       "cameraOffset": 2.5,
-      "nearFade": 0.8
+      "nearFade": 0
     },
     {
       "sheet": "streak",
@@ -183,7 +183,6 @@
       "additive": 1,
       "emissive": 2.2,
       "count": 8,
-      "delay": 0,
       "life": [
         0.12,
         0.22
@@ -202,8 +201,8 @@
       "radius": 0.05,
       "velocity": "cone",
       "basis": "dir",
-      "spread": 35,
-      "drag": 7,
+      "spread": 22,
+      "drag": 5,
       "gravity": 0.35,
       "randomFrame": true,
       "sizeOverLife": [
@@ -287,7 +286,7 @@
       "shape": "point",
       "velocity": "cone",
       "basis": "dir",
-      "spread": 110,
+      "spread": 60,
       "drag": 2.5,
       "gravity": 1.0,
       "alphaOverLife": [

@@ -13,10 +13,11 @@ filtering never bleed one frame into the next.
   wind   4x4 x 128 px  air streaks sliding along +x (axis-aligned quads stretch them along the strike)
   flash  2x2 x 256 px  4 impact stars (random rays), one per cell
   glow   1x1 x 256 px  soft round glow
-  streak 2x2 x 128 px  S16 impact spray: one liquid streak per cell along +x (bright head at +x, thinning tail),
+  streak 2x2 x 128 px  impact spray: one liquid streak per cell along +x (bright head at +x, thinning tail),
                        held per particle (randomFrame); the game stretches it along the velocity
-  vapor  4x2 x 256 px  impact spray vapour (D-94): a wispy turbulent plume streaming along +x from a root near
-  vaporB 4x2 x 256 px  the left edge, growing over its life then thinning into wisps (vaporB: another seed)
+  plume  4x4 x 256x128 px  impact spray plume: torn streaks flowing one way (+x) from a root at the left edge,
+  plumeB 4x4 x 256x128 px  a darker dense body with bright thin strands; lengthens, keeps flowing out, tears
+                           apart over its life (plumeB: another seed). Cells are 2:1 because the plume is long
 Run: python Tools/gen_vfx_atlas.py   Placeholder art: swap for real sheets later, same layout (or edit the json).
 """
 import json, os
@@ -51,11 +52,13 @@ def cell_grid(n):
     return (x + 0.5) / n * 2 - 1, (y + 0.5) / n * 2 - 1  # -1..1, y down
 
 
-def edge_fade(n):
-    """1 inside, 0 within GUTTER px of the edge (smooth): nothing reaches the neighbours."""
-    d = np.minimum.reduce([np.arange(n)[None, :].repeat(n, 0), np.arange(n)[::-1][None, :].repeat(n, 0),
-                           np.arange(n)[:, None].repeat(n, 1), np.arange(n)[::-1][:, None].repeat(n, 1)]).astype(float)
-    return np.clip((d - GUTTER) / (GUTTER * 2), 0, 1)
+def edge_fade(w, h=None):
+    """1 inside, 0 within GUTTER px of the edge (smooth): nothing reaches the neighbours. A w x h cell (h = w if
+    left out: the square sheets)."""
+    h = h or w
+    xs = np.minimum(np.arange(w), np.arange(w)[::-1])[None, :].repeat(h, 0)
+    ys = np.minimum(np.arange(h), np.arange(h)[::-1])[:, None].repeat(w, 1)
+    return np.clip((np.minimum(xs, ys).astype(float) - GUTTER) / (GUTTER * 2), 0, 1)
 
 
 def smooth(t):
@@ -177,40 +180,42 @@ def streak_cells(n=128, variants=4):
     return out
 
 
-def vapor_frames(n=256, frames=8):
-    """Spray vapour, not a round puff: a fan that widens away from its root (x = -0.85), its density torn by
-    domain-warped noise stretched along the flow, so the edges are wisps. Over the frames the plume lengthens,
-    widens, drifts out along +x and erodes into strands (the last frame is nearly gone)."""
-    x, y = cell_grid(n)
-    def field(sigma):  # smooth noise, stretched along the flow by an anisotropic blur (y, x)
-        g = gaussian_filter(rng.standard_normal((n, n * 2)), sigma=sigma, mode="wrap")
+def plume_frames(w=256, h=128, frames=16):
+    """A torn spray plume streaming one way (+x) from a root at the left edge. Each strand reaches a different
+    length, so the far edge is torn fingers, not a round front. RGB is low where the body is dense and high in
+    the thin fringes and along bright strand lines, so a blue colour curve gives a darker body with bright edges
+    (the centre never washes to white). Over the frames it lengthens, keeps sliding outward and tears apart."""
+    y, x = np.mgrid[0:h, 0:w].astype(np.float64)
+    x = (x + 0.5) / w * 2 - 1
+    y = (y + 0.5) / h * 2 - 1
+
+    def field(sigma, shape=(h, w * 2)):
+        g = gaussian_filter(rng.standard_normal(shape), sigma=sigma, mode="wrap")
         return (g - g.min()) / (g.max() - g.min())
-    body = field((5, 14))      # the plume's lumps
-    wisps = field((2.5, 12))    # fine streaming strands
-    warp_y = field((10, 10)) - 0.5
-    warp_x = field((10, 10)) - 0.5
-    root = -0.85
+    streaks = field((0.9, 34))             # long thin streaks along the flow
+    lumps = field((6, 20))                 # the body's mass
+    row_len = field((3, 1), (h, 1))[:, 0]  # how far each strand reaches
+    root = -0.94
     out = []
     for f in range(frames):
         t = f / (frames - 1)
-        shift = int(t * n * 0.35)  # the noise flows outward with the plume
-        def sample(fld, wx, wy):
-            rows = np.clip((y + 1) * 0.5 * (n - 1) + wy * n * 0.12, 0, n - 1)
-            cols = ((x + 1) * 0.5 * (n - 1) - shift + wx * n * 0.12) % (n * 2)
-            return map_coordinates(fld, [rows, cols], order=1, mode="wrap")
-        wx = sample(warp_x, 0, 0); wy = sample(warp_y, 0, 0)
-        lump = sample(body, wx, wy); strand = sample(wisps, wx * 1.5, wy * 1.5)
-        s_along = np.clip((x - root) / (0.95 - root), 0, None)           # 0 at the root .. 1 near the right edge
-        length = 0.8 + 0.2 * smooth(t * 2.0)  # fills the cell early: the quad's size is the plume's
-        half_w = (0.22 + 0.7 * s_along ** 0.6) * (0.8 + 0.2 * smooth(t * 2))
-        bend = (wy * 0.35) * s_along                                       # the plume meanders, never a straight cone
-        across = np.exp(-((y - bend) / np.maximum(half_w, 1e-3)) ** 2)
-        along = smooth(s_along * 8) * smooth((length - s_along) / 0.3) * (x > root)
-        density = across * along * (0.45 + 0.8 * lump) * (0.6 + 0.55 * strand)
-        density -= smooth(t * 1.3) * (0.25 + 0.5 * (1 - strand))           # erodes from the thin parts: wisps last
-        a = np.clip(density * 1.6, 0, 1) ** 1.2
-        shade = np.clip(0.62 + 0.38 * lump * strand + 0.15 * across, 0, 1)
-        out.append((shade, a * edge_fade(n)))
+        shift = t * w * 0.6                # the streaks keep sliding outward while it fades
+        rows = (y + 1) * 0.5 * (h - 1)
+        cols = ((x + 1) * 0.5 * (w - 1) - shift) % (w * 2)
+        st = map_coordinates(streaks, [rows, cols], order=1, mode="wrap")
+        lu = map_coordinates(lumps, [rows, cols], order=1, mode="wrap")
+        s = np.clip((x - root) / (0.97 - root), 0, None)  # 0 at the root .. 1 at the right edge
+        half_w = (0.14 + 0.78 * s ** 0.8) * (0.85 + 0.15 * smooth(t * 2))
+        across = np.exp(-np.abs(y / np.maximum(half_w, 1e-3)) ** 2.4)
+        reach = (0.55 + 0.45 * smooth(t * 2.2)) * (0.55 + 0.6 * row_len[:, None] + 0.25 * (st - 0.5))
+        front = smooth((reach - s) / 0.12) * smooth(s * 10) * (x > root)
+        tear = smooth((st - (0.30 + 0.35 * s + 0.25 * t)) * 4.0)  # more torn far out and late
+        density = across * front * (0.35 + 0.65 * lu) * (0.15 + 0.85 * tear)
+        density *= 1 - smooth((t - 0.45) / 0.55) * (0.6 + 0.4 * (1 - tear))  # the thin parts fade first
+        a = np.clip(density * 2.0, 0, 1)
+        edge = np.clip(1 - density * 2.2, 0, 1)            # thin = bright, dense = dark
+        hi = smooth((st - 0.58) * 6)                        # bright strand lines inside the body
+        out.append((np.clip(0.3 + 0.45 * edge + 0.5 * hi, 0, 1), a * edge_fade(w, h)))
     return out
 
 
@@ -218,13 +223,14 @@ atlas = np.zeros((SIZE, SIZE, 4), dtype=np.float64)
 meta = {"size": SIZE, "sheets": {}}
 
 
-def place(name, cells, cell, cols, ox, oy, loop):
+def place(name, cells, cell, cols, ox, oy, loop, cell_h=None):
+    ch = cell_h or cell  # cells may be w x h (a long plume); square by default
     rows = (len(cells) + cols - 1) // cols
     for i, (rgb, a) in enumerate(cells):
-        cx, cy = ox + (i % cols) * cell, oy + (i // cols) * cell
-        atlas[cy:cy + cell, cx:cx + cell, 0:3] = rgb[..., None]
-        atlas[cy:cy + cell, cx:cx + cell, 3] = a
-    meta["sheets"][name] = {"x": ox, "y": oy, "w": cols * cell, "h": rows * cell, "cols": cols, "rows": rows,
+        cx, cy = ox + (i % cols) * cell, oy + (i // cols) * ch
+        atlas[cy:cy + ch, cx:cx + cell, 0:3] = rgb[..., None]
+        atlas[cy:cy + ch, cx:cx + cell, 3] = a
+    meta["sheets"][name] = {"x": ox, "y": oy, "w": cols * cell, "h": rows * ch, "cols": cols, "rows": rows,
                             "frames": len(cells), "loop": loop}
 
 
@@ -235,8 +241,8 @@ place("wind", wind_frames(), 128, 4, 512, 1024, False)
 place("flash", flash_cells(), 256, 2, 1024, 1024, False)
 place("glow", glow_cell(), 256, 1, 1536, 1024, False)
 place("streak", streak_cells(), 128, 2, 1792, 1024, False)  # after the others: their noise (one shared rng) is unchanged
-place("vapor", vapor_frames(), 256, 4, 0, 1536, False)       # appended last for the same reason
-place("vaporB", vapor_frames(), 256, 4, 1024, 1536, False)
+place("plume", plume_frames(), 256, 4, 0, 1536, False, cell_h=128)       # appended last for the same reason
+place("plumeB", plume_frames(), 256, 4, 1024, 1536, False, cell_h=128)
 
 os.makedirs(OUT, exist_ok=True)
 Image.fromarray((np.clip(atlas, 0, 1) * 255 + 0.5).astype(np.uint8), "RGBA").save(os.path.join(OUT, "vfx_atlas.png"))

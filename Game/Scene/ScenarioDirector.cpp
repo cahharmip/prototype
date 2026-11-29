@@ -51,9 +51,9 @@ namespace
 		{ "sparks.Burst", { "count", "speed", "speedMinShare", "spread", "length" }, {}, true, false },
 		{ "sparks.KneePressure", { "scale", "jetCount", "ringCount", "bodyRingBack" }, {}, true, false },
 		{ "vfx.PlayHit", {}, { "weight" }, true, false },
-		// D-92: the directional impact splash of that weight, sprayed away from the attacker. swingDegrees turns it
+		// the directional impact splash of that weight, sprayed away from the attacker. swingDegrees turns it
 		// toward the striking limb's side (StrikeSide; < 0 = across the body, the way a hook travels), liftDegrees up
-		// screenSideways 0..1 then bends that direction into the picture's plane (D-94: the spray reads sideways)
+		// screenSideways 0..1 then bends that direction into the picture's plane (the spray reads sideways)
 		{ "vfx.PlaySplash", { "swingDegrees", "liftDegrees", "screenSideways" }, { "weight" }, true, false },
 		{ "vfx.PlayAtEvent", { "offsetY" }, { "effect" }, false, true },
 		{ "sound.Play", {}, { "file" }, true, true },
@@ -480,9 +480,7 @@ DirectX::XMFLOAT3 ScenarioDirector::TowardScreenPlane(DirectX::XMFLOAT3 dir, flo
 	using namespace DirectX;
 	const CameraComponent* cam = m_camera != nullptr ? m_camera->GetComponent<CameraComponent>() : nullptr;
 	if (cam == nullptr || amount <= 0.0f) return dir;
-	// the camera's world axes: the inverse view's rows (right-handed: it looks down its -z)
-	const XMMATRIX world = XMMatrixInverse(nullptr, cam->GetViewMatrix());
-	const XMVECTOR screenRight = XMVector3Normalize(world.r[0]), forward = XMVector3Normalize(XMVectorNegate(world.r[2]));
+	const XMVECTOR screenRight = cam->Right(), forward = cam->Forward();
 	const XMVECTOR d = XMLoadFloat3(&dir);
 	XMVECTOR across = XMVectorSubtract(d, XMVectorScale(forward, XMVectorGetX(XMVector3Dot(d, forward)))); // what shows on screen
 	// a hit straight into the screen has no on-screen direction of its own: keep its sideways sign, or go right

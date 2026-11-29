@@ -66,7 +66,7 @@ void TitleScene::Draw(uint64_t deltaTime)
 	// R09: the same pipeline as the fight, with its own look (title.look.json: one hard key light from behind his
 	// front / above, little ambient, no fog, no shadows, no sky): he stands out of the black
 	FrameView view;
-	view.view = m_camera->GetViewMatrix();
+	view.view = m_camera->GetShaderViewMatrix();
 	view.projection = m_camera->GetProjectionMatrix(m_width, m_height);
 	view.cameraPos = m_main_camera->transform->GetPosition();
 	view.nearZ = m_camera->GetNearZ();

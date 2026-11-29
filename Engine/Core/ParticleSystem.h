@@ -63,6 +63,9 @@ struct ParticleLook
 	// s: a Velocity quad also grows this much of its own speed longer, backwards from its head (motion stretch):
 	// long while it flies fast, short as drag slows it. 0 = the fixed aspect only
 	float velocityStretch = 0.0f;
+	// -1..1: which point along an Axis / Velocity quad's long side sits on the particle (-1 = its back end, 0 = the
+	// middle). A plume whose root is drawn at its back end keeps that root on the particle however its size grows
+	float pivot = 0.0f;
 	// m: drawn this much nearer the camera, on the same screen spot at the same screen size (Niagara's "camera
 	// offset"): a hit effect whose spot is behind a body (the attacker's back, seen over the shoulder) still shows.
 	// It only moves the depth it is tested at. 0 = drawn where it is

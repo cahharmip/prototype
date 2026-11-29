@@ -252,7 +252,7 @@ void ModelPreview::Draw(float x, float y, float width, float height, bool mouseO
 	D3D11_VIEWPORT vp{ x, y, width, height, 0.0f, 1.0f };
 	m_context->RSSetViewports(1, &vp);
 	FrameView view;
-	view.view = m_camera->GetViewMatrix();
+	view.view = m_camera->GetShaderViewMatrix();
 	view.projection = m_camera->GetProjectionMatrix((UINT)width, (UINT)height);
 	view.cameraPos = eye;
 	view.nearZ = m_camera->GetNearZ();

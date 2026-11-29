@@ -328,7 +328,7 @@ void ParticleSystem::BuildQuad(const Particle& p, FXMVECTOR cam)
 		ey = XMVectorScale(XMVectorSubtract(pos, tail), 0.5f);  // v: tail 0 -> head 1
 		color = p.color;
 		color.w *= t; //fade out
-		color = ToLinear(color, emissive); // R03: sRGB pick -> linear light, times the HDR brightness
+		color = ToLinear(color, emissive); // sRGB pick -> linear light, times the HDR brightness
 		params.w = 0.0f;
 	}
 	else
@@ -380,7 +380,7 @@ void ParticleSystem::BuildQuad(const Particle& p, FXMVECTOR cam)
 			// the velocityStretch only adds a tail: the head stays where the particle is, so a spray starts AT its origin
 			// instead of poking back through it
 			const float tail = look.quad == ParticleLook::Quad::Velocity ? look.velocityStretch * XMVectorGetX(XMVector3Length(XMLoadFloat3(&p.velocity))) : 0.0f;
-			center = XMVectorSubtract(pos, XMVectorScale(along, tail * 0.5f));
+			center = XMVectorSubtract(pos, XMVectorScale(along, tail * 0.5f + look.pivot * half * look.aspect));
 			ex = XMVectorScale(along, half * look.aspect + tail * 0.5f); // image x = the long side (wind streaks run along +x)
 			ey = XMVectorScale(side, half);
 			break;
