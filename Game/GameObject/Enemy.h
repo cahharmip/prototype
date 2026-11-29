@@ -39,6 +39,9 @@ public:
 	void SetDirectorInbox(EventBoard* inbox) { m_directorInbox = inbox; }
 	// every (event id, name) it can post, for the Director's load check of a row's when.name
 	const EnemyAttackEvents::Names& DirectorEventNames() const { return m_directorEventNames; }
+	// the attacks whose timeline file was refused: they never post their hits' names, so the Director skips its rows
+	// naming them instead of refusing its whole file
+	const std::vector<std::string>& RefusedAttacks() const { return m_refusedAttacks; }
 	// Intro (DemoScene drives it; the enemy has no target yet, so its state machine stays in Idle):
 	void PlayIntroHold();     // the roar's first loud frame, held: the pose while it falls
 	void PlayIntroRoar();     // the roar (cut, see m_roarClipIn / Out)
@@ -113,6 +116,7 @@ private:
 	void EmitSlamRing(DirectX::XMFLOAT3 center);
 	void PostToDirector(const char* id, const std::string& name);
 	EnemyAttackEvents::Names m_directorEventNames;
+	std::vector<std::string> m_refusedAttacks;
 	const char* PickAttack();
 	void MoveForward(float distance);
 	void OrbitTarget(float arcLength);

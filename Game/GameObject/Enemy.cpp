@@ -199,30 +199,10 @@ void Enemy::LoadAssets()
 	if (!m_materials->file.materialIdMap.empty())
 		m_mesh->SplitIntoSlots(m_materials->file.materialIdMap, m_materials->file.SlotCount());
 
-	std::string animpath[] = {
-		"Game/Assets/Animations/Monster/monster_roar_animation.anim",
-		"Game/Assets/Animations/Monster/monster_hurt_animation.anim",
-		"Game/Assets/Animations/Monster/monster_attack_swipe_animation.anim",
-		"Game/Assets/Animations/Monster/monster_death_animation.anim",
-		"Game/Assets/Animations/Monster/monster_attack_quick_punch_animation.anim",
-		"Game/Assets/Animations/Monster/monster_thrust_right.anim",
-		"Game/Assets/Animations/Monster/monster_attack_sequence_animation.anim",
-		"Game/Assets/Animations/Monster/monster_hook_left_animation_edit.anim",
-		"Game/Assets/Animations/Monster/monster_hook_right_animation_edit.anim",
-		"Game/Assets/Animations/Monster/monster_run_animation.anim",
-		"Game/Assets/Animations/Monster/monster_strafing_left.anim",
-		"Game/Assets/Animations/Monster/monster_strafing_right.anim"
-	};
-
-	// the names your generated timelines ask GetAnimationData() for
-	std::string animname[] = { "roar", "monster_hurt", "monster_swipe", "monster_death",
-		"monster_attack_quick_punch_animation", "monster_thrust_right", "monster_attack_sequence_animation",
-		"monster_hook_left_animation_edit", "monster_hook_right_animation_edit",
-		"monster_run", "monster_strafe_left", "monster_strafe_right" };
-
-	for (int i = 0; i < std::size(animpath); ++i)
+	// the clip table is shared with the editor, which checks the attack files' clip names and ranges against it
+	for (const EnemyAttackFiles::ClipFile& clip : EnemyAttackFiles::kClips)
 	{
-		if (!ResourceManager::GetInstance().LoadAnimation(animpath[i], animname[i], modelPath))
+		if (!ResourceManager::GetInstance().LoadAnimation(clip.path, clip.name, modelPath))
 		{
 			MessageBox(nullptr, L"Animation: Animation Load failed", L"Error", MB_OK);
 		}
@@ -400,21 +380,27 @@ void Enemy::SetupAnimation()
 
 	// The attacks are data (Game/Assets/Timelines/Enemy/*.timeline). A file names a hitbox or a tracking behaviour;
 	// these are the ones the enemy offers.
-	TimelineFile::Bindings bindings;
-	bindings.animator = m_animator;
-	bindings.hitboxes = { { "leftHand", m_handHitbox }, { "rightHand", m_rightHandHitbox }, { "slam", m_slamHitbox } };
+	// Same order as EnemyAttackFiles::kHitboxes / kTracking, where the names are written once (the editor checks the
+	// files against those names too).
+	BaseCollider* hitboxes[] = { m_handHitbox, m_rightHandHitbox, m_slamHitbox };
 	// Combo tracking: turn + slide to a reach. The resets do nothing on purpose: InterpolationTimelineTrack calls them
 	// EVERY frame outside their window (see TrackTargetCombo). Each reach is a member, so F1 can tune it live.
 	auto comboTo = [this](const float* reach) { return TimelineFile::Slot{ [this, reach](float t) { TrackTargetCombo(t, *reach); }, [] {} }; };
-	bindings.tracking = {
-		{ "swipe", { [this](float t) { TrackTarget(t); }, [this] { m_lastTrackProgress = -1.0f; } } },
-		{ "swipeLand", { [this](float t) { TrackTarget(t, true); }, [this] { m_lastTrackProgress = -1.0f; } } }, // lands exactly
-		{ "comboReach", comboTo(&m_comboReach) },
-		{ "hookReach", comboTo(&m_hookReach) },
-		{ "thrustReach", comboTo(&m_thrustReach) },
-		{ "punchReach", comboTo(&m_punchReach) },
-		{ "closeReach", comboTo(&m_closeReach) },
+	const TimelineFile::Slot tracking[] = {
+		{ [this](float t) { TrackTarget(t); }, [this] { m_lastTrackProgress = -1.0f; } },       // swipe
+		{ [this](float t) { TrackTarget(t, true); }, [this] { m_lastTrackProgress = -1.0f; } }, // swipeLand: lands exactly
+		comboTo(&m_comboReach),
+		comboTo(&m_hookReach),
+		comboTo(&m_thrustReach),
+		comboTo(&m_punchReach),
+		comboTo(&m_closeReach),
 	};
+	static_assert(std::size(hitboxes) == std::size(EnemyAttackFiles::kHitboxes), "one collider per offered hitbox name");
+	static_assert(std::size(tracking) == std::size(EnemyAttackFiles::kTracking), "one function per offered tracking name");
+	TimelineFile::Bindings bindings;
+	bindings.animator = m_animator;
+	for (size_t i = 0; i < std::size(hitboxes); ++i) bindings.hitboxes.push_back({ EnemyAttackFiles::kHitboxes[i], hitboxes[i] });
+	for (size_t i = 0; i < std::size(tracking); ++i) bindings.tracking.push_back({ EnemyAttackFiles::kTracking[i], tracking[i] });
 	std::vector<EnemyAttackSlowdown::Attack> attacks;
 	for (const char* name : EnemyAttackFiles::kNames)
 	{
@@ -429,6 +415,7 @@ void Enemy::SetupAnimation()
 			Debug::Log(L"Enemy: the attack \"" + Debug::ToWideString(name) + L"\" is skipped (its timeline file was refused)\n");
 		}
 		m_timeline_playlist->AddTimeline(timeline, name);
+		if (refused) m_refusedAttacks.push_back(name);
 		attacks.push_back({ name, timeline, refused ? std::vector<EnemyAttackSlowdown::Hit>{} : EnemyAttackFiles::HitsOf(doc), refused });
 	}
 

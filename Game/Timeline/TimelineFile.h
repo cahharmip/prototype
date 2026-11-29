@@ -53,8 +53,19 @@ namespace TimelineFile
 	};
 
 	// The file alone: every key known, present, the right type, in range; no two windows on one target overlap.
-	// false = every problem listed (field + why), and `doc` must not be used.
+	// false = every problem listed (field + why); `doc` then holds only what could be read.
 	bool Read(const std::string& path, Doc& doc, std::vector<std::string>& problems);
+
+	// The names an owner offers a file, and each clip's length in frames (-1 = no such clip)
+	struct Offer
+	{
+		std::vector<std::string> hitboxes;
+		std::vector<std::string> tracking;
+		std::function<int(const std::string& clip)> clipFrames;
+	};
+	// Read, then every name and clip range checked against the offer; the problems of both kinds in one list, so one
+	// run shows everything wrong with a file. The game (Load) and the editor's tab call this same check.
+	bool Check(const std::string& path, const Offer& offer, Doc& doc, std::vector<std::string>& problems);
 
 	struct Slot
 	{
@@ -68,7 +79,7 @@ namespace TimelineFile
 		std::vector<std::pair<std::string, Slot>> tracking;
 	};
 
-	// Read, then every name checked against the bindings and the loaded clips (a clip's frames too), then the built
-	// Timeline (the caller owns it). nullptr = refused: ONE log message with the file and every problem.
+	// Check against the bindings' names and the loaded clips, then the built Timeline (the caller owns it).
+	// nullptr = refused: ONE log message with the file and every problem.
 	Timeline* Load(const std::string& path, const Bindings& bindings, Doc& doc);
 }

@@ -5,6 +5,7 @@
 #include "../../Engine/Component/StateTimelineTrack.h"
 #include "../../Engine/Core/JsonStrict.h"
 #include "../../Engine/Core/ResourceManager.h"
+#include <algorithm>
 #include <fstream>
 
 using nlohmann::json;
@@ -122,11 +123,13 @@ bool TimelineFile::Read(const std::string& path, Doc& doc, std::vector<std::stri
 			std::string where = "tracks[" + std::to_string(i) + "]";
 			if (!t.is_object()) { problems.push_back(where + " must be an object"); continue; }
 			Track track;
-			std::string type;
-			Str(s, t, "type", type, where);
-			if (!type.empty() && !KindOf(type, track.kind))
+			// the type decides which keys the track may have: without a known one, checking them would only add
+			// problems that are not there, so the track is skipped with this one
+			auto type = t.find("type");
+			if (type == t.end() || !type->is_string() || !KindOf(type->get<std::string>(), track.kind))
 			{
-				problems.push_back(where + ".type = \"" + type + "\" is not a track type (hitbox, tracking, playSpeed)");
+				problems.push_back(where + ".type " + (type == t.end() ? std::string("is missing") : "= " + type->dump() + " is not a track type") +
+					" (hitbox, tracking, playSpeed)");
 				continue;
 			}
 			Str(s, t, "id", track.id, where);
@@ -161,65 +164,85 @@ bool TimelineFile::Read(const std::string& path, Doc& doc, std::vector<std::stri
 	return problems.size() == before;
 }
 
-Timeline* TimelineFile::Load(const std::string& path, const Bindings& bindings, Doc& doc)
+bool TimelineFile::Check(const std::string& path, const Offer& offer, Doc& doc, std::vector<std::string>& problems)
 {
-	std::vector<std::string> problems;
-	if (!Read(path, doc, problems)) { Refuse(path, problems); return nullptr; }
-
-	std::vector<const AnimationData*> clipData;
+	const size_t before = problems.size();
+	Read(path, doc, problems);
+	// what could be read is checked too, so a format problem and a name typo show in the same run; an empty name was
+	// already reported by Read
+	auto list = [](const std::vector<std::string>& names)
+		{
+			std::string text;
+			for (const std::string& n : names) text += (text.empty() ? "" : ", ") + n;
+			return text;
+		};
+	auto offered = [](const std::vector<std::string>& names, const std::string& name) { return std::find(names.begin(), names.end(), name) != names.end(); };
 	for (size_t i = 0; i < doc.clips.size(); ++i)
 	{
 		const Clip& c = doc.clips[i];
+		if (c.clip.empty()) continue;
 		const std::string where = "clips[" + std::to_string(i) + "] \"" + c.clip + "\"";
-		const AnimationData* data = ResourceManager::GetInstance().FindAnimationData(c.clip);
-		if (data == nullptr || data->IsEmpty()) { problems.push_back(where + ": no clip is loaded under this name"); clipData.push_back(nullptr); continue; }
-		const int frames = (int)data->duration;
-		if (c.clipOut > frames)
+		const int frames = offer.clipFrames != nullptr ? offer.clipFrames(c.clip) : -1;
+		if (frames < 0) problems.push_back(where + ": is not one of this owner's clips");
+		else if (c.clipOut > frames)
 			problems.push_back(where + ".clipOut = " + std::to_string(c.clipOut) + ", but the clip has " + std::to_string(frames) + " frames");
-		clipData.push_back(data);
 	}
-	if (!doc.clips.empty() && bindings.animator == nullptr) problems.push_back("clips: this owner has no animator to play them");
-
-	std::vector<std::function<ITimelineTrack*(Timeline*)>> makers;
 	for (size_t i = 0; i < doc.tracks.size(); ++i)
 	{
 		const Track& t = doc.tracks[i];
 		const std::string where = TrackWhere(i, t);
+		if (t.kind == Kind::Hitbox && !t.hitbox.empty() && !offered(offer.hitboxes, t.hitbox))
+			problems.push_back(where + ".hitbox = \"" + t.hitbox + "\" is not one of this owner's hitboxes (" + list(offer.hitboxes) + ")");
+		if (t.kind == Kind::Tracking && !t.tracking.empty() && !offered(offer.tracking, t.tracking))
+			problems.push_back(where + ".tracking = \"" + t.tracking + "\" is not one of this owner's tracking behaviours (" + list(offer.tracking) + ")");
+	}
+	return problems.size() == before;
+}
+
+Timeline* TimelineFile::Load(const std::string& path, const Bindings& bindings, Doc& doc)
+{
+	Offer offer;
+	for (const auto& [name, collider] : bindings.hitboxes) offer.hitboxes.push_back(name);
+	for (const auto& [name, slot] : bindings.tracking) offer.tracking.push_back(name);
+	offer.clipFrames = [](const std::string& clip)
+		{
+			const AnimationData* data = ResourceManager::GetInstance().FindAnimationData(clip);
+			return data == nullptr || data->IsEmpty() ? -1 : (int)data->duration;
+		};
+	std::vector<std::string> problems;
+	Check(path, offer, doc, problems);
+	if (!doc.clips.empty() && bindings.animator == nullptr) problems.push_back("clips: this owner has no animator to play them");
+	if (!problems.empty()) { Refuse(path, problems); return nullptr; }
+
+	auto hitbox = [&](const std::string& name) { for (const auto& [n, c] : bindings.hitboxes) if (n == name) return c; return (BaseCollider*)nullptr; };
+	auto tracking = [&](const std::string& name) { for (const auto& [n, s] : bindings.tracking) if (n == name) return s; return Slot{}; };
+	Timeline* timeline = new Timeline(doc.length);
+	timeline->isLooping = doc.loop;
+	for (const Track& t : doc.tracks)
+	{
 		if (t.kind == Kind::Hitbox)
 		{
-			BaseCollider* box = nullptr;
-			std::string offered;
-			for (const auto& [name, collider] : bindings.hitboxes) { if (name == t.hitbox) box = collider; offered += (offered.empty() ? "" : ", ") + name; }
-			if (box == nullptr) { problems.push_back(where + ".hitbox = \"" + t.hitbox + "\" is not one of this owner's hitboxes (" + offered + ")"); continue; }
-			makers.push_back([t, box](Timeline*) -> ITimelineTrack*
-				{
-					return new StateTimelineTrack<bool>(t.start, t.end, true, false, [box](const bool& enabled) { box->SetEnable(enabled); });
-				});
+			BaseCollider* box = hitbox(t.hitbox);
+			timeline->AddTrack(new StateTimelineTrack<bool>(t.start, t.end, true, false, [box](const bool& enabled) { box->SetEnable(enabled); }));
 		}
 		else if (t.kind == Kind::Tracking)
 		{
-			const Slot* slot = nullptr;
-			std::string offered;
-			for (const auto& [name, s] : bindings.tracking) { if (name == t.tracking) slot = &s; offered += (offered.empty() ? "" : ", ") + name; }
-			if (slot == nullptr) { problems.push_back(where + ".tracking = \"" + t.tracking + "\" is not one of this owner's tracking behaviours (" + offered + ")"); continue; }
-			const Slot copy = *slot;
-			makers.push_back([t, copy](Timeline*) -> ITimelineTrack* { return new InterpolationTimelineTrack(t.start, t.end, copy.apply, copy.reset); });
+			const Slot slot = tracking(t.tracking);
+			timeline->AddTrack(new InterpolationTimelineTrack(t.start, t.end, slot.apply, slot.reset));
 		}
-		else
-		{
-			makers.push_back([t](Timeline* timeline) -> ITimelineTrack* { return new PlaySpeedTrack(timeline, t.start, t.end, t.speed); });
-		}
+		else timeline->AddTrack(new PlaySpeedTrack(timeline, t.start, t.end, t.speed));
 	}
-	if (!problems.empty()) { Refuse(path, problems); return nullptr; }
-
-	Timeline* timeline = new Timeline(doc.length);
-	timeline->isLooping = doc.loop;
-	for (const auto& make : makers) timeline->AddTrack(make(timeline));
+	std::wstring clipsLog;
 	if (!doc.clips.empty())
 	{
 		AnimationTimelineTrack* animTrack = new AnimationTimelineTrack(bindings.animator);
-		for (size_t i = 0; i < doc.clips.size(); ++i)
-			animTrack->AddClip(clipData[i], doc.clips[i].start, doc.clips[i].clipIn, doc.clips[i].clipOut);
+		for (const Clip& c : doc.clips)
+		{
+			const AnimationData* data = ResourceManager::GetInstance().FindAnimationData(c.clip);
+			animTrack->AddClip(data, c.start, c.clipIn, c.clipOut);
+			// the clip's own length next to the frames used, so a file that stops short of a clip's end shows in the log
+			clipsLog += L" " + Debug::ToWideString((c.clip + "[" + Range(c.clipIn, c.clipOut) + " of " + std::to_string((int)data->duration) + "]").c_str());
+		}
 		timeline->AddTrack(animTrack);
 	}
 	std::wstring log = L"Timeline " + Debug::ToWideString(path.c_str()) + L": " + std::to_wstring(doc.length) + L" frames, " +
@@ -227,6 +250,6 @@ Timeline* TimelineFile::Load(const std::string& path, const Bindings& bindings, 
 	for (const Track& t : doc.tracks)
 		log += L" " + Debug::ToWideString((t.id + "[" + KindName(t.kind) + " " + Range(t.start, t.end) +
 			(t.kind == Kind::PlaySpeed ? " x" + Fmt(t.speed) : "") + "]").c_str());
-	Debug::Log(log + L"\n");
+	Debug::Log(log + L"\n  clips" + clipsLog + L"\n");
 	return timeline;
 }
