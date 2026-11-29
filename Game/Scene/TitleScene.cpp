@@ -118,41 +118,62 @@ void TitleScene::DrawRefusedFiles(ImDrawList* dl, ImFont* font, float x, float t
 	if (m_refused.empty()) return;
 	const ImU32 headingColor = IM_COL32(235, 90, 80, 255); // the title's red, lifted to read on the dark panel
 	const ImU32 lineColor = IM_COL32(235, 230, 225, 255);
+
+	// wrapped to the column, down to the window's edge. Which files are refused matters most, so every file's heading
+	// gets its place first; the problem lines fill what is left, in file order, and a file whose lines do not all fit
+	// says how many are left out. Never cut mid-line.
+	const float wrap = (float)m_width - m_refusedEdge - x - 2.0f * m_refusedPad;
+	const float room = (float)m_height - m_refusedEdge - m_refusedPad - (top + m_refusedPad);
+	const float lineGap = m_refusedTextSize * 0.25f;
+	auto heightOf = [&](const std::string& text) { return font->CalcTextSizeA(m_refusedTextSize, FLT_MAX, wrap, text.c_str()).y + lineGap; };
+	auto moreLine = [](size_t n, const char* what) { return "... " + std::to_string(n) + " more " + what + (n == 1 ? "" : "s") + " (the log has every one)"; };
+	const float moreHeight = heightOf("x");
+
+	size_t files = 0;
+	float used = 0.0f;
+	for (; files < m_refused.size(); ++files)
+	{
+		const bool last = files + 1 == m_refused.size();
+		const float h = heightOf(m_refused[files].Heading()) + (m_refused[files].problems.empty() ? 0.0f : moreHeight);
+		if (used + h + (last ? 0.0f : moreHeight) > room) break;
+		used += h;
+	}
+	std::vector<size_t> shown(files, 0); // problem lines shown per file
+	for (size_t f = 0; f < files; ++f)
+	{
+		const std::vector<std::string>& problems = m_refused[f].problems;
+		for (; shown[f] < problems.size(); ++shown[f])
+		{
+			// a file's last line frees the place its "more" line kept
+			const float h = heightOf("- " + problems[shown[f]]) - (shown[f] + 1 == problems.size() ? moreHeight : 0.0f);
+			if (used + h > room) break;
+			used += h;
+		}
+		if (shown[f] < problems.size()) break; // the rest stay in file order behind it
+	}
+
 	struct Line { std::string text; ImU32 color; };
 	std::vector<Line> lines;
-	for (const RefusedActorFile& file : m_refused)
+	for (size_t f = 0; f < files; ++f)
 	{
+		const RefusedActorFile& file = m_refused[f];
 		lines.push_back({ file.Heading(), headingColor });
-		for (const std::string& p : file.problems) lines.push_back({ "- " + p, lineColor });
+		for (size_t i = 0; i < shown[f]; ++i) lines.push_back({ "- " + file.problems[i], lineColor });
+		if (shown[f] < file.problems.size()) lines.push_back({ moreLine(file.problems.size() - shown[f], "line"), lineColor });
 	}
+	if (files < m_refused.size()) lines.push_back({ moreLine(m_refused.size() - files, "refused file"), headingColor });
 
-	// wrapped to the column; what does not fit above the window's edge is counted on one last line, never cut mid-line
-	const float wrap = (float)m_width - m_refusedEdge - x - 2.0f * m_refusedPad;
-	const float bottom = (float)m_height - m_refusedEdge - m_refusedPad;
-	const float lineGap = m_refusedTextSize * 0.25f;
-	auto heightOf = [&](const std::string& text) { return font->CalcTextSizeA(m_refusedTextSize, FLT_MAX, wrap, text.c_str()).y; };
-	const float moreHeight = heightOf("x");
-	size_t shown = 0;
+	float height = 0.0f;
+	for (const Line& line : lines) height += heightOf(line.text);
+	const float panelBottom = top + 2.0f * m_refusedPad + height - lineGap;
+	dl->AddRectFilled(ImVec2(x - m_refusedPad, top), ImVec2(x + wrap + m_refusedPad, panelBottom), IM_COL32(10, 8, 12, 210));
+	dl->AddRectFilled(ImVec2(x - m_refusedPad, top), ImVec2(x - m_refusedPad + 4.0f, panelBottom), IM_COL32(200, 40, 40, 255));
 	float y = top + m_refusedPad;
-	for (; shown < lines.size(); ++shown)
+	for (const Line& line : lines)
 	{
-		const float h = heightOf(lines[shown].text);
-		const bool last = shown + 1 == lines.size();
-		if (y + h + (last ? 0.0f : lineGap + moreHeight) > bottom) break;
-		y += h + lineGap;
+		dl->AddText(font, m_refusedTextSize, ImVec2(x, y), line.color, line.text.c_str(), nullptr, wrap);
+		y += heightOf(line.text);
 	}
-	const std::string more = shown < lines.size() ? "... " + std::to_string(lines.size() - shown) + " more lines (the log has every one)" : "";
-	if (!more.empty()) y += moreHeight + lineGap;
-
-	dl->AddRectFilled(ImVec2(x - m_refusedPad, top), ImVec2(x + wrap + m_refusedPad, y - lineGap + m_refusedPad), IM_COL32(10, 8, 12, 210));
-	dl->AddRectFilled(ImVec2(x - m_refusedPad, top), ImVec2(x - m_refusedPad + 4.0f, y - lineGap + m_refusedPad), IM_COL32(200, 40, 40, 255));
-	float ly = top + m_refusedPad;
-	for (size_t i = 0; i < shown; ++i)
-	{
-		dl->AddText(font, m_refusedTextSize, ImVec2(x, ly), lines[i].color, lines[i].text.c_str(), nullptr, wrap);
-		ly += heightOf(lines[i].text) + lineGap;
-	}
-	if (!more.empty()) dl->AddText(font, m_refusedTextSize, ImVec2(x, ly), lineColor, more.c_str(), nullptr, wrap);
 }
 
 void TitleScene::Dispose()
