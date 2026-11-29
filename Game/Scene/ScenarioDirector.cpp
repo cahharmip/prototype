@@ -47,7 +47,8 @@ namespace
 		{ "vfx.PlayHit", {}, { "weight" }, true, false },
 		// D-92: the directional impact splash of that weight, sprayed away from the attacker. swingDegrees turns it
 		// toward the striking limb's side (StrikeSide; < 0 = across the body, the way a hook travels), liftDegrees up
-		{ "vfx.PlaySplash", { "swingDegrees", "liftDegrees" }, { "weight" }, true, false },
+		// screenSideways 0..1 then bends that direction into the picture's plane (D-94: the spray reads sideways)
+		{ "vfx.PlaySplash", { "swingDegrees", "liftDegrees", "screenSideways" }, { "weight" }, true, false },
 		{ "vfx.PlayAtEvent", { "offsetY" }, { "effect" }, false, true },
 		{ "sound.Play", {}, { "file" }, true, true },
 		{ "target.HoldForFury", {}, {}, false, true },     // the event source's target is held still
@@ -247,6 +248,8 @@ bool ScenarioDirector::Load(const std::string& path)
 							problems.push_back(vw + ": swingDegrees must be in -" + std::to_string((int)kSplashSwingMaxDeg) + " .. " + std::to_string((int)kSplashSwingMaxDeg));
 						if (!(lift >= -kSplashLiftMaxDeg && lift <= kSplashLiftMaxDeg))
 							problems.push_back(vw + ": liftDegrees must be in -" + std::to_string((int)kSplashLiftMaxDeg) + " .. " + std::to_string((int)kSplashLiftMaxDeg));
+						const float sideways = verb.Num("screenSideways");
+						if (!(sideways >= 0.0f && sideways <= 1.0f)) problems.push_back(vw + ": screenSideways must be in 0 .. 1");
 						// the effect the weight's row names must exist now, not first be missed on a hit
 						int weight = 0;
 						while (weight < HitWeight::kCount && verb.Text("weight") != kWeightNames[weight]) ++weight;
@@ -425,6 +428,24 @@ DirectX::XMFLOAT3 ScenarioDirector::SplashDirection(DirectX::XMFLOAT3 flat, cons
 	return out;
 }
 
+DirectX::XMFLOAT3 ScenarioDirector::TowardScreenPlane(DirectX::XMFLOAT3 dir, float amount) const
+{
+	using namespace DirectX;
+	const CameraComponent* cam = m_camera != nullptr ? m_camera->GetComponent<CameraComponent>() : nullptr;
+	if (cam == nullptr || amount <= 0.0f) return dir;
+	// the camera's world axes: the inverse view's rows (right-handed: it looks down its -z)
+	const XMMATRIX world = XMMatrixInverse(nullptr, cam->GetViewMatrix());
+	const XMVECTOR screenRight = XMVector3Normalize(world.r[0]), forward = XMVector3Normalize(XMVectorNegate(world.r[2]));
+	const XMVECTOR d = XMLoadFloat3(&dir);
+	XMVECTOR across = XMVectorSubtract(d, XMVectorScale(forward, XMVectorGetX(XMVector3Dot(d, forward)))); // what shows on screen
+	// a hit straight into the screen has no on-screen direction of its own: keep its sideways sign, or go right
+	if (XMVectorGetX(XMVector3LengthSq(across)) < kScreenPlaneMinSq)
+		across = XMVectorGetX(XMVector3Dot(d, screenRight)) < 0.0f ? XMVectorNegate(screenRight) : screenRight;
+	XMFLOAT3 out;
+	XMStoreFloat3(&out, XMVector3Normalize(XMVectorAdd(XMVectorScale(d, 1.0f - amount), XMVectorScale(XMVector3Normalize(across), amount))));
+	return out;
+}
+
 void ScenarioDirector::PlayVerb(const Verb& v, Context& ctx)
 {
 	const std::string& name = v.verb;
@@ -478,7 +499,11 @@ void ScenarioDirector::PlayVerb(const Verb& v, Context& ctx)
 		vc.scale = splash ? row.splashScale : row.scale;
 		vc.position = ContactPoint(ctx.attacker, ctx.victim); // the same spot as the sparks
 		vc.direction = FlatDirection(ctx.attacker->transform->GetPosition(), ctx.victim->transform->GetPosition());
-		if (splash) vc.direction = SplashDirection(vc.direction, ctx.attacker, v.Num("swingDegrees"), v.Num("liftDegrees"));
+		if (splash)
+		{
+			vc.direction = SplashDirection(vc.direction, ctx.attacker, v.Num("swingDegrees"), v.Num("liftDegrees"));
+			vc.direction = TowardScreenPlane(vc.direction, v.Num("screenSideways"));
+		}
 		m_vfx->Play(effect, vc);
 	}
 	else if (name == "vfx.PlayAtEvent")
