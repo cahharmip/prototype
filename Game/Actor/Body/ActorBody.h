@@ -5,6 +5,7 @@
 #include "../../GameObject/IAttacker.h"
 #include "../../GameObject/IHitReceiver.h"
 #include <memory>
+#include <optional>
 #include <unordered_map>
 #include <string>
 #include <vector>
@@ -29,18 +30,71 @@ class TimelinePlaylist;
 //   "body": { "model": path, "materials": path, "vertexShader": path, "scale": 0.01, "yaw": 180,
 //             "clips": [ { "id": "idle", "file": path } ... ],            loaded in this order, bound to the model
 //             "standClip": "idle",                                       looped when it spawns (and on the title)
-//             "lockOnAction": "lockOn", "moveAction": "move",            input actions the body itself reads
+//             "lockOnAction": "lockOn", "moveAction": "move",            input actions the body itself reads (optional:
+//                                                                        a body with none never turns or locks on by pad)
 //             "colliders": [ ... ] }                                      in this order (the hit checks walk it)
-//   a collider: { "id", "shape": "capsule" | "sphere", "role": "attack" | "hurt", "enabled": bool, "radius",
+//   a collider: { "id", "shape": "capsule" | "sphere", "role": "attack" | "hurt" | "counter", "enabled": bool, "radius",
 //                 "limb": { "from": bone, "joint": bone, "reach", "back" }    a capsule along a limb, past the joint
-//              or "bone": name, "halfHeight" (capsule), "offset": [x, y, z]   on a bone
+//              or "bone": name, "halfHeight" (capsule), "axis": [x, y, z], "offset": [x, y, z]   on a bone
+//              or "between": [bone, bone]                                    a sphere halfway between both bones' origins
 //                 "strikeSide": -1 | 1 (the camera kick follows the striking arm), "strikePoint": true (the counter
 //                 knee's wind pressure starts here) }
+//   radius / halfHeight / reach / back are metres. On a bone, "axis" (the capsule's direction, default [0, 1, 0]) and
+//   "offset" (from the bone's origin) are in the bone's own frame and the model file's units, so the body's scale
+//   applies to the offset (0.02 makes 10 file units 0.2 m). A "between" sphere has no bone frame: no offset.
+//   role "counter": gets hit like "hurt", but only by a counter move (an attack begun with isCounter); every other
+//   attack passes through it. It is not the body's centre (that is the first "hurt" collider).
 class ActorBody : public GameObject, public IHitReceiver, public IAttacker
 {
 public:
 	ActorBody();
 	~ActorBody() override;
+
+	enum class ColliderRole { Hurt, Attack, Counter };
+	struct ColliderDef
+	{
+		std::string id;
+		bool sphere = false;
+		ColliderRole role = ColliderRole::Hurt;
+		bool enabled = true;
+		float radius = 0.1f;
+		bool onLimb = false;
+		std::string from, joint; // limb
+		float reach = 0.0f, back = 0.0f;
+		std::string bone;        // on a bone
+		float halfHeight = 0.0f;
+		DirectX::XMFLOAT3 axis{ 0.0f, 1.0f, 0.0f };
+		DirectX::XMFLOAT3 offset{};
+		std::string betweenA, betweenB; // between two bones (both set)
+		float strikeSide = 0.0f;
+		bool strikePoint = false;
+		bool Between() const { return !betweenA.empty(); }
+	};
+	struct ClipDef { std::string id, file; };
+	struct BodyDef
+	{
+		std::string model, materials, vertexShader;
+		float scale = 1.0f;
+		float yaw = 0.0f;
+		std::vector<ClipDef> clips;
+		std::string standClip;
+		std::string lockOnAction, moveAction; // "" = none
+		std::vector<ColliderDef> colliders;
+	};
+
+	// The pieces of a body any GameObject with a body section uses (this class, and a C++ actor class that keeps its
+	// own components, e.g. the enemy until its states are actor states), so a body section means one thing everywhere:
+	// the one parser of the body section (Load and CheckBodyText): every problem listed, nothing loaded
+	static bool ParseBody(const std::string& actorText, BodyDef& def, std::vector<std::string>& problems);
+	static bool ParseBodyFile(const std::string& actorFile, BodyDef& def, std::vector<std::string>& problems);
+	// its clips (bound to its model), the model and the material set (split into the set's slots); false = a file
+	// failed, each one listed
+	static bool LoadBodyFiles(const BodyDef& def, MeshRenderer& mesh, MaterialSet*& materials, std::vector<std::string>& problems);
+	// its colliders on `collider`, in file order, each following its placement every frame; `defs` must outlive them
+	// (a limb collider reads its def every frame). Returns them in the same order.
+	static std::vector<BaseCollider*> BuildColliders(Collider& collider, Skeleton& skeleton, const std::vector<ColliderDef>& defs);
+	// a capsule's or a sphere's radius (the two keep it apart)
+	static void SetRadius(BaseCollider* box, float radius);
 
 	// reads the "body" section of an actor file; false = refused, every problem in `problems` (call before Init)
 	bool Load(const std::string& actorFile, std::vector<std::string>& problems);
@@ -91,38 +145,9 @@ public:
 	static constexpr const char* kHpAttribute = "hp";
 
 private:
-	struct ColliderDef
-	{
-		std::string id;
-		bool sphere = false;
-		bool attack = false;
-		bool enabled = true;
-		float radius = 0.1f;
-		bool onLimb = false;
-		std::string from, joint; // limb
-		float reach = 0.0f, back = 0.0f;
-		std::string bone;        // on a bone
-		float halfHeight = 0.0f;
-		DirectX::XMFLOAT3 offset{};
-		float strikeSide = 0.0f;
-		bool strikePoint = false;
-	};
-	struct ClipDef { std::string id, file; };
-	struct BodyDef
-	{
-		std::string model, materials, vertexShader;
-		float scale = 1.0f;
-		float yaw = 0.0f;
-		std::vector<ClipDef> clips;
-		std::string standClip;
-		std::string lockOnAction, moveAction;
-		std::vector<ColliderDef> colliders;
-	};
-
-	// the one parser of the body section (Load and CheckBodyText): every problem listed, nothing loaded
-	static bool ParseBody(const std::string& actorText, BodyDef& def, std::vector<std::string>& problems);
 	void SetupColliders();
-	void PlaceOnLimb(BaseCollider* box, const ColliderDef& def);
+	std::optional<ColliderRole> RoleOf(const BaseCollider* collider) const; // empty = not one of this body's colliders
+	static void PlaceOnLimb(Skeleton& skeleton, BaseCollider* box, const ColliderDef& def);
 	HitResult ClassifyHit(const std::vector<HitInfo>& hits);
 	void BeforeBehavior(ActorRuntime& actor); // the body's own step each tick (lock-on, the move direction)
 	bool IsDead() const;

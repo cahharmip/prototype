@@ -42,25 +42,35 @@ ActorBody::~ActorBody()
 
 bool ActorBody::Load(const std::string& actorFile, std::vector<std::string>& problems)
 {
-	const size_t before = problems.size();
+	BodyDef def;
+	if (!ParseBodyFile(actorFile, def, problems)) return false;
+	if (!LoadBodyFiles(def, *m_mesh, m_materials, problems)) return false;
+	m_def = std::move(def);
+	m_loaded = true;
+	return true;
+}
+
+bool ActorBody::ParseBodyFile(const std::string& actorFile, BodyDef& def, std::vector<std::string>& problems)
+{
 	std::ifstream f(actorFile, std::ios::binary);
 	if (!f) { problems.push_back("cannot open " + actorFile); return false; }
 	std::stringstream ss;
 	ss << f.rdbuf();
-	BodyDef def;
-	if (!ParseBody(ss.str(), def, problems)) return false;
+	return ParseBody(ss.str(), def, problems);
+}
 
+bool ActorBody::LoadBodyFiles(const BodyDef& def, MeshRenderer& mesh, MaterialSet*& materials, std::vector<std::string>& problems)
+{
+	const size_t before = problems.size();
 	for (const ClipDef& c : def.clips)
 		if (!ResourceManager::GetInstance().LoadAnimation(c.file, c.id, def.model))
 			problems.push_back("body.clips: cannot load \"" + c.id + "\" from " + c.file);
-	if (!m_mesh->Load(def.model, "")) problems.push_back("body: cannot load the model " + def.model);
+	if (!mesh.Load(def.model, "")) problems.push_back("body: cannot load the model " + def.model);
 	if (problems.size() != before) return false;
 
-	m_def = std::move(def);
 	// the material file names the maps + the material ID map (one slot per material)
-	m_materials = &ResourceManager::GetInstance().GetMaterialSet(m_def.materials);
-	if (!m_materials->file.materialIdMap.empty()) m_mesh->SplitIntoSlots(m_materials->file.materialIdMap, m_materials->file.SlotCount());
-	m_loaded = true;
+	materials = &ResourceManager::GetInstance().GetMaterialSet(def.materials);
+	if (!materials->file.materialIdMap.empty()) mesh.SplitIntoSlots(materials->file.materialIdMap, materials->file.SlotCount());
 	return true;
 }
 
@@ -112,6 +122,14 @@ bool ActorBody::ParseBody(const std::string& actorText, BodyDef& def, std::vecto
 		if (!it->is_boolean()) problems.push_back(where + ": \"" + key + "\" must be true / false");
 		else out = it->get<bool>();
 	};
+	auto vec3 = [&](const json& j, const char* key, DirectX::XMFLOAT3& out, const std::string& where)
+	{
+		auto it = j.find(key);
+		if (it == j.end()) return;
+		if (!it->is_array() || it->size() != 3 || !(*it)[0].is_number() || !(*it)[1].is_number() || !(*it)[2].is_number())
+			problems.push_back(where + ": \"" + key + "\" must be [x, y, z]");
+		else out = { (*it)[0].get<float>(), (*it)[1].get<float>(), (*it)[2].get<float>() };
+	};
 
 	text(body, "model", def.model, "body");
 	text(body, "materials", def.materials, "body");
@@ -119,8 +137,9 @@ bool ActorBody::ParseBody(const std::string& actorText, BodyDef& def, std::vecto
 	number(body, "scale", def.scale, "body");
 	number(body, "yaw", def.yaw, "body");
 	text(body, "standClip", def.standClip, "body");
-	text(body, "lockOnAction", def.lockOnAction, "body");
-	text(body, "moveAction", def.moveAction, "body");
+	// a body no pad drives (its brain is code) names neither
+	if (body.contains("lockOnAction")) text(body, "lockOnAction", def.lockOnAction, "body");
+	if (body.contains("moveAction")) text(body, "moveAction", def.moveAction, "body");
 	auto clips = body.find("clips");
 	if (clips == body.end() || !clips->is_array() || clips->empty()) problems.push_back("body: \"clips\" needs at least one clip");
 	else
@@ -148,12 +167,15 @@ bool ActorBody::ParseBody(const std::string& actorText, BodyDef& def, std::vecto
 			std::string shape, role;
 			if (text(cj, "shape", shape, w) && shape != "capsule" && shape != "sphere") problems.push_back(w + ": \"shape\" must be capsule / sphere");
 			c.sphere = shape == "sphere";
-			if (text(cj, "role", role, w) && role != "attack" && role != "hurt") problems.push_back(w + ": \"role\" must be attack / hurt");
-			c.attack = role == "attack";
+			if (text(cj, "role", role, w) && role != "attack" && role != "hurt" && role != "counter")
+				problems.push_back(w + ": \"role\" must be attack / hurt / counter");
+			c.role = role == "attack" ? ColliderRole::Attack : role == "counter" ? ColliderRole::Counter : ColliderRole::Hurt;
 			flag(cj, "enabled", c.enabled, w);
 			number(cj, "radius", c.radius, w);
 			auto limb = cj.find("limb");
+			auto between = cj.find("between");
 			c.onLimb = limb != cj.end();
+			if (c.onLimb && between != cj.end()) problems.push_back(w + ": a collider is on a \"limb\" or \"between\" two bones, not both");
 			if (c.onLimb)
 			{
 				if (c.sphere) problems.push_back(w + ": a \"limb\" collider is a capsule");
@@ -166,17 +188,24 @@ bool ActorBody::ParseBody(const std::string& actorText, BodyDef& def, std::vecto
 					number(*limb, "back", c.back, w + ".limb");
 				}
 			}
+			else if (between != cj.end())
+			{
+				if (!c.sphere) problems.push_back(w + ": a \"between\" collider is a sphere");
+				if (cj.contains("bone")) problems.push_back(w + ": a \"between\" collider has no \"bone\" (it sits between its two)");
+				if (cj.contains("offset")) problems.push_back(w + ": a \"between\" collider has no \"offset\" (no bone frame to offset in)");
+				const json& bj = *between;
+				if (!bj.is_array() || bj.size() != 2 || !bj[0].is_string() || !bj[1].is_string() || bj[0].get<std::string>().empty() || bj[1].get<std::string>().empty())
+					problems.push_back(w + ": \"between\" must be [bone, bone]");
+				else { c.betweenA = bj[0].get<std::string>(); c.betweenB = bj[1].get<std::string>(); }
+			}
 			else
 			{
 				text(cj, "bone", c.bone, w);
 				if (!c.sphere) number(cj, "halfHeight", c.halfHeight, w);
 			}
-			if (auto o = cj.find("offset"); o != cj.end())
-			{
-				if (!o->is_array() || o->size() != 3 || !(*o)[0].is_number() || !(*o)[1].is_number() || !(*o)[2].is_number())
-					problems.push_back(w + ": \"offset\" must be [x, y, z]");
-				else c.offset = { (*o)[0].get<float>(), (*o)[1].get<float>(), (*o)[2].get<float>() };
-			}
+			if (cj.contains("axis") && (c.sphere || c.onLimb)) problems.push_back(w + ": \"axis\" is for a capsule on a bone (a limb capsule points along its limb)");
+			vec3(cj, "axis", c.axis, w);
+			vec3(cj, "offset", c.offset, w);
 			if (cj.contains("strikeSide")) number(cj, "strikeSide", c.strikeSide, w);
 			flag(cj, "strikePoint", c.strikePoint, w);
 			for (const ColliderDef& other : def.colliders)
@@ -203,35 +232,61 @@ void ActorBody::Init(ID3D11Device* device)
 void ActorBody::SetupColliders()
 {
 	m_collider->SetOnProcessHitInfo([this](std::vector<HitInfo> hits) { return ClassifyHit(hits); });
-	for (const ColliderDef& c : m_def.colliders)
+	m_colliders = BuildColliders(*m_collider, *m_skeleton, m_def.colliders);
+}
+
+std::vector<BaseCollider*> ActorBody::BuildColliders(Collider& collider, Skeleton& skeleton, const std::vector<ColliderDef>& defs)
+{
+	std::vector<BaseCollider*> boxes;
+	Skeleton* bones = &skeleton;
+	for (const ColliderDef& c : defs)
 	{
 		BaseCollider* box = nullptr;
 		if (c.onLimb)
 		{
 			// placed every frame along the limb (PlaceOnLimb); the start size is replaced before the first hit check
-			box = m_collider->AddCapsuleCollider(c.id, DirectX::XMMatrixIdentity(), c.radius, (c.reach - c.back) * 0.5f, { 0.0f, 1.0f, 0.0f }, c.offset, c.enabled);
+			box = collider.AddCapsuleCollider(c.id, DirectX::XMMatrixIdentity(), c.radius, (c.reach - c.back) * 0.5f, { 0.0f, 1.0f, 0.0f }, c.offset, c.enabled);
 			const ColliderDef* def = &c;
-			box->AddOnUpdate([this, box, def](float) { PlaceOnLimb(box, *def); });
+			box->AddOnUpdate([bones, box, def](float) { PlaceOnLimb(*bones, box, *def); });
+		}
+		else if (c.Between())
+		{
+			// no bone frame: the point halfway between both bones (two hands coming down together)
+			box = collider.AddSphereCollider(c.id, DirectX::XMMatrixIdentity(), c.radius, {}, c.enabled);
+			box->AddOnUpdate([bones, box, a = c.betweenA, b = c.betweenB](float)
+				{
+					const DirectX::XMVECTOR middle = DirectX::XMVectorScale(
+						DirectX::XMVectorAdd(bones->GetBoneWorldTransform(a).r[3], bones->GetBoneWorldTransform(b).r[3]), 0.5f);
+					box->SetCenter(DirectX::XMMatrixTranslationFromVector(middle));
+				});
 		}
 		else
 		{
-			const DirectX::XMMATRIX at = m_skeleton->GetBoneWorldTransform(c.bone);
-			if (c.sphere) box = m_collider->AddSphereCollider(c.id, at, c.radius, c.offset, c.enabled);
-			else box = m_collider->AddCapsuleCollider(c.id, at, c.radius, c.halfHeight, { 0.0f, 1.0f, 0.0f }, c.offset, c.enabled);
-			const std::string bone = c.bone;
-			box->AddOnUpdate([this, box, bone](float) { box->SetCenter(m_skeleton->GetBoneWorldTransform(bone)); });
+			const DirectX::XMMATRIX at = skeleton.GetBoneWorldTransform(c.bone);
+			if (c.sphere) box = collider.AddSphereCollider(c.id, at, c.radius, c.offset, c.enabled);
+			else box = collider.AddCapsuleCollider(c.id, at, c.radius, c.halfHeight, c.axis, c.offset, c.enabled);
+			box->AddOnUpdate([bones, box, bone = c.bone](float) { box->SetCenter(bones->GetBoneWorldTransform(bone)); });
 		}
-		m_colliders.push_back(box);
+		if (c.role == ColliderRole::Counter) box->SetDebugColor({ 1.0f, 0.5f, 0.0f, 0.9f }); // orange: not a hurtbox
+		boxes.push_back(box);
 	}
+	return boxes;
+}
+
+void ActorBody::SetRadius(BaseCollider* box, float radius)
+{
+	if (box == nullptr) return;
+	if (box->GetShape() == ColliderShape::Sphere) static_cast<SphereCollider*>(box)->SetRadius(radius);
+	else static_cast<CapsuleCollider*>(box)->SetRadius(radius);
 }
 
 // A capsule that starts at a joint and reaches FORWARD along the limb (forearm -> fist, thigh -> knee), so it covers a
 // little air in front of the fist: easy to land, still reads as contact.
-void ActorBody::PlaceOnLimb(BaseCollider* box, const ColliderDef& def)
+void ActorBody::PlaceOnLimb(Skeleton& skeleton, BaseCollider* box, const ColliderDef& def)
 {
 	using namespace DirectX;
-	XMVECTOR from = m_skeleton->GetBoneWorldTransform(def.from).r[3];
-	XMVECTOR joint = m_skeleton->GetBoneWorldTransform(def.joint).r[3];
+	XMVECTOR from = skeleton.GetBoneWorldTransform(def.from).r[3];
+	XMVECTOR joint = skeleton.GetBoneWorldTransform(def.joint).r[3];
 	XMVECTOR dir = XMVectorSubtract(joint, from);
 	if (XMVectorGetX(XMVector3LengthSq(dir)) < 1e-8f) dir = XMVectorSet(0.0f, 0.0f, 1.0f, 0.0f);
 	dir = XMVector3Normalize(dir);
@@ -254,11 +309,11 @@ void ActorBody::AttachActor(ActorRuntime* actor)
 	m_actor = actor;
 	if (actor == nullptr) return;
 	actor->body = this;
-	m_moveAction = actor->input.Find(m_def.moveAction);
-	m_lockOnAction = actor->input.Find(m_def.lockOnAction);
-	if (m_moveAction < 0 || !actor->input.Defs()[m_moveAction].isAxis)
+	m_moveAction = m_def.moveAction.empty() ? -1 : actor->input.Find(m_def.moveAction);
+	m_lockOnAction = m_def.lockOnAction.empty() ? -1 : actor->input.Find(m_def.lockOnAction);
+	if (!m_def.moveAction.empty() && (m_moveAction < 0 || !actor->input.Defs()[m_moveAction].isAxis))
 		Debug::Log(L"ActorBody: \"" + Debug::ToWideString(m_def.moveAction.c_str()) + L"\" is not an axis input action of " + Debug::ToWideString(actor->id.c_str()) + L": it never moves\n");
-	if (m_lockOnAction < 0)
+	if (!m_def.lockOnAction.empty() && m_lockOnAction < 0)
 		Debug::Log(L"ActorBody: no input action \"" + Debug::ToWideString(m_def.lockOnAction.c_str()) + L"\" on " + Debug::ToWideString(actor->id.c_str()) + L": lock-on never toggles\n");
 	actor->beforeBehavior = [this](ActorRuntime& a) { BeforeBehavior(a); };
 }
@@ -294,6 +349,7 @@ HitResult ActorBody::ClassifyHit(const std::vector<HitInfo>& hits)
 		const GameObject* other = info.collide->owner;
 		IAttacker* otherAttacker = dynamic_cast<IAttacker*>(info.collide->owner);
 		if (otherAttacker == nullptr || !otherAttacker->IsAttackCollider(info.collide)) continue;
+		if (RoleOf(info.owner) == ColliderRole::Counter && !otherAttacker->IsCounterAttack()) continue; // only a counter move reaches it
 		const uint32_t attackId = otherAttacker->GetAttackId();
 		auto it = m_lastHitAttackId.find(other);
 		if (it != m_lastHitAttackId.end() && it->second == attackId) continue;
@@ -340,11 +396,16 @@ void ActorBody::BeginAttack(const std::string& tag, bool isCounter, SwingSide sw
 	m_swing = swing;
 }
 
-bool ActorBody::IsAttackCollider(const BaseCollider* collider) const
+std::optional<ActorBody::ColliderRole> ActorBody::RoleOf(const BaseCollider* collider) const
 {
 	for (size_t i = 0; i < m_colliders.size(); ++i)
-		if (m_colliders[i] == collider) return m_def.colliders[i].attack;
-	return false;
+		if (m_colliders[i] == collider) return m_def.colliders[i].role;
+	return std::nullopt;
+}
+
+bool ActorBody::IsAttackCollider(const BaseCollider* collider) const
+{
+	return RoleOf(collider) == ColliderRole::Attack;
 }
 
 float ActorBody::StrikeSide() const
@@ -377,6 +438,6 @@ DirectX::XMFLOAT3 ActorBody::BodyCenter() const
 {
 	// the first hurt collider (the torso)
 	for (size_t i = 0; i < m_colliders.size(); ++i)
-		if (!m_def.colliders[i].attack) return m_colliders[i]->GetCenterPosition();
+		if (m_def.colliders[i].role == ColliderRole::Hurt) return m_colliders[i]->GetCenterPosition();
 	return transform->GetPosition();
 }
