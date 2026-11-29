@@ -36,16 +36,24 @@ public:
 	bool IsMouseDown(MOUSEINPUT mouseInput) const { return m_mouseButtons[mouseInput]; }
 	bool IsMousePressed(MOUSEINPUT mouseInput) const { return m_mouseButtons[mouseInput] && !m_prevMouseButtons[mouseInput]; }
 
+	// Mouse movement since the last tick, in raw mouse counts (Raw Input), only while the cursor is held.
+	// The OS cursor is never moved: the counts come from the mouse itself, not from where the cursor went.
 	float GetMouseDeltaX() const { return m_mouseDeltaX; }
 	float GetMouseDeltaY() const { return m_mouseDeltaY; }
+	// Locked = the camera wants the mouse. The cursor is held (hidden + kept inside the window) only while the
+	// window is also the active app, so Alt+Tab or a click in another window gets the cursor back.
 	void SetCursorLocked(bool locked) { m_cursorLocked = locked; }
+	void ReleaseCursor(); // the window is closing: give the cursor back now, not on the next frame
 
-	// Game pad (PS4 DualShock 4 over Bluetooth/USB), fed by Window::WndProc
+	// Raw Input (WM_INPUT), fed by Window::WndProc: mouse reports turn the camera, game pad reports go to the pad
+	void OnRawInput(HRAWINPUT input);
+	void OnRawMouse(const RAWMOUSE& mouse);
+	// Game pad (PS4 DualShock 4 over Bluetooth/USB)
 	const Gamepad& GetPad() const { return m_pad; }
 	Gamepad& GetPadForTuning() { return m_pad; } // F1 dead-zone slider
-	void OnRawInput(HRAWINPUT input) { m_pad.OnRawInput(input); }
 	void OnInputDeviceRemoved(HANDLE device) { m_pad.OnDeviceRemoved(device); }
-	void OnFocusLost() { m_pad.Clear(); } // no more reports until focus comes back: don't keep walking
+	void OnFocusLost();   // WM_ACTIVATEAPP false
+	void OnFocusGained(); // WM_ACTIVATEAPP true
 private:
 	InputManager() = default;
 
@@ -59,7 +67,8 @@ private:
 	float m_mouseDeltaY = 0.0f;
 	HWND m_hwnd = nullptr;
 	Gamepad m_pad;
-	bool m_cursorHidden = false;
 	bool m_cursorLocked = false;
+	bool m_focused = false;    // set only by WM_ACTIVATEAPP (it arrives while the window is first shown, before Init)
+	bool m_cursorHeld = false; // what ApplyCursorState last did to the OS cursor: hidden + clipped
 	void ApplyCursorState();
 };

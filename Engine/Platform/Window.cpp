@@ -77,7 +77,7 @@ bool Window::Create(const std::wstring& title, int width, int height, int nCmdSh
 
 void Window::Destroy()
 {
-    InputManager::Get().SetCursorLocked(false);
+    InputManager::Get().ReleaseCursor();
     if (m_hwnd)
     {
         DestroyWindow(m_hwnd);
@@ -163,7 +163,7 @@ LRESULT CALLBACK Window::WndProc(HWND hwnd, UINT msg,
         InputManager::Get().OnKeyUp(wp);
         return 0;
 
-    case WM_INPUT: // game pad report (Raw Input)
+    case WM_INPUT: // Raw Input: mouse movement (camera) or a game pad report
         InputManager::Get().OnRawInput(reinterpret_cast<HRAWINPUT>(lp));
         break;     // not return: Windows wants DefWindowProc to clean up WM_INPUT
 
@@ -172,7 +172,9 @@ LRESULT CALLBACK Window::WndProc(HWND hwnd, UINT msg,
         return 0;
 
     case WM_ACTIVATEAPP:
+        // the cursor is held only while this is the active app: Alt+Tab / another window frees it, coming back holds it
         if (wp == FALSE) InputManager::Get().OnFocusLost();
+        else InputManager::Get().OnFocusGained();
         break;
     }
 

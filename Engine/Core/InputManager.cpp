@@ -4,35 +4,65 @@ void InputManager::Init(HWND hwnd)
 {
     m_hwnd = hwnd;
     m_pad.Register(hwnd);
-    if (Headless::Active()) return; // headless: never move the OS cursor
-    RECT rect;
-    GetClientRect(m_hwnd, &rect);
-    POINT center = { (rect.right - rect.left) / 2, (rect.bottom - rect.top) / 2 };
-    ClientToScreen(m_hwnd, &center);
+    if (Headless::Active()) return; // headless: the script is the only mouse; the OS cursor is never touched
 
-    POINT curPos;
-    GetCursorPos(&curPos);
-    SetCursorPos(center.x, center.y);
+    // Generic desktop page (0x01), mouse (0x02). No RIDEV_NOLEGACY: ImGui and the buttons still need WM_MOUSEMOVE /
+    // WM_LBUTTONDOWN. No RIDEV_INPUTSINK: reports only arrive while this window has focus.
+    const RAWINPUTDEVICE mouse = { 0x01, 0x02, 0, hwnd };
+    if (!RegisterRawInputDevices(&mouse, 1, sizeof(RAWINPUTDEVICE)))
+        Debug::Log(L"Input: RegisterRawInputDevices (mouse) failed, error " + std::to_wstring(GetLastError()) + L"\n");
 }
 
 void InputManager::Update()
 {
-    if (Headless::Active()) return; // headless: no OS cursor read / move; mouse delta stays 0
-    if (m_cursorLocked)
+    if (Headless::Active()) return; // headless: never hides or clips the OS cursor; mouse delta stays 0
+    ApplyCursorState();
+}
+
+void InputManager::OnRawInput(HRAWINPUT input)
+{
+    RAWINPUTHEADER header;
+    UINT size = sizeof(header);
+    if (GetRawInputData(input, RID_HEADER, &header, &size, sizeof(RAWINPUTHEADER)) != sizeof(header)) return;
+    if (header.dwType != RIM_TYPEMOUSE)
     {
-        RECT rect;
-        GetClientRect(m_hwnd, &rect);
-        POINT center = { (rect.right - rect.left) / 2, (rect.bottom - rect.top) / 2 };
-        ClientToScreen(m_hwnd, &center);
-
-        POINT curPos;
-        GetCursorPos(&curPos);
-
-        m_mouseDeltaX += (float)(curPos.x - center.x);
-        m_mouseDeltaY += (float)(curPos.y - center.y);
-
-        SetCursorPos(center.x, center.y);
+        m_pad.OnRawInput(input);
+        return;
     }
+    RAWINPUT raw;
+    size = sizeof(raw);
+    if (GetRawInputData(input, RID_INPUT, &raw, &size, sizeof(RAWINPUTHEADER)) == (UINT)-1) return;
+    OnRawMouse(raw.data.mouse);
+}
+
+void InputManager::OnRawMouse(const RAWMOUSE& mouse)
+{
+    // A free cursor is pointing at something (another window, the F1 panel), not turning the camera.
+    if (!m_cursorHeld) return;
+    // Absolute reports (remote desktop, pen tablets) are positions, not movement: they cannot be added up as counts.
+    if ((mouse.usFlags & MOUSE_MOVE_ABSOLUTE) != 0) return;
+    // Several reports can arrive between two ticks (a 1000 Hz mouse): they add up until a tick uses them.
+    m_mouseDeltaX += (float)mouse.lLastX;
+    m_mouseDeltaY += (float)mouse.lLastY;
+}
+
+void InputManager::OnFocusLost()
+{
+    m_focused = false;
+    m_pad.Clear(); // no more reports until focus comes back: don't keep walking
+    ApplyCursorState();
+}
+
+void InputManager::OnFocusGained()
+{
+    m_focused = true;
+    ApplyCursorState();
+}
+
+void InputManager::ReleaseCursor()
+{
+    m_cursorLocked = false;
+    ApplyCursorState();
 }
 
 // headless: overwrite everything the OS could have written since the last tick (keys, mouse button,
@@ -60,23 +90,22 @@ void InputManager::EndTick()
 
 void InputManager::ApplyCursorState()
 {
-    if (m_hwnd == nullptr) return;
+    if (m_hwnd == nullptr || Headless::Active()) return;
 
-    if (m_cursorLocked != m_cursorHidden)
+    const bool hold = m_cursorLocked && m_focused;
+    if (hold != m_cursorHeld)
     {
-        ShowCursor(m_cursorHidden ? false : true);
-        m_cursorHidden = m_cursorLocked;
+        ShowCursor(hold ? FALSE : TRUE); // a display counter: called once per change, so it stays balanced
+        // Released once, on the change only: clearing the clip every frame would undo the clip of the app he is in.
+        if (!hold) ClipCursor(nullptr);
+        m_cursorHeld = hold;
     }
-
-    if (m_cursorLocked)
+    if (hold)
     {
+        // Every frame while held: the window may have been moved or resized since the last one.
         RECT clipRect;
         GetClientRect(m_hwnd, &clipRect);
         MapWindowPoints(m_hwnd, nullptr, (POINT*)&clipRect, 2);
         ClipCursor(&clipRect);
-    }
-    else
-    {
-        ClipCursor(nullptr);
     }
 }
