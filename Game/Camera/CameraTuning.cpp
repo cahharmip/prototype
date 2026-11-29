@@ -121,13 +121,14 @@ bool CameraTuning::Load(const std::string& path)
 			}
 
 		const json& c = r.Object(lock, "composer", "lockOn");
-		r.Keys(c, "lockOn.composer", { "centerX", "deadZone", "softZone", "hardLimit", "softTurnDegPerSec", "fastTurnDegPerSec" });
+		r.Keys(c, "lockOn.composer", { "centerX", "deadZone", "softZone", "hardLimit", "softTurnDegPerSec", "fastTurnDegPerSec", "maxAxisDriftDeg" });
 		r.Num(c, "centerX", t.composer.centerX, -0.5f, 0.5f, "lockOn.composer");
 		r.Num(c, "deadZone", t.composer.deadZone, 0.0f, 0.9f, "lockOn.composer");
 		r.Num(c, "softZone", t.composer.softZone, 0.0f, 0.95f, "lockOn.composer");
 		r.Num(c, "hardLimit", t.composer.hardLimit, 0.05f, 0.95f, "lockOn.composer");
 		r.Num(c, "softTurnDegPerSec", t.composer.softTurnDegPerSec, 0.0f, 2000.0f, "lockOn.composer");
 		r.Num(c, "fastTurnDegPerSec", t.composer.fastTurnDegPerSec, 0.0f, 5000.0f, "lockOn.composer");
+		r.Num(c, "maxAxisDriftDeg", t.composer.maxAxisDriftDeg, 0.0f, 180.0f, "lockOn.composer");
 		const Composer& cm = t.composer;
 		if (!(cm.deadZone < cm.softZone && cm.softZone <= cm.hardLimit)) problems.push_back("lockOn.composer: needs deadZone < softZone <= hardLimit");
 		if (std::fabs(cm.centerX) + cm.hardLimit > 0.98f) problems.push_back("lockOn.composer: |centerX| + hardLimit must stay inside the screen (<= 0.98)");

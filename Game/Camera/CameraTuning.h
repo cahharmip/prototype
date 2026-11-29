@@ -31,6 +31,9 @@ struct CameraTuning
 		float hardLimit = 0.0f;         // never further out than this (the enemy never leaves the screen)
 		float softTurnDegPerSec = 0.0f; // turn speed at the soft zone's edge (0 at the dead zone's edge)
 		float fastTurnDegPerSec = 0.0f; // turn speed outside the soft zone
+		// the composed yaw never turns further than this from the player -> enemy axis (the move basis): at close range
+		// the zones alone let the view swing far round, and then the screen no longer matches where W walks
+		float maxAxisDriftDeg = 0.0f;
 	};
 	// The lock-on rig's own springs (critically damped, like R10's SmoothDamp): seconds to about catch up, 0 = rigid
 	struct Springs

@@ -73,15 +73,31 @@ float LockOnRig::YawFor(float x, float startYaw, const DirectX::XMFLOAT3& anchor
 	return yaw;
 }
 
-void LockOnRig::Start(const CameraTuning::Composer& c, const DirectX::XMFLOAT3& anchor, const Shot& shot, const DirectX::XMFLOAT3& target, float tanHalfFovX)
+void LockOnRig::Start(const CameraTuning::Composer& c, const DirectX::XMFLOAT3& anchor, const Shot& shot, const DirectX::XMFLOAT3& target,
+	float tanHalfFovX, float axisYawDeg)
 {
 	// the solve starts from "behind the player, facing the target"
 	m_yaw = YawFor(c.centerX, BearingDeg(anchor, target), anchor, shot, target, tanHalfFovX);
-	m_readout = Readout{ m_yaw, ScreenX(anchor, m_yaw, shot, target, tanHalfFovX), Zone::Dead, shot };
+	CapAndRead(c, anchor, shot, target, tanHalfFovX, axisYawDeg, Zone::Dead);
+}
+
+void LockOnRig::CapAndRead(const CameraTuning::Composer& c, const DirectX::XMFLOAT3& anchor, const Shot& shot, const DirectX::XMFLOAT3& target,
+	float tanHalfFovX, float axisYawDeg, Zone zone)
+{
+	// last, after the hard limit: turning back toward the axis brings the enemy nearer the middle of the screen (on
+	// the axis the player stands between the eye and the enemy), so the cap does not undo the hard limit
+	float drift = ShortestAngle(axisYawDeg, m_yaw);
+	const bool capped = fabsf(drift) > c.maxAxisDriftDeg;
+	if (capped)
+	{
+		drift = drift > 0.0f ? c.maxAxisDriftDeg : -c.maxAxisDriftDeg;
+		m_yaw += ShortestAngle(m_yaw, axisYawDeg + drift); // continuous with the last frame (no 360 jump)
+	}
+	m_readout = Readout{ m_yaw, ScreenX(anchor, m_yaw, shot, target, tanHalfFovX), zone, shot, drift, capped };
 }
 
 float LockOnRig::Compose(const CameraTuning::Composer& c, const DirectX::XMFLOAT3& anchor, const Shot& shot, const DirectX::XMFLOAT3& target,
-	float tanHalfFovX, float realDeltaTime)
+	float tanHalfFovX, float axisYawDeg, float realDeltaTime)
 {
 	const float off = ScreenX(anchor, m_yaw, shot, target, tanHalfFovX) - c.centerX;
 	const float side = off > 0.0f ? 1.0f : -1.0f;
@@ -115,6 +131,6 @@ float LockOnRig::Compose(const CameraTuning::Composer& c, const DirectX::XMFLOAT
 		zone = Zone::Hard;
 		m_yaw = YawFor(c.centerX + (after > 0.0f ? c.hardLimit : -c.hardLimit), m_yaw, anchor, shot, target, tanHalfFovX);
 	}
-	m_readout = Readout{ m_yaw, ScreenX(anchor, m_yaw, shot, target, tanHalfFovX), zone, shot };
+	CapAndRead(c, anchor, shot, target, tanHalfFovX, axisYawDeg, zone);
 	return m_yaw;
 }

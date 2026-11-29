@@ -96,8 +96,8 @@ void MainCamera::DrawTuningUI()
 	{
 		static const char* kZoneNames[] = { "dead", "soft", "fast", "hard limit" }; // LockOnRig::Zone order
 		if (const LockOnRig::Readout* r = LockReadout())
-			ImGui::Text("enemy at x %+.2f (%s), yaw %.1f, back %.2f up %.2f side %.2f", r->screenX, kZoneNames[(int)r->zone], r->yaw,
-				r->shot.back, r->shot.up, r->shot.side);
+			ImGui::Text("enemy at x %+.2f (%s), yaw %.1f (%+.1f off the axis%s), back %.2f up %.2f side %.2f", r->screenX, kZoneNames[(int)r->zone],
+				r->yaw, r->axisDriftDeg, r->driftCapped ? ", capped" : "", r->shot.back, r->shot.up, r->shot.side);
 		// sliders edit this run only (Reload drops them); each range keeps dead < soft <= hard
 		CameraTuning::Composer& c = m_tuning.composer;
 		ImGui::SliderFloat("Rest x", &c.centerX, -0.5f, 0.5f);
@@ -106,6 +106,7 @@ void MainCamera::DrawTuningUI()
 		ImGui::SliderFloat("Hard limit", &c.hardLimit, c.softZone, 0.98f - fabsf(c.centerX));
 		ImGui::SliderFloat("Soft turn (deg/s)", &c.softTurnDegPerSec, 0.0f, 600.0f);
 		ImGui::SliderFloat("Fast turn (deg/s)", &c.fastTurnDegPerSec, 0.0f, 1500.0f);
+		ImGui::SliderFloat("Max turn off the enemy axis (deg)", &c.maxAxisDriftDeg, 0.0f, 180.0f);
 		ImGui::SliderFloat("Enemy fits in (screen share)", &m_tuning.framing.enemyFitShare, 0.1f, 1.0f);
 		ImGui::SliderFloat("Follow the player (s)", &m_tuning.springs.anchorSeconds, 0.0f, 1.0f);
 		ImGui::SliderFloat("Framing change (s)", &m_tuning.springs.framingSeconds, 0.0f, 1.0f);
@@ -691,8 +692,8 @@ void MainCamera::UpdateLockComposed(const DirectX::XMFLOAT3& playerPos, const Di
 	//    real position (a damped enemy point would lag a run-in); ApplyOrbit checks the hard limit once more on the eye
 	//    the spring arm leaves
 	const DirectX::XMFLOAT3 look{ enemyPos.x, enemyPos.y + f.shot.lookHeight, enemyPos.z };
-	if (start) m_lockRig.Start(m_tuning.composer, f.anchor, f.shot, look, tanHalfFovX);
-	const float yaw = start ? m_lockRig.Last().yaw : m_lockRig.Compose(m_tuning.composer, f.anchor, f.shot, look, tanHalfFovX, deltaTime);
+	if (start) m_lockRig.Start(m_tuning.composer, f.anchor, f.shot, look, tanHalfFovX, axisYawDeg);
+	const float yaw = start ? m_lockRig.Last().yaw : m_lockRig.Compose(m_tuning.composer, f.anchor, f.shot, look, tanHalfFovX, axisYawDeg, deltaTime);
 	m_lockRigRan = true;
 
 	// the pitch aims at the framing's height on the enemy (B), on the look spring

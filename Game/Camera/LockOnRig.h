@@ -24,6 +24,8 @@ public:
 		float screenX = 0.0f;  // the enemy's x on screen after this frame's turn (-1 .. 1)
 		Zone zone = Zone::Dead;
 		Shot shot;
+		float axisDriftDeg = 0.0f; // the composed yaw minus the player -> enemy axis (-180 .. 180), after the cap
+		bool driftCapped = false;  // the cap turned the yaw back this frame
 	};
 
 	static Shot Frame(const CameraTuning::Framing& framing, float gap, float enemyHeight, float fovYDeg);
@@ -31,10 +33,12 @@ public:
 	static DirectX::XMFLOAT3 EyeFor(const DirectX::XMFLOAT3& anchor, float yawDeg, const Shot& shot);
 
 	// lock-on starts: the yaw that puts `target` at the composer's centre, so the first frame is already at rest
-	void Start(const CameraTuning::Composer& c, const DirectX::XMFLOAT3& anchor, const Shot& shot, const DirectX::XMFLOAT3& target, float tanHalfFovX);
+	// (within the axis cap: axisYawDeg = the player -> enemy axis, the move basis)
+	void Start(const CameraTuning::Composer& c, const DirectX::XMFLOAT3& anchor, const Shot& shot, const DirectX::XMFLOAT3& target,
+		float tanHalfFovX, float axisYawDeg);
 	// one frame (real seconds): returns the yaw to show
 	float Compose(const CameraTuning::Composer& c, const DirectX::XMFLOAT3& anchor, const Shot& shot, const DirectX::XMFLOAT3& target,
-		float tanHalfFovX, float realDeltaTime);
+		float tanHalfFovX, float axisYawDeg, float realDeltaTime);
 	const Readout& Last() const { return m_readout; }
 
 private:
@@ -42,6 +46,9 @@ private:
 	static float ScreenX(const DirectX::XMFLOAT3& anchor, float yawDeg, const Shot& shot, const DirectX::XMFLOAT3& target, float tanHalfFovX);
 	// the yaw that puts `target` at screen x `x`. The eye moves with the yaw, so it is solved by a few fixed-point steps
 	static float YawFor(float x, float startYaw, const DirectX::XMFLOAT3& anchor, const Shot& shot, const DirectX::XMFLOAT3& target, float tanHalfFovX);
+	// the last step of a frame: m_yaw back inside the axis cap, and the readout of what is shown
+	void CapAndRead(const CameraTuning::Composer& c, const DirectX::XMFLOAT3& anchor, const Shot& shot, const DirectX::XMFLOAT3& target,
+		float tanHalfFovX, float axisYawDeg, Zone zone);
 
 	float m_yaw = 0.0f;
 	Readout m_readout;
