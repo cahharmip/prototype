@@ -21,6 +21,28 @@ DirectX::XMMATRIX Skeleton::GetBoneWorldTransform(std::string name)
 	return DirectX::XMLoadFloat4x4(&it->second) * owner->transform->GetWorldMatrix();
 }
 
+namespace
+{
+	// the parent is found by walking the tree, so a tree built without parent links still answers
+	const BoneNode* FindParentNode(const BoneNode* node, const std::string& name)
+	{
+		for (const auto& child : node->m_children)
+		{
+			if (child->nodeName == name) return node;
+			if (const BoneNode* found = FindParentNode(child.get(), name)) return found;
+		}
+		return nullptr;
+	}
+}
+
+DirectX::XMMATRIX Skeleton::GetParentWorldTransform(const std::string& name)
+{
+	const BoneNode* parent = m_meshData != nullptr ? FindParentNode(&m_meshData->boneTree, name) : nullptr;
+	if (parent == nullptr || m_boneModelTransform.find(parent->nodeName) == m_boneModelTransform.end())
+		return owner->transform->GetWorldMatrix();
+	return GetBoneWorldTransform(parent->nodeName);
+}
+
 void Skeleton::SetBoneOffset(const std::string& boneName, const BoneTransform& offset)
 {
 	m_boneOffset[boneName] = offset;

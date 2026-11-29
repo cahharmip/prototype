@@ -12,6 +12,9 @@ public:
 	void Init(ID3D11Device* device) override;
 	void ComputePose(const std::unordered_map<std::string, BoneTransform>& localPose = {}, const std::unordered_map<std::string, BoneTransform>& bakePose = {});
 	DirectX::XMMATRIX GetBoneWorldTransform(std::string name);
+	// the world transform of the node above `name` in the bone tree: a bone offset rotates in that node's space, so a
+	// world axis is brought into it through this. No such bone (or no parent) = the owner's world transform
+	DirectX::XMMATRIX GetParentWorldTransform(const std::string& name);
 	const BoneConstantBufferData& GetBoneConstantBufferData() const { return m_boneCBData; };
 	void AddDebugRenderer(HitboxDebugRenderer* debugrenderer) { m_debugRenderer = debugrenderer; }
 
