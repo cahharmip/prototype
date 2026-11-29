@@ -112,6 +112,10 @@ namespace
 		else if (j.is_array() || j.is_object()) for (const auto& v : j) Strings(v, out);
 	}
 
+	// std::clamp with bounds that can cross (a bar that starts past a shortened length, a clip whose .anim is gone):
+	// the low bound wins, and the file check reports what is out of range, instead of an invalid-bounds assert
+	int Within(int v, int lo, int hi) { return std::clamp(v, lo, (std::max)(lo, hi)); }
+
 	int RulerStep(float pixelsPerFrame)
 	{
 		for (int step : { 1, 2, 5, 10, 20, 25, 50, 100, 200, 500 })
@@ -330,12 +334,12 @@ void TimelineTab::DragTo(int f)
 		if (m_drag == Drag::Move) { c.start = (std::max)(0, m_dragStart0 + delta); m_frame = c.start; }
 		else if (m_drag == Drag::Start)
 		{
-			const int in = std::clamp(m_dragIn0 + delta, (std::max)(0, m_dragIn0 - m_dragStart0), c.clipOut - 1);
+			const int in = Within(m_dragIn0 + delta, (std::max)(0, m_dragIn0 - m_dragStart0), c.clipOut - 1);
 			c.start = m_dragStart0 + (in - m_dragIn0);
 			c.clipIn = in;
 			m_frame = c.start;
 		}
-		else if (m_drag == Drag::End) { c.clipOut = std::clamp(c.clipIn + (f - c.start), c.clipIn + 1, source); m_frame = c.End() - 1; }
+		else if (m_drag == Drag::End) { c.clipOut = Within(c.clipIn + (f - c.start), c.clipIn + 1, source); m_frame = c.End() - 1; }
 	}
 	else if (!m_dragClip && m_dragIndex >= 0 && m_dragIndex < (int)e->doc.tracks.size())
 	{
@@ -347,13 +351,26 @@ void TimelineTab::DragTo(int f)
 			t.end = t.start + span;
 			m_frame = t.start;
 		}
-		else if (m_drag == Drag::Start) { t.start = std::clamp(f, 0, t.end - 1); m_frame = t.start; }
-		else if (m_drag == Drag::End) { t.end = std::clamp(f, t.start + 1, length); m_frame = t.end - 1; } // the LAST frame it is on
+		else if (m_drag == Drag::Start) { t.start = Within(f, 0, t.end - 1); m_frame = t.start; }
+		else if (m_drag == Drag::End) { SetBarEnd(f); m_frame = t.end - 1; } // the LAST frame it is on
 	}
 	SetFrame(m_frame);
 }
 
 void TimelineTab::EndDrag() { m_drag = Drag::None; m_dragIndex = -1; }
+
+void TimelineTab::SetBarEnd(int frame)
+{
+	Entry* e = Current();
+	Track* t = SelectedTrack();
+	if (e == nullptr || t == nullptr) return;
+	t->end = Within(frame, t->start + 1, (std::max)(1, e->doc.length));
+}
+
+void TimelineTab::SetLength(int frames)
+{
+	if (Entry* e = Current()) e->doc.length = std::clamp(frames, 1, kMaxFrames);
+}
 
 void TimelineTab::AddTrack(Kind kind)
 {
@@ -1010,10 +1027,10 @@ void TimelineTab::DrawInspector(Entry& e)
 	ImGui::Dummy(ImVec2(0, 10));
 	EditorStyle::SectionTitle("Timeline");
 	ImGui::SetNextItemWidth(140);
-	ImGui::InputInt("Length (frames)", &e.doc.length);
-	e.doc.length = std::clamp(e.doc.length, 1, kMaxFrames);
+	int length = e.doc.length;
+	if (ImGui::InputInt("Length (frames)", &length)) SetLength(length);
 	ImGui::SameLine();
-	if (EditorStyle::QuietButton("= clips end") && ClipsEnd(e.doc) > 0) e.doc.length = ClipsEnd(e.doc);
+	if (EditorStyle::QuietButton("= clips end") && ClipsEnd(e.doc) > 0) SetLength(ClipsEnd(e.doc));
 }
 
 void TimelineTab::DrawTrackInspector(Entry& e, Track& t)
@@ -1021,13 +1038,12 @@ void TimelineTab::DrawTrackInspector(Entry& e, Track& t)
 	EditorStyle::SectionTitle(("Bar \"" + t.id + "\"").c_str());
 	EditorStyle::Chip(KindLabel(t.kind), ColourOf(t.kind));
 	ImGui::Dummy(ImVec2(0, 2));
-	const int length = (std::max)(1, e.doc.length);
 	ImGui::SetNextItemWidth(130);
-	if (ImGui::InputInt("Start", &t.start)) t.start = std::clamp(t.start, 0, t.end - 1);
+	if (ImGui::InputInt("Start", &t.start)) t.start = Within(t.start, 0, t.end - 1);
 	ImGui::SameLine();
 	if (ImGui::SmallButton("= playhead  [")) t.start = (std::min)(m_frame, t.end - 1);
 	ImGui::SetNextItemWidth(130);
-	if (ImGui::InputInt("End", &t.end)) t.end = std::clamp(t.end, t.start + 1, length);
+	if (int end = t.end; ImGui::InputInt("End", &end)) SetBarEnd(end);
 	ImGui::SameLine();
 	if (ImGui::SmallButton("= playhead + 1  ]")) t.end = (std::max)(m_frame + 1, t.start + 1);
 	ImGui::PushStyleColor(ImGuiCol_Text, EditorStyle::kTextMuted);
@@ -1093,9 +1109,9 @@ void TimelineTab::DrawClipInspector(Entry& e, Clip& c)
 	ImGui::SetNextItemWidth(130);
 	if (ImGui::InputInt("Start (timeline)", &c.start)) c.start = (std::max)(0, c.start);
 	ImGui::SetNextItemWidth(130);
-	if (ImGui::InputInt("Clip in", &c.clipIn)) c.clipIn = std::clamp(c.clipIn, 0, c.clipOut - 1);
+	if (ImGui::InputInt("Clip in", &c.clipIn)) c.clipIn = Within(c.clipIn, 0, c.clipOut - 1);
 	ImGui::SetNextItemWidth(130);
-	if (ImGui::InputInt("Clip out", &c.clipOut)) c.clipOut = std::clamp(c.clipOut, c.clipIn + 1, source);
+	if (ImGui::InputInt("Clip out", &c.clipOut)) c.clipOut = Within(c.clipOut, c.clipIn + 1, source);
 	ImGui::PushStyleColor(ImGuiCol_Text, EditorStyle::kTextMuted);
 	ImGui::Text("Timeline %d-%d plays clip frames %d-%d (of %d)", c.start, c.End(), c.clipIn, c.clipOut, source);
 	ImGui::PopStyleColor();
