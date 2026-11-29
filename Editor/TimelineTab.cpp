@@ -407,7 +407,8 @@ void TimelineTab::DuplicateTrack(int index)
 	Track copy = e->doc.tracks[index];
 	copy.id = UniqueId(e->doc, (copy.id + "_").c_str());
 	e->doc.tracks.insert(e->doc.tracks.begin() + index + 1, copy);
-	SelectTrack(index + 1);
+	SelectTrack(index + 1); // the copy: it is the one the next edit is meant for
+	m_status = "Duplicated as " + copy.id;
 }
 
 void TimelineTab::DeleteTrack(int index)
@@ -441,11 +442,15 @@ void TimelineTab::DeleteClip(int index)
 void TimelineTab::Undo()
 {
 	Entry* e = Current();
-	if (e == nullptr || e->undo.empty()) return;
+	// mid-drag the next mouse move would write the dragged bar over the undone doc: undo once the drag is over
+	if (e == nullptr || e->undo.empty() || m_drag != Drag::None) return;
+	const std::string selected = SelectedTrack() != nullptr ? SelectedTrack()->id : "";
 	e->doc = e->undo.back();
 	e->undo.pop_back();
 	e->committed = e->doc;
-	m_track = m_track < (int)e->doc.tracks.size() ? m_track : -1;
+	// the same bar stays selected (by its id), not whatever bar now sits at its old place in the list
+	m_track = -1;
+	for (int i = 0; i < (int)e->doc.tracks.size(); ++i) if (!selected.empty() && e->doc.tracks[i].id == selected) m_track = i;
 	m_clip = m_clip < (int)e->doc.clips.size() ? m_clip : -1;
 	Refresh(*e);
 	m_status = "Undone";
