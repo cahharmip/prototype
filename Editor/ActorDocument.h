@@ -43,6 +43,7 @@ struct ActorDocument
 	std::vector<std::string> problems; // the current verdict: empty = the game loads it
 	bool dirty = false;            // Write(doc) differs from savedText
 
+	bool OnDisk() const { return !diskText.empty(); } // false = added in the editor and never saved: no file yet
 	std::string Id() const;
 	std::string Name() const;
 };
@@ -62,9 +63,10 @@ public:
 	int Find(const std::string& id) const;
 
 	// The actor every tab shows: one selection for the whole editor, so picking it in one tab picks it in all.
-	// Kept by stable id, so it survives Reload / Undo; when that actor is gone the first one is shown.
-	void Select(const std::string& actorId) { m_selectedId = actorId; } // "" = the first actor
-	int Selected() const;                                               // its index, -1 = no actors
+	// Kept by stable id, so it survives Reload / Undo; when that actor is gone the first one becomes the selection
+	// (an actor that comes back later, e.g. by an undo, does not take it back).
+	void Select(const std::string& actorId) { m_selectedId = actorId; KeepSelection(); } // "" = the first actor
+	int Selected() const { return Find(m_selectedId); }                                 // its index, -1 = no actors
 	std::string SelectedId() const { return Selected() >= 0 ? At(Selected()).Id() : std::string(); }
 
 	// every change: a snapshot for undo, the change, the new verdict. Refused documents are never changed.
@@ -86,6 +88,7 @@ public:
 
 private:
 	void Refresh(ActorDocument& d) const; // verdict + dirty
+	void KeepSelection();                 // after the actor list changed: a selection whose actor is gone moves to the first
 	bool LoadOne(const std::string& path, ActorDocument& out) const;
 
 	std::string m_folder;

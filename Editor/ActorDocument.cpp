@@ -226,6 +226,7 @@ void ActorWorkspace::LoadFolder(const std::string& folder)
 				m_docs[i].refused = true;
 				m_docs[i].problems.push_back("id \"" + m_docs[i].Id() + "\" is also used by " + m_docs[k].path);
 			}
+	KeepSelection();
 }
 
 int ActorWorkspace::Find(const std::string& id) const
@@ -234,10 +235,9 @@ int ActorWorkspace::Find(const std::string& id) const
 	return -1;
 }
 
-int ActorWorkspace::Selected() const
+void ActorWorkspace::KeepSelection()
 {
-	const int i = Find(m_selectedId);
-	return i >= 0 ? i : (m_docs.empty() ? -1 : 0);
+	if (Find(m_selectedId) < 0) m_selectedId = m_docs.empty() ? std::string() : m_docs.front().Id();
 }
 
 void ActorWorkspace::Edit(int actor, const std::function<void(OrderedJson&)>& change)
@@ -255,6 +255,7 @@ void ActorWorkspace::Undo()
 	m_docs = std::move(m_undo.back());
 	m_undo.pop_back();
 	for (ActorDocument& d : m_docs) Refresh(d); // a save in between changed savedText: dirty follows the disk
+	KeepSelection(); // the undo of an add takes its actor away
 }
 
 int ActorWorkspace::AddActor(const std::string& displayName)
@@ -281,6 +282,7 @@ int ActorWorkspace::AddActor(const std::string& displayName)
 	d.doc["behavior"] = OrderedJson{ { "isReadInput", false }, { "layers", OrderedJson::array() } };
 	Refresh(d);
 	m_docs.push_back(std::move(d));
+	KeepSelection(); // the first actor of an empty folder becomes the selection
 	return (int)m_docs.size() - 1;
 }
 
