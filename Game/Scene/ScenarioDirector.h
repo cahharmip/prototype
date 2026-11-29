@@ -47,6 +47,9 @@ public:
 	void SetAura(BodyAura* aura) { m_aura = aura; }           // before Load: the loader checks the profile names
 	// before Load: every (event id, name) actors can post; a row's when.name must match one of its event's names
 	void SetEventNames(std::vector<std::pair<std::string, std::string>> names) { m_eventNames = std::move(names); }
+	// before Load: sources whose data was refused (an enemy attack's timeline file). A row naming "<source>" or
+	// "<source>.<hit>" can never play this run; it is skipped with one log line instead of refusing every cue.
+	void SetRefusedSources(std::vector<std::string> sources) { m_refusedSources = std::move(sources); }
 
 	EventBoard& Inbox() { return m_inbox; } // actors post here (D-08)
 	// once per tick, after the Status resolver: the hit cues, then the inbox (events posted earlier this tick)
@@ -153,6 +156,7 @@ private:
 	ScreenFx* m_screen = nullptr;
 	BodyAura* m_aura = nullptr;
 	std::vector<std::pair<std::string, std::string>> m_eventNames;
+	std::vector<std::string> m_refusedSources;
 	std::string m_path;
 	std::string m_fileStatus;
 };

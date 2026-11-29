@@ -128,6 +128,7 @@ bool ScenarioDirector::Load(const std::string& path)
 	Slow slow;
 	Contact contact;
 	std::vector<Cue> cues;
+	std::vector<std::string> skipped; // rows naming a refused source: "<id> (<name>)"
 	auto number = [&](const json& j, const char* key, float& out, const std::string& where)
 	{
 		auto it = j.find(key);
@@ -205,6 +206,10 @@ bool ScenarioDirector::Load(const std::string& path)
 					!cue.victimActor.empty() || !cue.victimEffects.empty() || !cue.verdict.empty();
 				if (cue.hasValue && !isEvent) problems.push_back(where + ": \"value\" belongs to an event row (the event's number)");
 				if (!cue.eventName.empty() && !isEvent) problems.push_back(where + ": \"name\" belongs to an event row (the event's name)");
+				else if (!cue.eventName.empty() &&
+					std::none_of(m_eventNames.begin(), m_eventNames.end(), [&](const auto& n) { return n.first == cue.event && !n.second.empty() && TagMatches(cue.eventName, n.second); }) &&
+					std::find(m_refusedSources.begin(), m_refusedSources.end(), cue.eventName.substr(0, cue.eventName.find('.'))) != m_refusedSources.end())
+					skipped.push_back(cue.id + " (" + cue.eventName + ")"); // kept, so a save still writes it: it just never matches
 				else if (!cue.eventName.empty() &&
 					std::none_of(m_eventNames.begin(), m_eventNames.end(), [&](const auto& n) { return n.first == cue.event && !n.second.empty() && TagMatches(cue.eventName, n.second); }))
 					problems.push_back(where + ": no " + cue.event + " is ever named \"" + cue.eventName + "\"" +
@@ -325,6 +330,14 @@ bool ScenarioDirector::Load(const std::string& path)
 	m_loaded = true;
 	m_fileStatus = "director.json loaded";
 	Debug::Log(L"Director: " + std::to_wstring(m_cues.size()) + L" cues from " + Debug::ToWideString(path.c_str()) + L"\n");
+	if (!skipped.empty())
+	{
+		std::string rows, sources;
+		for (const std::string& r : skipped) rows += (rows.empty() ? "" : ", ") + r;
+		for (const std::string& r : m_refusedSources) sources += (sources.empty() ? "" : ", ") + r;
+		Debug::Log(Debug::ToWideString(("Director: " + std::to_string(skipped.size()) + " cues never play this run, their attack's timeline file was refused (" +
+			sources + "): " + rows + "\n").c_str()));
+	}
 	return true;
 }
 
