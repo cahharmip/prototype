@@ -61,6 +61,7 @@ public:
 		m_workspace.Configure(actorContext);
 		m_preview.Init(device, context, renderer);
 		m_workspace.LoadFolder(kActorsFolder);
+		// the Actor and Behavior tabs show the workspace's one selected actor (the first in file order until one is picked)
 		m_actorTab.Init(&m_workspace, &m_preview);
 		m_behaviorTab.Init(&m_workspace);
 		// the first actor (file order) with a timeline folder: no C++ name picks it (one selection for every tab comes later)
@@ -102,7 +103,7 @@ public:
 			switch (m_actorTab.Draw(bodyPos, bodySize))
 			{
 			case ActorTab::Goto::Timeline: Open(kTimeline); break;
-			case ActorTab::Goto::Behavior: m_behaviorTab.SelectActor(m_actorTab.SelectedId()); Open(kBehavior); break;
+			case ActorTab::Goto::Behavior: Open(kBehavior); break;
 			default: break;
 			}
 		}
@@ -141,18 +142,14 @@ private:
 	void Undo()
 	{
 		if (!m_workspace.CanUndo()) return;
-		const std::string keep = m_actorTab.SelectedId();
-		m_workspace.Undo();
-		m_actorTab.Select(m_workspace.Find(keep) >= 0 ? keep : "");
+		m_workspace.Undo(); // the selection is by id: it stays on its actor, or falls back to the first one
 		m_message = "Undone";
 	}
 
 	void Reload()
 	{
-		const std::string keep = m_actorTab.SelectedId();
-		m_workspace.LoadFolder(kActorsFolder);
+		m_workspace.LoadFolder(kActorsFolder); // the selection is by id: it stays on its actor
 		m_actorTab.RescanAssets();
-		m_actorTab.Select(m_workspace.Find(keep) >= 0 ? keep : "");
 		m_message = "Reloaded " + std::to_string(m_workspace.Count()) + " actors from disk";
 	}
 

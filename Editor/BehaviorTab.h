@@ -12,8 +12,9 @@ public:
 	void Init(ActorWorkspace* workspace) { m_ws = workspace; }
 	void Draw(ImVec2 origin, ImVec2 size);
 
-	void SelectActor(const std::string& actorId); // "" = the first actor
-	const std::string& SelectedActor() const { return m_actorId; }
+	// picks the editor's one selected actor (ActorWorkspace::Select): every tab shows it ("" = the first actor)
+	void SelectActor(const std::string& actorId);
+	std::string SelectedActor() const { return m_ws->SelectedId(); }
 	void SelectRow(int layer, int state);          // state -1 = the layer itself
 
 private:
@@ -24,6 +25,7 @@ private:
 	};
 
 	int Current() const; // the selected actor in the workspace, -1 = none
+	void FollowSelection(); // another actor picked (here or in another tab): the sheet starts at its top row
 	void Clamp(const OrderedJson& doc);
 	void DrawTopBar(int actor, float width);
 	void DrawVerdict(const ActorDocument& d, const std::vector<std::string>& warnings);
@@ -44,7 +46,7 @@ private:
 	static OrderedJson* Owner(OrderedJson& doc, const Place& place); // the state / reaction object, or null
 
 	ActorWorkspace* m_ws = nullptr;
-	std::string m_actorId;
+	std::string m_viewOf; // the actor the sheet's selection below belongs to
 	int m_layer = 0, m_state = -1; // the sheet's selection (state -1 = the layer row)
 	BehaviorFormat::Vocabulary m_words;
 	bool m_scrollToSelection = false;

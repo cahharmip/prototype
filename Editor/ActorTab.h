@@ -21,9 +21,9 @@ public:
 	// draws the tab in the given rectangle (window pixels) and the 3D viewport into its right part
 	Goto Draw(ImVec2 origin, ImVec2 size);
 
-	// selection by stable id ("" = the first actor); also used to keep the selection across Reload / Undo
+	// picks the editor's one selected actor (ActorWorkspace::Select): every tab shows it ("" = the first actor)
 	void Select(const std::string& actorId);
-	const std::string& SelectedId() const { return m_selectedId; }
+	std::string SelectedId() const { return m_ws->SelectedId(); }
 	void ScrollTo(Section section) { m_scrollTo = section; }
 	// opens the entry window of a list ("attributes", "effects", and the body's "clips", "colliders")
 	void OpenEntry(const std::string& list, int index);
@@ -41,6 +41,7 @@ private:
 	};
 
 	int Current() const; // the selected actor's index in the workspace, -1 = none
+	void FollowSelection(); // another actor picked (here or in another tab): its view starts fresh
 	void DrawActorList(ImVec2 size);
 	void DrawParts(int actor, ImVec2 size, Goto& go);
 	void DrawRefused(const ActorDocument& d);
@@ -69,7 +70,7 @@ private:
 
 	ActorWorkspace* m_ws = nullptr;
 	ModelPreview* m_preview = nullptr;
-	std::string m_selectedId;
+	std::string m_viewOf; // the actor the view state below belongs to
 	int m_renaming = -1;            // actor row being renamed (double-click), -1 = none
 	char m_renameBuffer[128] = {};
 	bool m_renameFocus = false;

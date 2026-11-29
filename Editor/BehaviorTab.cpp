@@ -276,9 +276,15 @@ namespace
 // ---- selection ---------------------------------------------------------------------------------------------------
 void BehaviorTab::SelectActor(const std::string& actorId)
 {
-	const std::string id = actorId.empty() && m_ws->Count() > 0 ? m_ws->At(0).Id() : actorId;
-	if (id == m_actorId) return;
-	m_actorId = id;
+	m_ws->Select(actorId);
+	FollowSelection();
+}
+
+void BehaviorTab::FollowSelection()
+{
+	const std::string id = m_ws->SelectedId();
+	if (id == m_viewOf) return;
+	m_viewOf = id;
 	m_layer = 0;
 	m_state = -1;
 }
@@ -290,7 +296,7 @@ void BehaviorTab::SelectRow(int layer, int state)
 	m_scrollToSelection = true;
 }
 
-int BehaviorTab::Current() const { return m_ws->Find(m_actorId); }
+int BehaviorTab::Current() const { return m_ws->Selected(); }
 
 void BehaviorTab::Clamp(const OrderedJson& doc)
 {
@@ -326,7 +332,7 @@ void BehaviorTab::EditState(int actor, int layer, int state, const std::function
 // ---- the tab -----------------------------------------------------------------------------------------------------
 void BehaviorTab::Draw(ImVec2 origin, ImVec2 size)
 {
-	if (Current() < 0) SelectActor("");
+	FollowSelection(); // picked in another tab, or the selected actor went away (Reload / Undo of an add)
 	const int a = Current();
 	EditorStyle::Hairlines(origin, ImVec2(origin.x + size.x, origin.y + size.y));
 	const ImGuiWindowFlags flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoBringToFrontOnFocus;
@@ -392,7 +398,7 @@ void BehaviorTab::DrawTopBar(int a, float width)
 	std::vector<Pick> actors;
 	for (int i = 0; i < m_ws->Count(); ++i) actors.push_back({ m_ws->At(i).Id(), m_ws->At(i).Name() + (m_ws->At(i).dirty ? "  *" : "") });
 	std::string chosen;
-	if (PickCombo("##actor", actors, m_actorId, chosen, 200, "(no actors)")) SelectActor(chosen);
+	if (PickCombo("##actor", actors, m_ws->SelectedId(), chosen, 200, "(no actors)")) SelectActor(chosen);
 
 	ImGui::SameLine(0, 24);
 	ImGui::PushFont(EditorStyle::GetFonts().heading);

@@ -61,6 +61,12 @@ public:
 	const ActorDocument& At(int i) const { return m_docs[i]; }
 	int Find(const std::string& id) const;
 
+	// The actor every tab shows: one selection for the whole editor, so picking it in one tab picks it in all.
+	// Kept by stable id, so it survives Reload / Undo; when that actor is gone the first one is shown.
+	void Select(const std::string& actorId) { m_selectedId = actorId; } // "" = the first actor
+	int Selected() const;                                               // its index, -1 = no actors
+	std::string SelectedId() const { return Selected() >= 0 ? At(Selected()).Id() : std::string(); }
+
 	// every change: a snapshot for undo, the change, the new verdict. Refused documents are never changed.
 	void Edit(int actor, const std::function<void(OrderedJson&)>& change);
 	bool CanUndo() const { return !m_undo.empty(); }
@@ -83,6 +89,7 @@ private:
 	bool LoadOne(const std::string& path, ActorDocument& out) const;
 
 	std::string m_folder;
+	std::string m_selectedId;
 	std::vector<ActorDocument> m_docs;
 	std::vector<std::vector<ActorDocument>> m_undo;
 	ActorLoadContext m_context;

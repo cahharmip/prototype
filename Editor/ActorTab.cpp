@@ -255,9 +255,15 @@ void ActorTab::RescanAssets()
 
 void ActorTab::Select(const std::string& actorId)
 {
-	const std::string id = actorId.empty() && m_ws->Count() > 0 ? m_ws->At(0).Id() : actorId;
-	if (id == m_selectedId) return;
-	m_selectedId = id;
+	m_ws->Select(actorId);
+	FollowSelection();
+}
+
+void ActorTab::FollowSelection()
+{
+	const std::string id = m_ws->SelectedId();
+	if (id == m_viewOf) return;
+	m_viewOf = id;
 	m_clip = -1; // UpdatePreview picks the animation it stands in
 	m_layer = 0;
 	m_attributeRow = m_effectRow = m_colliderRow = -1;
@@ -267,7 +273,7 @@ void ActorTab::Select(const std::string& actorId)
 	m_renaming = -1;
 }
 
-int ActorTab::Current() const { return m_ws->Find(m_selectedId); }
+int ActorTab::Current() const { return m_ws->Selected(); }
 
 void ActorTab::OpenEntry(const std::string& list, int index)
 {
@@ -296,7 +302,7 @@ void ActorTab::OpenEntry(const std::string& list, int index)
 ActorTab::Goto ActorTab::Draw(ImVec2 origin, ImVec2 size)
 {
 	Goto go = Goto::None;
-	if (Current() < 0) Select(""); // first frame, or the selected actor went away (Reload / Undo of an add)
+	FollowSelection(); // picked in another tab, or the selected actor went away (Reload / Undo of an add)
 	const float viewportWidth = std::floor(size.x * kViewportShare);
 	const float partsWidth = size.x - kListWidth - viewportWidth - 2 * kPanelGap;
 	EditorStyle::Hairlines(origin, ImVec2(origin.x + size.x - viewportWidth, origin.y + size.y)); // not under the viewport: it would cover the model
@@ -390,7 +396,7 @@ void ActorTab::DrawActorList(ImVec2 size)
 			ImGui::TableNextRow(ImGuiTableRowFlags_None, ImGui::GetFrameHeight());
 			ImGui::TableSetColumnIndex(0);
 			ImGui::PushID(i);
-			const bool selected = d.Id() == m_selectedId;
+			const bool selected = i == Current();
 			if (d.refused) ImGui::PushStyleColor(ImGuiCol_Text, EditorStyle::kBad);
 			if (ImGui::Selectable(d.Id().c_str(), selected, ImGuiSelectableFlags_SpanAllColumns | ImGuiSelectableFlags_AllowDoubleClick, ImVec2(0, ImGui::GetFrameHeight())))
 			{

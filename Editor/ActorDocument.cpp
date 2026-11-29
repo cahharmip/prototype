@@ -234,6 +234,12 @@ int ActorWorkspace::Find(const std::string& id) const
 	return -1;
 }
 
+int ActorWorkspace::Selected() const
+{
+	const int i = Find(m_selectedId);
+	return i >= 0 ? i : (m_docs.empty() ? -1 : 0);
+}
+
 void ActorWorkspace::Edit(int actor, const std::function<void(OrderedJson&)>& change)
 {
 	if (actor < 0 || actor >= (int)m_docs.size() || m_docs[actor].refused) return;
