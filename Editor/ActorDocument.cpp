@@ -100,8 +100,8 @@ namespace ActorFormat
 		static const std::vector<std::string> attributes = { "id", "name", "base", "min", "max" };
 		static const std::vector<std::string> effects = { "id", "name", "tag", "durationFrames", "clock", "maxStacks", "modifiers" };
 		static const std::vector<std::string> modifiers = { "attribute", "op", "amount" };
-		static const std::vector<std::string> colliders = { "id", "shape", "role", "enabled", "radius", "limb", "bone", "halfHeight",
-			"offset", "strikeSide", "strikePoint" };
+		static const std::vector<std::string> colliders = { "id", "shape", "role", "enabled", "radius", "limb", "bone", "between", "halfHeight",
+			"axis", "offset", "strikeSide", "strikePoint" };
 		static const std::vector<std::string> limb = { "from", "joint", "reach", "back" };
 		if (list == "body") return body;
 		if (list == "attributes") return attributes;

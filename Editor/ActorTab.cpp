@@ -51,6 +51,12 @@ namespace
 		auto it = j.find(key);
 		return it != j.end() && it->is_number() ? it->get<double>() : fallback;
 	}
+	// a "between" collider's bone `i` (0 / 1), "" = not one
+	std::string Between(const OrderedJson& j, size_t i)
+	{
+		auto it = j.find("between");
+		return it != j.end() && it->is_array() && it->size() == 2 && (*it)[i].is_string() ? (*it)[i].get<std::string>() : std::string();
+	}
 	// whole values stay whole in the file ("10", not "10.0"): the diff shows only what the designer changed
 	OrderedJson NumberValue(double v)
 	{
@@ -178,7 +184,8 @@ const ActorTab::ListSpec& ActorTab::Spec(const std::string& list)
 	// the game's collider fields (ActorBody.h), in its words for the designer
 	static const ListSpec colliders{ "colliders", "collider", "body", false, {
 		{ "id", "ID", K::Id, {}, "what Tasks and timelines call it" },
-		{ "role", "Does", K::Choice, { { "hurt", "Gets hit (where this actor can be hit)" }, { "attack", "Hits (an attack: it hits others)" } } },
+		{ "role", "Does", K::Choice, { { "hurt", "Gets hit (where this actor can be hit)" }, { "attack", "Hits (an attack: it hits others)" },
+			{ "counter", "Gets hit by counters only (every other attack passes through)" } } },
 		{ "enabled", "On from the start", K::YesNo, {}, "a Task turns it on and off while it plays (a fist only during the punch)" },
 		{ "shape", "Shape", K::Choice, { { "capsule", "Capsule" }, { "sphere", "Sphere" } } },
 		{ "radius", "Radius (m)", K::Number },
@@ -772,9 +779,12 @@ void ActorTab::DrawColliders(int a)
 				if (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) OpenEntry("colliders", i);
 			}
 			ImGui::PopID();
-			ImGui::TableSetColumnIndex(1); ImGui::TextUnformatted(Str(e, "role") == "attack" ? "Hits" : "Gets hit");
+			const std::string role = Str(e, "role");
+			ImGui::TableSetColumnIndex(1); ImGui::TextUnformatted(role == "attack" ? "Hits" : role == "counter" ? "Gets hit by counters" : "Gets hit");
 			const bool onLimb = e.contains("limb");
-			const std::string follows = onLimb ? NoRigPrefix(FieldText(e, "limb.from")) + " > " + NoRigPrefix(FieldText(e, "limb.joint")) : NoRigPrefix(Str(e, "bone"));
+			const std::string between = Between(e, 0).empty() ? std::string() : NoRigPrefix(Between(e, 0)) + " + " + NoRigPrefix(Between(e, 1));
+			const std::string follows = onLimb ? NoRigPrefix(FieldText(e, "limb.from")) + " > " + NoRigPrefix(FieldText(e, "limb.joint")) :
+				!between.empty() ? "between " + between : NoRigPrefix(Str(e, "bone"));
 			ImGui::TableSetColumnIndex(2); ImGui::TextUnformatted(follows.c_str());
 			const bool capsule = Str(e, "shape") != "sphere";
 			ImGui::TableSetColumnIndex(3); ImGui::TextUnformatted(capsule ? "Capsule" : "Sphere");
@@ -1140,6 +1150,11 @@ void ActorTab::UpdatePreview(int a)
 				s.joint = FieldText(e, "limb.joint");
 				s.reach = (float)FieldNumber(e, "limb.reach", 0.0);
 				s.back = (float)FieldNumber(e, "limb.back", 0.0);
+			}
+			else if (!Between(e, 0).empty())
+			{
+				s.bone = Between(e, 0);
+				s.bone2 = Between(e, 1);
 			}
 			else
 			{
