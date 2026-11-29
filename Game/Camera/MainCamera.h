@@ -6,6 +6,7 @@
 #include "../../Engine/Component/StateMachine.h"
 #include "CameraImpulses.h"
 #include "CameraTuning.h"
+#include "FramingLayer.h"
 #include "LockOnRig.h"
 #include <functional>
 #include <string>
@@ -61,6 +62,12 @@ public:
 	bool HasKick(const std::string& id) const { return m_tuning.FindKick(id) != nullptr; }
 	// the Director's verb camera.Kick(name): the camera plays that named shape from camera.json (D-04: it decides how)
 	void Kick(const std::string& id);
+	bool HasFramingProfile(const std::string& id) const { return m_tuning.FindFramingProfile(id) != nullptr; }
+	// the Director's verb camera.Frame(name): that framing profile from camera.json on top of the lock-on framing.
+	// subject = whose open attack box a leaning profile favours. Presentation only: the move basis never sees it.
+	void Frame(const std::string& id, const GameObject* subject);
+	// the Director's verb camera.Release(name): that profile fades out now (a profile not running: nothing happens)
+	void ReleaseFraming(const std::string& id) { m_framing.Release(id); }
 	// width / height of the view: the composer's zones are on the screen, so it needs the screen's width
 	void SetAspect(float aspect) { m_aspect = aspect; }
 	// what the composer did this frame (null while it isn't running): the tuning panel and the scratch logs read it
@@ -106,6 +113,9 @@ private:
 		DirectX::XMFLOAT3 anchor{}, anchorVelocity{};
 		LockOnRig::Shot shot, shotVelocity;
 		float pitch = 0.0f, pitchVelocity = 0.0f;
+		// the framing layer's lean: look point minus the enemy's own look point, on the framing spring (a swinging
+		// attack box would drag the composed point around frame by frame)
+		DirectX::XMFLOAT3 lean{}, leanVelocity{};
 		bool valid = false; // false = the next frame starts the rig fresh (lock-on entered, the enemy came back)
 	};
 	// R11 camera collision (スプリングアーム / spring arm, like Unreal's USpringArmComponent): an arm from the
@@ -290,6 +300,7 @@ private:
 	bool m_keepOnScreen = false;
 	DirectX::XMFLOAT3 m_keepOnScreenPoint{};
 	CameraImpulses m_impulses;
+	FramingLayer m_framing;
 	float m_aspect = 16.0f / 9.0f; // until the scene says (SetAspect); the window's default shape
 	CollisionProperties m_collision;
 	FadeProperties m_fade;

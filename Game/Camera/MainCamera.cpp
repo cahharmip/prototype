@@ -33,6 +33,7 @@ void MainCamera::Update(float deltatime)
 	// the handheld drift belongs to the lock-on shot only (free look is the player's own hand; the authored shots stay still)
 	const bool driftOn = m_tuning.loaded && m_enemy != nullptr && m_stateMachine->GetCurrentState() == State::LockOn;
 	m_impulses.Update(deltatime, driftOn, m_tuning.drift);
+	m_framing.Update(deltatime);
 	m_lockRigRan = false;
 	m_keepOnScreen = false; // only a lock-on frame that ran its composer asks for it
 	GameObject::Update(deltatime); // CameraComponent, then the state machine (see Init)
@@ -52,6 +53,14 @@ void MainCamera::Kick(const std::string& id)
 	if (shape != nullptr) { m_impulses.Kick(*shape); return; }
 	// the Director checked the name at load; only a camera.json reloaded without it (or refused) gets here
 	Debug::Log(L"Camera: no kick \"" + Debug::ToWideString(id.c_str()) + L"\" in " + Debug::ToWideString(m_tuningPath.c_str()) + L": nothing played\n");
+}
+
+void MainCamera::Frame(const std::string& id, const GameObject* subject)
+{
+	const CameraTuning::FramingProfile* profile = m_tuning.FindFramingProfile(id);
+	if (profile != nullptr) { m_framing.Play(*profile, subject); return; }
+	// as Kick: the Director checked the name at load
+	Debug::Log(L"Camera: no framing profile \"" + Debug::ToWideString(id.c_str()) + L"\" in " + Debug::ToWideString(m_tuningPath.c_str()) + L": nothing played\n");
 }
 
 void MainCamera::PlayCounterEvent(GameObject* attacker, GameObject* victim, float holdSeconds)
@@ -96,8 +105,8 @@ void MainCamera::DrawTuningUI()
 	{
 		static const char* kZoneNames[] = { "dead", "soft", "fast", "hard limit" }; // LockOnRig::Zone order
 		if (const LockOnRig::Readout* r = LockReadout())
-			ImGui::Text("enemy at x %+.2f (%s), yaw %.1f, back %.2f up %.2f side %.2f", r->screenX, kZoneNames[(int)r->zone], r->yaw,
-				r->shot.back, r->shot.up, r->shot.side);
+			ImGui::Text("enemy at x %+.2f (%s), yaw %.1f (%+.1f off the axis%s), back %.2f up %.2f side %.2f", r->screenX, kZoneNames[(int)r->zone],
+				r->yaw, r->axisDriftDeg, r->driftCapped ? ", capped" : "", r->shot.back, r->shot.up, r->shot.side);
 		// sliders edit this run only (Reload drops them); each range keeps dead < soft <= hard
 		CameraTuning::Composer& c = m_tuning.composer;
 		ImGui::SliderFloat("Rest x", &c.centerX, -0.5f, 0.5f);
@@ -106,6 +115,7 @@ void MainCamera::DrawTuningUI()
 		ImGui::SliderFloat("Hard limit", &c.hardLimit, c.softZone, 0.98f - fabsf(c.centerX));
 		ImGui::SliderFloat("Soft turn (deg/s)", &c.softTurnDegPerSec, 0.0f, 600.0f);
 		ImGui::SliderFloat("Fast turn (deg/s)", &c.fastTurnDegPerSec, 0.0f, 1500.0f);
+		ImGui::SliderFloat("Max turn off the enemy axis (deg)", &c.maxAxisDriftDeg, 0.0f, 180.0f);
 		ImGui::SliderFloat("Enemy fits in (screen share)", &m_tuning.framing.enemyFitShare, 0.1f, 1.0f);
 		ImGui::SliderFloat("Follow the player (s)", &m_tuning.springs.anchorSeconds, 0.0f, 1.0f);
 		ImGui::SliderFloat("Framing change (s)", &m_tuning.springs.framingSeconds, 0.0f, 1.0f);
@@ -116,6 +126,11 @@ void MainCamera::DrawTuningUI()
 		for (const CameraTuning::Kick& k : m_tuning.kicks)
 		{
 			if (ImGui::Button(("Test kick: " + k.name).c_str())) m_impulses.Kick(k);
+		}
+		ImGui::Text("framing profiles running: %d", m_framing.Running());
+		for (const CameraTuning::FramingProfile& p : m_tuning.framingProfiles)
+		{
+			if (ImGui::Button(("Test framing: " + p.name).c_str())) m_framing.Play(p, m_enemy);
 		}
 	}
 	ImGui::SeparatorText("Impact (beat 1)");
@@ -663,7 +678,13 @@ void MainCamera::UpdateLockComposed(const DirectX::XMFLOAT3& playerPos, const Di
 
 	// 1. B two-target framing: the gap and the enemy's size choose back / up / side / the look height. The fit uses
 	//    the base FOV: a roar's FOV blend must not pull the camera back
-	const LockOnRig::Shot shot = LockOnRig::Frame(m_tuning.framing, gap, m_collision.enemyHeight, m_baseFov);
+	LockOnRig::Shot shot = LockOnRig::Frame(m_tuning.framing, gap, m_collision.enemyHeight, m_baseFov);
+	// the reaction layer (the Director's camera.Frame profiles) on top of B, before the springs: the springs ease it
+	// in and out like any gap change, and the composer below solves its yaw for the moved framing
+	const FramingLayer::Offsets react = m_framing.Evaluate();
+	shot.back = (std::max)(shot.back + react.back, CameraTuning::kMinBack);
+	shot.up = (std::max)(shot.up + react.up, CameraTuning::kMinUp);
+	shot.lookHeight += react.lookUp;
 
 	// 2. springs (camera.json lockOn.springs): the player point the rig orbits, the framing values (a gap change
 	//    eases, never snaps)
@@ -690,9 +711,16 @@ void MainCamera::UpdateLockComposed(const DirectX::XMFLOAT3& playerPos, const Di
 	// 3. A composer: the yaw turns only when the enemy leaves the dead zone. It reads the damped rig and the enemy's
 	//    real position (a damped enemy point would lag a run-in); ApplyOrbit checks the hard limit once more on the eye
 	//    the spring arm leaves
-	const DirectX::XMFLOAT3 look{ enemyPos.x, enemyPos.y + f.shot.lookHeight, enemyPos.z };
-	if (start) m_lockRig.Start(m_tuning.composer, f.anchor, f.shot, look, tanHalfFovX);
-	const float yaw = start ? m_lockRig.Last().yaw : m_lockRig.Compose(m_tuning.composer, f.anchor, f.shot, look, tanHalfFovX, deltaTime);
+	const DirectX::XMFLOAT3 enemyLook{ enemyPos.x, enemyPos.y + f.shot.lookHeight, enemyPos.z };
+	// a leaning profile moves the point the shot composes on toward the enemy's open attack box (the limb that strikes)
+	DirectX::XMFLOAT3 leanTarget{}, limb{};
+	if (react.limbShare > 0.0f && m_framing.LimbPoint(limb))
+		leanTarget = { (limb.x - enemyLook.x) * react.limbShare, (limb.y - enemyLook.y) * react.limbShare, (limb.z - enemyLook.z) * react.limbShare };
+	if (start) { f.lean = leanTarget; f.leanVelocity = {}; }
+	else DampPoint(f.lean, leanTarget, f.leanVelocity, damp.framingSeconds, deltaTime);
+	const DirectX::XMFLOAT3 look{ enemyLook.x + f.lean.x, enemyLook.y + f.lean.y, enemyLook.z + f.lean.z };
+	if (start) m_lockRig.Start(m_tuning.composer, f.anchor, f.shot, look, tanHalfFovX, axisYawDeg);
+	const float yaw = start ? m_lockRig.Last().yaw : m_lockRig.Compose(m_tuning.composer, f.anchor, f.shot, look, tanHalfFovX, axisYawDeg, deltaTime);
 	m_lockRigRan = true;
 
 	// the pitch aims at the framing's height on the enemy (B), on the look spring
@@ -717,7 +745,7 @@ void MainCamera::UpdateLockComposed(const DirectX::XMFLOAT3& playerPos, const Di
 	m_camera->m_yaw = axisYawDeg;
 	m_camera->m_pitch = target.pitch;
 	m_keepOnScreen = true;
-	m_keepOnScreenPoint = look;
+	m_keepOnScreenPoint = enemyLook; // the hard limit keeps the enemy itself on screen, however far the shot leans
 	ApplyWithEnterBlend(target, deltaTime, true); // root = the chest: the look point is the enemy
 }
 

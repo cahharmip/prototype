@@ -13,6 +13,7 @@
 #include "HitReaction.h"
 #include "../Actor/Runtime/Attributes.h"
 #include "../Actor/Runtime/Event.h"
+#include "../Timeline/EnemyAttackEvents.h"
 #include <unordered_map>
 #include <random>
 #include "../../Engine/Core/Headless.h"
@@ -33,7 +34,11 @@ public:
 	// no target (no player in the scene, the intro, look-dev): its states stay in Idle, nothing reads a target
 	void SetTarget(GameObject* target) { m_target = target; }
 	void SetParticles(ParticleSystem* particles) { m_particles = particles; }
-	void SetDirectorInbox(EventBoard* inbox) { m_directorInbox = inbox; } // SlamLanded goes here (the Director plays its dust)
+	// SlamLanded goes here (the Director plays its dust), and each attack's beats (EnemyAttackEvents.h), EnemyRoar and
+	// EnemyAttackEnded "<timeline>" (it left the attack: finished, countered, hurt or dead), so the camera can react
+	void SetDirectorInbox(EventBoard* inbox) { m_directorInbox = inbox; }
+	// every (event id, name) it can post, for the Director's load check of a row's when.name
+	const EnemyAttackEvents::Names& DirectorEventNames() const { return m_directorEventNames; }
 	// Intro (DemoScene drives it; the enemy has no target yet, so its state machine stays in Idle):
 	void PlayIntroHold();     // the roar's first loud frame, held: the pose while it falls
 	void PlayIntroRoar();     // the roar (cut, see m_roarClipIn / Out)
@@ -52,6 +57,7 @@ public:
 	EventBoard* Events() override { return &m_events; }
 	const char* StateName() const override;
 	std::string AttackTag() const override { return std::string("enemy.") + m_pendingAttack; }
+	bool StrikePoint(DirectX::XMFLOAT3& out) const override; // the centre of the attack box open now
 
 	uint32_t GetAttackId() const override { return m_actionStatus.attackId; }
 	bool IsAttackCollider(const BaseCollider* collider) const override {
@@ -105,6 +111,8 @@ private:
 	void LandAtReach(float reach, float progress, float lastProgress);
 	void UpdateAttackIds();
 	void EmitSlamRing(DirectX::XMFLOAT3 center);
+	void PostToDirector(const char* id, const std::string& name);
+	EnemyAttackEvents::Names m_directorEventNames;
 	const char* PickAttack();
 	void MoveForward(float distance);
 	void OrbitTarget(float arcLength);

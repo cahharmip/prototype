@@ -164,6 +164,55 @@
       "do": [
         { "verb": "vfx.PlayAtEvent", "effect": "slam_dust", "offsetY": 0.06 }
       ]
+    },
+    {
+      "id": "enemy_windup_swipe", "name": "The enemy winds up its swipe: the camera pulls back and up so the whole movement reads",
+      "when": { "event": "EnemyHitWindup", "name": "attack.swipe" },
+      "do": [
+        { "verb": "camera.Frame", "profile": "enemyWindup" }
+      ]
+    },
+    {
+      "id": "enemy_windup_combo_swipe", "name": "The enemy winds up the swipe that ends pattern 2: pull back and up",
+      "when": { "event": "EnemyHitWindup", "name": "attack_pattern2.swipe" },
+      "do": [
+        { "verb": "camera.Frame", "profile": "enemyWindup" }
+      ]
+    },
+    {
+      "id": "enemy_windup_slam", "name": "The enemy winds up its slam: pull back and up",
+      "when": { "event": "EnemyHitWindup", "name": "attack_pattern3.slam" },
+      "do": [
+        { "verb": "camera.Frame", "profile": "enemyWindup" }
+      ]
+    },
+    {
+      "id": "enemy_hit_active", "name": "An enemy blow is live (its collider is open): the framing leans toward the striking limb",
+      "when": { "event": "EnemyHitActive" },
+      "do": [
+        { "verb": "camera.Frame", "profile": "enemyActive" }
+      ]
+    },
+    {
+      "id": "enemy_slam_impact", "name": "The enemy's slam hits the ground: a camera kick",
+      "when": { "event": "EnemyImpact", "name": "attack_pattern3.slam" },
+      "do": [
+        { "verb": "camera.Kick", "kick": "slam" }
+      ]
+    },
+    {
+      "id": "enemy_attack_ended", "name": "The enemy's attack is over (finished, countered, hurt or dead): a wind-up pull back still on lets go",
+      "when": { "event": "EnemyAttackEnded" },
+      "do": [
+        { "verb": "camera.Release", "profile": "enemyWindup" }
+      ]
+    },
+    {
+      "id": "enemy_roar", "name": "The enemy roars before an attack: a small push in",
+      "when": { "event": "EnemyRoar" },
+      "do": [
+        { "verb": "camera.Frame", "profile": "roarPushIn" }
+      ]
     }
   ]
 }

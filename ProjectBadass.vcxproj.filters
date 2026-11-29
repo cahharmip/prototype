@@ -57,6 +57,9 @@
     <ClCompile Include="Game\Camera\CameraImpulses.cpp">
       <Filter>Source Files\Game\Camera</Filter>
     </ClCompile>
+    <ClCompile Include="Game\Camera\FramingLayer.cpp">
+      <Filter>Source Files\Game\Camera</Filter>
+    </ClCompile>
     <ClCompile Include="Game\Scene\DemoScene.cpp">
       <Filter>Source Files\Game\Scene</Filter>
     </ClCompile>
@@ -85,6 +88,9 @@
       <Filter>Source Files\Game\Timeline</Filter>
     </ClCompile>
     <ClCompile Include="Game\Timeline\EnemyAttackSlowdown.cpp">
+      <Filter>Source Files\Game\Timeline</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Timeline\EnemyAttackEvents.cpp">
       <Filter>Source Files\Game\Timeline</Filter>
     </ClCompile>
     <ClCompile Include="Game\Timeline\EnemyCounterHurtTimeline.cpp">

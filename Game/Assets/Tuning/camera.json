@@ -16,14 +16,24 @@
       "softZone": 0.4,
       "hardLimit": 0.75,
       "softTurnDegPerSec": 300.0,
-      "fastTurnDegPerSec": 600.0
+      "fastTurnDegPerSec": 600.0,
+      "maxAxisDriftDeg": 30.0
     },
     "springs": { "anchorSeconds": 0.1, "framingSeconds": 0.2, "pitchSeconds": 0.12 }
   },
   "drift": { "yawDeg": 0.35, "pitchDeg": 0.25, "frequencyHz": 0.35, "octaves": 2, "fadeSeconds": 0.5 },
   "kicks": [
-    { "id": "attack", "name": "Player swings", "right": 0.0, "up": 0.0, "forward": 0.06, "frequencyHz": 5.0, "damping": 0.5 },
-    { "id": "hitLanded", "name": "Player's hit lands", "right": 0.0, "up": -0.03, "forward": 0.12, "frequencyHz": 7.0, "damping": 0.4 },
-    { "id": "hitTaken", "name": "Player is hit", "right": 0.0, "up": 0.06, "forward": -0.2, "frequencyHz": 6.0, "damping": 0.45 }
+    { "id": "attack", "name": "Player swings", "right": 0.0, "up": 0.0, "forward": 0.072, "frequencyHz": 5.0, "damping": 0.5 },
+    { "id": "hitLanded", "name": "Player's hit lands", "right": 0.0, "up": -0.036, "forward": 0.144, "frequencyHz": 7.0, "damping": 0.4 },
+    { "id": "hitTaken", "name": "Player is hit", "right": 0.0, "up": 0.072, "forward": -0.24, "frequencyHz": 6.0, "damping": 0.45 },
+    { "id": "slam", "name": "The enemy's slam hits the ground", "right": 0.0, "up": -0.18, "forward": -0.08, "frequencyHz": 5.0, "damping": 0.35 }
+  ],
+  "framingProfiles": [
+    { "id": "enemyWindup", "name": "Enemy winds up a big blow: pull back and up, the whole movement in the shot",
+      "back": 1.2, "up": 0.6, "lookUp": 0.5, "limbShare": 0.0, "inSeconds": 0.35, "holdSeconds": 4.0, "outSeconds": 0.5 },
+    { "id": "enemyActive", "name": "Enemy's blow is live: lean toward the striking limb",
+      "back": 0.3, "up": 0.15, "lookUp": 0.0, "limbShare": 0.35, "inSeconds": 0.08, "holdSeconds": 0.25, "outSeconds": 0.5 },
+    { "id": "roarPushIn", "name": "Enemy roars: a small push in on it",
+      "back": -0.6, "up": -0.15, "lookUp": 0.3, "limbShare": 0.0, "inSeconds": 0.4, "holdSeconds": 1.0, "outSeconds": 0.6 }
   ]
 }
