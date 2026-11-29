@@ -28,6 +28,8 @@ namespace
 	// hook, thrust). Basic is never in the roar cycle.
 	const char* kRunInAttacks[] = { "attack_basic", "attack_pattern1" };
 	constexpr int kRunInAttackCount = (int)std::size(kRunInAttacks);
+
+	std::wstring Fixed2(float x) { wchar_t b[32]; swprintf_s(b, L"%.2f", x); return b; } // the reaction log lines
 }
 
 Enemy::Enemy()
@@ -53,6 +55,7 @@ Enemy::Enemy()
 void Enemy::Init(ID3D11Device* device)
 {
 	LoadAssets();
+	HitReaction::Load(HitReaction::kPath, m_reactions);
 	transform->SetRotation(0.0f, 180.0f, 0.0f);
 	transform->SetPosition(3.0f, 0.0f, 5.0f);
 	GameObject::Init(device);
@@ -138,10 +141,13 @@ void Enemy::DrawTuningUI()
 	// read-only: the gauge is an attribute, and only the Status resolver writes attributes (Q-06)
 	ImGui::Text("Points %.0f / %.0f", m_attributes.Value(m_staggerSlot), m_attributes.Value(m_staggerMaxSlot));
 	ImGui::SliderFloat("Flinch seconds", &m_flinchSeconds, 0.05f, 1.0f);
-	ImGui::SliderFloat("Flinch peak deg", &m_flinchPeakAngleDeg, -60.0f, 60.0f);
-	ImGui::SliderFloat("Hurt peak deg", &m_hurtPeakAngleDeg, -90.0f, 90.0f);
-	ImGui::SliderFloat("Countered peak deg", &m_counteredPeakAngleDeg, -90.0f, 90.0f);
-	ImGui::SliderFloat3("Bend axis (bone local)", &m_hurtBendAxis.x, -1.0f, 1.0f);
+	// the reaction file's numbers, live (the next hit uses them; the file stays as it is)
+	ImGui::SliderFloat("Side blow swing deg", &m_reactions.sideSwingDegrees, 0.0f, 90.0f);
+	for (int d = 0; d < (int)HitReaction::From::Count; ++d)
+	{
+		const std::string label = std::string("Lean deg, hit from ") + HitReaction::FromName((HitReaction::From)d) + " (flinch / hurt / countered)";
+		ImGui::SliderFloat3(label.c_str(), m_reactions.leanDegrees[d], 0.0f, 90.0f);
+	}
 	if (ImGui::Button("Test flinch")) StartFlinch();
 
 	if (ImGui::TreeNode("Hurtboxes"))
@@ -243,6 +249,7 @@ void Enemy::SetupCollider()
 
 			GameObject* hitBy = nullptr;
 			bool hitbyCounterMove = false;
+			SwingSide hitBySwing = SwingSide::Straight;
 
 			for (auto& info : hitinfo)
 			{
@@ -268,6 +275,7 @@ void Enemy::SetupCollider()
 
 				m_lastHitAttackId[other] = attackId;
 				hitBy = info.collide->owner;
+				hitBySwing = otherAttacker->CurrentSwing();
 				hitbyCounterMove = otherAttacker->IsCounterAttack();
 				Debug::Log(L"Enemy: hit by attack " + std::to_wstring(attackId) + L"\n");
 			}
@@ -278,6 +286,14 @@ void Enemy::SetupCollider()
 
 			result.attacker = hitBy;
 			result.victim = this;
+			// which way the blow carries it, read here where the attacker stands and its attack runs: the reaction
+			// that follows from the verdict leans this way, and the Director's push follows result.direction
+			const DirectX::XMFLOAT3 push = HitReaction::Push(hitBy->transform->GetPosition(), transform->GetPosition(), hitBySwing, m_reactions.sideSwingDegrees);
+			m_lastHit = HitReaction::Read(push, hitBySwing, transform->GetRotation().y, m_reactions);
+			result.direction = push;
+			Debug::Log(L"Enemy : hit from " + Debug::ToWideString(HitReaction::FromName(m_lastHit.from)) + L" (side " +
+				Debug::ToWideString(SwingSideName(hitBySwing)) + L"), pushed toward its right " + Fixed2(m_lastHit.towardRight) +
+				L", back " + Fixed2(m_lastHit.towardBack) + L"\n");
 
 			// pure classification (S2a): what KIND of hit this is for this body. The damage, the stagger gauge and
 			// what follows are the Status resolver's verdict, read back in ReadVerdicts.
@@ -377,7 +393,7 @@ void Enemy::SetupAnimation()
 	m_timeline_playlist->AddTimeline(new EnemyIdleTimeline(m_animator), "idle");
 	m_timeline_playlist->AddTimeline(new OneShotTimeline(m_animator, "monster_death"), "death");
 	m_timeline_playlist->AddTimeline(new EnemyHurtTimeline(m_animator,
-		[this](float t) { ApplyModelBend(t, m_hurtPeakAngleDeg); },
+		[this](float t) { ApplyModelBend(t, HitReaction::Kind::Hurt); },
 		[this] { m_skeleton->ClearBoneOffsets(); }),
 		"hurt");
 	EnemyAttackTimeline* swipe = new EnemyAttackTimeline(m_animator, m_handHitbox,
@@ -388,7 +404,7 @@ void Enemy::SetupAnimation()
 		[this] {m_lastTrackProgress = -1.0f;});
 	m_timeline_playlist->AddTimeline(swipe, "attack");
 	m_timeline_playlist->AddTimeline(new EnemyCounterHurtTimeline(m_animator,
-		[this](float t) { ApplyModelBend(t, m_counteredPeakAngleDeg); },
+		[this](float t) { ApplyModelBend(t, HitReaction::Kind::Countered); },
 		[this] { m_skeleton->ClearBoneOffsets();}),
 		"countered"
 	);
@@ -800,6 +816,22 @@ void Enemy::OrbitTarget(float arcLength)
 void Enemy::StartFlinch()
 {
 	m_flinchTime = 0.0f;
+	StartLean(HitReaction::Kind::Flinch);
+}
+
+void Enemy::StartLean(HitReaction::Kind kind)
+{
+	HitReaction::Lean lean = m_lastHit;
+	if (lean.push.x == 0.0f && lean.push.z == 0.0f)
+	{
+		// no blow yet (F1's test button): as if hit straight from the front
+		const float yaw = DirectX::XMConvertToRadians(transform->GetRotation().y);
+		lean = HitReaction::Read({ -sinf(yaw), 0.0f, -cosf(yaw) }, SwingSide::Straight, transform->GetRotation().y, m_reactions);
+	}
+	m_lean[(int)kind] = lean;
+	Debug::Log(L"Enemy : " + Debug::ToWideString(HitReaction::KindName(kind)) + L" leans " +
+		Fixed2(lean.degrees[(int)kind]) + L" deg away from the hit from " +
+		Debug::ToWideString(HitReaction::FromName(lean.from)) + L"\n");
 }
 
 // A hit that didn't stagger: a short spine bend on top of whatever is playing (the attack keeps going).
@@ -815,7 +847,9 @@ void Enemy::UpdateFlinch(float deltaTime)
 		return;
 	}
 
-	m_flinchTime += deltaTime;
+	// a hit stop holds its pose (the timeline is frozen, nothing re-poses the bones): the lean waits on that same
+	// clock, so it shows from its peak when the freeze lets go instead of having eased off unseen
+	if (!m_timeline_playlist->IsFrozen()) m_flinchTime += deltaTime;
 	float t = m_flinchTime / m_flinchSeconds;
 	if (t >= 1.0f)
 	{
@@ -823,7 +857,7 @@ void Enemy::UpdateFlinch(float deltaTime)
 		m_skeleton->RemoveBoneOffset(m_bendBoneName); // ONLY the bend: the neck twist may still be on
 		return;
 	}
-	ApplyModelBend(t, m_flinchPeakAngleDeg);
+	ApplyModelBend(t, HitReaction::Kind::Flinch);
 }
 
 // Neck counter-twist. Tracking sets it; after the lock it returns to 0, so the head follows the slam.
@@ -896,13 +930,18 @@ void Enemy::TurnTowardTarget(float maxDegrees, float yawOffset)
 	transform->SetRotation(rot);
 }
 
-void Enemy::ApplyModelBend(float progress, float peakAngleDeg)
+void Enemy::ApplyModelBend(float progress, HitReaction::Kind kind)
 {
+	const HitReaction::Lean& lean = m_lean[(int)kind];
 	float easedOut = (1.0f - progress) * (1.0f - progress); // ease-out: snap in, settle back to neutral
-	float angleDeg = peakAngleDeg * easedOut;
-	float angleRad = DirectX::XMConvertToRadians(angleDeg);
+	float angleRad = DirectX::XMConvertToRadians(lean.degrees[(int)kind] * easedOut);
 
-	DirectX::XMVECTOR axis = DirectX::XMLoadFloat3(&m_hurtBendAxis);
+	// tip the spine's top the way the blow carries it: the world axis up x push, brought into the space the offset
+	// rotates in (the bone's parent), so it leans away from the hit whatever the clip's pose
+	const DirectX::XMVECTOR worldAxis = DirectX::XMVectorSet(lean.push.z, 0.0f, -lean.push.x, 0.0f);
+	if (DirectX::XMVectorGetX(DirectX::XMVector3LengthSq(worldAxis)) < FLT_EPSILON) return;
+	const DirectX::XMMATRIX toParent = DirectX::XMMatrixInverse(nullptr, m_skeleton->GetParentWorldTransform(m_bendBoneName));
+	DirectX::XMVECTOR axis = DirectX::XMVector3Normalize(DirectX::XMVector3TransformNormal(worldAxis, toParent));
 	DirectX::XMVECTOR quat = DirectX::XMQuaternionRotationAxis(axis, angleRad);
 
 	BoneTransform offset{};
@@ -931,6 +970,7 @@ void Enemy::ReadVerdicts()
 	if (m_events.Has(StatusResolver::kDied)) Debug::Log(L"Enemy : dead\n");
 	if (m_events.Has(StatusResolver::kCountered))
 	{
+		StartLean(HitReaction::Kind::Countered);
 		// not Countered yet: hold the attacking frame until the knockback starts (ReleaseCounterHold)
 		m_counterHold = true;
 		m_counterHoldFrames = 0;
@@ -940,6 +980,7 @@ void Enemy::ReadVerdicts()
 	if (m_events.Has(StatusResolver::kStaggerBroke))
 	{
 		m_characterStatus.isHurt = true;
+		StartLean(HitReaction::Kind::Hurt);
 		Debug::Log(L"Enemy : staggered\n");
 	}
 	if (m_events.Has(StatusResolver::kFlinched)) StartFlinch();

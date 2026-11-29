@@ -10,6 +10,7 @@
 #include "../../Engine/Component/StateMachine.h"
 #include "IAttacker.h"
 #include "IHitReceiver.h"
+#include "HitReaction.h"
 #include "../Actor/Runtime/Attributes.h"
 #include "../Actor/Runtime/Event.h"
 #include <unordered_map>
@@ -109,7 +110,8 @@ private:
 	void OrbitTarget(float arcLength);
 	void StartFlinch();
 	void UpdateFlinch(float deltaTime);
-	void ApplyModelBend(float progress, float peakAngleDeg);
+	void StartLean(HitReaction::Kind kind);
+	void ApplyModelBend(float progress, HitReaction::Kind kind);
 	void ReadVerdicts(); // its board: what the Status resolver decided last tick -> its own reactions
 
 	MeshRenderer* m_mesh = nullptr;
@@ -196,9 +198,8 @@ private:
 
 	// Stagger: hits fill the gauge (the stagger attribute, written by the Status resolver); full -> Hurt state.
 	// Below that a hit only bends the spine (flinch).
-	float m_flinchTime = -1.0f;     // game seconds since the flinch started; < 0 = none
+	float m_flinchTime = -1.0f;     // game seconds since the flinch started, not counting its hit stop; < 0 = none
 	float m_flinchSeconds = 0.25f;
-	float m_flinchPeakAngleDeg = -15.0f;
 
 	// Strike distance warp (wind-up only). The swipe clip has a baked forward lunge: the hand lands
 	// ~150-175 cm (file units) in front of the origin = ~3.0-3.5 world units at scale 0.02 (anim_probe, 10/25).
@@ -220,8 +221,10 @@ private:
 	std::string m_handBoneName = "mixamorig:LeftHand";
 	std::string m_rightHandBoneName = "mixamorig:RightHand";
 
-	float m_hurtPeakAngleDeg = -45.0f; // bend angle at the moment of impact
-	float m_counteredPeakAngleDeg = -75.0f;
-	DirectX::XMFLOAT3 m_hurtBendAxis{ 0.0f, 0.0f, 1.0f }; // local axis to bend around ? tune by eye against DrawDebug
+	// Directional reactions (enemy_reactions.json): the hit lambda reads which way each blow carries it (m_lastHit);
+	// a reaction that starts keeps that blow's lean until it is over, so a later hit never swings a bend mid-way
+	HitReaction::Tuning m_reactions;
+	HitReaction::Lean m_lastHit;
+	HitReaction::Lean m_lean[(int)HitReaction::Kind::Count];
 	std::unordered_map<const GameObject*, uint32_t> m_lastHitAttackId;
 };
