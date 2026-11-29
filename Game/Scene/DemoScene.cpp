@@ -255,9 +255,9 @@ void DemoScene::Update(uint64_t deltaTime)
 	}
 	if (m_lookDev) UpdateLookDev(); // before gameDt: the slow-mo hold sets the time scale for this tick
 	float gameDt = dT_f * GameTime::GetTimeScale();
-	UpdateActors(dT_f); // D-02: input -> actor behavior, before the timelines (UpdateObjects)
-	UpdateObjectsOnChannels(dT_f); // each body on its time channel (Fury: the world slow, the player not)
-	ResolveWalls(); // R11c: the body push (through the stage, S9a), after everyone moved, before the camera and the hit checks read the positions
+	UpdateActors(dT_f);
+	UpdateObjectsOnChannels(dT_f); 
+	ResolveWalls(); 
 	bool roaring = m_enemyPtr->IsRoaring();
 	if (roaring && !m_enemyWasRoaring && m_flow == Flow::Playing)
 		m_main_camera->Shake(2.0f, m_fightRoarShakeAmplitude, 0.6f, m_roarShakeRampIn); // the roar is cut to 2 s

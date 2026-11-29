@@ -11,7 +11,7 @@
 #include "../Core/Sound.h"
 #include "../Core/Headless.h"
 #include "../Core/GpuProfiler.h"
-#include "../Core/IScene.h" // SceneManager holds unique_ptr<IScene>: the full type is needed here
+#include "../Core/IScene.h"
 #include "../Core/SceneManager.h"
 
 int WINAPI wWinMain(
@@ -39,11 +39,10 @@ int WINAPI wWinMain(
     GraphicDevice gd;
     gd.CreateDevice(window.GetHandle());
 
-    // R09: Main is where the platform (window, device, targets) meets the engine's renderer
     Renderer renderer;
     if (!renderer.Init(gd.GetDevice(), gd.GetContext(), gd.GetWidth(), gd.GetHeight(), gd.GetSampleCount())) return -1;
 
-    Sound::Init(); //before the game
+    Sound::Init();
 
     ResourceManager::GetInstance().Init(gd.GetDevice());
 
@@ -62,7 +61,6 @@ int WINAPI wWinMain(
     while (!window.ShouldClose()) //Fixed Update Style
     {
         auto const now = std::chrono::steady_clock::now();
-        // real time since the last frame: the sim's catch-up AND the post-process's real-time effects (grain)
         long long elapsed = std::chrono::duration_cast<std::chrono::microseconds>(now - prev).count();
         accumulator += elapsed;
         prev = now;

@@ -13,6 +13,7 @@ struct StageBody
 	float radius = 0.7f; // m
 	float height = 1.8f; // m above the feet: higher geometry (an arch) doesn't block it
 };
+
 struct StageCollisionTuning
 {
 	bool on = true;

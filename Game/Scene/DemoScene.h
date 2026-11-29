@@ -26,7 +26,6 @@
 
 class DemoScene : public BaseScene {
 public:
-	// R09: the game-side tuning is owned by Game and shared with the look-dev scene (was: static inline members)
 	explicit DemoScene(FightTuning& tuning) : m_tune(tuning) {}
 	void Init(ID3D11Device* device, ID3D11DeviceContext* context, Renderer* renderer, UINT width, UINT height) override;
 	void Update(uint64_t deltaTime) override;
