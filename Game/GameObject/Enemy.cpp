@@ -585,10 +585,10 @@ void Enemy::PostToDirector(const char* id, const std::string& name)
 
 bool Enemy::StrikePoint(DirectX::XMFLOAT3& out) const
 {
-	// the last open box in the actor file's order first: a box listed after others may enclose them (the slam sphere,
-	// listed after both hands, holds both while it is open)
-	for (auto box = m_attackBoxes.rbegin(); box != m_attackBoxes.rend(); ++box)
-		if ((*box)->IsEnabled()) { out = (*box)->GetCenterPosition(); return true; }
+	// the slam box first (found by its id): it holds both hands while it is open; else the open attack box
+	if (m_slamHitbox != nullptr && m_slamHitbox->IsEnabled()) { out = m_slamHitbox->GetCenterPosition(); return true; }
+	for (const BaseCollider* box : m_attackBoxes)
+		if (box->IsEnabled()) { out = box->GetCenterPosition(); return true; }
 	return false;
 }
 

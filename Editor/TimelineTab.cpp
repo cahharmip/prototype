@@ -166,8 +166,9 @@ void TimelineTab::ReadBody()
 	// the boxes (the registry's motions are the tracking)
 	std::vector<std::string> problems;
 	m_body = {};
-	if (m_actorFile.empty()) problems.push_back("no actor has a timeline folder");
-	if (!problems.empty() || !ActorBody::ParseBodyFile(m_actorFile, m_body, problems))
+	m_offer = ActorTimelines::OfferOf(m_body);
+	if (m_actorFile.empty()) return; // no actor has a timeline folder: nothing is refused, the tab lists none
+	if (!ActorBody::ParseBodyFile(m_actorFile, m_body, problems))
 	{
 		std::wstring msg = L"TIMELINE TAB: the body of \"" + Debug::ToWideString(m_actorId.c_str()) + L"\" (" + Debug::ToWideString(m_actorFile.c_str()) +
 			L") is refused (" + std::to_wstring(problems.size()) + L" problems), no clip or collider is known:\n";
@@ -442,10 +443,12 @@ void TimelineTab::AddTrack(Kind kind)
 		// starting point the game accepts, never numbers made up here; no bar anywhere: the registry's first motion
 		std::vector<const Doc*> docs{ &e->doc };
 		for (const Entry& o : m_entries) docs.push_back(&o.disk);
+		const Track* from = nullptr;
 		for (const Doc* d : docs)
 			for (const Track& x : d->tracks)
-				if (x.kind == Kind::Tracking && t.reach.reach == 0.0f) { t.reach = x.reach; t.tracking = x.tracking; }
-		if (t.tracking.empty() && !m_offer.tracking.empty()) t.tracking = m_offer.tracking.front();
+				if (x.kind == Kind::Tracking && from == nullptr) from = &x;
+		if (from != nullptr) { t.tracking = from->tracking; t.reach = from->reach; }
+		else if (!m_offer.tracking.empty()) t.tracking = m_offer.tracking.front();
 	}
 	else { t.id = UniqueId(e->doc, "speed"); t.speed = 1.0f; }
 	e->doc.tracks.push_back(t);
@@ -1138,6 +1141,7 @@ void TimelineTab::DrawTrackInspector(Entry& e, Track& t)
 		pick("Motion", t.tracking, m_offer.tracking);
 		const MotionDef* motion = MotionRegistry::Find(t.tracking);
 		if (motion != nullptr) EditorStyle::Hint(motion->description.c_str());
+		else EditorStyle::Hint(("\"" + t.tracking + "\" is not a registered motion: pick one above (Save refuses it).").c_str());
 		// a number the motion does not read stays in the file as it is, greyed out here
 		auto number = [&](MotionNumber n, const char* label, float* value, float step, float lo, float hi, const char* format, const char* hint)
 		{
