@@ -12,8 +12,8 @@
     "PerfectDodge": { "damageScale": 0, "addsStagger": false }
   },
   "rage": { "attribute": "rage", "modeEffectTag": "rage",
-    "onLanding": { "Normal": 8, "Counter": 20, "Absorbed": 0, "PerfectDodge": 0 },
-    "onTaken": { "Normal": 12, "Counter": 12, "Absorbed": 0, "PerfectDodge": 0 },
+    "onLanding": { "Normal": 1, "Counter": 25, "Absorbed": 0, "PerfectDodge": 0 },
+    "onTaken": { "Normal": 5, "Counter": 5, "Absorbed": 0, "PerfectDodge": 10 },
     "onParry": 30 },
   "verdictEvents": [
     { "id": "Damaged", "name": "Took damage", "lifetime": "tick", "clock": "world" },
