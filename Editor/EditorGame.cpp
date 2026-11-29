@@ -114,9 +114,14 @@ private:
 	{
 		const ImGuiIO& io = ImGui::GetIO();
 		if (io.WantTextInput) return; // Ctrl+Z inside a text field undoes the typing, not the document
+		if (!ActorFileActions()) return;
 		if (io.KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_Z)) Undo();
 		if (io.KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_S)) Save();
 	}
+
+	// Undo / Reload / Save act on the actor files; the read-only Timeline tab shows none of those files, so there they
+	// would look like they act on what is on screen
+	bool ActorFileActions() const { return m_tab != kTimeline; }
 
 	void Save()
 	{
@@ -163,7 +168,15 @@ private:
 		}
 		ImGui::PopStyleVar();
 
-		// file actions, right-aligned
+		if (ActorFileActions()) DrawFileActions();
+		ImGui::End();
+		ImGui::PopStyleVar();
+		ImGui::PopStyleColor();
+	}
+
+	// Undo / Reload / Save, right-aligned in the top bar
+	void DrawFileActions()
+	{
 		const float buttons = 3 * 86.0f + 2 * ImGui::GetStyle().ItemSpacing.x;
 		ImGui::SameLine(m_width - buttons - 16);
 		ImGui::SetCursorPosY(10);
@@ -178,9 +191,6 @@ private:
 		}
 		ImGui::SameLine();
 		if (EditorStyle::AccentButton("Save", ImVec2(86, 0))) Save();
-		ImGui::End();
-		ImGui::PopStyleVar();
-		ImGui::PopStyleColor();
 	}
 
 	void DrawTodoTab(ImVec2 pos, ImVec2 size)

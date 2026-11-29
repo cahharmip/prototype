@@ -26,7 +26,7 @@ namespace
 	{
 		switch (kind)
 		{
-		case TimelineFile::Kind::Hitbox: return EditorStyle::kBad;
+		case TimelineFile::Kind::Hitbox: return EditorStyle::kChipMode; // not the error red: a hitbox is not a problem
 		case TimelineFile::Kind::Tracking: return EditorStyle::kChipAttribute;
 		default: return EditorStyle::kChipEffect;
 		}
@@ -126,10 +126,11 @@ void TimelineTab::Reload()
 {
 	const std::string keep = Selected() != nullptr ? Selected()->name : "";
 	m_entries.clear();
+	const TimelineFile::Offer offer = EnemyAttackFiles::OfferFromFiles();
 	for (const char* name : EnemyAttackFiles::kNames)
 	{
 		Entry e{ name, EnemyAttackFiles::PathOf(name), {}, {} };
-		TimelineFile::Read(e.path, e.doc, e.problems);
+		TimelineFile::Check(e.path, offer, e.doc, e.problems);
 		m_entries.push_back(e);
 	}
 	// the slow wind-ups, placed by the game's own rule from the files' hitbox and play-speed windows
@@ -211,7 +212,9 @@ void TimelineTab::DrawList(ImVec2 size)
 		ImDrawList* dl = ImGui::GetWindowDrawList();
 		const std::string title = e.problems.empty() ? e.doc.displayName : e.name;
 		dl->AddText(ImVec2(p.x + 8, p.y + 5), ImGui::GetColorU32(EditorStyle::kText), title.c_str());
-		const std::string sub = e.problems.empty() ? e.name + EnemyAttackFiles::kExtension + ", " + std::to_string(e.doc.length) + " f"
+		const int slow = SlowWindowCount(e.name);
+		const std::string sub = e.problems.empty() ? e.name + EnemyAttackFiles::kExtension + ", " + std::to_string(e.doc.length) + " f" +
+			(slow > 0 ? ", " + std::to_string(slow) + " slow" : "")
 			: "refused (" + std::to_string(e.problems.size()) + " problems)";
 		dl->AddText(ImVec2(p.x + 8, p.y + 7 + ImGui::GetTextLineHeight()),
 			ImGui::GetColorU32(e.problems.empty() ? EditorStyle::kTextMuted : EditorStyle::kBad), sub.c_str());
