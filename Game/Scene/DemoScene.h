@@ -125,7 +125,7 @@ protected: // LookDevScene is a DemoScene in look-dev mode
 	bool m_showHitboxes = false;
 	// F07 slow-mo look + F10 hurt flash: the Director's cues tell this receiver (D-31); the scene only draws it
 	ScreenFx m_screenFx;
-	// S12 body auras (Rush stacks, Badass Mode): the Director's aura.Follow tells it; it moves its loops with the bodies
+	// body auras (Rush stacks, Rage Mode): the Director's aura.Follow tells it; it moves its loops with the bodies
 	BodyAura m_aura;
 	static constexpr const char* kAuraPath = "Game/Assets/Tuning/aura.json";
 	RageGauge m_rageGauge; // the HUD's rage bar look (data); the numbers it shows are the player's attributes

@@ -2,6 +2,7 @@
 #include "../../../Engine/Library/nlohmann/json.hpp"
 #include "../Body/ActorBody.h"
 #include "../Runtime/Actor.h"
+#include "../../../Engine/Component/StateTimelineTrack.h"
 #include <string>
 #include <vector>
 
@@ -63,6 +64,21 @@ namespace TaskTuning
 		out = { (*it)["start"].get<int>(), (*it)["end"].get<int>() };
 		if (out.end < out.start) { problems.push_back(std::string("tuning \"") + key + "\": end is before start"); return false; }
 		return true;
+	}
+
+	// Armor: over a window of the Task's timeline the state's bool param is on, and the actor's hitRule that reads
+	// that param turns a hit on the body into Absorbed. The counter and an armored pose share these two, so a hit
+	// on either is classified by the same param + hitRule, never by a second invulnerability path.
+	inline void BindArmor(const nlohmann::json& t, const std::vector<ParamDecl>& schema, ParamTable& instance, Param<bool>& armor,
+		std::vector<std::string>& problems)
+	{
+		std::string id;
+		if (Text(t, "armorParam", id, problems)) armor.Bind(schema, instance, id, problems);
+	}
+	// the Task owns `armor` and the body's playlist plays the track only while that Task runs, so the reference holds
+	inline ITimelineTrack* ArmorTrack(const Window& window, const Param<bool>& armor)
+	{
+		return new StateTimelineTrack<bool>(window.start, window.end, true, false, [&armor](const bool& on) { armor.Set(on); });
 	}
 
 	// the body a Task plays on (Bind); null = the actor has no ActorBody (then the Task does nothing)

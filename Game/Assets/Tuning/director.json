@@ -126,27 +126,27 @@
       ]
     },
     {
-      "id": "badass_started", "name": "Badass Mode is released: a burst from the body, a short freeze, a camera hit, the red screen edge",
-      "when": { "event": "BadassStarted" },
+      "id": "rage_started", "name": "Rage Mode is released: a burst from the body, a short freeze, a camera hit, the red screen edge",
+      "when": { "event": "RageStarted" },
       "do": [
-        { "verb": "vfx.PlayAtSource", "effect": "badass_burst", "offsetY": 1.0 },
+        { "verb": "vfx.PlayAtSource", "effect": "rage_burst", "offsetY": 1.0 },
         { "verb": "time.HitStop", "frames": 10 },
         { "verb": "camera.Shake", "seconds": 0.35, "amplitude": 0.3 },
-        { "verb": "screenFx.Play", "profile": "badass", "length": "untilStop" },
+        { "verb": "screenFx.Play", "profile": "rage", "length": "untilStop" },
         { "verb": "sound.Play", "file": "counter_hit.wav" }
       ]
     },
     {
-      "id": "badass_over", "name": "Badass Mode is over: the flame and the red screen edge go (keep this row ABOVE badass_aura: the first matching row wins)",
-      "when": { "event": "BadassModeChanged", "value": 0 },
+      "id": "rage_over", "name": "Rage Mode is over: the flame and the red screen edge go (keep this row ABOVE rage_aura: the first matching row wins)",
+      "when": { "event": "RageModeChanged", "value": 0 },
       "do": [
         { "verb": "aura.Follow", "profile": "rage" },
-        { "verb": "screenFx.Stop", "profile": "badass" }
+        { "verb": "screenFx.Stop", "profile": "rage" }
       ]
     },
     {
-      "id": "badass_aura", "name": "Badass Mode is on: the red flame aura",
-      "when": { "event": "BadassModeChanged" },
+      "id": "rage_aura", "name": "Rage Mode is on: the red flame aura",
+      "when": { "event": "RageModeChanged" },
       "do": [
         { "verb": "aura.Follow", "profile": "rage" }
       ]

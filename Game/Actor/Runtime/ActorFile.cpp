@@ -1,4 +1,5 @@
 #include "ActorFile.h"
+#include "RenamedIds.h"
 #include "../../../Engine/Library/nlohmann/json.hpp"
 #include "../../../Engine/pch.h"
 #include <algorithm>
@@ -648,6 +649,7 @@ std::unique_ptr<ActorRuntime> LoadActorText(const std::string& text, const std::
 {
 	json root = json::parse(text, nullptr, false);
 	if (root.is_discarded()) { problems.push_back("not valid JSON"); return nullptr; }
+	RenamedIds::Check(root, problems);
 	auto actor = std::make_unique<ActorRuntime>();
 	actor->file = fileLabel;
 	actor->Wire(); // before reading: Task Configure binds against the behavior's instance table

@@ -1044,10 +1044,26 @@ void BehaviorTab::DrawRows(int a, Place place, const char* list, const char* add
 			break;
 		}
 		case RowKind::Attribute:
+		{
 			if (PickCombo("##subject", m_words.attributes, Text(row, "attribute"), text, 132)) editRow(i, [&](OrderedJson& r) { r["attribute"] = text; });
 			opCombo("value");
-			valueField("value", false);
+			// "max" = the attribute's own max (the game reads the word): shown as the word, never as a number box
+			// that reads 0, and a toggle switches between it and a number
+			const bool isMax = Text(row, "value") == "max";
+			if (isMax)
+			{
+				ImGui::SameLine();
+				ImGui::TextUnformatted("max");
+			}
+			else valueField("value", false);
+			ImGui::SameLine();
+			ImGui::PushStyleColor(ImGuiCol_Button, isMax ? EditorStyle::kAccentDim : EditorStyle::kField);
+			ImGui::PushStyleColor(ImGuiCol_Text, isMax ? EditorStyle::kAccentHover : EditorStyle::kTextMuted);
+			if (ImGui::Button("MAX", ImVec2(40, 0))) editRow(i, [&](OrderedJson& r) { if (isMax) r["value"] = 0; else r["value"] = "max"; });
+			ImGui::PopStyleColor(2);
+			if (ImGui::IsItemHovered()) ImGui::SetTooltip(isMax ? "Compares with the attribute's own max. Click for a number" : "Compare with the attribute's own max");
 			break;
+		}
 		case RowKind::Effect:
 		{
 			if (PickCombo("##subject", m_words.effects, Text(row, "effect"), text, 132)) editRow(i, [&](OrderedJson& r) { r["effect"] = text; });

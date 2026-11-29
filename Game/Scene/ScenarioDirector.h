@@ -30,7 +30,7 @@ class VfxLibrary;
 //   source + the event's other side, or the source's lock-on target)
 // An event row may also ask for the event's number: when { event, value } (an effect's announce: its stacks now),
 // or its name: when { event, name } ("attack_pattern3.slam"; a trailing * matches every name it starts with).
-// Row order matters there too: "badass_over" (value 0) sits above "badass_aura" (any value), or the general row
+// Row order matters there too: "rage_over" (value 0) sits above "rage_aura" (any value), or the general row
 // would win the end of the mode and the screen edge would never stop.
 //   time.HitStop / sequence.* go through RequestTimeScale / RequestHitStop: the ONE place time is asked for, so S3b
 //   swaps GameTime's implementation without touching a cue.

@@ -9,7 +9,7 @@ class GameObject;
 // TELLS it (aura.Follow in director.json) which profile a body shows and at what level; how that looks is this
 // receiver's business and its numbers are data (Game/Assets/Tuning/aura.json):
 //   rush  "a flowing blue-white aura", level = the Adrenaline Rush stacks 1 -> 3, "small at first then bigger"
-//   rage  "red like a flame", Badass Mode on
+//   rage  "red like a flame", Rage Mode on
 // A profile names a looped VFX effect (Game/Assets/Vfx/<effect>.vfx.json) and a row per level: how much bigger
 // (scale), brighter (brightness), thicker (rate) and longer-trailed (trail = particle life) it is at that level.
 // Particles are spawned at the body and live in the world, so a moving body leaves its trail behind it.
