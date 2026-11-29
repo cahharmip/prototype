@@ -64,15 +64,35 @@ struct CameraTuning
 		float damping = 0.0f;    // 0 < .. < 1: lower bounces more
 	};
 
+	// a framing profile: offsets on the lock-on framing while the Director's camera.Frame(id) plays it, faded in, held,
+	// faded out (real seconds). The rig's framing springs ease the sum again, so a profile starting or ending never snaps.
+	struct FramingProfile
+	{
+		std::string id;           // what camera.Frame names (stable)
+		std::string name;         // for people
+		float back = 0.0f;        // m added to how far behind the player the camera sits (- = push in)
+		float up = 0.0f;          // m added to how high it sits
+		float lookUp = 0.0f;      // m added to the height on the enemy the pitch aims at
+		float limbShare = 0.0f;   // 0..1: the point the shot composes on leans this share from the enemy to its open attack box
+		float inSeconds = 0.0f;
+		float holdSeconds = 0.0f; // at most: the next camera.Frame lets it go earlier
+		float outSeconds = 0.0f;
+	};
+	// the closest / lowest a profile may bring the framing (the framing keys' own lower limits): never into the player
+	static constexpr float kMinBack = 0.3f;
+	static constexpr float kMinUp = 0.0f;
+
 	Framing framing;
 	Composer composer;
 	Springs springs;
 	Drift drift;
 	std::vector<Kick> kicks;
+	std::vector<FramingProfile> framingProfiles;
 	bool loaded = false; // false = never loaded: lock-on is a plain follow camera on the enemy axis, no kicks, no drift
 
 	// Q-13: every problem in the file is listed in ONE log message and nothing of it is used; a refused (re)load keeps
 	// the last good values (a typo while tuning never swaps the camera under the player)
 	bool Load(const std::string& path);
 	const Kick* FindKick(const std::string& id) const;
+	const FramingProfile* FindFramingProfile(const std::string& id) const;
 };

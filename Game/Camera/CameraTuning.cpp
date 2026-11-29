@@ -64,6 +64,12 @@ const CameraTuning::Kick* CameraTuning::FindKick(const std::string& id) const
 	return nullptr;
 }
 
+const CameraTuning::FramingProfile* CameraTuning::FindFramingProfile(const std::string& id) const
+{
+	for (const FramingProfile& p : framingProfiles) if (p.id == id) return &p;
+	return nullptr;
+}
+
 bool CameraTuning::Load(const std::string& path)
 {
 	std::vector<std::string> problems;
@@ -83,7 +89,7 @@ bool CameraTuning::Load(const std::string& path)
 	if (problems.empty())
 	{
 		Reader r{ problems };
-		r.Keys(root, "file", { "version", "clock", "lockOn", "drift", "kicks" });
+		r.Keys(root, "file", { "version", "clock", "lockOn", "drift", "kicks", "framingProfiles" });
 		// typed checks, not json::value(): a wrong-typed value is a listed problem, never an exception
 		auto version = root.find("version");
 		if (version == root.end() || !version->is_number_integer() || version->get<int>() != 1) problems.push_back("file: \"version\" must be 1");
@@ -112,8 +118,8 @@ bool CameraTuning::Load(const std::string& path)
 				r.Keys(kj, where, { "gap", "back", "up", "side", "lookShare" });
 				FramingKey k;
 				r.Num(kj, "gap", k.gap, 0.0f, 50.0f, where);
-				r.Num(kj, "back", k.back, 0.3f, 15.0f, where);
-				r.Num(kj, "up", k.up, 0.0f, 10.0f, where);
+				r.Num(kj, "back", k.back, kMinBack, 15.0f, where);
+				r.Num(kj, "up", k.up, kMinUp, 10.0f, where);
 				r.Num(kj, "side", k.side, -3.0f, 3.0f, where);
 				r.Num(kj, "lookShare", k.lookShare, 0.0f, 1.0f, where);
 				if (!t.framing.keys.empty() && k.gap <= t.framing.keys.back().gap) problems.push_back(where + ".gap must be larger than the key before it");
@@ -161,6 +167,29 @@ bool CameraTuning::Load(const std::string& path)
 				r.Num(kj, "damping", k.damping, 0.05f, 0.95f, where); // the peak formula needs 0 < damping < 1
 				t.kicks.push_back(k);
 			}
+
+		auto profiles = root.find("framingProfiles");
+		if (profiles == root.end() || !profiles->is_array()) problems.push_back("file: \"framingProfiles\" must be a list");
+		else
+			for (size_t i = 0; i < profiles->size(); ++i)
+			{
+				const json& pj = (*profiles)[i];
+				FramingProfile p;
+				std::string where = "framingProfiles[" + std::to_string(i) + "]";
+				r.Keys(pj, where, { "id", "name", "back", "up", "lookUp", "limbShare", "inSeconds", "holdSeconds", "outSeconds" });
+				r.Text(pj, "id", p.id, where);
+				r.Text(pj, "name", p.name, where);
+				where += " (" + p.id + ")";
+				for (const FramingProfile& other : t.framingProfiles) if (!p.id.empty() && other.id == p.id) problems.push_back(where + ": the id is used twice");
+				r.Num(pj, "back", p.back, -3.0f, 5.0f, where);
+				r.Num(pj, "up", p.up, -2.0f, 4.0f, where);
+				r.Num(pj, "lookUp", p.lookUp, -2.0f, 4.0f, where);
+				r.Num(pj, "limbShare", p.limbShare, 0.0f, 1.0f, where);
+				r.Num(pj, "inSeconds", p.inSeconds, 0.01f, 3.0f, where);
+				r.Num(pj, "holdSeconds", p.holdSeconds, 0.0f, 5.0f, where);
+				r.Num(pj, "outSeconds", p.outSeconds, 0.01f, 3.0f, where);
+				t.framingProfiles.push_back(p);
+			}
 	}
 
 	if (!problems.empty())
@@ -175,5 +204,6 @@ bool CameraTuning::Load(const std::string& path)
 	*this = std::move(t);
 	loaded = true;
 	Debug::Log(L"Camera: " + std::to_wstring(kicks.size()) + L" kicks from " + Debug::ToWideString(path.c_str()) + L"\n");
+	Debug::Log(L"Camera: " + std::to_wstring(framingProfiles.size()) + L" framing profiles\n");
 	return true;
 }

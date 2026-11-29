@@ -106,6 +106,7 @@
     <ClCompile Include="Game\Camera\CameraTuning.cpp" />
     <ClCompile Include="Game\Camera\LockOnRig.cpp" />
     <ClCompile Include="Game\Camera\CameraImpulses.cpp" />
+    <ClCompile Include="Game\Camera\FramingLayer.cpp" />
     <ClCompile Include="Game\Game.cpp" />
     <ClCompile Include="Game\Scene\FightTuning.cpp" />
     <ClCompile Include="Game\Scene\TesterModes.cpp" />
@@ -155,6 +156,7 @@
     <ClInclude Include="Game\Camera\CameraTuning.h" />
     <ClInclude Include="Game\Camera\LockOnRig.h" />
     <ClInclude Include="Game\Camera\CameraImpulses.h" />
+    <ClInclude Include="Game\Camera\FramingLayer.h" />
     <ClInclude Include="Game\Game.h" />
     <ClInclude Include="Game\Scene\FightTuning.h" />
     <ClInclude Include="Game\Scene\TesterModes.h" />

@@ -28,7 +28,8 @@ class VfxLibrary;
 //   aura.Follow (BodyAura: the event source's body shows a profile at the level the event carries, 0 = off)
 //   vfx.PlayAtSource (an effect at the event source's feet + offsetY); time.HitStop also plays on event rows (the
 //   source + the event's other side, or the source's lock-on target)
-// An event row may also ask for the event's number: when { event, value } (an effect's announce: its stacks now).
+// An event row may also ask for the event's number: when { event, value } (an effect's announce: its stacks now),
+// or its name: when { event, name } ("attack_pattern3.slam"; a trailing * matches every name it starts with).
 // Row order matters there too: "badass_over" (value 0) sits above "badass_aura" (any value), or the general row
 // would win the end of the mode and the screen edge would never stop.
 //   time.HitStop / sequence.* go through RequestTimeScale / RequestHitStop: the ONE place time is asked for, so S3b
@@ -73,6 +74,7 @@ private:
 		std::vector<std::string> victimEffects; // effect tags the victim must have
 		std::string verdict;             // "" / died / staggerBroke / flinched / hpLost
 		std::string event;               // inbox event id
+		std::string eventName;           // event rows: "" = any, else the event's name (a trailing * = prefix)
 		bool hasValue = false;           // event rows: only when the event's payload value is `value`
 		float value = 0.0f;
 		std::vector<Verb> verbs;
