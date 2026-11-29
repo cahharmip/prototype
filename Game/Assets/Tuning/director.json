@@ -39,14 +39,6 @@
       ]
     },
     {
-      "id": "splash_enemy", "name": "Impact splash: the enemy's blows",
-      "also": true,
-      "when": { "hitType": "Normal", "attackTag": "enemy.*" },
-      "do": [
-        { "verb": "vfx.PlaySplash", "weight": "Heavy", "swingDegrees": 0.0, "liftDegrees": 10.0, "screenSideways": 0.5 }
-      ]
-    },
-    {
       "id": "absorbed", "name": "Armor takes the hit",
       "when": { "hitType": "Absorbed" },
       "do": [
