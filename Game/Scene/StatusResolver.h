@@ -21,7 +21,8 @@ class ActorRuntime;
 //   7. rage       (D-61) the attacker gains for landing, the victim for being hit, per hit type; nobody gains while
 //                 the mode the meter pays for is on (its drain is the meter, see DrainMeters)
 //   An attacker in that mode (rage.modeBreaksStagger) breaks the victim's stagger with any hit that adds stagger, as
-//   if the gauge were full: the mode's promise is that every blow sends the enemy into its hurt reaction.
+//   if the gauge were full, so each such blow on a victim not already reacting sends it into its hurt reaction
+//   (a victim already reacting only takes the damage: a combo must not pin it there).
 // Its numbers are data: Game/Assets/Tuning/status.json (refused as a whole with every problem listed, Q-13).
 struct StatusResult
 {
