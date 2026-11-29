@@ -96,6 +96,9 @@
     <ClCompile Include="Game\Timeline\TimelineFile.cpp">
       <Filter>Source Files\Game\Timeline</Filter>
     </ClCompile>
+    <ClCompile Include="Game\Timeline\ActorTimelines.cpp">
+      <Filter>Source Files\Game\Timeline</Filter>
+    </ClCompile>
     <ClCompile Include="Game\Timeline\EnemyCounterHurtTimeline.cpp">
       <Filter>Source Files\Game\Timeline</Filter>
     </ClCompile>
@@ -228,6 +231,9 @@
       <Filter>Source Files\Game\Timeline</Filter>
     </ClInclude>
     <ClInclude Include="Game\Timeline\EnemyAttackFiles.h">
+      <Filter>Source Files\Game\Timeline</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Timeline\ActorTimelines.h">
       <Filter>Source Files\Game\Timeline</Filter>
     </ClInclude>
     <ClInclude Include="Game\Timeline\TimelineFile.h">

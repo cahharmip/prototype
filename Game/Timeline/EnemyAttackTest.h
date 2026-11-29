@@ -3,7 +3,7 @@
 
 // Help for tuning the enemy's attacks in the running game (Game/Assets/Tuning/enemy_attack_test.json):
 //   repeatAttackKey  a key (the actor files' key names: "T", "5" ...): each press makes every enemy attack the next
-//                    attack of EnemyAttackFiles::kNames; after the last one it is off (the enemy picks again)
+//                    attack of its timeline folder, by name; after the last one it is off (the enemy picks again)
 //   fileCheckTicks   how often the attack files' save times are checked, in 60 Hz enemy updates (counted whatever
 //                    the time scale, so a slow motion does not delay a reload)
 namespace EnemyAttackTest

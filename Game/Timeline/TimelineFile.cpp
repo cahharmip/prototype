@@ -38,7 +38,7 @@ namespace
 	}
 
 	// Which value a track writes: two windows writing one value at once would leave only the one updated last
-	// (the C++ timelines had the same rule, StateTimelineTrack). Every tracking behaviour moves the same body.
+	// (the C++ timelines had the same rule, StateTimelineTrack). Every tracking motion moves the same body.
 	std::string TargetOf(const TimelineFile::Track& t)
 	{
 		switch (t.kind)
@@ -113,9 +113,9 @@ namespace
 			const TimelineFile::Track& t = doc.tracks[i];
 			const std::string where = TrackWhere(i, t);
 			if (t.kind == TimelineFile::Kind::Hitbox && !t.hitbox.empty() && !offered(offer.hitboxes, t.hitbox))
-				problems.push_back(where + ".hitbox = \"" + t.hitbox + "\" is not one of this owner's hitboxes (" + list(offer.hitboxes) + ")");
+				problems.push_back(where + ".hitbox = \"" + t.hitbox + "\" is not one of this actor's attack colliders (" + list(offer.hitboxes) + ")");
 			if (t.kind == TimelineFile::Kind::Tracking && !t.tracking.empty() && !offered(offer.tracking, t.tracking))
-				problems.push_back(where + ".tracking = \"" + t.tracking + "\" is not one of this owner's tracking behaviours (" + list(offer.tracking) + ")");
+				problems.push_back(where + ".tracking = \"" + t.tracking + "\" is not a registered motion (" + list(offer.tracking) + ")");
 		}
 	}
 }
@@ -286,7 +286,7 @@ Timeline* TimelineFile::Load(const std::string& path, const Bindings& bindings, 
 {
 	Offer offer;
 	for (const auto& [name, collider] : bindings.hitboxes) offer.hitboxes.push_back(name);
-	for (const auto& [name, slot] : bindings.tracking) offer.tracking.push_back(name);
+	if (bindings.motions != nullptr) offer.tracking = MotionRegistry::Ids();
 	offer.clipFrames = [](const std::string& clip)
 		{
 			const AnimationData* data = ResourceManager::GetInstance().FindAnimationData(clip);
@@ -298,7 +298,6 @@ Timeline* TimelineFile::Load(const std::string& path, const Bindings& bindings, 
 	if (!problems.empty()) { Refuse(path, problems); return nullptr; }
 
 	auto hitbox = [&](const std::string& name) { for (const auto& [n, c] : bindings.hitboxes) if (n == name) return c; return (BaseCollider*)nullptr; };
-	auto tracking = [&](const std::string& name) { for (const auto& [n, s] : bindings.tracking) if (n == name) return s; return Slot{}; };
 	Timeline* timeline = new Timeline(doc.length);
 	timeline->isLooping = doc.loop;
 	for (const Track& t : doc.tracks)
@@ -310,10 +309,14 @@ Timeline* TimelineFile::Load(const std::string& path, const Bindings& bindings, 
 		}
 		else if (t.kind == Kind::Tracking)
 		{
-			const Slot slot = tracking(t.tracking);
+			// the check above found the id: the motion is there; it gets the window's own numbers
+			const MotionDef* motion = MotionRegistry::Find(t.tracking);
+			MotionOwner* owner = bindings.motions;
 			const Reach reach = t.reach;
-			auto apply = slot.apply;
-			timeline->AddTrack(new InterpolationTimelineTrack(t.start, t.end, [apply, reach](float x) { apply(x, reach); }, slot.reset));
+			auto apply = motion->apply;
+			auto reset = motion->reset;
+			timeline->AddTrack(new InterpolationTimelineTrack(t.start, t.end, [apply, owner, reach](float x) { apply(*owner, x, reach); },
+				[reset, owner] { reset(*owner); }));
 		}
 		else timeline->AddTrack(new PlaySpeedTrack(timeline, t.start, t.end, t.speed));
 	}

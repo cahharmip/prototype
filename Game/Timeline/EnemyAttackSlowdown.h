@@ -1,5 +1,6 @@
 #pragma once
 #include "../../Engine/Component/Timeline.h"
+#include "TimelineFile.h"
 #include <string>
 #include <vector>
 
@@ -48,6 +49,11 @@ namespace EnemyAttackSlowdown
 		std::vector<std::string> swipes;   // "<timeline>/<hit>" that get no window
 		std::vector<std::string> problems; // not empty = refused
 	};
+
+	// an attack's hits are its hitbox windows, in file order; its own play-speed windows (the slow ones are placed
+	// around them)
+	std::vector<Hit> HitsOf(const TimelineFile::Doc& doc);
+	std::vector<Window> OwnWindowsOf(const TimelineFile::Doc& doc);
 
 	// Reads the file and places one slow window per non-swipe hit; adds nothing. `own` = each attack's own
 	// play-speed windows, in the order of `attacks` (the editor reads them from the files, the game from the timelines).

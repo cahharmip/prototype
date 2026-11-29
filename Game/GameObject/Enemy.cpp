@@ -5,7 +5,6 @@
 #include "../Timeline/EnemyHurtTimeline.h"
 #include "../Timeline/EnemyCounterHurtTimeline.h"
 #include "../Timeline/OneShotTimeline.h"
-#include "../Timeline/EnemyAttackFiles.h"
 #include "IAttacker.h"
 #include "../../Engine/Library/imgui/imgui.h"
 #include "../../Engine/Core/ParticleSystem.h"
@@ -26,6 +25,9 @@ namespace
 	// hook, thrust). Basic is never in the roar cycle.
 	const char* kRunInAttacks[] = { "attack_basic", "attack_pattern1" };
 	constexpr int kRunInAttackCount = (int)std::size(kRunInAttacks);
+	// its C++ dust ring drops where this attack box opens (the slam), as wide as the box, and the intro's landing dust
+	// is the same ring: its body must have it
+	constexpr const char* kSlamRingBox = "slam";
 
 	std::wstring Fixed2(float x) { wchar_t b[32]; swprintf_s(b, L"%.2f", x); return b; } // the reaction log lines
 }
@@ -50,22 +52,29 @@ Enemy::Enemy()
 	m_staggerMaxSlot = m_attributes.Find("staggerMax");
 }
 
-bool Enemy::Load(const std::string& actorFile, std::vector<std::string>& problems)
+bool Enemy::Load(const std::string& actorId, const std::string& actorFile, std::vector<std::string>& problems)
 {
 	const size_t before = problems.size();
 	ActorBody::BodyDef def;
 	// a body that does not parse has no trustworthy collider list: its own problems are the whole story
 	if (!ActorBody::ParseBodyFile(actorFile, def, problems)) return false;
-	// the colliders its attack files name must be attack colliders of this body, or a file would bind to nothing
-	for (const char* name : EnemyAttackFiles::kHitboxes)
-	{
-		auto it = std::find_if(def.colliders.begin(), def.colliders.end(), [&](const ActorBody::ColliderDef& c) { return c.id == name; });
-		if (it == def.colliders.end()) problems.push_back(std::string("body.colliders: no collider \"") + name + "\" (the attack files name it)");
-		else if (it->role != ActorBody::ColliderRole::Attack) problems.push_back(std::string("body.colliders (") + name + "): the attack files turn it on as an attack, its \"role\" must be attack");
-	}
+	auto slam = std::find_if(def.colliders.begin(), def.colliders.end(), [](const ActorBody::ColliderDef& c) { return c.id == kSlamRingBox; });
+	if (slam == def.colliders.end()) problems.push_back(std::string("body.colliders: no collider \"") + kSlamRingBox + "\" (its dust ring drops where it opens)");
+	else if (slam->role != ActorBody::ColliderRole::Attack) problems.push_back(std::string("body.colliders (") + kSlamRingBox + "): its dust ring drops where it opens as an attack, its \"role\" must be attack");
+	// its attacks are the files in its timeline folder; the attacks its own C++ picks by name must be among them, or
+	// a pick would play nothing (what a file names is checked when it loads: a refused file only skips that attack)
+	const std::vector<std::string> names = ActorTimelines::NamesOf(actorId);
+	std::vector<std::string> picked(std::begin(kAttackNames), std::end(kAttackNames));
+	for (const char* name : kRunInAttacks)
+		if (std::find(picked.begin(), picked.end(), name) == picked.end()) picked.push_back(name);
+	for (const std::string& name : picked)
+		if (std::find(names.begin(), names.end(), name) == names.end())
+			problems.push_back("timelines: it picks the attack \"" + name + "\", there is no " + ActorTimelines::PathOf(actorId, name));
 	if (problems.size() != before) return false;
 	if (!ActorBody::LoadBodyFiles(def, *m_mesh, m_materials, problems)) return false;
 	m_body = std::move(def);
+	m_actorId = actorId;
+	m_attackNames = names;
 	return true;
 }
 
@@ -92,16 +101,12 @@ void Enemy::Update(float deltaTime)
 	{
 		// a hit stop on it (each Fury strike) replaces the freeze with a short one: freeze it again
 		if (!m_timeline_playlist->IsFrozen()) m_timeline_playlist->Freeze(kFuryHoldFreezeFrames);
-		m_handHitbox->SetEnable(false);
-		m_rightHandHitbox->SetEnable(false);
-		m_slamHitbox->SetEnable(false);
+		for (BaseCollider* box : m_attackBoxes) box->SetEnable(false);
 	}
 	if (m_counterHold)
 	{
 		// the frozen timeline still writes its frame's hitbox state: keep the attack boxes off while held
-		m_handHitbox->SetEnable(false);
-		m_rightHandHitbox->SetEnable(false);
-		m_slamHitbox->SetEnable(false);
+		for (BaseCollider* box : m_attackBoxes) box->SetEnable(false);
 		if (++m_counterHoldFrames >= kCounterHoldMaxFrames) ReleaseCounterHold();
 	}
 	UpdateAttackIds();          // after the timeline switched the hitboxes this frame, before DemoScene checks the hits
@@ -129,7 +134,7 @@ void Enemy::DrawTuningUI()
 	ImGui::SliderInt("Slam ring points", &m_slamRingPoints, 4, 48);
 	if (ImGui::Button("Test slam ring"))
 	{
-		// under the slam box where it is now (its reach is the slam's tracking window in attack_pattern3.timeline)
+		// under the slam box where it is now (its reach is the slam's tracking window in its attack file)
 		EmitSlamRing(m_slamHitbox->GetCenterPosition());
 	}
 
@@ -294,20 +299,19 @@ void Enemy::SetupCollider()
 	// body part, tuned with F1 -> Enemy -> Hurtboxes while the debug draw is on), the attack boxes its attack files
 	// turn on, the counter box (on only while it attacks, UpdateCounterBox)
 	m_colliders = ActorBody::BuildColliders(*m_collider, *m_skeleton, m_body.colliders);
-	auto find = [this](const char* id) -> BaseCollider*
-		{
-			for (size_t i = 0; i < m_body.colliders.size(); ++i) if (m_body.colliders[i].id == id) return m_colliders[i];
-			return nullptr;
-		};
-	m_handHitbox = find(EnemyAttackFiles::kHitboxes[EnemyAttackFiles::kLeftHand]);
-	m_rightHandHitbox = find(EnemyAttackFiles::kHitboxes[EnemyAttackFiles::kRightHand]);
-	m_slamHitbox = find(EnemyAttackFiles::kHitboxes[EnemyAttackFiles::kSlam]);
-	for (size_t i = 0; i < m_body.colliders.size(); ++i) if (m_body.colliders[i].id == EnemyAttackFiles::kHitboxes[EnemyAttackFiles::kSlam]) m_slamIndex = (int)i;
+	for (size_t i = 0; i < m_body.colliders.size(); ++i)
+	{
+		const ActorBody::ColliderDef& def = m_body.colliders[i];
+		if (def.role != ActorBody::ColliderRole::Attack) continue;
+		m_attackBoxes.push_back(m_colliders[i]);
+		if (def.id == kSlamRingBox) { m_slamHitbox = m_colliders[i]; m_slamIndex = (int)i; }
+	}
+	m_attackBoxWasOn.assign(m_attackBoxes.size(), false);
 }
 
 float& Enemy::SlamRadius()
 {
-	// Load refuses a body without the slam collider, so the index is always set once the enemy runs
+	// Load refuses a body without the slam box, so the index is always set once the enemy runs
 	assert(m_slamIndex >= 0 && m_slamIndex < (int)m_body.colliders.size());
 	return m_body.colliders[m_slamIndex].radius;
 }
@@ -327,32 +331,20 @@ void Enemy::SetupAnimation()
 		"countered"
 	);
 
-	// The attacks are data (Game/Assets/Timelines/Enemy/*.timeline). A file names a hitbox or a tracking behaviour;
-	// these are the ones the enemy offers. A hitbox name is its collider's id in the actor file; the tracking
-	// functions are in EnemyAttackFiles::kTracking order, where the names are written once (the editor checks the
-	// files against those names too).
-	BaseCollider* hitboxes[] = { m_handHitbox, m_rightHandHitbox, m_slamHitbox };
-	// Every tracking window carries its own reach / warp numbers (the file), so one behaviour serves windows that end at
-	// different distances. Combo tracking: turn + slide to the reach. The resets do nothing on purpose:
-	// InterpolationTimelineTrack calls them EVERY frame outside their window (see TrackTargetCombo).
-	const TimelineFile::Slot combo{ [this](float t, const TimelineFile::Reach& r) { TrackTargetCombo(t, r); }, [] {} };
-	const TimelineFile::Slot tracking[] = {
-		{ [this](float t, const TimelineFile::Reach& r) { TrackTarget(t, r, false); }, [this] { m_lastTrackProgress = -1.0f; } }, // swipe
-		{ [this](float t, const TimelineFile::Reach& r) { TrackTarget(t, r, true); }, [this] { m_lastTrackProgress = -1.0f; } },  // swipeLand: lands exactly
-		combo, combo, combo, combo, combo, // comboReach, hookReach, thrustReach, punchReach, closeReach
-	};
-	static_assert(std::size(hitboxes) == std::size(EnemyAttackFiles::kHitboxes), "one collider per offered hitbox name");
-	static_assert(std::size(tracking) == std::size(EnemyAttackFiles::kTracking), "one function per offered tracking name");
+	// The attacks are data: its timeline files (ActorTimelines). A hitbox track names one of its attack colliders by
+	// its id in the actor file; a tracking track names a registered motion, which moves this body (MotionOwner) with
+	// the window's own numbers. Both bound by name, so a file can name only what the actor file and the registry hold.
 	TimelineFile::Bindings& bindings = m_attackBindings;
 	bindings.animator = m_animator;
-	for (size_t i = 0; i < std::size(hitboxes); ++i) bindings.hitboxes.push_back({ EnemyAttackFiles::kHitboxes[i], hitboxes[i] });
-	for (size_t i = 0; i < std::size(tracking); ++i) bindings.tracking.push_back({ EnemyAttackFiles::kTracking[i], tracking[i] });
+	for (size_t i = 0; i < m_body.colliders.size(); ++i)
+		if (m_body.colliders[i].role == ActorBody::ColliderRole::Attack) bindings.hitboxes.push_back({ m_body.colliders[i].id, m_colliders[i] });
+	bindings.motions = this;
 	std::vector<EnemyAttackSlowdown::Attack>& attacks = m_attacks;
-	for (const char* name : EnemyAttackFiles::kNames)
+	for (const std::string& name : m_attackNames)
 	{
 		TimelineFile::Doc doc;
 		AttackFile file;
-		file.path = EnemyAttackFiles::PathOf(name);
+		file.path = ActorTimelines::PathOf(m_actorId, name);
 		std::error_code ec;
 		file.stamp = std::filesystem::last_write_time(file.path, ec); // read before the file: a save while loading is seen next check
 		Timeline* timeline = TimelineFile::Load(file.path, bindings, doc);
@@ -362,11 +354,11 @@ void Enemy::SetupAnimation()
 			// a one-frame stand-in, so a pick of this attack ends its Attacking state at once instead of waiting forever
 			timeline = new Timeline(1);
 			timeline->isLooping = false;
-			Debug::Log(L"Enemy: the attack \"" + Debug::ToWideString(name) + L"\" is skipped (its timeline file was refused)\n");
+			Debug::Log(L"Enemy: the attack \"" + Debug::ToWideString(name.c_str()) + L"\" is skipped (its timeline file was refused)\n");
 		}
 		m_timeline_playlist->AddTimeline(timeline, name);
 		if (refused) m_refusedAttacks.push_back(name);
-		attacks.push_back({ name, timeline, refused ? std::vector<EnemyAttackSlowdown::Hit>{} : EnemyAttackFiles::HitsOf(doc), refused });
+		attacks.push_back({ name, timeline, refused ? std::vector<EnemyAttackSlowdown::Hit>{} : EnemyAttackSlowdown::HitsOf(doc), refused });
 		if (!refused) file.doc = doc;
 		m_attackFiles.push_back(file);
 	}
@@ -433,7 +425,7 @@ void Enemy::SetupStateMachine()
 	approaching.SetOnEnter([this]
 		{
 			m_pendingAttack = kRunInAttacks[m_rng() % kRunInAttackCount]; // basic or pattern 1, 50 / 50
-			if (m_repeatAttack >= 0) m_pendingAttack = EnemyAttackFiles::kNames[m_repeatAttack]; // after the pick: same rng stream
+			if (m_repeatAttack >= 0) m_pendingAttack = m_attackNames[m_repeatAttack].c_str(); // after the pick: same rng stream
 			ApplyHeadlessAttack(); // headless: after the normal pick, so the rng stream stays the same as an unforced run
 			m_timeline_playlist->Play("run");
 		}
@@ -452,7 +444,7 @@ void Enemy::SetupStateMachine()
 	roaring.SetOnEnter([this]
 		{
 			m_pendingAttack = PickAttack();
-			if (m_repeatAttack >= 0) m_pendingAttack = EnemyAttackFiles::kNames[m_repeatAttack]; // after the pick: the cycle goes on
+			if (m_repeatAttack >= 0) m_pendingAttack = m_attackNames[m_repeatAttack].c_str(); // after the pick: the cycle goes on
 			ApplyHeadlessAttack(); // headless: after the normal pick, so the rng stream stays the same as an unforced run
 			m_timeline_playlist->Play("roar_once", true);
 			PostToDirector("EnemyRoar", "");
@@ -537,58 +529,6 @@ float Enemy::DistanceToTarget() const
 	return sqrtf(dx * dx + dz * dz);
 }
 
-void Enemy::TrackTarget(float progress, const TimelineFile::Reach& reach, bool landExactly)
-{
-	m_trackedThisFrame = true;
-	if (progress == m_lastTrackProgress) return;
-	float lastProgress = m_lastTrackProgress;
-	m_lastTrackProgress = progress;
-
-	// The body twists into the slam direction little by little (0 at the start of the wind-up, full at the lock) ...
-	float w = progress * progress * (3.0f - 2.0f * progress); // smoothstep
-	float bodyOffset = m_strikeYawOffset * w;
-	TurnTowardTarget(m_trackDegPerFrame, bodyOffset);
-	if (landExactly) LandAtReach(reach.reach, reach.maxStep, progress, lastProgress);
-	else WarpToStrikeDistance(reach);
-
-	// ... while the neck turns the same amount back, so the FACE stays on the target the whole wind-up.
-	m_headTwistDeg = -bodyOffset * m_headTwistShare;
-}
-
-// Punches / hooks / slam: face the target and slide to the window's reach. No yaw offset or head twist (those are the swipe's).
-void Enemy::TrackTargetCombo(float progress, const TimelineFile::Reach& reach)
-{
-	// hit stop calls the track again with the same t: don't turn twice. A new window never starts at the
-	// last window's t, so the guard needs no reset.
-	if (progress == m_lastComboProgress) return;
-	float lastProgress = m_lastComboProgress;
-	m_lastComboProgress = progress;
-
-	TurnTowardTarget(m_trackDegPerFrame);
-	LandAtReach(reach.reach, reach.maxStep, progress, lastProgress);
-}
-
-// Slide so that at the END of the tracking window the target is exactly `reach` away: the rest of the gap
-// is split over the frames left (t goes 0 .. (n-1)/n, so the last frame closes it all). The player then
-// stands where the coming hit ends. First frame of a window (t went back): no previous t, so wait a frame.
-void Enemy::LandAtReach(float reach, float maxStep, float progress, float lastProgress)
-{
-	if (m_target == nullptr || lastProgress < 0.0f || progress <= lastProgress) return;
-
-	DirectX::XMFLOAT3 pos = transform->GetPosition();
-	DirectX::XMFLOAT3 targetPos = m_target->transform->GetPosition();
-	float dx = targetPos.x - pos.x;
-	float dz = targetPos.z - pos.z;
-	float distance = sqrtf(dx * dx + dz * dz);
-	if (distance < FLT_EPSILON) return;
-
-	float framesLeftShare = (std::min)(1.0f, (progress - lastProgress) / (std::max)(1e-4f, 1.0f - progress));
-	float step = std::clamp((distance - reach) * framesLeftShare, -maxStep, maxStep); // + = step in
-	pos.x += dx / distance * step;
-	pos.z += dz / distance * step;
-	StageMover::Move(this, pos);
-}
-
 // A hitbox switching ON starts a new hit. Without this the whole combo shares one attackId,
 // and the player's "same attack, ignored" check lets only the first hit of a combo land.
 // On only while attacking: that's the only time a counter can land (see the Counter check in SetupCollider).
@@ -613,19 +553,19 @@ void Enemy::UpdateCounterBox()
 
 void Enemy::UpdateAttackIds()
 {
-	BaseCollider* attackColliders[] = { m_handHitbox, m_rightHandHitbox, m_slamHitbox };
-	for (int i = 0; i < 3; ++i)
+	for (size_t i = 0; i < m_attackBoxes.size(); ++i)
 	{
-		bool on = attackColliders[i]->IsEnabled();
-		if (on && !m_attackColliderWasOn[i])
+		BaseCollider* box = m_attackBoxes[i];
+		bool on = box->IsEnabled();
+		if (on && !m_attackBoxWasOn[i])
 		{
 			++m_actionStatus.attackId;
 			// The Collider component ran BEFORE the timeline switched this box on, so its center is still old
 			// (the slam's is still 0,0,0). Move it to the bone now, before DemoScene checks the hits.
-			attackColliders[i]->Update(0.0f);
-			if (attackColliders[i] == m_slamHitbox) EmitSlamRing(m_slamHitbox->GetCenterPosition());
+			box->Update(0.0f);
+			if (box == m_slamHitbox) EmitSlamRing(m_slamHitbox->GetCenterPosition());
 		}
-		m_attackColliderWasOn[i] = on;
+		m_attackBoxWasOn[i] = on;
 	}
 }
 
@@ -645,9 +585,10 @@ void Enemy::PostToDirector(const char* id, const std::string& name)
 
 bool Enemy::StrikePoint(DirectX::XMFLOAT3& out) const
 {
-	// the slam box first: during the slam both hands are in it too
-	for (const BaseCollider* box : { (const BaseCollider*)m_slamHitbox, (const BaseCollider*)m_rightHandHitbox, (const BaseCollider*)m_handHitbox })
-		if (box != nullptr && box->IsEnabled()) { out = box->GetCenterPosition(); return true; }
+	// the last open box in the actor file's order first: a box listed after others may enclose them (the slam sphere,
+	// listed after both hands, holds both while it is open)
+	for (auto box = m_attackBoxes.rbegin(); box != m_attackBoxes.rend(); ++box)
+		if ((*box)->IsEnabled()) { out = (*box)->GetCenterPosition(); return true; }
 	return false;
 }
 
@@ -745,11 +686,11 @@ const char* Enemy::PickAttack()
 
 void Enemy::CycleRepeatAttack()
 {
-	constexpr int kCount = (int)std::size(EnemyAttackFiles::kNames);
-	m_repeatAttack = m_repeatAttack + 1 < kCount ? m_repeatAttack + 1 : -1;
+	const int count = (int)m_attackNames.size();
+	m_repeatAttack = m_repeatAttack + 1 < count ? m_repeatAttack + 1 : -1;
 	if (m_repeatAttack < 0) { Debug::Log(L"Enemy: repeat attack off (it picks its attacks again)\n"); return; }
-	const std::string next = m_repeatAttack + 1 < kCount ? EnemyAttackFiles::kNames[m_repeatAttack + 1] : std::string("off");
-	Debug::Log(L"Enemy: repeat attack \"" + Debug::ToWideString(EnemyAttackFiles::kNames[m_repeatAttack]) + L"\": every attack is this one (" +
+	const std::string next = m_repeatAttack + 1 < count ? m_attackNames[m_repeatAttack + 1] : std::string("off");
+	Debug::Log(L"Enemy: repeat attack \"" + Debug::ToWideString(m_attackNames[m_repeatAttack].c_str()) + L"\": every attack is this one (" +
 		Debug::ToWideString(m_test.repeatKeyName.c_str()) + L" again: " + Debug::ToWideString(next.c_str()) + L")\n");
 }
 
@@ -772,7 +713,7 @@ void Enemy::WatchAttackFiles()
 void Enemy::ReloadAttack(size_t index)
 {
 	AttackFile& file = m_attackFiles[index];
-	const std::string name = EnemyAttackFiles::kNames[index];
+	const std::string name = m_attackNames[index];
 	const std::wstring wname = Debug::ToWideString(name.c_str());
 	TimelineFile::Doc doc;
 	Timeline* timeline = TimelineFile::Load(file.path, m_attackBindings, doc);
@@ -782,12 +723,12 @@ void Enemy::ReloadAttack(size_t index)
 		return;
 	}
 	std::vector<EnemyAttackSlowdown::Attack> attacks = m_attacks;
-	attacks[index] = { name, timeline, EnemyAttackFiles::HitsOf(doc), false };
+	attacks[index] = { name, timeline, EnemyAttackSlowdown::HitsOf(doc), false };
 	if (m_slowdownApplied)
 	{
 		std::vector<std::vector<EnemyAttackSlowdown::Window>> own;
 		for (size_t i = 0; i < m_attackFiles.size(); ++i)
-			own.push_back(attacks[i].refused ? std::vector<EnemyAttackSlowdown::Window>{} : EnemyAttackFiles::OwnWindowsOf(i == index ? doc : m_attackFiles[i].doc));
+			own.push_back(attacks[i].refused ? std::vector<EnemyAttackSlowdown::Window>{} : EnemyAttackSlowdown::OwnWindowsOf(i == index ? doc : m_attackFiles[i].doc));
 		std::vector<std::string> problems;
 		if (!EnemyAttackSlowdown::ApplyOne(EnemyAttackSlowdown::kPath, attacks, own, index, problems))
 		{
@@ -811,10 +752,10 @@ void Enemy::UseReloadedAttack(const std::string& name)
 	for (size_t i = 0; i < m_attackFiles.size(); ++i)
 	{
 		AttackFile& file = m_attackFiles[i];
-		if (name != EnemyAttackFiles::kNames[i] || file.reloaded == nullptr) continue;
+		if (name != m_attackNames[i] || file.reloaded == nullptr) continue;
 		if (!m_timeline_playlist->Replace(name, file.reloaded)) { file.reloaded = nullptr; return; } // deleted, logged by the playlist
 		m_attacks[i].target = file.reloaded;
-		m_attacks[i].hits = EnemyAttackFiles::HitsOf(file.reloadedDoc);
+		m_attacks[i].hits = EnemyAttackSlowdown::HitsOf(file.reloadedDoc);
 		m_attacks[i].refused = false;
 		file.doc = file.reloadedDoc;
 		file.reloaded = nullptr;
@@ -934,28 +875,6 @@ void Enemy::UpdateHeadTwist(float deltaTime)
 	DirectX::XMStoreFloat4(&offset.rotation, quat);
 	m_skeleton->SetBoneOffset(m_neckBoneName, offset); // rotation is applied after the clip's, around an axis of the parent (Spine2) space
 	m_headTwistApplied = true;
-}
-
-// Motion warping, light version: while the wind-up tracks the target, also slide toward / away from it,
-// so that at release (end of the tracking window) the distance matches the clip's baked lunge.
-// Result: a target that stands still gets hit, wherever it stood when the attack started.
-void Enemy::WarpToStrikeDistance(const TimelineFile::Reach& reach)
-{
-	if (m_target == nullptr) return;
-
-	DirectX::XMFLOAT3 pos = transform->GetPosition();
-	DirectX::XMFLOAT3 targetPos = m_target->transform->GetPosition();
-	float dx = targetPos.x - pos.x;
-	float dz = targetPos.z - pos.z;
-	float distance = sqrtf(dx * dx + dz * dz);
-	if (distance < FLT_EPSILON) return;
-
-	float error = distance - reach.reach;     // + = too far (step in), - = too close (step back)
-	float step = std::clamp(error * reach.warpGain, -reach.maxStep, reach.maxStep);
-
-	pos.x += dx / distance * step;
-	pos.z += dz / distance * step;
-	StageMover::Move(this, pos);
 }
 
 void Enemy::TurnTowardTarget(float maxDegrees, float yawOffset)

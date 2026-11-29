@@ -233,3 +233,19 @@ bool EnemyAttackSlowdown::ApplyOne(const std::string& path, const std::vector<At
 	Debug::Log(log + L"\n");
 	return true;
 }
+
+std::vector<EnemyAttackSlowdown::Hit> EnemyAttackSlowdown::HitsOf(const TimelineFile::Doc& doc)
+{
+	std::vector<Hit> hits;
+	for (const TimelineFile::Track& t : doc.tracks)
+		if (t.kind == TimelineFile::Kind::Hitbox) hits.push_back({ t.id, t.start, t.end, t.swipe });
+	return hits;
+}
+
+std::vector<EnemyAttackSlowdown::Window> EnemyAttackSlowdown::OwnWindowsOf(const TimelineFile::Doc& doc)
+{
+	std::vector<Window> windows;
+	for (const TimelineFile::Track& t : doc.tracks)
+		if (t.kind == TimelineFile::Kind::PlaySpeed) windows.push_back({ t.start, t.end, t.speed });
+	return windows;
+}

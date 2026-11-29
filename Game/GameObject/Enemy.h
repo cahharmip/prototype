@@ -14,8 +14,9 @@
 #include "../Actor/Body/ActorBody.h"
 #include "../Actor/Runtime/Attributes.h"
 #include "../Actor/Runtime/Event.h"
+#include "../Actor/Runtime/Motion.h"
 #include "../Timeline/EnemyAttackEvents.h"
-#include "../Timeline/EnemyAttackFiles.h"
+#include "../Timeline/ActorTimelines.h"
 #include "../Timeline/EnemyAttackTest.h"
 #include "../Timeline/TimelineFile.h"
 #include <filesystem>
@@ -25,7 +26,7 @@
 
 class ParticleSystem;
 
-class Enemy : public GameObject, public IAttacker, public IHitReceiver
+class Enemy : public GameObject, public IAttacker, public IHitReceiver, public MotionOwner
 {
 public:
 	// Strafing (cooldown) -> far: Approaching (run in) -> Attacking (the hooks)
@@ -75,9 +76,10 @@ public:
 
 	Enemy();
 
-	// its body from the actor file's "body" section, by the same parser and loaders as any actor's body (ActorBody):
-	// false = refused, every problem in `problems`, nothing of it may run. Call before Init.
-	bool Load(const std::string& actorFile, std::vector<std::string>& problems);
+	// its body from the actor file's "body" section, by the same parser and loaders as any actor's body (ActorBody),
+	// and its attacks from its timeline folder (ActorTimelines): false = refused, every problem in `problems`, nothing
+	// of it may run. Call before Init.
+	bool Load(const std::string& actorId, const std::string& actorFile, std::vector<std::string>& problems);
 	float DefaultScale() const { return m_body.scale; }
 	void Init(ID3D11Device* device) override;
 	void Update(float deltaTime) override;
@@ -93,7 +95,7 @@ public:
 	// the next attack (run-in or after a roar) is this timeline and the cooldown ends now; the enemy's own states bring it in
 	void ForceNextAttack(const std::string& timeline) { m_headlessAttack = timeline; m_attackCooldown = 0.0f; }
 	// tuning help (enemy_attack_test.json): every attack is the same one, so a change can be watched again and again;
-	// each call moves to the next attack (EnemyAttackFiles::kNames), after the last one it is off
+	// each call moves to the next attack (its timeline files, by name), after the last one it is off
 	void CycleRepeatAttack();
 	int RepeatAttackKey() const { return m_test.repeatKey; } // -1 = none (the file was refused)
 	MeshRenderer* GetLookMesh() { return m_mesh; } // R05/R07: Materials panel (one material per slot)
@@ -119,12 +121,16 @@ private:
 	void SetupStateMachine();
 	bool CanStartAttack() const;
 	float DistanceToTarget() const;
-	void TrackTarget(float progress, const TimelineFile::Reach& reach, bool landExactly);
-	void TrackTargetCombo(float progress, const TimelineFile::Reach& reach);
 	void TurnTowardTarget(float maxDegrees, float yawOffset = 0.0f);
 	void UpdateHeadTwist(float deltaTime);
-	void WarpToStrikeDistance(const TimelineFile::Reach& reach);
-	void LandAtReach(float reach, float maxStep, float progress, float lastProgress);
+	// MotionOwner: what its attack files' tracking windows (registered motions) move and turn
+	GameObject& MovedBody() override { return *this; }
+	const GameObject* MotionTarget() const override { return m_target; }
+	MotionMemory& Memory() override { return m_motion; }
+	void AimAtTarget(float yawOffsetDegrees) override { TurnTowardTarget(m_trackDegPerFrame, yawOffsetDegrees); }
+	float WindUpYawOffset() const override { return m_strikeYawOffset; }
+	void KeepHeadTwist() override { m_trackedThisFrame = true; }
+	void TwistHead(float degrees) override { m_headTwistDeg = degrees * m_headTwistShare; }
 	// The attack files while the game runs: a saved file is read again (its save time is checked every
 	// m_test.fileCheckTicks) and plays from that attack's next start; a refused one leaves the old one playing
 	void WatchAttackFiles();
@@ -150,11 +156,11 @@ private:
 	// the actor file's body; F1 edits its collider numbers in memory and pushes them to the colliders
 	ActorBody::BodyDef m_body;
 	std::vector<BaseCollider*> m_colliders; // m_body.colliders order
-	// the attack boxes its attack files name (EnemyAttackFiles::kHitboxes), found by those names in its body
-	BaseCollider* m_handHitbox = nullptr;         // the LEFT hand, used by the swipe
-	BaseCollider* m_rightHandHitbox = nullptr;
-	BaseCollider* m_slamHitbox = nullptr;         // between both hands (pattern 3 slam)
-	int m_slamIndex = -1;                         // the slam's place in m_body.colliders: its radius is the slam ring's too
+	// its attack colliders (the body's "attack" role, file order): the boxes its attack files turn on by id
+	std::vector<BaseCollider*> m_attackBoxes;
+	std::vector<bool> m_attackBoxWasOn;           // m_attackBoxes order: last frame's enabled, for UpdateAttackIds
+	BaseCollider* m_slamHitbox = nullptr;         // the attack box whose opening drops the dust ring
+	int m_slamIndex = -1;                         // its place in m_body.colliders: its radius is the slam ring's too
 	float& SlamRadius();
 	bool m_counterHold = false;
 	bool m_furyHold = false; // HoldForFury .. ReleaseFuryHold: no time for its states, frozen pose, no attack
@@ -165,7 +171,6 @@ private:
 	// on only while it attacks. Makes a counter land when the knee comes near, instead of having to touch the exact
 	// body-part hurtboxes. TUNE in F1 > Enemy > Counter box (the first one).
 	void UpdateCounterBox();
-	bool m_attackColliderWasOn[3] = {};           // left, right, slam: last frame's enabled, for UpdateAttackIds
 	Skeleton* m_skeleton = nullptr;
 	Animator* m_animator = nullptr;
 	TimelinePlaylist* m_timeline_playlist = nullptr;
@@ -185,8 +190,7 @@ private:
 	float m_attackCooldownTime = 1.0f;
 	float m_attackCooldown = 10.0f;
 	float m_trackDegPerFrame = 6.0f;
-	float m_lastTrackProgress = -1.0f;
-	float m_lastComboProgress = -1.0f;
+	MotionMemory m_motion;
 	ParticleSystem* m_particles = nullptr;
 	int m_slamRingPoints = 16;   // bursts around the edge: the ring shows the slam radius
 	int m_nextAttack = 0;        // cycles through the attacks
@@ -232,7 +236,10 @@ private:
 	HitReaction::Lean m_lean[(int)HitReaction::Kind::Count];
 	std::unordered_map<const GameObject*, uint32_t> m_lastHitAttackId;
 
-	// its attacks as built from the files, in EnemyAttackFiles::kNames order
+	// its attacks: one per file in its timeline folder, sorted by name (ActorTimelines::NamesOf), so the slow wind-ups and
+	// the Director's beats are added in one stable order
+	std::string m_actorId;
+	std::vector<std::string> m_attackNames;
 	struct AttackFile
 	{
 		std::string path;
@@ -247,5 +254,5 @@ private:
 	bool m_slowdownApplied = false;                    // enemy_attacks.json loaded: a reloaded attack gets its wind-ups too
 	EnemyAttackTest::Tuning m_test;
 	int m_fileCheckTick = 0;
-	int m_repeatAttack = -1;                           // index into EnemyAttackFiles::kNames, -1 = its own picks
+	int m_repeatAttack = -1;                           // index into m_attackNames, -1 = its own picks
 };

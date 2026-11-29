@@ -144,6 +144,7 @@
     <ClCompile Include="Game\Timeline\EnemyAttackEvents.cpp" />
     <ClCompile Include="Game\Timeline\EnemyAttackTest.cpp" />
     <ClCompile Include="Game\Timeline\TimelineFile.cpp" />
+    <ClCompile Include="Game\Timeline\ActorTimelines.cpp" />
     <ClCompile Include="Game\Timeline\EnemyAttackSlowdown.cpp" />
     <ClCompile Include="Game\Timeline\EnemyCounterHurtTimeline.cpp" />
     <ClCompile Include="Game\Timeline\EnemyHurtTimeline.cpp" />
@@ -201,6 +202,7 @@
     <ClInclude Include="Game\Timeline\EnemyAttackEvents.h" />
     <ClInclude Include="Game\Timeline\EnemyAttackTest.h" />
     <ClInclude Include="Game\Timeline\EnemyAttackFiles.h" />
+    <ClInclude Include="Game\Timeline\ActorTimelines.h" />
     <ClInclude Include="Game\Timeline\TimelineFile.h" />
     <ClInclude Include="Game\Timeline\EnemyAttackSlowdown.h" />
     <ClInclude Include="Game\Timeline\EnemyCounterHurtTimeline.h" />

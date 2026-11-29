@@ -134,8 +134,8 @@ void DemoScene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Rendere
 	m_playerBody = nullptr;
 	m_playerScript = nullptr;
 	{
-		static bool s_tasksRegistered = false; // the registry outlives scene restarts
-		if (!s_tasksRegistered) { TaskRegistry::RegisterGameTasks(); s_tasksRegistered = true; }
+		static bool s_registered = false; // the registries outlive scene restarts
+		if (!s_registered) { TaskRegistry::RegisterGameTasks(); MotionRegistry::RegisterGameMotions(); s_registered = true; }
 	}
 	m_status.Load(kStatusPath);
 	ActorLoadContext actorContext;
@@ -195,7 +195,7 @@ void DemoScene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Rendere
 	{
 		m_enemy = std::make_unique<Enemy>();
 		std::vector<std::string> problems;
-		if (m_enemy->Load(enemyActor->file, problems))
+		if (m_enemy->Load(enemyActor->id, enemyActor->file, problems))
 		{
 			m_enemy->Init(device);
 			const float scale = m_enemy->DefaultScale();
@@ -241,8 +241,7 @@ void DemoScene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Rendere
 	m_director.SetAura(&m_aura);
 	// no enemy: none of its attacks posts, so the Director skips its rows naming them (as for one refused attack file)
 	m_director.SetEventNames(enemyPtr != nullptr ? enemyPtr->DirectorEventNames() : EnemyAttackEvents::Names{});
-	m_director.SetRefusedSources(enemyPtr != nullptr ? enemyPtr->RefusedAttacks() :
-		std::vector<std::string>(std::begin(EnemyAttackFiles::kNames), std::end(EnemyAttackFiles::kNames)));
+	m_director.SetRefusedSources(enemyPtr != nullptr ? enemyPtr->RefusedAttacks() : ActorTimelines::NamesOf(kEnemyActorId));
 	m_director.Load(kDirectorPath);
 	m_director.Reset();
 	for (auto& actor : m_actors) actor->directorInbox = &m_director.Inbox();
