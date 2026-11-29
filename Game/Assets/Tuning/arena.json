@@ -4,6 +4,51 @@
       "name": "obelisk + pedestal east of the centre (D-98)",
       "boxMinCm": [1610, 0, 580],
       "boxMaxCm": [1790, 900, 760]
+    },
+    {
+      "name": "obelisk + pedestal at (+16.9, -6.7) m (D-99)",
+      "boxMinCm": [1610, 0, -760],
+      "boxMaxCm": [1780, 900, -580]
+    },
+    {
+      "name": "obelisk + pedestal at (+14.8, +16.9) m (D-99)",
+      "boxMinCm": [1360, 0, 1570],
+      "boxMaxCm": [1590, 900, 1800]
+    },
+    {
+      "name": "obelisk + pedestal at (-14.8, +16.9) m (D-99)",
+      "boxMinCm": [-1590, 0, 1570],
+      "boxMaxCm": [-1360, 900, 1800]
+    },
+    {
+      "name": "obelisk + pedestal at (+14.8, -16.9) m (D-99)",
+      "boxMinCm": [1360, 0, -1800],
+      "boxMaxCm": [1590, 900, -1570]
+    },
+    {
+      "name": "obelisk + pedestal at (-14.8, -16.9) m (D-99)",
+      "boxMinCm": [-1590, 0, -1800],
+      "boxMaxCm": [-1360, 900, -1570]
+    },
+    {
+      "name": "obelisk + pedestal at (+8.2, +25.4) m (D-99)",
+      "boxMinCm": [710, 0, 2430],
+      "boxMaxCm": [940, 900, 2660]
+    },
+    {
+      "name": "obelisk + pedestal at (-8.2, +25.4) m (D-99)",
+      "boxMinCm": [-940, 0, 2430],
+      "boxMaxCm": [-710, 900, 2660]
+    },
+    {
+      "name": "obelisk + pedestal at (+8.2, -25.4) m (D-99)",
+      "boxMinCm": [710, 0, -2660],
+      "boxMaxCm": [940, 900, -2430]
+    },
+    {
+      "name": "obelisk + pedestal at (-8.2, -25.4) m (D-99)",
+      "boxMinCm": [-940, 0, -2660],
+      "boxMaxCm": [-710, 900, -2430]
     }
   ]
 }
