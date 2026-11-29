@@ -95,6 +95,7 @@ private:
 	void DrawTrackInspector(Entry& e, TimelineFile::Track& t);
 	void DrawClipInspector(Entry& e, TimelineFile::Clip& c);
 	void DrawProblems(const Entry& e);
+	void ReadBody(); // the enemy's body section (m_body) and the offer built from it, again from disk
 
 	std::vector<Entry> m_entries;
 	int m_selected = 0;

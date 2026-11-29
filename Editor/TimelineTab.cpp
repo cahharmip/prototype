@@ -153,8 +153,14 @@ namespace
 void TimelineTab::Init(ID3D11Device* device, ID3D11DeviceContext* context, Renderer* renderer)
 {
 	m_preview.Init(device, context, renderer);
+	Reload();
+}
+
+void TimelineTab::ReadBody()
+{
 	// the enemy's body as the game reads it (same parser): its clips are what a file may name, its colliders the boxes
 	std::vector<std::string> problems;
+	m_body = {};
 	if (!ActorBody::ParseBodyFile(EnemyAttackFiles::kActorFile, m_body, problems))
 	{
 		std::wstring msg = L"TIMELINE TAB: the enemy's body (" + Debug::ToWideString(EnemyAttackFiles::kActorFile) + L") is refused (" +
@@ -164,11 +170,11 @@ void TimelineTab::Init(ID3D11Device* device, ID3D11DeviceContext* context, Rende
 		m_body = {};
 	}
 	m_offer = EnemyAttackFiles::OfferFromFiles(m_body);
-	Reload();
 }
 
 void TimelineTab::Reload()
 {
+	ReadBody(); // the actor file may have changed since the last load, like the attack files
 	const std::string keep = Selected() != nullptr ? Selected()->name : "";
 	std::vector<Entry> old;
 	old.swap(m_entries);
@@ -987,7 +993,7 @@ void TimelineTab::DrawLanes(Entry& e)
 
 void TimelineTab::DrawPreview(Entry& e, ImVec2 pos, ImVec2 size)
 {
-	m_preview.SetModel(m_body.model, m_body.materials, m_body.scale);
+	if (!m_body.model.empty()) m_preview.SetModel(m_body.model, m_body.materials, m_body.scale); // refused body: no model to show
 	std::vector<ModelPreview::TimelineClip> clips;
 	for (const Clip& c : e.doc.clips)
 		if (const char* file = ClipFileOf(m_body, c.clip)) clips.push_back({ file, c.start, c.clipIn, c.clipOut });
