@@ -2,8 +2,7 @@
 #include "../../Engine/Core/MaterialFile.h"
 #include "../../Engine/Core/ResourceManager.h"
 #include "../../Engine/Library/imgui/imgui.h"
-#include "../../Engine/Library/nlohmann/json.hpp"
-#include <fstream>
+#include "ArenaParts.h"
 
 void Arena::Init(ID3D11Device* device)
 {
@@ -36,61 +35,24 @@ void Arena::Init(ID3D11Device* device)
 
 void Arena::HideParts()
 {
-	using nlohmann::json;
-	struct Part { std::string name; DirectX::XMFLOAT3 lo, hi; };
-	std::vector<Part> parts;
-	std::vector<std::string> problems;
-	json j;
-	if (std::ifstream in(m_partsPath); !in) problems.push_back("cannot open the file");
-	else if (j = json::parse(in, nullptr, false); j.is_discarded() || !j.is_object()) problems.push_back("not a valid JSON object");
-	else
+	std::vector<ArenaHiddenPart> parts;
+	if (const std::vector<std::string> problems = LoadArenaHiddenParts(m_partsPath, parts); !problems.empty())
 	{
-		for (auto it = j.begin(); it != j.end(); ++it)
-			if (it.key() != "hiddenParts") problems.push_back("unknown key \"" + it.key() + "\"");
-		auto list = j.find("hiddenParts");
-		if (list == j.end() || !list->is_array()) problems.push_back("hiddenParts must be a list");
-		else for (size_t i = 0; i < list->size(); ++i)
-		{
-			const json& e = (*list)[i];
-			const std::string where = "hiddenParts[" + std::to_string(i) + "]";
-			if (!e.is_object()) { problems.push_back(where + " must be an object"); continue; }
-			for (auto it = e.begin(); it != e.end(); ++it)
-				if (it.key() != "name" && it.key() != "boxMinCm" && it.key() != "boxMaxCm") problems.push_back(where + ": unknown key \"" + it.key() + "\"");
-			Part part;
-			if (auto n = e.find("name"); n == e.end() || !n->is_string() || n->get<std::string>().empty()) problems.push_back(where + ".name must be a text");
-			else part.name = n->get<std::string>();
-			// model cm: the .model's own space (the FBX is in cm), so the box stays on the part when Arena scale is tuned
-			auto vec = [&](const char* key, DirectX::XMFLOAT3& v)
-			{
-				auto a = e.find(key);
-				if (a == e.end() || !a->is_array() || a->size() != 3 || !(*a)[0].is_number() || !(*a)[1].is_number() || !(*a)[2].is_number())
-				{
-					problems.push_back(where + "." + key + " must be 3 numbers (model cm)");
-					return false;
-				}
-				v = { (*a)[0].get<float>(), (*a)[1].get<float>(), (*a)[2].get<float>() };
-				return true;
-			};
-			const bool minOk = vec("boxMinCm", part.lo), maxOk = vec("boxMaxCm", part.hi); // both read: both reported
-			if (minOk && maxOk && (part.lo.x > part.hi.x || part.lo.y > part.hi.y || part.lo.z > part.hi.z))
-				problems.push_back(where + ": boxMinCm must be <= boxMaxCm on every axis");
-			parts.push_back(part);
-		}
-	}
-	if (!problems.empty())
-	{
-		// refused whole: a half-read list would hide some parts and not others, with no way to tell from the game
 		std::wstring msg = L"ARENA PARTS REFUSED " + Debug::ToWideString(m_partsPath.c_str()) + L" (" + std::to_wstring(problems.size()) +
 			L" problems, no part is hidden):\n";
 		for (const std::string& p : problems) msg += L"  - " + Debug::ToWideString(p.c_str()) + L"\n";
 		Debug::Log(msg);
 		return;
 	}
-	for (const Part& part : parts)
+	for (const ArenaHiddenPart& part : parts)
 	{
-		// 0 on a scene restart is expected (the model is cached, already trimmed); 0 on the first start = a stale box
-		const int dropped = m_mesh->RemoveTrianglesInside(part.lo, part.hi);
-		Debug::Log(L"Arena: hidden part \"" + Debug::ToWideString(part.name.c_str()) + L"\": " + std::to_wstring(dropped) + L" triangles\n");
+		const std::wstring name = L"\"" + Debug::ToWideString(part.name.c_str()) + L"\"";
+		const MeshRenderer::TrimResult r = m_mesh->RemoveTrianglesInside(part.boxMinCm, part.boxMaxCm);
+		if (r.alreadyApplied) Debug::Log(L"Arena: hidden part " + name + L" already applied (cached model)\n");
+		// the box meets nothing: the model or the file changed, and the part the Director removed may be back
+		else if (r.dropped == 0) Debug::Log(L"ARENA PART STALE " + name + L": its box holds no triangle of the model, nothing hidden (fix "
+			+ Debug::ToWideString(m_partsPath.c_str()) + L")\n");
+		else Debug::Log(L"Arena: hidden part " + name + L": " + std::to_wstring(r.dropped) + L" triangles\n");
 	}
 }
 

@@ -118,9 +118,13 @@ bool MeshRenderer::SplitIntoSlots(const std::string& materialIdPath, int slotCou
 	return true;
 }
 
-int MeshRenderer::RemoveTrianglesInside(const DirectX::XMFLOAT3& boxMin, const DirectX::XMFLOAT3& boxMax)
+MeshRenderer::TrimResult MeshRenderer::RemoveTrianglesInside(const DirectX::XMFLOAT3& boxMin, const DirectX::XMFLOAT3& boxMax)
 {
-	if (m_meshData == nullptr) return 0;
+	if (m_meshData == nullptr) return {};
+	auto same = [](const DirectX::XMFLOAT3& a, const DirectX::XMFLOAT3& b) { return a.x == b.x && a.y == b.y && a.z == b.z; };
+	for (const auto& [lo, hi] : m_meshData->removedBoxes)
+		if (same(lo, boxMin) && same(hi, boxMax)) return { true, 0 };
+	m_meshData->removedBoxes.emplace_back(boxMin, boxMax);
 	auto inside = [&](unsigned int i)
 	{
 		const DirectX::XMFLOAT3& p = m_meshData->vertices[i].position;
@@ -144,10 +148,10 @@ int MeshRenderer::RemoveTrianglesInside(const DirectX::XMFLOAT3& boxMin, const D
 		part.indexNum = (unsigned int)newIdx.size() - part.indexBase;
 		if (part.indexNum > 0) newSubs.push_back(part);
 	}
-	if (dropped == 0) return 0; // nothing in the box: leave the index order as it was
+	if (dropped == 0) return {}; // nothing in the box: leave the index order as it was
 	m_meshData->indices = std::move(newIdx);
 	m_meshData->subMeshs = std::move(newSubs);
-	return dropped;
+	return { false, dropped };
 }
 
 void MeshRenderer::SetGeometry(const VERTEX* vertices, UINT vertexCount, const UINT* indices, UINT indexCount)

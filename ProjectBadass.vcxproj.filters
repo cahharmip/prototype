@@ -153,6 +153,9 @@
     <ClCompile Include="Game\GameObject\Arena.cpp">
       <Filter>Source Files\Game\GameObject</Filter>
     </ClCompile>
+    <ClCompile Include="Game\GameObject\ArenaParts.cpp">
+      <Filter>Source Files\Game\GameObject</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Game\Game.h">
@@ -288,6 +291,9 @@
       <Filter>Source Files\Game\Timeline</Filter>
     </ClInclude>
     <ClInclude Include="Game\GameObject\Arena.h">
+      <Filter>Source Files\Game\GameObject</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\GameObject\ArenaParts.h">
       <Filter>Source Files\Game\GameObject</Filter>
     </ClInclude>
   </ItemGroup>

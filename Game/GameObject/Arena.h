@@ -25,8 +25,7 @@ private:
 	float m_height = 0.0f;   // TUNE: move it so the sand meets the floor (y = 0), no z-fighting with the blob shadow
 	float m_yaw = 0.0f;
 
-	// S17 (D-98): arena parts removed at load, drawn AND collision (the pillar is gone, not just invisible). The list
-	// is data: the .model was cooked into one piece per material, so a part is a box of its triangles, not a name.
+	// S17 (D-98): arena parts removed at load, drawn AND collision (the pillar is gone, not just invisible)
 	void HideParts();
 	const std::string m_partsPath = "Game/Assets/Tuning/arena.json";
 

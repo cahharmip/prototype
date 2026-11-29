@@ -107,6 +107,7 @@
     <ClCompile Include="Game\Scene\FightTuning.cpp" />
     <ClCompile Include="Game\Scene\TesterModes.cpp" />
     <ClCompile Include="Game\GameObject\Arena.cpp" />
+    <ClCompile Include="Game\GameObject\ArenaParts.cpp" />
     <ClCompile Include="Game\GameObject\BlobShadow.cpp" />
     <ClCompile Include="Game\GameObject\Cube.cpp" />
     <ClCompile Include="Game\GameObject\DirectionalLight.cpp" />
@@ -149,6 +150,7 @@
     <ClInclude Include="Game\Scene\FightTuning.h" />
     <ClInclude Include="Game\Scene\TesterModes.h" />
     <ClInclude Include="Game\GameObject\Arena.h" />
+    <ClInclude Include="Game\GameObject\ArenaParts.h" />
     <ClInclude Include="Game\GameObject\BlobShadow.h" />
     <ClInclude Include="Game\GameObject\Cube.h" />
     <ClInclude Include="Game\GameObject\DirectionalLight.h" />

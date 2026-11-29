@@ -34,9 +34,11 @@ public:
 	bool SplitIntoSlots(const std::string& materialIdPath, int slotCount);
 	// S17 (D-98): drop every triangle whose three corners all lie inside the box (model space), from the drawn mesh
 	// AND from what a collision mesh built from GetMeshData() sees: one prop out of a model that was cooked as one
-	// piece per material (the .model keeps no part names). Returns the triangles dropped. Call after Load, BEFORE
-	// Init; the data is cached and shared, so a second call on the same model drops nothing more.
-	int RemoveTrianglesInside(const DirectX::XMFLOAT3& boxMin, const DirectX::XMFLOAT3& boxMax);
+	// piece per material (the .model keeps no part names). Call after Load, BEFORE Init. The data is cached and
+	// shared, so the box is remembered on it: the same box again (a scene restart) reports alreadyApplied and drops
+	// nothing; dropped == 0 on a box's first use means the box misses the model (stale data).
+	struct TrimResult { bool alreadyApplied = false; int dropped = 0; };
+	TrimResult RemoveTrianglesInside(const DirectX::XMFLOAT3& boxMin, const DirectX::XMFLOAT3& boxMax);
 	// R11b: 1 = solid; lower = dithered (a body too close to the camera). Set by the scene each frame.
 	void SetFade(float fade) { m_fade = fade; }
 	float GetFade() const { return m_fade; }
