@@ -2,8 +2,11 @@
 #include "../../Engine/Component/HitData.h"
 #include "../Actor/Runtime/Attributes.h"
 #include "../Actor/Runtime/Event.h"
+#include <memory>
 #include <string>
 #include <vector>
+
+class ActorRuntime;
 
 // D-02 / D-03: the Status resolver turns this tick's HitResults into the VERDICT, and is the ONLY writer of HP and
 // attributes (Q-06, compiler-enforced by AttributeWriteKey). Steps, in this order, every tick:
@@ -36,6 +39,10 @@ class StatusResolver
 public:
 	bool Load(const std::string& path); // false = refused (logged with every problem); it then resolves nothing
 	bool IsLoaded() const { return m_loaded; }
+	// once the actors are loaded (Q-13): the rage names in status.json must exist on them (a typo would silently
+	// give no meter), and every mode effect (rage.modeEffectTag) needs a timer, because its time left IS the drain.
+	// false = refused with every problem listed, like a broken file: it then resolves nothing
+	bool CheckActors(const std::vector<std::unique_ptr<ActorRuntime>>& actors);
 	std::vector<StatusResult> Resolve(const std::vector<HitResult>& hits);
 	// once per tick, BEFORE Resolve (an effect that ran out this tick empties the meter before a hit can refill it):
 	// while a body has the mode effect (status.json rage.modeEffectTag) its rage IS the time the mode has left,

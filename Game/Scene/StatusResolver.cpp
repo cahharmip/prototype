@@ -1,6 +1,7 @@
 #include "StatusResolver.h"
 #include "../../Engine/Library/nlohmann/json.hpp"
 #include "../../Engine/Core/GameObject.h"
+#include "../Actor/Runtime/Actor.h"
 #include "../Actor/Runtime/Attributes.h"
 #include "../GameObject/IAttacker.h"
 #include "../GameObject/IHitReceiver.h"
@@ -140,6 +141,33 @@ bool StatusResolver::Load(const std::string& path)
 	m_draining.clear();
 	m_loaded = true;
 	return true;
+}
+
+bool StatusResolver::CheckActors(const std::vector<std::unique_ptr<ActorRuntime>>& actors)
+{
+	if (!m_loaded) return false;
+	std::vector<std::string> problems;
+	bool hasMeter = false, hasMode = false;
+	for (const auto& actor : actors)
+	{
+		hasMeter |= actor->attributes.Find(m_rage.attribute) >= 0;
+		for (const EffectDef& d : actor->effectDefs)
+		{
+			if (d.tag != m_rage.modeEffectTag) continue;
+			hasMode = true;
+			if (d.durationFrames <= 0)
+				problems.push_back("rage.modeEffectTag \"" + m_rage.modeEffectTag + "\": " + actor->id + "'s effect " + d.id +
+					" has no durationFrames (the meter drains with the mode's time left, so the mode needs a timer)");
+		}
+	}
+	if (!hasMeter) problems.push_back("rage.attribute \"" + m_rage.attribute + "\" is no actor's attribute");
+	if (!hasMode) problems.push_back("rage.modeEffectTag \"" + m_rage.modeEffectTag + "\" is no actor's effect tag");
+	if (problems.empty()) return true;
+	std::wstring msg = L"STATUS REFUSED (checked against the actors, " + std::to_wstring(problems.size()) + L" problems, no damage is applied):\n";
+	for (const std::string& p : problems) msg += L"  - " + Debug::ToWideString(p.c_str()) + L"\n";
+	Debug::Log(msg);
+	m_loaded = false;
+	return false;
 }
 
 std::vector<std::string> StatusResolver::VerdictEventIds() const

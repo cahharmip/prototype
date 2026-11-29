@@ -169,6 +169,7 @@ void DemoScene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Rendere
 		m_objects.push_back(std::move(body)); // before the enemy: the legacy update and hit-check order
 	}
 	m_playerBody = playerBody;
+	m_status.CheckActors(m_actors); // the rage names in status.json against the actors that made it (Q-13)
 	if (playerBody != nullptr)
 	{
 		BodyMotor* motor = playerBody->Motor();
