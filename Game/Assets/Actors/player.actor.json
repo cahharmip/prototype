@@ -17,7 +17,6 @@
       { "id": "leap", "file": "Game/Assets/Animations/Player/Fighter/BareFist/barefist_heavy_leap_punch_inplace.anim" },
       { "id": "heavy1", "file": "Game/Assets/Animations/Player/Fighter/BareFist/barefist_light3_hook.anim" },
       { "id": "heavy2", "file": "Game/Assets/Animations/Player/Fighter/BareFist/barefist_heavy_leap_punch_inplace.anim" },
-      { "id": "heavyLeap", "file": "Game/Assets/Animations/Player/Fighter/BareFist/barefist_heavy_leap_punch_inplace.anim" },
       { "id": "run", "file": "Game/Assets/Animations/Player/Fighter/run_animation.anim" },
       { "id": "idle", "file": "Game/Assets/Animations/Player/Fighter/standing_idle_animation.anim" },
       { "id": "hurt", "file": "Game/Assets/Animations/Player/Fighter/standing_hurt_animation.anim" },
@@ -112,11 +111,11 @@
           "tuning": { "cancelParam": "cancelWindow", "comboParam": "comboStep", "attackTag": "player.strike", "turnSpeed": 30,
             "strikeRange": 2.15, "stepInMax": 1.0, "aimDot": 0.7,
             "combo": [
-              { "clip": "jab", "hitbox": "leftFist", "active": { "start": 12, "end": 18 }, "cancelFrom": 22 },
-              { "clip": "cross", "hitbox": "rightFist", "active": { "start": 12, "end": 19 }, "cancelFrom": 26 },
-              { "clip": "hook", "hitbox": "leftFist", "active": { "start": 10, "end": 17 }, "cancelFrom": 22 }
+              { "clip": "jab", "hitbox": "leftFist", "active": { "start": 12, "end": 18 }, "cancelFrom": 22, "playSpeed": 1.0 },
+              { "clip": "cross", "hitbox": "rightFist", "active": { "start": 12, "end": 19 }, "cancelFrom": 26, "playSpeed": 1.0 },
+              { "clip": "hook", "hitbox": "leftFist", "active": { "start": 10, "end": 17 }, "cancelFrom": 22, "playSpeed": 1.0 }
             ],
-            "leap": { "clip": "leap", "hitbox": "rightFist", "active": { "start": 23, "end": 30 }, "cancelFrom": 44,
+            "leap": { "clip": "leap", "hitbox": "rightFist", "active": { "start": 23, "end": 30 }, "cancelFrom": 44, "playSpeed": 1.0,
               "flight": { "start": 10, "end": 26 }, "rangeMax": 7.0 } } },
         { "id": "heavyAttacking", "name": "Heavy attacking", "task": "Strike", "restartable": true,
           "params": [ { "id": "cancelWindow", "name": "Can cancel", "type": "bool", "default": false },
@@ -127,11 +126,9 @@
           "tuning": { "cancelParam": "cancelWindow", "comboParam": "comboStep", "attackTag": "player.heavy", "turnSpeed": 30,
             "strikeRange": 2.15, "stepInMax": 1.0, "aimDot": 0.7,
             "combo": [
-              { "clip": "heavy1", "hitbox": "leftFist", "active": { "start": 10, "end": 17 }, "cancelFrom": 22 },
-              { "clip": "heavy2", "hitbox": "rightFist", "active": { "start": 23, "end": 30 }, "cancelFrom": 44 }
-            ],
-            "leap": { "clip": "heavyLeap", "hitbox": "rightFist", "active": { "start": 23, "end": 30 }, "cancelFrom": 44,
-              "flight": { "start": 10, "end": 26 }, "rangeMax": 0.0 } } },
+              { "clip": "heavy1", "hitbox": "leftFist", "active": { "start": 10, "end": 17 }, "cancelFrom": 22, "playSpeed": 0.75 },
+              { "clip": "heavy2", "hitbox": "rightFist", "active": { "start": 23, "end": 30 }, "cancelFrom": 44, "playSpeed": 0.75 }
+            ] } },
         { "id": "dodging", "name": "Dodging", "task": "Dodge", "restartable": true,
           "params": [ { "id": "cancelWindow", "name": "Can cancel", "type": "bool", "default": false },
                       { "id": "perfectDodgeWindow", "name": "Perfect-dodge window", "type": "bool", "default": false } ],

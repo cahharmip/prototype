@@ -7,9 +7,13 @@
 #include <cfloat>
 #include <cmath>
 
-// Attacking: the bare-fist light combo (jab > cross > hook, then round again) and the leap punch opener.
+// Strike: a combo of strikes on one button, used by every state that names it (the light Attacking: jab > cross > hook
+// with the leap punch opener; Heavy attacking: its own 2 hits, no leap). Each state has its own tuning and params.
 //   * a strike chained from the previous one (this state follows itself) is the combo's next hit, else the first
-//   * an opener at a target past the jab's step-in but within the leap range is the leap instead
+//   * with a "leap" block: an opener at a target past the first strike's step-in but within the leap range is the
+//     leap instead. No block = no leap opener (a far target is a whiff)
+//   * each strike plays at its own playSpeed (timeline frames per tick); its active / cancelFrom frames are frames of
+//     the clip, so at 0.75 they come 1/0.75 times later in ticks (frames@60 only at 1)
 //   * step-in (light motion warping): during the startup it slides so the fist lands at strikeRange; never more
 //     than stepInMax, and only when locked on or the target is in front (a far target is a whiff, not a teleport)
 //   * leap pull: during the clip's flight it covers the share of what is LEFT of the gap the flight curve covers,
@@ -43,8 +47,9 @@ namespace
 			if (combo == tuning.end() || !combo->is_array() || combo->empty()) problems.push_back("tuning \"combo\" needs at least one strike");
 			else for (const nlohmann::json& s : *combo) { Strike strike; if (ReadStrike(s, strike, problems)) m_tuning.combo.push_back(strike); }
 			auto leap = tuning.find("leap");
-			if (leap == tuning.end() || !leap->is_object()) problems.push_back("tuning \"leap\" (the opener from far away) is missing");
-			else
+			m_tuning.hasLeap = leap != tuning.end();
+			if (m_tuning.hasLeap && !leap->is_object()) problems.push_back("tuning \"leap\" (the opener from far away) must be an object, or left out for no leap");
+			else if (m_tuning.hasLeap)
 			{
 				ReadStrike(*leap, m_tuning.leap, problems);
 				TaskTuning::Frames(*leap, "flight", m_tuning.leapFlight, problems);
@@ -59,10 +64,10 @@ namespace
 			if (m_body == nullptr) return;
 			bool ok = true;
 			for (size_t i = 0; i < m_tuning.combo.size(); ++i) ok &= KnowsNames(m_tuning.combo[i], "combo[" + std::to_string(i) + "].", problems);
-			ok &= KnowsNames(m_tuning.leap, "leap.", problems);
+			if (m_tuning.hasLeap) ok &= KnowsNames(m_tuning.leap, "leap.", problems);
 			if (!ok) return;
-			for (const Strike& s : m_tuning.combo) AddTimeline(s);
-			AddTimeline(m_tuning.leap);
+			for (size_t i = 0; i < m_tuning.combo.size(); ++i) AddTimeline(m_tuning.combo[i], "combo[" + std::to_string(i) + "].", problems);
+			if (m_tuning.hasLeap) AddTimeline(m_tuning.leap, "leap.", problems);
 		}
 
 		void Enter(TaskContext&) override
@@ -101,13 +106,17 @@ namespace
 		{
 			std::string clip;
 			std::string hitbox;          // a collider of the body
-			TaskTuning::Window active;   // hitbox on, frames@60 of the strike's timeline
-			int cancelFrom = 0;          // the cancel window is open from here to the end
+			TaskTuning::Window active;   // hitbox on, clip frames (= frames@60 at playSpeed 1)
+			int cancelFrom = 0;          // clip frame: the cancel window is open from here to the end
+			float playSpeed = 0.0f;      // timeline frames per tick at time scale 1 (1 = as authored, < 1 = slower)
 		};
 		bool ReadStrike(const nlohmann::json& s, Strike& out, std::vector<std::string>& problems)
 		{
-			return TaskTuning::Text(s, "clip", out.clip, problems) & TaskTuning::Text(s, "hitbox", out.hitbox, problems) &
-				TaskTuning::Frames(s, "active", out.active, problems) & TaskTuning::Int(s, "cancelFrom", out.cancelFrom, problems);
+			const bool ok = TaskTuning::Text(s, "clip", out.clip, problems) & TaskTuning::Text(s, "hitbox", out.hitbox, problems) &
+				TaskTuning::Frames(s, "active", out.active, problems) & TaskTuning::Int(s, "cancelFrom", out.cancelFrom, problems) &
+				TaskTuning::Num(s, "playSpeed", out.playSpeed, problems);
+			if (ok && out.playSpeed <= 0.0f) { problems.push_back("tuning \"playSpeed\" must be above 0 (0 never reaches the hit)"); return false; }
+			return ok;
 		}
 		bool KnowsNames(const Strike& s, const std::string& where, std::vector<std::string>& problems) const
 		{
@@ -115,19 +124,28 @@ namespace
 				(TaskTuning::Collider(*m_body, where + "hitbox", s.hitbox, problems) != nullptr);
 		}
 		static std::string TimelineName(const Strike& s) { return "strike." + s.clip; }
-		void AddTimeline(const Strike& s) // its names were checked in Bind
+		// its names were checked in Bind. The timeline is named by its clip in the body's one playlist, so two strikes
+		// (in this state or another Strike state) on one clip id would share a timeline: refused, give each its own clip id
+		void AddTimeline(const Strike& s, const std::string& where, std::vector<std::string>& problems)
 		{
+			if (m_body->Playlist()->Has(TimelineName(s)))
+			{
+				problems.push_back("tuning \"" + where + "clip\": \"" + s.clip + "\" is already used by another strike; give this one its own clip id in body.clips");
+				return;
+			}
 			BaseCollider* hitbox = m_body->FindCollider(s.hitbox);
 			auto cancelWindow = [this](const bool& open) { m_cancelWindow.Set(open); };
-			m_body->Playlist()->AddTimeline(new PlayerStrikeTimeline(m_body->GetAnimator(), s.clip.c_str(), hitbox,
-				{ s.active.start, s.active.end, s.cancelFrom }, cancelWindow), TimelineName(s));
+			auto* timeline = new PlayerStrikeTimeline(m_body->GetAnimator(), s.clip.c_str(), hitbox,
+				{ s.active.start, s.active.end, s.cancelFrom }, cancelWindow);
+			timeline->playSpeed = s.playSpeed;
+			m_body->Playlist()->AddTimeline(timeline, TimelineName(s));
 		}
 
 		// an opener (not chained) at a target the step-in can't reach, but within leap range. Same aim rule as the step-in
 		bool WantsLeap() const
 		{
 			const BodyMotor* motor = m_body->Motor();
-			if (motor->LockTarget() == nullptr) return false;
+			if (!m_tuning.hasLeap || motor->LockTarget() == nullptr) return false;
 			const DirectX::XMFLOAT3 pos = m_body->transform->GetPosition();
 			const DirectX::XMFLOAT3 targetPos = motor->LockTarget()->transform->GetPosition();
 			const float dx = targetPos.x - pos.x;
@@ -155,7 +173,9 @@ namespace
 			const float facingDot = (sinf(yawRad) * dx + cosf(yawRad) * dz) / distance;
 			const bool aimed = motor->IsLockedOn() || facingDot > m_tuning.aimDot; // ~45 degrees either side
 			if (!aimed || fabsf(distance - m_tuning.strikeRange) > m_tuning.stepInMax) return;
-			m_memory.stepFramesLeft = m_tuning.combo[m_comboStep.Get()].active.start; // lands on the first active frame
+			// ticks until the first active frame (it is a clip frame, reached at playSpeed frames per tick): it lands there
+			const Strike& strike = m_tuning.combo[m_comboStep.Get()];
+			m_memory.stepFramesLeft = (int)ceilf((float)strike.active.start / strike.playSpeed);
 		}
 
 		void UpdateStrikeStep()
@@ -207,6 +227,7 @@ namespace
 			float stepInMax = 0.0f;    // m, the most the step-in moves it
 			float aimDot = 0.0f;       // facing . target direction above this = aimed (not locked on)
 			std::vector<Strike> combo;
+			bool hasLeap = false;      // the tuning has a "leap" block (the opener from far away)
 			Strike leap;
 			TaskTuning::Window leapFlight; // frames of the clip's flight (the pull runs here)
 			float leapRangeMax = 0.0f;     // m, the farthest opener that leaps
