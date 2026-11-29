@@ -39,30 +39,6 @@
       ]
     },
     {
-      "id": "splash_strike", "name": "Impact splash: the player's combo punches",
-      "also": true,
-      "when": { "hitType": "Normal", "attackTag": "player.strike" },
-      "do": [
-        { "verb": "vfx.PlaySplash", "weight": "Light", "swingDegrees": -24.2, "liftDegrees": 0.0, "screenSideways": 0.85 }
-      ]
-    },
-    {
-      "id": "splash_heavy_strike", "name": "Impact splash: the player's heavy attacks",
-      "also": true,
-      "when": { "hitType": "Normal", "attackTag": "player.heavy" },
-      "do": [
-        { "verb": "vfx.PlaySplash", "weight": "Heavy", "swingDegrees": -24.2, "liftDegrees": 0.0, "screenSideways": 0.85 }
-      ]
-    },
-    {
-      "id": "splash_fury", "name": "Impact splash: the Fury's strikes",
-      "also": true,
-      "when": { "hitType": "Normal", "attackTag": "player.fury" },
-      "do": [
-        { "verb": "vfx.PlaySplash", "weight": "Finisher", "swingDegrees": -24.2, "liftDegrees": 0.0, "screenSideways": 0.85 }
-      ]
-    },
-    {
       "id": "splash_enemy", "name": "Impact splash: the enemy's blows",
       "also": true,
       "when": { "hitType": "Normal", "attackTag": "enemy.*" },
