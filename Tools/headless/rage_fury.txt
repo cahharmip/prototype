@@ -1,33 +1,27 @@
-# rage_fury: Fury triggers inside Rage Mode. Light combos fill the meter (as rage.txt; a full meter waits, it only
-# drains in the mode). Two forced basic attacks are perfect-dodged (Adrenaline Rush 1 -> 2), the activation is
-# pressed (Rage Mode on, 600 frames owner clock), a third is perfect-dodged inside the mode (Rush 3), and Attack at
-# 3 stacks enters Fury with the rageMode effect still on: its four strikes deal x1.5 (the enemy's hp 24 -> 18).
-# Timing (seed 1, measured): after the combos the enemy strafes and roars, so the first hook lands late (799);
-# the later ones come in from further away (approach, no roar). Each dodge is pressed 11 ticks before its contact.
-5   stick 0 1          # run at the enemy (locked on)
-64  stick 0 0          # close enough for the jab's step-in
-66  press R1
-96  press R1
-126 press R1
-156 press R1
-186 press R1
-216 press R1
-246 press R1
-276 press R1
-306 press R1
-336 press R1
-366 press R1
-396 press R1
-426 press R1
-456 press R1
-486 press R1
-516 press R1
-530  enemy_attack basic  # hook contact 799
-788  press Cross         # perfect dodge 1 -> Rush 1
-840  enemy_attack basic  # hook contact 1040
-1029 press Cross         # perfect dodge 2 -> Rush 2
-1080 enemy_attack basic  # hook contact 1292
-1120 press L2            # full meter -> the activation pose, Rage Mode on (Q on the keyboard)
-1281 press Cross         # perfect dodge 3 inside Rage Mode -> Rush 3
-1390 press R1            # Attack at 3 stacks -> Fury, Rage Mode still on
-1600 end
+# rage_fury: Fury triggers inside Rage Mode. The meter (max 75) fills as in rage_armor.txt (a jab, a perfect
+# dodge, three knee counters). Two forced basic attacks are perfect-dodged (Adrenaline Rush 1 -> 2; the meter is
+# already full and waits), the activation is pressed (Rage Mode on, 600 frames owner clock), a third is
+# perfect-dodged inside the mode (Rush 3), and Attack at 3 stacks enters Fury with the rageMode effect still on.
+# Timing (seed 1): measured up to tick 791 (as rage.txt). NOT measured yet after that. Expected from the measured
+# rhythm: the run-in after the third knee reaches Attacking about 1341 (hook 1378); after a perfect-dodged basic
+# attack (145 ticks) the enemy strafes 61 and runs in about 35, so the next ones reach Attacking about 1582 (hook
+# 1619) and 1823 (hook 1860). Each force is sent where its run-in starts anyway; each dodge is pressed 11 ticks
+# before its expected contact. The Rush stacks last 600 frames from the first (1378), so Fury at 1945 is inside.
+5    stick 0 1          # run at the enemy (locked on)
+64   stick 0 0          # close enough for the jab's step-in
+66   press R1           # jab                                      rage  1
+120  enemy_attack basic # Attacking from 240, left hook contact 277
+266  press Cross        # perfect dodge                            rage 11
+450  enemy_attack basic
+476  press Circle       # knee counter (Attacking from 481)        rage 36
+763  press Circle       # knee counter (Attacking from 768)        rage 61
+1050 press Circle       # knee counter (Attacking from 1055)       full (75)
+1317 enemy_attack basic # expected hook contact 1378
+1367 press Cross        # perfect dodge 1 -> Rush 1
+1546 enemy_attack basic # expected hook contact 1619
+1608 press Cross        # perfect dodge 2 -> Rush 2
+1705 press L2           # full meter -> the activation pose, Rage Mode on (Q on the keyboard)
+1787 enemy_attack basic # expected hook contact 1860
+1849 press Cross        # perfect dodge 3 inside Rage Mode -> Rush 3
+1945 press R1           # Attack at 3 stacks -> Fury, Rage Mode still on
+2200 end

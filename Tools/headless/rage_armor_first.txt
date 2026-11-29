@@ -1,24 +1,17 @@
 # rage_armor_first: the activation pose is armored from its FIRST tick. Same fill and forced attack as
-# rage_armor.txt, but the activation is pressed on the hook's contact tick itself (799, seed 1, measured with no
-# activation), so the pose is entered and hit on the same tick: Absorbed, no HP lost, no Hurt.
-5   stick 0 1          # run at the enemy (locked on)
-64  stick 0 0          # close enough for the jab's step-in
-66  press R1
-96  press R1
-126 press R1
-156 press R1
-186 press R1
-216 press R1
-246 press R1
-276 press R1
-306 press R1
-336 press R1
-366 press R1
-396 press R1
-426 press R1
-456 press R1
-486 press R1
-516 press R1
-530 enemy_attack basic   # Strafing, Roaring, Attacking from 762, hook contact 799
-799 press L2             # the hook's contact tick: pose frame 0
-900 end
+# rage_armor.txt, but the activation is pressed on the hook's contact tick itself, so the pose is entered and hit on
+# the same tick: Absorbed, no HP lost, no Hurt.
+# Timing (seed 1): NOT measured yet after tick 791 (see rage_armor.txt): 1378 is the expected contact tick; once
+# rage_armor.txt has run, set this press to the tick its log shows "Absorbed:Player".
+5    stick 0 1          # run at the enemy (locked on)
+64   stick 0 0          # close enough for the jab's step-in
+66   press R1           # jab                                      rage  1
+120  enemy_attack basic # Attacking from 240, left hook contact 277
+266  press Cross        # perfect dodge                            rage 11
+450  enemy_attack basic
+476  press Circle       # knee counter (Attacking from 481)        rage 36
+763  press Circle       # knee counter (Attacking from 768)        rage 61
+1050 press Circle       # knee counter (Attacking from 1055)       full (75)
+1317 enemy_attack basic # one tick before the run-in starts
+1378 press L2           # the hook's expected contact tick: pose frame 0
+1500 end

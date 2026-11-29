@@ -1,26 +1,22 @@
-# rage: Rage Mode. Light combos fill the rage meter (8 per landed hit, status.json),
-# Q (pad L2) at a full meter enters the activation pose; its release frame tells the Director RageStarted (burst);
-# the rageMode effect (600 frames, owner clock) drains the meter to 0, and the mode ends on the same tick.
-5   stick 0 1          # run at the enemy (locked on)
-64  stick 0 0          # close enough for the jab's step-in
-66  press R1
-96  press R1
-126 press R1
-156 press R1
-186 press R1
-216 press R1
-246 press R1
-276 press R1
-306 press R1
-336 press R1
-366 press R1
-396 press R1
-426 press R1
-456 press R1
-486 press R1
-516 press R1
-576 press L2           # full meter -> activation (Q on the keyboard)
-640 press R1           # hits inside the mode: damageDealt x1.5 (the enemy's hp drops 1.5 a hit)
-670 press R1
-700 press R1
-1276 end
+# rage: Rage Mode. The meter (max 75, status.json) fills from a jab (+1), a perfect dodge (+10), two knee counters
+# (+25 each) and three blows taken (+5 each): full on tick 1182. Q (pad L2) at a full meter enters the activation
+# pose; its release frame tells the Director RageStarted (burst); the rageMode effect (600 frames, owner clock)
+# drains the meter to 0, and the mode ends on the same tick.
+# Timing (seed 1, measured up to tick 1332 with checks/scripts/s20_restart.txt): the enemy's own run-in attacks
+# reach Attacking on 481 and 768 (each knee is pressed 5 ticks before), its third run-in lands blows on 1080, 1129
+# and 1182. The 1362 jab and the end tick are not measured yet.
+5    stick 0 1          # run at the enemy (locked on)
+64   stick 0 0          # close enough for the jab's step-in
+66   press R1           # jab                                      rage  1
+120  enemy_attack basic # Attacking from 240, left hook contact 277
+266  press Cross        # perfect dodge                            rage 11
+450  enemy_attack basic
+476  press Circle       # knee counter (Attacking from 481)        rage 36
+763  press Circle       # knee counter (Attacking from 768)        rage 61
+1202 press L2           # blows taken 1080 / 1129 / 1182 -> full (75): activation (Q on the keyboard)
+1270 stick 0 1          # walk back in
+1300 stick 0 0
+1302 press R1           # hits inside the mode: damageDealt x1.5, and each one hurts the enemy again
+1332 press R1
+1362 press R1
+1902 end                # the mode (600 frames from its release, about tick 1250) is over well before this
