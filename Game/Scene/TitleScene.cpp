@@ -41,6 +41,7 @@ void TitleScene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Render
 
 	// each open: a file fixed while the game ran shows as fixed when the title comes back
 	m_refused = FightCast::RefusedFiles();
+	m_refusedFitWidth = m_refusedFitHeight = 0; // fitted on the first draw: the HUD font is ready then
 }
 
 void TitleScene::Update(uint64_t deltaTime)
@@ -113,19 +114,19 @@ void TitleScene::DrawTitleText()
 	}
 }
 
-void TitleScene::DrawRefusedFiles(ImDrawList* dl, ImFont* font, float x, float top)
+void TitleScene::FitRefusedPanel(ImFont* font, float x, float top)
 {
+	m_refusedFitWidth = m_width;
+	m_refusedFitHeight = m_height;
+	m_refusedLines.clear();
 	if (m_refused.empty()) return;
-	const ImU32 headingColor = IM_COL32(235, 90, 80, 255); // the title's red, lifted to read on the dark panel
-	const ImU32 lineColor = IM_COL32(235, 230, 225, 255);
 
 	// wrapped to the column, down to the window's edge. Which files are refused matters most, so every file's heading
 	// gets its place first; the problem lines fill what is left, in file order, and a file whose lines do not all fit
 	// says how many are left out. Never cut mid-line.
-	const float wrap = (float)m_width - m_refusedEdge - x - 2.0f * m_refusedPad;
+	m_refusedWrap = (float)m_width - m_refusedEdge - x - 2.0f * m_refusedPad;
 	const float room = (float)m_height - m_refusedEdge - m_refusedPad - (top + m_refusedPad);
-	const float lineGap = m_refusedTextSize * 0.25f;
-	auto heightOf = [&](const std::string& text) { return font->CalcTextSizeA(m_refusedTextSize, FLT_MAX, wrap, text.c_str()).y + lineGap; };
+	auto heightOf = [&](const std::string& text) { return font->CalcTextSizeA(m_refusedTextSize, FLT_MAX, m_refusedWrap, text.c_str()).y + m_refusedLineGap; };
 	auto moreLine = [](size_t n, const char* what) { return "... " + std::to_string(n) + " more " + what + (n == 1 ? "" : "s") + " (the log has every one)"; };
 	const float moreHeight = heightOf("x");
 
@@ -152,33 +153,42 @@ void TitleScene::DrawRefusedFiles(ImDrawList* dl, ImFont* font, float x, float t
 		if (shown[f] < problems.size()) break; // the rest stay in file order behind it
 	}
 
-	struct Line { std::string text; ImU32 color; };
-	std::vector<Line> lines;
+	float y = 0.0f;
+	auto add = [&](std::string text, bool heading)
+	{
+		const float h = heightOf(text);
+		m_refusedLines.push_back({ std::move(text), heading, y });
+		y += h;
+	};
 	for (size_t f = 0; f < files; ++f)
 	{
 		const RefusedActorFile& file = m_refused[f];
-		lines.push_back({ file.Heading(), headingColor });
-		for (size_t i = 0; i < shown[f]; ++i) lines.push_back({ "- " + file.problems[i], lineColor });
-		if (shown[f] < file.problems.size()) lines.push_back({ moreLine(file.problems.size() - shown[f], "line"), lineColor });
+		add(file.Heading(), true);
+		for (size_t i = 0; i < shown[f]; ++i) add("- " + file.problems[i], false);
+		if (shown[f] < file.problems.size()) add(moreLine(file.problems.size() - shown[f], "line"), false);
 	}
-	if (files < m_refused.size()) lines.push_back({ moreLine(m_refused.size() - files, "refused file"), headingColor });
+	if (files < m_refused.size()) add(moreLine(m_refused.size() - files, "refused file"), true);
+	m_refusedHeight = 2.0f * m_refusedPad + y - m_refusedLineGap;
+}
 
-	float height = 0.0f;
-	for (const Line& line : lines) height += heightOf(line.text);
-	const float panelBottom = top + 2.0f * m_refusedPad + height - lineGap;
-	dl->AddRectFilled(ImVec2(x - m_refusedPad, top), ImVec2(x + wrap + m_refusedPad, panelBottom), IM_COL32(10, 8, 12, 210));
-	dl->AddRectFilled(ImVec2(x - m_refusedPad, top), ImVec2(x - m_refusedPad + 4.0f, panelBottom), IM_COL32(200, 40, 40, 255));
-	float y = top + m_refusedPad;
-	for (const Line& line : lines)
-	{
-		dl->AddText(font, m_refusedTextSize, ImVec2(x, y), line.color, line.text.c_str(), nullptr, wrap);
-		y += heightOf(line.text);
-	}
+void TitleScene::DrawRefusedFiles(ImDrawList* dl, ImFont* font, float x, float top)
+{
+	if (m_refusedFitWidth != m_width || m_refusedFitHeight != m_height) FitRefusedPanel(font, x, top);
+	if (m_refusedLines.empty()) return;
+	auto col = [](const DirectX::XMFLOAT4& c) { return ImGui::ColorConvertFloat4ToU32(ImVec4(c.x, c.y, c.z, c.w)); };
+	const float left = x - m_refusedPad;
+	const float bottom = top + m_refusedHeight;
+	dl->AddRectFilled(ImVec2(left, top), ImVec2(x + m_refusedWrap + m_refusedPad, bottom), col(m_refusedPanelColor));
+	dl->AddRectFilled(ImVec2(left, top), ImVec2(left + m_refusedAccentWidth, bottom), col(m_refusedAccentColor));
+	const ImU32 heading = col(m_refusedHeadingColor), line = col(m_refusedLineColor);
+	for (const PanelLine& l : m_refusedLines)
+		dl->AddText(font, m_refusedTextSize, ImVec2(x, top + m_refusedPad + l.y), l.heading ? heading : line, l.text.c_str(), nullptr, m_refusedWrap);
 }
 
 void TitleScene::Dispose()
 {
 	m_refused.clear();
+	m_refusedLines.clear();
 	m_objects.clear();
 	m_fighter = nullptr;
 	m_main_camera.reset();
