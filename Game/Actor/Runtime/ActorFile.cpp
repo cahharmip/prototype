@@ -151,9 +151,14 @@ namespace
 				if (!r.Str(j, "attribute", id, w)) return false;
 				row.index = actor.attributes.Find(id);
 				if (row.index < 0) { r.Bad(w, "unknown attribute \"" + id + "\""); return false; }
-				if (!r.Num(j, "value", row.value, w)) return false;
+				if (auto v = j.find("value"); v != j.end() && v->is_string())
+				{
+					if (v->get<std::string>() != "max") { r.Bad(w, "\"value\" is a number or \"max\" (the attribute's max)"); return false; }
+					row.valueIsMax = true;
+				}
+				else if (!r.Num(j, "value", row.value, w)) return false;
 				row.compare = true;
-				row.text = prefix + "attribute " + id + " " + opText + " " + Shown(row.value);
+				row.text = prefix + "attribute " + id + " " + opText + " " + (row.valueIsMax ? std::string("max") : Shown(row.value));
 			}
 			else if (j.contains("effect"))
 			{

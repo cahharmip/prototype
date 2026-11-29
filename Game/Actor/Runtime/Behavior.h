@@ -13,6 +13,7 @@ class ActorRuntime;
 // Row groups (what a designer picks from):
 //   input      "attack" is pressed (buffered) / held / released     only when the behavior has isReadInput (D-53)
 //   attribute  hp <= 0                                               the value with effect modifiers on top
+//              rage >= max                                           "value": "max" = the attribute's declared max
 //   effect     adrenalineRush is on, or its stacks >= 3
 //   current    the CURRENT state's instance param, e.g. canAction == true (a cancel window)
 //   event      PerfectDodged is on the board this tick
@@ -33,6 +34,7 @@ struct Row
 	bool compare = false;         // attribute / current: compare with op + value; effect: compare stacks
 	Op op = Op::Eq;
 	float value = 0.0f;
+	bool valueIsMax = false;      // attribute: compare with the attribute's own max ("value": "max"), never a copy of it
 	bool expect = true;           // "not": true = the row holds when the thing is NOT so
 	std::string text;             // how the why-not trace names it, e.g. "effect adrenalineRush stacks >= 3"
 };

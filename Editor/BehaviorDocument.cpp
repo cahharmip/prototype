@@ -42,6 +42,7 @@ namespace
 	std::string Number(const OrderedJson& v)
 	{
 		if (v.is_boolean()) return v.get<bool>() ? "yes" : "no";
+		if (v.is_string() && v.get<std::string>() == "max") return "max"; // an attribute row against its own max
 		if (!v.is_number()) return "?";
 		char buf[32];
 		snprintf(buf, sizeof(buf), "%g", v.get<double>());

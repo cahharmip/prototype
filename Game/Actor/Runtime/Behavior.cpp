@@ -193,7 +193,7 @@ bool Behavior::RowTrue(const Row& row, std::string* value) const
 	case Row::Group::Attribute:
 	{
 		const float x = m_actor->attributes.Value(row.index);
-		v = Compare(x, row.op, row.value);
+		v = Compare(x, row.op, row.valueIsMax ? m_actor->attributes.Max(row.index) : row.value);
 		if (value) *value = Number(x);
 		break;
 	}
