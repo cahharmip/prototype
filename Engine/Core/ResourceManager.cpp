@@ -97,6 +97,12 @@ AnimationData& ResourceManager::GetAnimationData(const char* name)
 	return it->second;
 }
 
+const AnimationData* ResourceManager::FindAnimationData(const std::string& name) const
+{
+	auto it = m_animation_data_dictionary.find(name);
+	return it == m_animation_data_dictionary.end() ? nullptr : &it->second;
+}
+
 const ResourceManager::VertexShaderEntry* ResourceManager::GetVertexShader(const std::wstring& path)
 {
 	if (auto it = m_vertexShaders.find(path); it != m_vertexShaders.end()) return it->second.shader ? &it->second : nullptr;

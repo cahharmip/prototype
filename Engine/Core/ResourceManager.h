@@ -22,6 +22,8 @@ public:
 	bool LoadAnimation(std::string filepath, std::string setName, std::string bindMeshFilepath);
 
 	AnimationData& GetAnimationData(const char* name);
+	// nullptr when no clip was loaded under this name: data files name clips, so a typo is refused, not an assert
+	const AnimationData* FindAnimationData(const std::string& name) const;
 
 	// R09 shader cache (シェーダーキャッシュ): a shader file is compiled once; every Material using it shares the
 	// objects. Vertex shaders come with the VERTEX input layout. nullptr = compile failed (a message box says which).
