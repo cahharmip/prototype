@@ -16,7 +16,7 @@
       { "id": "counter_knee", "file": "Game/Assets/Animations/Player/Fighter/BareFist/barefist_counter_knee.anim" },
       { "id": "leap", "file": "Game/Assets/Animations/Player/Fighter/BareFist/barefist_heavy_leap_punch_inplace.anim" },
       { "id": "heavy1", "file": "Game/Assets/Animations/Player/Fighter/BareFist/barefist_light3_hook.anim" },
-      { "id": "heavy2", "file": "Game/Assets/Animations/Player/Fighter/BareFist/barefist_heavy_leap_punch_inplace.anim" },
+      { "id": "heavy2", "file": "Game/Assets/Animations/Player/Fighter/BareFist/barefist_light2_cross.anim" },
       { "id": "run", "file": "Game/Assets/Animations/Player/Fighter/run_animation.anim" },
       { "id": "idle", "file": "Game/Assets/Animations/Player/Fighter/standing_idle_animation.anim" },
       { "id": "hurt", "file": "Game/Assets/Animations/Player/Fighter/standing_hurt_animation.anim" },
@@ -127,7 +127,7 @@
             "strikeRange": 2.15, "stepInMax": 1.0, "aimDot": 0.7,
             "combo": [
               { "clip": "heavy1", "hitbox": "leftFist", "active": { "start": 10, "end": 17 }, "cancelFrom": 22, "playSpeed": 0.75 },
-              { "clip": "heavy2", "hitbox": "rightFist", "active": { "start": 23, "end": 30 }, "cancelFrom": 44, "playSpeed": 0.75 }
+              { "clip": "heavy2", "hitbox": "rightFist", "active": { "start": 12, "end": 19 }, "cancelFrom": 26, "playSpeed": 0.75 }
             ] } },
         { "id": "dodging", "name": "Dodging", "task": "Dodge", "restartable": true,
           "params": [ { "id": "cancelWindow", "name": "Can cancel", "type": "bool", "default": false },
