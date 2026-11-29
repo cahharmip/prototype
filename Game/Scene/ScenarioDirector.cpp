@@ -458,8 +458,10 @@ DirectX::XMFLOAT3 ScenarioDirector::TowardScreenPlane(DirectX::XMFLOAT3 dir, flo
 	using namespace DirectX;
 	const CameraComponent* cam = m_camera != nullptr ? m_camera->GetComponent<CameraComponent>() : nullptr;
 	if (cam == nullptr || amount <= 0.0f) return dir;
-	// the camera's world axes: the inverse view's rows (right-handed: it looks down its -z)
-	const XMMATRIX world = XMMatrixInverse(nullptr, cam->GetViewMatrix());
+	// the camera's world axes: the inverse view's rows (right-handed: it looks down its -z). GetViewMatrix hands
+	// out the matrix already transposed for the shaders, so it is transposed back first; without that the rows
+	// are the world axes seen from the camera, not the camera's axes, and the bend went the wrong way
+	const XMMATRIX world = XMMatrixInverse(nullptr, XMMatrixTranspose(cam->GetViewMatrix()));
 	const XMVECTOR screenRight = XMVector3Normalize(world.r[0]), forward = XMVector3Normalize(XMVectorNegate(world.r[2]));
 	const XMVECTOR d = XMLoadFloat3(&dir);
 	XMVECTOR across = XMVectorSubtract(d, XMVectorScale(forward, XMVectorGetX(XMVector3Dot(d, forward)))); // what shows on screen
