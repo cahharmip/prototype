@@ -32,6 +32,11 @@ public:
 	// submesh per slot, voting per mesh piece (triangles sharing vertices = one UV shell) so a piece never ends up
 	// half one material, half another. Call after Load and BEFORE Init (Init uploads the index order).
 	bool SplitIntoSlots(const std::string& materialIdPath, int slotCount);
+	// S17 (D-98): drop every triangle whose three corners all lie inside the box (model space), from the drawn mesh
+	// AND from what a collision mesh built from GetMeshData() sees: one prop out of a model that was cooked as one
+	// piece per material (the .model keeps no part names). Returns the triangles dropped. Call after Load, BEFORE
+	// Init; the data is cached and shared, so a second call on the same model drops nothing more.
+	int RemoveTrianglesInside(const DirectX::XMFLOAT3& boxMin, const DirectX::XMFLOAT3& boxMax);
 	// R11b: 1 = solid; lower = dithered (a body too close to the camera). Set by the scene each frame.
 	void SetFade(float fade) { m_fade = fade; }
 	float GetFade() const { return m_fade; }

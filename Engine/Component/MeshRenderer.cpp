@@ -118,6 +118,38 @@ bool MeshRenderer::SplitIntoSlots(const std::string& materialIdPath, int slotCou
 	return true;
 }
 
+int MeshRenderer::RemoveTrianglesInside(const DirectX::XMFLOAT3& boxMin, const DirectX::XMFLOAT3& boxMax)
+{
+	if (m_meshData == nullptr) return 0;
+	auto inside = [&](unsigned int i)
+	{
+		const DirectX::XMFLOAT3& p = m_meshData->vertices[i].position;
+		return p.x >= boxMin.x && p.x <= boxMax.x && p.y >= boxMin.y && p.y <= boxMax.y && p.z >= boxMin.z && p.z <= boxMax.z;
+	};
+	// all three corners, not the centre: a big floor triangle that merely passes under the box stays
+	const std::vector<unsigned int>& idx = m_meshData->indices;
+	std::vector<unsigned int> newIdx;
+	newIdx.reserve(idx.size());
+	std::vector<SubMesh> newSubs;
+	int dropped = 0;
+	for (const SubMesh& sub : m_meshData->subMeshs)
+	{
+		SubMesh part = sub;
+		part.indexBase = (unsigned int)newIdx.size();
+		for (unsigned int t = sub.indexBase; t + 2 < sub.indexBase + sub.indexNum; t += 3)
+		{
+			if (inside(idx[t]) && inside(idx[t + 1]) && inside(idx[t + 2])) { ++dropped; continue; }
+			newIdx.insert(newIdx.end(), { idx[t], idx[t + 1], idx[t + 2] });
+		}
+		part.indexNum = (unsigned int)newIdx.size() - part.indexBase;
+		if (part.indexNum > 0) newSubs.push_back(part);
+	}
+	if (dropped == 0) return 0; // nothing in the box: leave the index order as it was
+	m_meshData->indices = std::move(newIdx);
+	m_meshData->subMeshs = std::move(newSubs);
+	return dropped;
+}
+
 void MeshRenderer::SetGeometry(const VERTEX* vertices, UINT vertexCount, const UINT* indices, UINT indexCount)
 {
 	m_ownedMeshData = std::make_unique<MeshData>();

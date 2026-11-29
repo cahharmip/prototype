@@ -1,0 +1,9 @@
+{
+  "hiddenParts": [
+    {
+      "name": "obelisk + pedestal east of the centre (D-98)",
+      "boxMinCm": [1610, -10, 580],
+      "boxMaxCm": [1790, 900, 760]
+    }
+  ]
+}

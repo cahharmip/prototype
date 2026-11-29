@@ -25,6 +25,11 @@ private:
 	float m_height = 0.0f;   // TUNE: move it so the sand meets the floor (y = 0), no z-fighting with the blob shadow
 	float m_yaw = 0.0f;
 
+	// S17 (D-98): arena parts removed at load, drawn AND collision (the pillar is gone, not just invisible). The list
+	// is data: the .model was cooked into one piece per material, so a part is a box of its triangles, not a name.
+	void HideParts();
+	const std::string m_partsPath = "Game/Assets/Tuning/arena.json";
+
 	// R11: the camera's collision = the arena's own triangles near the fight (measured 11/17: the inner wall stands
 	// 17-32 m from the centre, the seats rise behind it), not a hand-placed cylinder that would miss the gates
 	void BuildCollision();
