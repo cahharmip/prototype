@@ -201,7 +201,6 @@
     <ClInclude Include="Game\Scene\TitleScene.h" />
     <ClInclude Include="Game\Timeline\EnemyAttackEvents.h" />
     <ClInclude Include="Game\Timeline\EnemyAttackTest.h" />
-    <ClInclude Include="Game\Timeline\EnemyAttackFiles.h" />
     <ClInclude Include="Game\Timeline\ActorTimelines.h" />
     <ClInclude Include="Game\Timeline\TimelineFile.h" />
     <ClInclude Include="Game\Timeline\EnemyAttackSlowdown.h" />

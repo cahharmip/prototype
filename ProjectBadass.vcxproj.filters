@@ -230,9 +230,6 @@
     <ClInclude Include="Game\Timeline\EnemyAttackSlowdown.h">
       <Filter>Source Files\Game\Timeline</Filter>
     </ClInclude>
-    <ClInclude Include="Game\Timeline\EnemyAttackFiles.h">
-      <Filter>Source Files\Game\Timeline</Filter>
-    </ClInclude>
     <ClInclude Include="Game\Timeline\ActorTimelines.h">
       <Filter>Source Files\Game\Timeline</Filter>
     </ClInclude>

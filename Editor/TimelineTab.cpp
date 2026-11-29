@@ -1,6 +1,7 @@
 #include "TimelineTab.h"
 #include "EditorStyle.h"
-#include "../Game/Timeline/EnemyAttackFiles.h"
+#include "../Game/Timeline/ActorTimelines.h"
+#include "../Game/Actor/Runtime/Motion.h"
 #include "../Engine/Core/JsonUtil.h"
 #include <algorithm>
 #include <cfloat>
@@ -150,26 +151,31 @@ namespace
 	}
 }
 
-void TimelineTab::Init(ID3D11Device* device, ID3D11DeviceContext* context, Renderer* renderer)
+void TimelineTab::Init(ID3D11Device* device, ID3D11DeviceContext* context, Renderer* renderer, const std::string& actorId,
+	const std::string& actorFile)
 {
+	m_actorId = actorId;
+	m_actorFile = actorFile;
 	m_preview.Init(device, context, renderer);
 	Reload();
 }
 
 void TimelineTab::ReadBody()
 {
-	// the enemy's body as the game reads it (same parser): its clips are what a file may name, its colliders the boxes
+	// the actor's body as the game reads it (same parser): its clips are what a file may name, its attack colliders
+	// the boxes (the registry's motions are the tracking)
 	std::vector<std::string> problems;
 	m_body = {};
-	if (!ActorBody::ParseBodyFile(EnemyAttackFiles::kActorFile, m_body, problems))
+	if (m_actorFile.empty()) problems.push_back("no actor has a timeline folder");
+	if (!problems.empty() || !ActorBody::ParseBodyFile(m_actorFile, m_body, problems))
 	{
-		std::wstring msg = L"TIMELINE TAB: the enemy's body (" + Debug::ToWideString(EnemyAttackFiles::kActorFile) + L") is refused (" +
-			std::to_wstring(problems.size()) + L" problems), no clip is known:\n";
+		std::wstring msg = L"TIMELINE TAB: the body of \"" + Debug::ToWideString(m_actorId.c_str()) + L"\" (" + Debug::ToWideString(m_actorFile.c_str()) +
+			L") is refused (" + std::to_wstring(problems.size()) + L" problems), no clip or collider is known:\n";
 		for (const std::string& p : problems) msg += L"  - " + Debug::ToWideString(p.c_str()) + L"\n";
 		Debug::Log(msg);
 		m_body = {};
 	}
-	m_offer = EnemyAttackFiles::OfferFromFiles(m_body);
+	m_offer = ActorTimelines::OfferOf(m_body);
 }
 
 void TimelineTab::Reload()
@@ -179,11 +185,11 @@ void TimelineTab::Reload()
 	std::vector<Entry> old;
 	old.swap(m_entries);
 	int kept = 0;
-	for (const char* name : EnemyAttackFiles::kNames)
+	for (const std::string& name : m_actorId.empty() ? std::vector<std::string>{} : ActorTimelines::NamesOf(m_actorId))
 	{
 		Entry e;
 		e.name = name;
-		e.path = EnemyAttackFiles::PathOf(name);
+		e.path = ActorTimelines::PathOf(m_actorId, name);
 		TimelineFile::Check(e.path, m_offer, e.disk, e.diskProblems);
 		e.diskText = TimelineFile::ToText(e.disk);
 		e.doc = e.disk;
@@ -232,8 +238,8 @@ void TimelineTab::PlaceSlowWindows()
 	for (const Entry& e : m_entries)
 	{
 		const bool refused = !e.Editable();
-		m_attacks.push_back({ e.name, nullptr, refused ? std::vector<EnemyAttackSlowdown::Hit>{} : EnemyAttackFiles::HitsOf(e.doc), refused });
-		own.push_back(refused ? std::vector<EnemyAttackSlowdown::Window>{} : EnemyAttackFiles::OwnWindowsOf(e.doc));
+		m_attacks.push_back({ e.name, nullptr, refused ? std::vector<EnemyAttackSlowdown::Hit>{} : EnemyAttackSlowdown::HitsOf(e.doc), refused });
+		own.push_back(refused ? std::vector<EnemyAttackSlowdown::Window>{} : EnemyAttackSlowdown::OwnWindowsOf(e.doc));
 	}
 	m_slow = EnemyAttackSlowdown::PlaceText(m_slowdownReadable, m_slowdownText, m_attacks, own);
 }
@@ -253,8 +259,8 @@ std::vector<std::string> TimelineTab::ProblemsOf(const Entry& e) const
 	{
 		const Doc& d = &o == &e ? e.doc : o.disk;
 		const bool refused = &o != &e && !o.diskProblems.empty();
-		attacks.push_back({ o.name, nullptr, refused ? std::vector<EnemyAttackSlowdown::Hit>{} : EnemyAttackFiles::HitsOf(d), refused });
-		own.push_back(refused ? std::vector<EnemyAttackSlowdown::Window>{} : EnemyAttackFiles::OwnWindowsOf(d));
+		attacks.push_back({ o.name, nullptr, refused ? std::vector<EnemyAttackSlowdown::Hit>{} : EnemyAttackSlowdown::HitsOf(d), refused });
+		own.push_back(refused ? std::vector<EnemyAttackSlowdown::Window>{} : EnemyAttackSlowdown::OwnWindowsOf(d));
 	}
 	const EnemyAttackSlowdown::Plan plan = EnemyAttackSlowdown::PlaceText(m_slowdownReadable, m_slowdownText, attacks, own);
 	for (const std::string& p : plan.problems)
@@ -428,18 +434,18 @@ void TimelineTab::AddTrack(Kind kind)
 	const int length = (std::max)(1, e->doc.length);
 	t.start = std::clamp(m_frame, 0, length - 1);
 	t.end = (std::min)(t.start + kNewBarFrames, length);
-	if (kind == Kind::Hitbox) { t.id = UniqueId(e->doc, "hit"); t.hitbox = EnemyAttackFiles::kHitboxes[0]; }
+	if (kind == Kind::Hitbox) { t.id = UniqueId(e->doc, "hit"); t.hitbox = m_offer.hitboxes.empty() ? std::string() : m_offer.hitboxes.front(); }
 	else if (kind == Kind::Tracking)
 	{
 		t.id = UniqueId(e->doc, "track");
-		t.tracking = EnemyAttackFiles::kTracking[2]; // face + land on the reach: what most windows do
-		// the numbers of a tracking bar that already exists (this attack's first, else any attack's): a starting point
-		// the game accepts, never numbers made up here
+		// the motion and numbers of a tracking bar that already exists (this attack's first, else any attack's): a
+		// starting point the game accepts, never numbers made up here; no bar anywhere: the registry's first motion
 		std::vector<const Doc*> docs{ &e->doc };
 		for (const Entry& o : m_entries) docs.push_back(&o.disk);
 		for (const Doc* d : docs)
 			for (const Track& x : d->tracks)
-				if (x.kind == Kind::Tracking && t.reach.reach == 0.0f) t.reach = x.reach;
+				if (x.kind == Kind::Tracking && t.reach.reach == 0.0f) { t.reach = x.reach; t.tracking = x.tracking; }
+		if (t.tracking.empty() && !m_offer.tracking.empty()) t.tracking = m_offer.tracking.front();
 	}
 	else { t.id = UniqueId(e->doc, "speed"); t.speed = 1.0f; }
 	e->doc.tracks.push_back(t);
@@ -671,7 +677,7 @@ void TimelineTab::DrawList(ImVec2 size)
 		ImVec4 colour = EditorStyle::kTextMuted;
 		if (!readable) { sub = "refused (" + std::to_string(e.diskProblems.size()) + " problems)"; colour = EditorStyle::kBad; }
 		else if (e.Dirty()) { sub = "unsaved changes" + (e.problems.empty() ? std::string() : ", " + std::to_string(e.problems.size()) + " problems"); colour = e.problems.empty() ? EditorStyle::kWarn : EditorStyle::kBad; }
-		else sub = e.name + EnemyAttackFiles::kExtension + ", " + std::to_string(e.doc.length) + " f" + (slow > 0 ? ", " + std::to_string(slow) + " slow" : "");
+		else sub = e.name + ActorTimelines::kExtension + ", " + std::to_string(e.doc.length) + " f" + (slow > 0 ? ", " + std::to_string(slow) + " slow" : "");
 		dl->AddText(ImVec2(p.x + 8, p.y + 7 + ImGui::GetTextLineHeight()), ImGui::GetColorU32(colour), sub.c_str());
 		ImGui::PopID();
 	}
@@ -999,21 +1005,21 @@ void TimelineTab::DrawPreview(Entry& e, ImVec2 pos, ImVec2 size)
 		if (const char* file = ClipFileOf(m_body, c.clip)) clips.push_back({ file, c.start, c.clipIn, c.clipOut });
 	m_preview.ShowTimeline(clips, (float)m_frame);
 
-	// the attack boxes on at this frame (the selected hitbox bar's box faint when it is off), the enemy's own shapes
+	// the attack boxes on at this frame (the selected hitbox bar's box faint when it is off), the actor's own shapes
 	std::vector<ModelPreview::ColliderShape> shapes;
 	std::string on;
-	for (size_t k = 0; k < std::size(EnemyAttackFiles::kHitboxes); ++k)
+	for (const std::string& box : m_offer.hitboxes)
 	{
 		bool active = false, selected = false;
 		for (int i = 0; i < (int)e.doc.tracks.size(); ++i)
 		{
 			const Track& t = e.doc.tracks[i];
-			if (t.kind != Kind::Hitbox || t.hitbox != EnemyAttackFiles::kHitboxes[k]) continue;
+			if (t.kind != Kind::Hitbox || t.hitbox != box) continue;
 			active |= m_frame >= t.start && m_frame < t.end;
 			selected |= i == m_track;
 		}
 		if (!active && !selected) continue;
-		auto s = std::find_if(m_body.colliders.begin(), m_body.colliders.end(), [&](const ActorBody::ColliderDef& d) { return d.id == EnemyAttackFiles::kHitboxes[k]; });
+		auto s = std::find_if(m_body.colliders.begin(), m_body.colliders.end(), [&](const ActorBody::ColliderDef& d) { return d.id == box; });
 		if (s == m_body.colliders.end()) continue; // the game refuses that body: nothing to draw
 		ModelPreview::ColliderShape c;
 		c.bone = s->Between() ? s->betweenA : s->bone;
@@ -1025,7 +1031,7 @@ void TimelineTab::DrawPreview(Entry& e, ImVec2 pos, ImVec2 size)
 		c.attack = true;
 		c.enabled = active;
 		shapes.push_back(c);
-		if (active) on += std::string(on.empty() ? "" : ", ") + EnemyAttackFiles::kHitboxes[k];
+		if (active) on += std::string(on.empty() ? "" : ", ") + box;
 	}
 	m_preview.SetColliders(shapes);
 
@@ -1113,33 +1119,40 @@ void TimelineTab::DrawTrackInspector(Entry& e, Track& t)
 	ImGui::Text("On %s; the end frame is the first one off", Frames(t.start, t.end).c_str());
 	ImGui::PopStyleColor();
 
-	auto pick = [](const char* label, std::string& value, const char* const* names, size_t count)
+	// the names come from the actor file (its attack colliders) and the motion registry, as the game binds them
+	auto pick = [](const char* label, std::string& value, const std::vector<std::string>& names)
 	{
 		ImGui::SetNextItemWidth(200);
 		if (!ImGui::BeginCombo(label, value.c_str())) return;
-		for (size_t i = 0; i < count; ++i)
-			if (ImGui::Selectable(names[i], value == names[i])) value = names[i];
+		for (const std::string& n : names)
+			if (ImGui::Selectable(n.c_str(), value == n)) value = n;
 		ImGui::EndCombo();
 	};
 	if (t.kind == Kind::Hitbox)
 	{
-		pick("Attack box", t.hitbox, EnemyAttackFiles::kHitboxes, std::size(EnemyAttackFiles::kHitboxes));
+		pick("Attack box", t.hitbox, m_offer.hitboxes);
 		ImGui::Checkbox("The swipe (gets no slow wind-up)", &t.swipe);
 	}
 	else if (t.kind == Kind::Tracking)
 	{
-		pick("Behaviour", t.tracking, EnemyAttackFiles::kTracking, std::size(EnemyAttackFiles::kTracking));
-		ImGui::SetNextItemWidth(200);
-		ImGui::DragFloat("Reach (m)", &t.reach.reach, kReachDragStep, kReachMin, kReachMax, "%.2f");
-		EditorStyle::Hint("Where the player stands when the window ends, centre to centre. The ring in the preview.");
-		const bool warps = t.tracking == EnemyAttackFiles::kTracking[0];
-		ImGui::BeginDisabled(!warps);
-		ImGui::SetNextItemWidth(200);
-		ImGui::DragFloat("Warp gain", &t.reach.warpGain, kGainDragStep, kWarpGainMin, kWarpGainMax, "%.3f");
-		ImGui::EndDisabled();
-		EditorStyle::Hint(warps ? "Share of the gap closed per frame." : "Only the swipe behaviour uses it; the others land exactly on the reach.");
-		ImGui::SetNextItemWidth(200);
-		ImGui::DragFloat("Max step (m / frame)", &t.reach.maxStep, kStepDragStep, kMaxStepMin, kMaxStepMax, "%.3f");
+		pick("Motion", t.tracking, m_offer.tracking);
+		const MotionDef* motion = MotionRegistry::Find(t.tracking);
+		if (motion != nullptr) EditorStyle::Hint(motion->description.c_str());
+		// a number the motion does not read stays in the file as it is, greyed out here
+		auto number = [&](MotionNumber n, const char* label, float* value, float step, float lo, float hi, const char* format, const char* hint)
+		{
+			const bool reads = motion != nullptr && motion->Reads(n);
+			ImGui::BeginDisabled(!reads);
+			ImGui::SetNextItemWidth(200);
+			ImGui::DragFloat(label, value, step, lo, hi, format);
+			ImGui::EndDisabled();
+			EditorStyle::Hint(reads ? hint : "This motion does not use it.");
+		};
+		number(MotionNumber::Reach, "Reach (m)", &t.reach.reach, kReachDragStep, kReachMin, kReachMax, "%.2f",
+			"Where the player stands when the window ends, centre to centre. The ring in the preview.");
+		number(MotionNumber::WarpGain, "Warp gain", &t.reach.warpGain, kGainDragStep, kWarpGainMin, kWarpGainMax, "%.3f", "Share of the gap closed per frame.");
+		number(MotionNumber::MaxStep, "Max step (m / frame)", &t.reach.maxStep, kStepDragStep, kMaxStepMin, kMaxStepMax, "%.3f",
+			"The most it slides in one frame.");
 	}
 	else
 	{

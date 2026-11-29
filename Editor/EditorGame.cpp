@@ -8,7 +8,9 @@
 #include "../Engine/Core/IScene.h" // SceneManager holds unique_ptr<IScene>: the full type is needed
 #include "../Engine/Core/SceneManager.h"
 #include "../Engine/Library/imgui/imgui.h"
+#include "../Game/Actor/Runtime/Motion.h"
 #include "../Game/Actor/Runtime/Task.h"
+#include "../Game/Timeline/ActorTimelines.h"
 #include "../Game/Scene/StatusResolver.h"
 #include "ActorDocument.h"
 #include "ActorTab.h"
@@ -52,6 +54,7 @@ public:
 		renderer->SetLookFolder(kEditorLookFolder);
 		// the same start-up the fight does before it loads actors (DemoScene::Init)
 		TaskRegistry::RegisterGameTasks();
+		MotionRegistry::RegisterGameMotions(); // the Timeline tab offers the motions the game runs
 		m_status.Load(kStatusPath);
 		ActorLoadContext actorContext;
 		actorContext.externalEvents = m_status.VerdictEventIds();
@@ -60,7 +63,11 @@ public:
 		m_workspace.LoadFolder(kActorsFolder);
 		m_actorTab.Init(&m_workspace, &m_preview);
 		m_behaviorTab.Init(&m_workspace);
-		m_timelineTab.Init(device, context, renderer);
+		// the first actor (file order) with a timeline folder: no C++ name picks it (one selection for every tab comes later)
+		std::string timelineActor, timelineFile;
+		for (int i = 0; i < m_workspace.Count() && timelineActor.empty(); ++i)
+			if (const ActorDocument& d = m_workspace.At(i); !d.refused && !ActorTimelines::NamesOf(d.Id()).empty()) { timelineActor = d.Id(); timelineFile = d.path; }
+		m_timelineTab.Init(device, context, renderer, timelineActor, timelineFile);
 		m_message = "Loaded " + std::to_string(m_workspace.Count()) + " actor" + (m_workspace.Count() == 1 ? "" : "s") + " from " + kActorsFolder;
 	}
 

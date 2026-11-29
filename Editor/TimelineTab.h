@@ -10,13 +10,14 @@
 
 class Renderer;
 
-// The Timeline Editor tab: the enemy's attack timelines (Game/Assets/Timelines/Enemy/*.timeline) as lanes on a frame
+// The Timeline Editor tab: an actor's timelines (Game/Assets/Timelines/<actor id>/*.timeline) as lanes on a frame
 // ruler, edited in place: drag a bar's middle to move it, its edges to set its start / end (a clip's left edge trims
 // its first frame); the selected bar's numbers in the panel on the right; add / delete bars. The model preview plays
 // the attack's clips with the engine's own AnimationTimelineTrack at the frame under the playhead, the attack boxes on
 // at that frame, and a tracking bar's reach as a ring with a stand-in target. The slow wind-ups the game adds at load
 // are drawn from the game's own placement rule. Save writes the file only when the game's own checks pass: the file
-// check against the names the enemy offers (EnemyAttackFiles), enemy_attacks.json's hit list, and every tuning file
+// check against the names the actor offers (its attack colliders and clips, from its actor file) and the registered
+// motions (ActorTimelines::OfferOf, as the game binds them), enemy_attacks.json's hit list, and every tuning file
 // that names one of its hits; anything else is listed and nothing is written. The game reads a saved file again
 // before the enemy's next start of that attack.
 class TimelineTab
@@ -44,7 +45,8 @@ public:
 	TimelineTab(const TimelineTab&) = delete;
 	TimelineTab& operator=(const TimelineTab&) = delete;
 
-	void Init(ID3D11Device* device, ID3D11DeviceContext* context, Renderer* renderer);
+	// the actor whose timelines it shows (its id names its timeline folder; its file holds its body)
+	void Init(ID3D11Device* device, ID3D11DeviceContext* context, Renderer* renderer, const std::string& actorId, const std::string& actorFile);
 	void Reload();               // every file again, from disk; an attack with unsaved changes keeps them
 	void Tick(float seconds);    // playback, on the editor's fixed 60 Hz tick
 	void Draw(ImVec2 origin, ImVec2 size);
@@ -95,14 +97,15 @@ private:
 	void DrawTrackInspector(Entry& e, TimelineFile::Track& t);
 	void DrawClipInspector(Entry& e, TimelineFile::Clip& c);
 	void DrawProblems(const Entry& e);
-	void ReadBody(); // the enemy's body section (m_body) and the offer built from it, again from disk
+	void ReadBody(); // the actor's body section (m_body) and the offer built from it, again from disk
 
 	std::vector<Entry> m_entries;
 	int m_selected = 0;
 	// Place keeps pointers into m_attacks: both are rebuilt together in Replace and never touched in between
 	std::vector<EnemyAttackSlowdown::Attack> m_attacks;
 	EnemyAttackSlowdown::Plan m_slow;
-	ActorBody::BodyDef m_body; // the enemy's body section (EnemyAttackFiles::kActorFile): its clips, model and boxes
+	std::string m_actorId, m_actorFile; // "" = no actor has timelines: the tab lists none
+	ActorBody::BodyDef m_body; // the actor's body section: its clips, model and boxes
 	TimelineFile::Offer m_offer;
 	// every text in the tuning files, with its file: a hit other data names ("<attack>.<hit>") is looked up here
 	// (read at Reload, so a drag doesn't read a dozen files every frame)
