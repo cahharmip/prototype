@@ -36,5 +36,6 @@ private:
 	std::unordered_map<std::string, BoneTransform> m_boneOffset;
 	bool isSetOffset = false;
 	std::unordered_map<std::string, DirectX::XMFLOAT4X4> m_boneModelTransform;
+	std::unordered_map<std::string, const BoneNode*> m_parentOf; // GetParentWorldTransform's tree walks, once per name
 	HitboxDebugRenderer* m_debugRenderer = nullptr;
 };

@@ -23,7 +23,6 @@ namespace HitReaction
 
 	struct Tuning
 	{
-		bool loaded = false;
 		float sideSwingDegrees = 0.0f; // how far a side blow turns the push off the attacker -> victim line
 		float leanDegrees[(int)From::Count][(int)Kind::Count] = {}; // spine lean away from the hit at the impact
 	};
@@ -34,7 +33,6 @@ namespace HitReaction
 	struct Lean
 	{
 		DirectX::XMFLOAT3 push{};   // flat world direction the blow carries the victim; zero = no blow yet
-		SwingSide side = SwingSide::Straight;
 		From from = From::Front;    // the strongest of the four
 		float towardRight = 0.0f;   // the push in the victim's own frame: + = toward its right
 		float towardBack = 0.0f;    //                                    + = toward its back
@@ -43,5 +41,5 @@ namespace HitReaction
 	// the flat push of a blow from attackerPos onto victimPos (no distance: straight along +z)
 	DirectX::XMFLOAT3 Push(DirectX::XMFLOAT3 attackerPos, DirectX::XMFLOAT3 victimPos, SwingSide side, float swingDegrees);
 	// that push read by a victim facing victimYawDegrees (forward = (sin, 0, cos), the way the actors turn)
-	Lean Read(DirectX::XMFLOAT3 push, SwingSide side, float victimYawDegrees, const Tuning& tuning);
+	Lean Read(DirectX::XMFLOAT3 push, float victimYawDegrees, const Tuning& tuning);
 }

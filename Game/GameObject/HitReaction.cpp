@@ -68,7 +68,6 @@ bool HitReaction::Load(const std::string& path, Tuning& out)
 		return false;
 	}
 	out = read;
-	out.loaded = true;
 	Debug::Log(L"Enemy reactions: " + Debug::ToWideString(path.c_str()) + L" loaded (side swing " +
 		Debug::ToWideString(JsonStrict::Fmt(out.sideSwingDegrees).c_str()) + L" deg)\n");
 	return true;
@@ -86,11 +85,10 @@ DirectX::XMFLOAT3 HitReaction::Push(DirectX::XMFLOAT3 attackerPos, DirectX::XMFL
 	return { fx * cosf(yaw) + rx * sinf(yaw), 0.0f, fz * cosf(yaw) + rz * sinf(yaw) };
 }
 
-HitReaction::Lean HitReaction::Read(DirectX::XMFLOAT3 push, SwingSide side, float victimYawDegrees, const Tuning& tuning)
+HitReaction::Lean HitReaction::Read(DirectX::XMFLOAT3 push, float victimYawDegrees, const Tuning& tuning)
 {
 	Lean lean;
 	lean.push = push;
-	lean.side = side;
 	const float yaw = DirectX::XMConvertToRadians(victimYawDegrees);
 	const float fx = sinf(yaw), fz = cosf(yaw);  // its forward
 	const float rx = -fz, rz = fx;               // its right (forward x up, as in Push)

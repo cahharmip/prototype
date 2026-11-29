@@ -198,7 +198,7 @@ private:
 
 	// Stagger: hits fill the gauge (the stagger attribute, written by the Status resolver); full -> Hurt state.
 	// Below that a hit only bends the spine (flinch).
-	float m_flinchTime = -1.0f;     // game seconds since the flinch started, not counting its hit stop; < 0 = none
+	float m_flinchTime = -1.0f;     // game seconds since the flinch started, not counting a hit stop; < 0 = none
 	float m_flinchSeconds = 0.25f;
 
 	// Strike distance warp (wind-up only). The swipe clip has a baked forward lunge: the hand lands

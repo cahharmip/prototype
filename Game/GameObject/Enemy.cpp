@@ -289,7 +289,7 @@ void Enemy::SetupCollider()
 			// which way the blow carries it, read here where the attacker stands and its attack runs: the reaction
 			// that follows from the verdict leans this way, and the Director's push follows result.direction
 			const DirectX::XMFLOAT3 push = HitReaction::Push(hitBy->transform->GetPosition(), transform->GetPosition(), hitBySwing, m_reactions.sideSwingDegrees);
-			m_lastHit = HitReaction::Read(push, hitBySwing, transform->GetRotation().y, m_reactions);
+			m_lastHit = HitReaction::Read(push, transform->GetRotation().y, m_reactions);
 			result.direction = push;
 			Debug::Log(L"Enemy : hit from " + Debug::ToWideString(HitReaction::FromName(m_lastHit.from)) + L" (side " +
 				Debug::ToWideString(SwingSideName(hitBySwing)) + L"), pushed toward its right " + Fixed2(m_lastHit.towardRight) +
@@ -826,7 +826,7 @@ void Enemy::StartLean(HitReaction::Kind kind)
 	{
 		// no blow yet (F1's test button): as if hit straight from the front
 		const float yaw = DirectX::XMConvertToRadians(transform->GetRotation().y);
-		lean = HitReaction::Read({ -sinf(yaw), 0.0f, -cosf(yaw) }, SwingSide::Straight, transform->GetRotation().y, m_reactions);
+		lean = HitReaction::Read({ -sinf(yaw), 0.0f, -cosf(yaw) }, transform->GetRotation().y, m_reactions);
 	}
 	m_lean[(int)kind] = lean;
 	Debug::Log(L"Enemy : " + Debug::ToWideString(HitReaction::KindName(kind)) + L" leans " +
@@ -847,9 +847,11 @@ void Enemy::UpdateFlinch(float deltaTime)
 		return;
 	}
 
-	// a hit stop holds its pose (the timeline is frozen, nothing re-poses the bones): the lean waits on that same
-	// clock, so it shows from its peak when the freeze lets go instead of having eased off unseen
-	if (!m_timeline_playlist->IsFrozen()) m_flinchTime += deltaTime;
+	// a hit stop holds the clip on its frame, and the hurt / countered bends (timeline tracks) hold with it: the flinch
+	// holds too, so the frozen moment shows the full lean and it eases off once time runs again. The Fury and counter
+	// holds also freeze the timeline but are not that moment: there the flinch keeps easing off as it did
+	const bool hitStop = m_timeline_playlist->IsFrozen() && !m_furyHold && !m_counterHold;
+	if (!hitStop) m_flinchTime += deltaTime;
 	float t = m_flinchTime / m_flinchSeconds;
 	if (t >= 1.0f)
 	{

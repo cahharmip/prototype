@@ -4,6 +4,7 @@
 void Skeleton::BindMesh(const MeshData* meshData)
 {
 	m_meshData = meshData;
+	m_parentOf.clear(); // another tree
 }
 
 void Skeleton::Init(ID3D11Device* device)
@@ -37,7 +38,10 @@ namespace
 
 DirectX::XMMATRIX Skeleton::GetParentWorldTransform(const std::string& name)
 {
-	const BoneNode* parent = m_meshData != nullptr ? FindParentNode(&m_meshData->boneTree, name) : nullptr;
+	auto cached = m_parentOf.find(name);
+	if (cached == m_parentOf.end())
+		cached = m_parentOf.emplace(name, m_meshData != nullptr ? FindParentNode(&m_meshData->boneTree, name) : nullptr).first;
+	const BoneNode* parent = cached->second;
 	if (parent == nullptr || m_boneModelTransform.find(parent->nodeName) == m_boneModelTransform.end())
 		return owner->transform->GetWorldMatrix();
 	return GetBoneWorldTransform(parent->nodeName);
