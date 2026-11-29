@@ -332,11 +332,12 @@ bool ActorBody::HasClip(const std::string& id) const
 
 GameObject* ActorBody::CurrentTarget() const { return m_motor != nullptr ? m_motor->LockTarget() : nullptr; }
 
-void ActorBody::BeginAttack(const std::string& tag, bool isCounter)
+void ActorBody::BeginAttack(const std::string& tag, bool isCounter, SwingSide swing)
 {
 	++m_attackId;
 	m_attackTag = tag;
 	m_isCounter = isCounter;
+	m_swing = swing;
 }
 
 bool ActorBody::IsAttackCollider(const BaseCollider* collider) const

@@ -38,6 +38,17 @@ namespace TaskTuning
 		out = it->get<bool>();
 		return true;
 	}
+	// which side the blow comes from: "left" | "right" | "straight" (the victim's reaction follows it)
+	inline bool Swing(const nlohmann::json& t, const char* key, SwingSide& out, std::vector<std::string>& problems)
+	{
+		auto it = t.find(key);
+		if (it == t.end() || !it->is_string() || !ParseSwingSide(it->get<std::string>(), out))
+		{
+			problems.push_back(std::string("tuning \"") + key + "\" must be \"left\", \"right\" or \"straight\" (the side the blow comes from)");
+			return false;
+		}
+		return true;
+	}
 	// a frame window [start, end) on the Task's timeline: { "start": 12, "end": 18 }
 	struct Window { int start = 0; int end = 0; };
 	inline bool Frames(const nlohmann::json& t, const char* key, Window& out, std::vector<std::string>& problems)

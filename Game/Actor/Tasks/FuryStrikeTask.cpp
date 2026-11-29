@@ -34,7 +34,8 @@ namespace
 				{
 					Strike strike;
 					if (TaskTuning::Text(s, "clip", strike.clip, problems) & TaskTuning::Text(s, "hitbox", strike.hitbox, problems) &
-						TaskTuning::Frames(s, "active", strike.active, problems) & TaskTuning::Int(s, "next", strike.next, problems))
+						TaskTuning::Frames(s, "active", strike.active, problems) & TaskTuning::Int(s, "next", strike.next, problems) &
+						TaskTuning::Swing(s, "side", strike.side, problems))
 						m_tuning.strikes.push_back(strike);
 				}
 		}
@@ -97,6 +98,7 @@ namespace
 			std::string hitbox;        // a collider of the body
 			TaskTuning::Window active; // hitbox on, frames@60 of the strike's timeline
 			int next = 0;              // frame@60 the next strike takes over (the last strike ignores it: it plays out)
+			SwingSide side = SwingSide::Straight; // where the blow comes from: the victim leans / slides the way it carries
 		};
 		static std::string TimelineName(const Strike& s) { return "fury." + s.clip; }
 
@@ -116,7 +118,7 @@ namespace
 			m_memory.step = step;
 			m_memory.handOver = false;
 			m_memory.stepFramesLeft = m_tuning.strikes[step].active.start; // lands on the first active frame
-			m_body->BeginAttack(m_tuning.attackTag, false);
+			m_body->BeginAttack(m_tuning.attackTag, false, m_tuning.strikes[step].side);
 			m_body->Playlist()->Play(TimelineName(m_tuning.strikes[step]), true);
 		}
 

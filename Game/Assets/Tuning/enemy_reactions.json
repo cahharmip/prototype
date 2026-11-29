@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "sideSwingDegrees": 50,
+  "leanDegrees": {
+    "front": { "flinch": 15, "hurt": 45, "countered": 75 },
+    "back": { "flinch": 10, "hurt": 30, "countered": 50 },
+    "left": { "flinch": 15, "hurt": 35, "countered": 55 },
+    "right": { "flinch": 15, "hurt": 35, "countered": 55 }
+  }
+}

@@ -4,6 +4,7 @@
 void Skeleton::BindMesh(const MeshData* meshData)
 {
 	m_meshData = meshData;
+	m_parentOf.clear(); // another tree
 }
 
 void Skeleton::Init(ID3D11Device* device)
@@ -19,6 +20,31 @@ DirectX::XMMATRIX Skeleton::GetBoneWorldTransform(std::string name)
 		return DirectX::XMMatrixIdentity();
 	}
 	return DirectX::XMLoadFloat4x4(&it->second) * owner->transform->GetWorldMatrix();
+}
+
+namespace
+{
+	// the parent is found by walking the tree, so a tree built without parent links still answers
+	const BoneNode* FindParentNode(const BoneNode* node, const std::string& name)
+	{
+		for (const auto& child : node->m_children)
+		{
+			if (child->nodeName == name) return node;
+			if (const BoneNode* found = FindParentNode(child.get(), name)) return found;
+		}
+		return nullptr;
+	}
+}
+
+DirectX::XMMATRIX Skeleton::GetParentWorldTransform(const std::string& name)
+{
+	auto cached = m_parentOf.find(name);
+	if (cached == m_parentOf.end())
+		cached = m_parentOf.emplace(name, m_meshData != nullptr ? FindParentNode(&m_meshData->boneTree, name) : nullptr).first;
+	const BoneNode* parent = cached->second;
+	if (parent == nullptr || m_boneModelTransform.find(parent->nodeName) == m_boneModelTransform.end())
+		return owner->transform->GetWorldMatrix();
+	return GetBoneWorldTransform(parent->nodeName);
 }
 
 void Skeleton::SetBoneOffset(const std::string& boneName, const BoneTransform& offset)

@@ -150,6 +150,9 @@
     <ClCompile Include="Game\GameObject\HitMotion.cpp">
       <Filter>Source Files\Game\GameObject</Filter>
     </ClCompile>
+    <ClCompile Include="Game\GameObject\HitReaction.cpp">
+      <Filter>Source Files\Game\GameObject</Filter>
+    </ClCompile>
     <ClCompile Include="Game\GameObject\StageMover.cpp">
       <Filter>Source Files\Game\GameObject</Filter>
     </ClCompile>
@@ -267,6 +270,9 @@
       <Filter>Source Files\Game\GameObject</Filter>
     </ClInclude>
     <ClInclude Include="Game\GameObject\HitMotion.h">
+      <Filter>Source Files\Game\GameObject</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\GameObject\HitReaction.h">
       <Filter>Source Files\Game\GameObject</Filter>
     </ClInclude>
     <ClInclude Include="Game\GameObject\StageMover.h">

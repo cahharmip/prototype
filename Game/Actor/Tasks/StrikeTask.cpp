@@ -73,13 +73,13 @@ namespace
 		void Enter(TaskContext&) override
 		{
 			if (m_body == nullptr) return;
-			m_body->BeginAttack(m_tuning.attackTag, false);
 			// (no snap: the wind-up turns it toward the target, see Update)
 			const bool chained = m_actor->behavior.Previous() == m_actor->behavior.Current();
 			m_memory.leaping = !chained && WantsLeap();
 			if (m_memory.leaping)
 			{
 				// target far off: leap at it. The combo carries on from here with the first strike.
+				m_body->BeginAttack(m_tuning.attackTag, false, m_tuning.leap.side);
 				m_comboStep.Set(-1);
 				m_memory.leapEased = 0.0f;
 				m_memory.stepFramesLeft = 0;
@@ -87,6 +87,7 @@ namespace
 				return;
 			}
 			m_comboStep.Set(chained ? (m_comboStep.Get() + 1) % (int)m_tuning.combo.size() : 0);
+			m_body->BeginAttack(m_tuning.attackTag, false, m_tuning.combo[m_comboStep.Get()].side);
 			m_body->Playlist()->Play(TimelineName(m_tuning.combo[m_comboStep.Get()]), true);
 			StartStrikeStep();
 		}
@@ -109,12 +110,13 @@ namespace
 			TaskTuning::Window active;   // hitbox on, clip frames (= frames@60 at playSpeed 1)
 			int cancelFrom = 0;          // clip frame: the cancel window is open from here to the end
 			float playSpeed = 0.0f;      // timeline frames per tick at time scale 1 (1 = as authored, < 1 = slower)
+			SwingSide side = SwingSide::Straight; // where the blow comes from: the victim leans / slides the way it carries
 		};
 		bool ReadStrike(const nlohmann::json& s, Strike& out, std::vector<std::string>& problems)
 		{
 			const bool ok = TaskTuning::Text(s, "clip", out.clip, problems) & TaskTuning::Text(s, "hitbox", out.hitbox, problems) &
 				TaskTuning::Frames(s, "active", out.active, problems) & TaskTuning::Int(s, "cancelFrom", out.cancelFrom, problems) &
-				TaskTuning::Num(s, "playSpeed", out.playSpeed, problems);
+				TaskTuning::Num(s, "playSpeed", out.playSpeed, problems) & TaskTuning::Swing(s, "side", out.side, problems);
 			if (ok && out.playSpeed <= 0.0f) { problems.push_back("tuning \"playSpeed\" must be above 0 (0 never reaches the hit)"); return false; }
 			return ok;
 		}
