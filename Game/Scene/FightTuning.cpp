@@ -17,9 +17,11 @@ namespace
 
 	// fight.json keys of the hitVfx rows, in HitWeight::Index order
 	const char* const kWeightKeys[HitWeight::kCount] = { "light", "medium", "heavy", "counter", "finisher" };
+	// a splash's size and speed x: the slider's range is the file's (a file can hold what the panel can)
+	constexpr float kSplashScaleMin = 0.1f, kSplashScaleMax = 4.0f;
 
 	// Q-13 for the screen sections (screenProfiles, hurtFlash): every key known, present, the right type and in range,
-	// or the whole file is refused with every problem listed. (embers / hitVfx keep the older lenient reading.)
+	// or the whole file is refused with every problem listed. (embers / hitVfx effect + scale keep the older lenient reading.)
 	std::string Fmt(float x) { char b[32]; snprintf(b, sizeof(b), "%g", x); return b; }
 
 	struct Strict
@@ -205,6 +207,29 @@ bool FightTuning::Load(const std::string& path)
 				s.Color(*h, "color", next.hurtFlashColor, 0.0f, 1.0f, "hurtFlash");
 			}
 		}
+		// the hit weights' splash columns are read strictly (Q-13): the rows' older effect / scale keys stay lenient below
+		if (auto v = j.find("hitVfx"); v != j.end())
+		{
+			if (!v->is_object()) problems.push_back("hitVfx must be an object of rows by weight");
+			else
+			{
+				s.Keys(*v, "hitVfx", { kWeightKeys[0], kWeightKeys[1], kWeightKeys[2], kWeightKeys[3], kWeightKeys[4] });
+				for (int i = 0; i < HitWeight::kCount; ++i)
+				{
+					const std::string where = std::string("hitVfx.") + kWeightKeys[i];
+					const json* row = s.Find(*v, kWeightKeys[i], "hitVfx");
+					if (row == nullptr) continue;
+					if (!row->is_object()) { problems.push_back(where + " must be an object"); continue; }
+					s.Keys(*row, where, { "effect", "scale", "splash", "splashScale" });
+					if (const json* name = s.Find(*row, "splash", where))
+					{
+						if (name->is_string()) next.hitVfx[i].splash = name->get<std::string>(); // "" = no splash for this weight
+						else problems.push_back(where + ".splash must be an effect name (\"\" for none)");
+					}
+					s.Num(*row, "splashScale", next.hitVfx[i].splashScale, kSplashScaleMin, kSplashScaleMax, where);
+				}
+			}
+		}
 		if (const json* c = s.Find(j, "stageCollision", "file"))
 		{
 			if (!c->is_object()) problems.push_back("stageCollision must be an object");
@@ -250,6 +275,11 @@ bool FightTuning::Load(const std::string& path)
 	hurtFlashWidth = next.hurtFlashWidth;
 	hurtFlashColor = next.hurtFlashColor;
 	stage = next.stage;
+	for (int i = 0; i < HitWeight::kCount; ++i)
+	{
+		hitVfx[i].splash = next.hitVfx[i].splash;
+		hitVfx[i].splashScale = next.hitVfx[i].splashScale;
+	}
 	if (auto e = j.find("embers"); e != j.end())
 	{
 		Get(*e, "on", embersOn); Get(*e, "perSecond", embersPerSecond); Get(*e, "radius", embersRadius); Get(*e, "rise", embersRise);
@@ -264,8 +294,6 @@ bool FightTuning::Load(const std::string& path)
 			{
 				Get(*row, "effect", hitVfx[i].effect);
 				Get(*row, "scale", hitVfx[i].scale);
-				Get(*row, "splash", hitVfx[i].splash);
-				Get(*row, "splashScale", hitVfx[i].splashScale);
 			}
 	Validate();
 	return true;
@@ -314,7 +342,7 @@ void FightTuning::DrawAtmosphereUI()
 		ImGui::SliderFloat((std::string(kWeightKeys[i]) + ": " + hitVfx[i].effect).c_str(), &hitVfx[i].scale, 0.1f, 4.0f);
 	ImGui::SeparatorText("Impact splash (size per hit weight)");
 	for (int i = 0; i < HitWeight::kCount; ++i)
-		ImGui::SliderFloat((std::string(kWeightKeys[i]) + " splash: " + hitVfx[i].splash).c_str(), &hitVfx[i].splashScale, 0.1f, 4.0f);
+		ImGui::SliderFloat((std::string(kWeightKeys[i]) + " splash: " + hitVfx[i].splash).c_str(), &hitVfx[i].splashScale, kSplashScaleMin, kSplashScaleMax);
 }
 
 void FightTuning::DrawStageUI()
@@ -359,7 +387,7 @@ void FightTuning::Validate()
 	Clamp(emberLifeMax, 0.5f, 8.0f); // max < min is harmless (a lerp), like the sliders allow
 	Clamp(emberHeightMax, 0.5f, 10.0f);
 	Clamp(sparkEmissive, 0.5f, 30.0f);
-	for (HitVfx& row : hitVfx) { Clamp(row.scale, 0.1f, 4.0f); Clamp(row.splashScale, 0.1f, 4.0f); }
+	for (HitVfx& row : hitVfx) Clamp(row.scale, 0.1f, 4.0f); // splashScale: refused out of range at load, never clamped
 	Clamp(stage.stepHeight, 0.0f, 1.0f);
 	Clamp(stage.skin, 0.001f, 0.05f);
 	Clamp(stage.maxSlides, 1, 4);

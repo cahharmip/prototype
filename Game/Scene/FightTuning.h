@@ -55,7 +55,7 @@ struct FightTuning
 	// VFX: the textured effect each hit weight plays at the contact point (Game/Assets/Vfx/<effect>.vfx.json).
 	// Rows = HitWeight::Index. Before F07 there is no per-strike weight: a normal hit uses Medium, a counter Counter;
 	// the other rows are kept so the data already has the shape the Director's cue table (S2a) will read.
-	// S16 (D-92): each row also names the directional impact splash its weight sprays (vfx.PlaySplash), with its
+	// D-92: each row also names the directional impact splash its weight sprays (vfx.PlaySplash), with its
 	// own size so the splash and the flash can be balanced apart
 	struct HitVfx
 	{
