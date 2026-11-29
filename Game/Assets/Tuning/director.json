@@ -95,14 +95,14 @@
       "when": { "event": "BadassStarted" },
       "do": [
         { "verb": "vfx.PlayAtSource", "effect": "badass_burst", "offsetY": 1.0 },
-        { "verb": "time.Freeze", "frames": 10 },
+        { "verb": "time.HitStop", "frames": 10 },
         { "verb": "camera.Shake", "seconds": 0.35, "amplitude": 0.3 },
         { "verb": "screenFx.Play", "profile": "badass", "length": "untilStop" },
         { "verb": "sound.Play", "file": "counter_hit.wav" }
       ]
     },
     {
-      "id": "badass_over", "name": "Badass Mode is over: the flame and the red screen edge go",
+      "id": "badass_over", "name": "Badass Mode is over: the flame and the red screen edge go (keep this row ABOVE badass_aura: the first matching row wins)",
       "when": { "event": "BadassModeChanged", "value": 0 },
       "do": [
         { "verb": "aura.Follow", "profile": "rage" },

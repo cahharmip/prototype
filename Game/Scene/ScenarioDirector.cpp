@@ -37,7 +37,7 @@ namespace
 		bool forEvents; // needs an inbox event (its payload position)
 	};
 	const VerbSpec kVerbs[] = {
-		{ "time.HitStop", { "frames" }, {}, true, false },
+		{ "time.HitStop", { "frames" }, {}, true, true }, // a hit: attacker + victim; an event: its source + the other side (or the source's target)
 		{ "sequence.Counter", { "knockbackDistance", "knockbackSeconds" }, {}, true, false },
 		{ "sequence.PerfectDodge", {}, {}, true, false },
 		{ "motion.Pushback", { "distance", "seconds" }, {}, true, false },
@@ -58,7 +58,6 @@ namespace
 		{ "screenFx.PlayHurtFlash", {}, {}, true, true },
 		// S12: an event source's body (Badass Mode, the Rush stacks)
 		{ "aura.Follow", {}, { "profile" }, false, true },          // level = the event's value (an effect's stacks), 0 = off
-		{ "time.Freeze", { "frames" }, {}, false, true },           // a hit stop on the source and its target
 		{ "vfx.PlayAtSource", { "offsetY" }, { "effect" }, false, true }, // at the source's feet + offsetY, facing its way
 	};
 	const VerbSpec* FindSpec(const std::string& verb)
@@ -409,7 +408,11 @@ void ScenarioDirector::PlayVerb(const Verb& v, Context& ctx)
 	{
 		ctx.hitStopFrames = (int)v.Num("frames");
 		RequestHitStop(ctx.attacker, ctx.hitStopFrames);
-		RequestHitStop(ctx.victim, ctx.hitStopFrames);
+		// an event row (Badass Mode's release) may name no other side: the moment holds for whoever the source fights
+		GameObject* other = ctx.victim;
+		if (other == nullptr)
+			if (const IAttacker* source = dynamic_cast<const IAttacker*>(ctx.attacker)) other = source->CurrentTarget();
+		RequestHitStop(other, ctx.hitStopFrames);
 	}
 	else if (name == "sequence.Counter") { if (hasPair) StartCounter(ctx, v); }
 	else if (name == "sequence.PerfectDodge") StartPerfectDodge(ctx);
@@ -500,13 +503,6 @@ void ScenarioDirector::PlayVerb(const Verb& v, Context& ctx)
 	else if (name == "aura.Follow")
 	{
 		if (m_aura != nullptr && ctx.event != nullptr) m_aura->Show(v.Text("profile"), ctx.attacker, (int)lroundf(ctx.event->payload.value));
-	}
-	else if (name == "time.Freeze")
-	{
-		// the moment holds for both: the source, and whoever it fights (its lock-on target)
-		const IAttacker* source = dynamic_cast<const IAttacker*>(ctx.attacker);
-		RequestHitStop(ctx.attacker, (int)v.Num("frames"));
-		if (source != nullptr) RequestHitStop(source->CurrentTarget(), (int)v.Num("frames"));
 	}
 	else if (name == "vfx.PlayAtSource")
 	{
