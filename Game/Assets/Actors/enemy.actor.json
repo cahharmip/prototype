@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "id": "enemy",
+  "name": "Enemy",
+  "body": {
+    "model": "Game/Assets/Model/monster_model.model",
+    "materials": "Game/Assets/Materials/monster.mat.json",
+    "vertexShader": "Engine/Shader/SkinnedVertexShader.hlsl",
+    "scale": 0.02,
+    "yaw": 180,
+    "clips": [
+      { "id": "roar", "file": "Game/Assets/Animations/Monster/monster_roar_animation.anim" },
+      { "id": "monster_hurt", "file": "Game/Assets/Animations/Monster/monster_hurt_animation.anim" },
+      { "id": "monster_swipe", "file": "Game/Assets/Animations/Monster/monster_attack_swipe_animation.anim" },
+      { "id": "monster_death", "file": "Game/Assets/Animations/Monster/monster_death_animation.anim" },
+      { "id": "monster_attack_quick_punch_animation", "file": "Game/Assets/Animations/Monster/monster_attack_quick_punch_animation.anim" },
+      { "id": "monster_thrust_right", "file": "Game/Assets/Animations/Monster/monster_thrust_right.anim" },
+      { "id": "monster_attack_sequence_animation", "file": "Game/Assets/Animations/Monster/monster_attack_sequence_animation.anim" },
+      { "id": "monster_hook_left_animation_edit", "file": "Game/Assets/Animations/Monster/monster_hook_left_animation_edit.anim" },
+      { "id": "monster_hook_right_animation_edit", "file": "Game/Assets/Animations/Monster/monster_hook_right_animation_edit.anim" },
+      { "id": "monster_run", "file": "Game/Assets/Animations/Monster/monster_run_animation.anim" },
+      { "id": "monster_strafe_left", "file": "Game/Assets/Animations/Monster/monster_strafing_left.anim" },
+      { "id": "monster_strafe_right", "file": "Game/Assets/Animations/Monster/monster_strafing_right.anim" }
+    ],
+    "standClip": "roar",
+    "colliders": [
+      { "id": "hips", "shape": "capsule", "role": "hurt", "enabled": true, "radius": 0.9, "bone": "mixamorig:Hips", "halfHeight": 0.3, "axis": [0, 1, 0], "offset": [0, 10, 0] },
+      { "id": "chest", "shape": "capsule", "role": "hurt", "enabled": true, "radius": 1.0, "bone": "mixamorig:Spine2", "halfHeight": 0.5, "axis": [0, 1, 0], "offset": [0, 15, 0] },
+      { "id": "head", "shape": "capsule", "role": "hurt", "enabled": true, "radius": 0.55, "bone": "mixamorig:Head", "halfHeight": 0.25, "axis": [0, 1, 0], "offset": [0, 12, 0] },
+      { "id": "leftArm", "shape": "capsule", "role": "hurt", "enabled": true, "radius": 0.45, "bone": "mixamorig:LeftArm", "halfHeight": 0.45, "axis": [0, 1, 0], "offset": [0, 15, 0] },
+      { "id": "rightArm", "shape": "capsule", "role": "hurt", "enabled": true, "radius": 0.45, "bone": "mixamorig:RightArm", "halfHeight": 0.45, "axis": [0, 1, 0], "offset": [0, 15, 0] },
+      { "id": "leftForeArm", "shape": "capsule", "role": "hurt", "enabled": true, "radius": 0.4, "bone": "mixamorig:LeftForeArm", "halfHeight": 0.45, "axis": [0, 1, 0], "offset": [0, 15, 0] },
+      { "id": "rightForeArm", "shape": "capsule", "role": "hurt", "enabled": true, "radius": 0.4, "bone": "mixamorig:RightForeArm", "halfHeight": 0.45, "axis": [0, 1, 0], "offset": [0, 15, 0] },
+      { "id": "leftUpLeg", "shape": "capsule", "role": "hurt", "enabled": true, "radius": 0.55, "bone": "mixamorig:LeftUpLeg", "halfHeight": 0.5, "axis": [0, 1, 0], "offset": [0, 25, 0] },
+      { "id": "rightUpLeg", "shape": "capsule", "role": "hurt", "enabled": true, "radius": 0.55, "bone": "mixamorig:RightUpLeg", "halfHeight": 0.5, "axis": [0, 1, 0], "offset": [0, 25, 0] },
+      { "id": "leftLeg", "shape": "capsule", "role": "hurt", "enabled": true, "radius": 0.5, "bone": "mixamorig:LeftLeg", "halfHeight": 0.5, "axis": [0, 1, 0], "offset": [0, 20, 0] },
+      { "id": "rightLeg", "shape": "capsule", "role": "hurt", "enabled": true, "radius": 0.5, "bone": "mixamorig:RightLeg", "halfHeight": 0.5, "axis": [0, 1, 0], "offset": [0, 20, 0] },
+      { "id": "leftHand", "shape": "capsule", "role": "attack", "enabled": false, "radius": 0.5, "bone": "mixamorig:LeftHand", "halfHeight": 0.5, "offset": [0, 10, 0] },
+      { "id": "rightHand", "shape": "capsule", "role": "attack", "enabled": false, "radius": 0.5, "bone": "mixamorig:RightHand", "halfHeight": 0.5, "offset": [0, 10, 0] },
+      { "id": "counter", "shape": "capsule", "role": "counter", "enabled": false, "radius": 1.6, "bone": "mixamorig:Spine2", "halfHeight": 0.6 },
+      { "id": "slam", "shape": "sphere", "role": "attack", "enabled": false, "radius": 1.2, "between": ["mixamorig:LeftHand", "mixamorig:RightHand"] }
+    ]
+  },
+  "attributes": [],
+  "inputActions": [],
+  "effects": [],
+  "events": [],
+  "behavior": { "layers": [] }
+}

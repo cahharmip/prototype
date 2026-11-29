@@ -59,18 +59,27 @@ static std::string HeadlessPlayerJson(GameObject* body, const std::vector<std::u
 }
 static void HeadlessLogTick(const std::string& player, Enemy* e)
 {
-	const DirectX::XMFLOAT3 ep = e->transform->GetPosition();
+	char enemy[512] = "null"; // no enemy (its actor file was refused or is missing)
+	if (e != nullptr)
+	{
+		const DirectX::XMFLOAT3 ep = e->transform->GetPosition();
+		snprintf(enemy, sizeof(enemy), "{\"state\":\"%s\",\"pos\":[%.4f,%.4f,%.4f],\"yaw\":%.4f,\"hp\":%d,\"stagger\":%d,\"frame\":%.4f}",
+			e->HeadlessStateName(), ep.x, ep.y, ep.z, e->transform->GetRotation().y, e->HeadlessHp(), e->HeadlessStagger(), e->HeadlessFrame());
+	}
 	char line[1024];
-	snprintf(line, sizeof(line),
-		"{\"tick\":%d,\"input\":[%s],\"player\":%s,"
-		"\"enemy\":{\"state\":\"%s\",\"pos\":[%.4f,%.4f,%.4f],\"yaw\":%.4f,\"hp\":%d,\"stagger\":%d,\"frame\":%.4f},"
-		"\"timescale\":%.4f,\"hits\":[%s]",
-		Headless::Tick(), Headless::PressedText().c_str(), player.c_str(),
-		e->HeadlessStateName(), ep.x, ep.y, ep.z, e->transform->GetRotation().y, e->HeadlessHp(), e->HeadlessStagger(), e->HeadlessFrame(),
-		GameTime::GetTimeScale(), s_headlessHits.c_str());
+	snprintf(line, sizeof(line), "{\"tick\":%d,\"input\":[%s],\"player\":%s,\"enemy\":%s,\"timescale\":%.4f,\"hits\":[%s]",
+		Headless::Tick(), Headless::PressedText().c_str(), player.c_str(), enemy, GameTime::GetTimeScale(), s_headlessHits.c_str());
 	// the trace can be long: it goes after the fixed-size part
 	const std::string whyNot = s_headlessWhyNot.empty() ? std::string() : ",\"whynot\":[" + s_headlessWhyNot + "]";
 	Headless::WriteLine(line + whyNot + "}");
+}
+
+// one message listing every problem of an actor file that does not run, so one look shows all there is to fix
+static void LogRefusedActor(const std::string& file, const std::vector<std::string>& problems)
+{
+	std::wstring msg = L"ACTOR REFUSED " + Debug::ToWideString(file.c_str()) + L" (" + std::to_wstring(problems.size()) + L" problems, nothing of it runs):\n";
+	for (const std::string& p : problems) msg += L"  - " + Debug::ToWideString(p.c_str()) + L"\n";
+	Debug::Log(msg);
 }
 
 void DemoScene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Renderer* renderer, UINT width, UINT height)
@@ -134,11 +143,15 @@ void DemoScene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Rendere
 	actorContext.startBehavior = false;
 	m_actors = LoadActorFolder(kActorsFolder, actorContext);
 	ActorBody* playerBody = nullptr;
+	// the enemy's actor: its body is the C++ Enemy (its states and brain are still that class's), built after the
+	// others; with no states in its file its actor is not ticked with them
+	std::unique_ptr<ActorRuntime> enemyActor;
 	// Q-13: the body section and the names the Tasks give it are checked here, together, so a broken actor gets ONE
 	// refusal listing all of it and never runs (it is dropped with its body)
 	for (auto it = m_actors.begin(); it != m_actors.end();)
 	{
 		std::unique_ptr<ActorRuntime>& actor = *it;
+		if (actor->id == kEnemyActorId) { enemyActor = std::move(actor); it = m_actors.erase(it); continue; }
 		std::unique_ptr<ActorBody> body = std::make_unique<ActorBody>();
 		std::vector<std::string> problems;
 		if (body->Load(actor->file, problems))
@@ -153,9 +166,7 @@ void DemoScene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Rendere
 		}
 		if (!problems.empty())
 		{
-			std::wstring msg = L"ACTOR REFUSED " + Debug::ToWideString(actor->file.c_str()) + L" (" + std::to_wstring(problems.size()) + L" problems, nothing of it runs):\n";
-			for (const std::string& p : problems) msg += L"  - " + Debug::ToWideString(p.c_str()) + L"\n";
-			Debug::Log(msg);
+			LogRefusedActor(actor->file, problems);
 			body.reset(); // first: its timelines call into the actor's Tasks
 			it = m_actors.erase(it);
 			continue;
@@ -177,13 +188,29 @@ void DemoScene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Rendere
 		m_playerScript = [motor](bool scripted, DirectX::XMFLOAT3 move) { motor->SetScripted(scripted, move); };
 	}
 
-	m_enemy = std::make_unique<Enemy>();
-	m_enemy->Init(device);
-	m_enemy->transform->SetScale(EnemyAttackFiles::kModelScale, EnemyAttackFiles::kModelScale, EnemyAttackFiles::kModelScale);
-	m_enemy->transform->SetPosition(5.0f, 0.0f, 5.0f);
-	m_enemy->GetComponent<StageMover>()->SetStage(&m_arenaPtr->GetCollision(), &m_tune.stage, &m_tune.stage.enemy);
-	Enemy* enemyPtr = m_enemy.get();
-	m_objects.push_back(std::move(m_enemy));
+	// no enemy (its file refused or missing): the fight runs without one, nothing reads it
+	Enemy* enemyPtr = nullptr;
+	if (enemyActor == nullptr) Debug::Log(L"DemoScene: no \"" + Debug::ToWideString(kEnemyActorId) + L"\" actor in " + Debug::ToWideString(kActorsFolder) + L": the fight has no enemy\n");
+	else
+	{
+		m_enemy = std::make_unique<Enemy>();
+		std::vector<std::string> problems;
+		if (m_enemy->Load(enemyActor->file, problems))
+		{
+			m_enemy->Init(device);
+			const float scale = m_enemy->DefaultScale();
+			m_enemy->transform->SetScale(scale, scale, scale);
+			m_enemy->transform->SetPosition(5.0f, 0.0f, 5.0f);
+			m_enemy->GetComponent<StageMover>()->SetStage(&m_arenaPtr->GetCollision(), &m_tune.stage, &m_tune.stage.enemy);
+			enemyPtr = m_enemy.get();
+			m_objects.push_back(std::move(m_enemy));
+		}
+		else
+		{
+			LogRefusedActor(enemyActor->file, problems);
+			m_enemy.reset();
+		}
+	}
 
 	m_main_camera->SetTargets(m_playerBody, enemyPtr);
 	m_main_camera->SetCollisionWorld(&m_arenaPtr->GetCollision()); // R11 spring arm
@@ -194,9 +221,12 @@ void DemoScene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Rendere
 		motor->SetLockTarget(enemyPtr);
 		m_main_camera->SetLockSource([motor] { return motor->IsLockedOn(); });
 	}
-	if (!m_lookDev) enemyPtr->SetTarget(m_playerBody); // no player / look-dev: no target -> the enemy stays in Idle
-	enemyPtr->SetParticles(&m_particles);
-	enemyPtr->SetDirectorInbox(&m_director.Inbox());
+	if (enemyPtr != nullptr)
+	{
+		if (!m_lookDev) enemyPtr->SetTarget(m_playerBody); // no player / look-dev: no target -> the enemy stays in Idle
+		enemyPtr->SetParticles(&m_particles);
+		enemyPtr->SetDirectorInbox(&m_director.Inbox());
+	}
 	m_vfx.StopAll(); // a restarted run starts with no delayed / looped spawns from the last one
 
 	m_director.SetCamera(m_main_camera.get());
@@ -209,8 +239,10 @@ void DemoScene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Rendere
 	m_aura.Load(kAuraPath); // after the VFX library: it checks its effect names
 	m_rageGauge.Load(kRageGaugePath);
 	m_director.SetAura(&m_aura);
-	m_director.SetEventNames(enemyPtr->DirectorEventNames());
-	m_director.SetRefusedSources(enemyPtr->RefusedAttacks());
+	// no enemy: none of its attacks posts, so the Director skips its rows naming them (as for one refused attack file)
+	m_director.SetEventNames(enemyPtr != nullptr ? enemyPtr->DirectorEventNames() : EnemyAttackEvents::Names{});
+	m_director.SetRefusedSources(enemyPtr != nullptr ? enemyPtr->RefusedAttacks() :
+		std::vector<std::string>(std::begin(EnemyAttackFiles::kNames), std::end(EnemyAttackFiles::kNames)));
 	m_director.Load(kDirectorPath);
 	m_director.Reset();
 	for (auto& actor : m_actors) actor->directorInbox = &m_director.Inbox();
@@ -224,8 +256,8 @@ void DemoScene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Rendere
 	m_flowTime = 0.0f;
 	m_pendingScene.clear();
 	m_enemyWasRoaring = false;
-	if (!Headless::Active() && m_playIntro && !m_lookDev && m_playerBody != nullptr) StartIntro(); // the intro is the player's run-in
-	else if (m_playerBody == nullptr)
+	if (!Headless::Active() && m_playIntro && !m_lookDev && m_playerBody != nullptr && enemyPtr != nullptr) StartIntro(); // the intro is the player's run-in
+	else if (m_playerBody == nullptr && enemyPtr != nullptr)
 	{
 		// no player to follow: the camera stands where the player would and watches the enemy
 		m_main_camera->BeginCinematic();
@@ -253,14 +285,14 @@ void DemoScene::Update(uint64_t deltaTime)
 	if (Headless::Active())
 	{
 		std::string forced = Headless::TakeEnemyAttack(); // before the enemy updates: it acts on it this tick
-		if (!forced.empty()) m_enemyPtr->ForceNextAttack(forced);
+		if (!forced.empty() && m_enemyPtr != nullptr) m_enemyPtr->ForceNextAttack(forced);
 	}
 	if (m_lookDev) UpdateLookDev(); // before gameDt: the slow-mo hold sets the time scale for this tick
 	float gameDt = dT_f * GameTime::GetTimeScale();
 	UpdateActors(dT_f);
 	UpdateObjectsOnChannels(dT_f); 
 	ResolveWalls(); 
-	bool roaring = m_enemyPtr->IsRoaring();
+	bool roaring = m_enemyPtr != nullptr && m_enemyPtr->IsRoaring();
 	if (roaring && !m_enemyWasRoaring && m_flow == Flow::Playing)
 		m_main_camera->Shake(2.0f, m_fightRoarShakeAmplitude, 0.6f, m_roarShakeRampIn); // the roar is cut to 2 s
 	m_enemyWasRoaring = roaring;
@@ -270,7 +302,7 @@ void DemoScene::Update(uint64_t deltaTime)
 	// R11b: a body the camera is nearly inside is dithered away, not drawn over the whole screen
 	if (MeshRenderer* mesh = m_playerBody != nullptr ? m_playerBody->GetComponent<MeshRenderer>() : nullptr)
 		mesh->SetFade(m_main_camera->OcclusionFade(m_playerBody->transform->GetPosition(), m_tune.stage.player.radius, m_tune.stage.player.height));
-	if (m_enemyPtr->GetLookMesh()) m_enemyPtr->GetLookMesh()->SetFade(m_main_camera->OcclusionFade(m_enemyPtr->transform->GetPosition(), m_tune.stage.enemy.radius, m_tune.stage.enemy.height));
+	if (m_enemyPtr != nullptr && m_enemyPtr->GetLookMesh()) m_enemyPtr->GetLookMesh()->SetFade(m_main_camera->OcclusionFade(m_enemyPtr->transform->GetPosition(), m_tune.stage.enemy.radius, m_tune.stage.enemy.height));
 
 	// D-02: Event resolver (collisions -> HitResult) -> Status resolver (the verdict, the only HP writer) ->
 	// Director (cues, with the verdict as context, then its inbox)
@@ -307,7 +339,7 @@ void DemoScene::Update(uint64_t deltaTime)
 
 	if (InputManager::Get().IsKeyPressed(VK_F1)) ImGuiLayer::Get().ToggleDebug();
 	// the enemy repeats one attack (enemy_attack_test.json names the key), so a saved timeline change can be watched again and again
-	if (const int key = m_enemyPtr->RepeatAttackKey(); key >= 0 && InputManager::Get().IsKeyPressed(key)) m_enemyPtr->CycleRepeatAttack();
+	if (const int key = m_enemyPtr != nullptr ? m_enemyPtr->RepeatAttackKey() : -1; key >= 0 && InputManager::Get().IsKeyPressed(key)) m_enemyPtr->CycleRepeatAttack();
 	UpdateFlow(dT_f);
 
 	if (Headless::Active()) HeadlessLogTick(HeadlessPlayerJson(m_playerBody, m_actors), m_enemyPtr);
@@ -331,9 +363,9 @@ void DemoScene::UpdateFlow(float deltaTime) //TODO: Change it into coroutine/seq
 		if (PlayerDead())
 		{
 			ChangeFlow(Flow::PlayerDown);
-			m_enemyPtr->SetTarget(nullptr);
+			if (m_enemyPtr != nullptr) m_enemyPtr->SetTarget(nullptr);
 		}
-		else if (m_enemyPtr->IsDead())
+		else if (m_enemyPtr != nullptr && m_enemyPtr->IsDead())
 		{
 			ChangeFlow(Flow::Victory);
 			m_main_camera->FocusOn(m_enemyPtr);
@@ -752,7 +784,7 @@ void DemoScene::DrawHud()
 	bool introReleased = m_flow == Flow::Intro && m_introStep == IntroStep::Release;
 	if (m_flow == Flow::Playing || m_flow == Flow::Victory || m_flow == Flow::PlayerDown || introReleased)
 	{
-		bar(W * 0.2f, 40.0f, W * 0.6f, 14.0f, m_enemyPtr->GetHpRatio(), IM_COL32(170, 30, 40, 255));  // enemy: wide, top
+		if (m_enemyPtr != nullptr) bar(W * 0.2f, 40.0f, W * 0.6f, 14.0f, m_enemyPtr->GetHpRatio(), IM_COL32(170, 30, 40, 255));  // enemy: wide, top
 		//bar(W * 0.2f, 60.0f, W * 0.6f, 5.0f, m_enemyPtr->GetStaggerRatio(), IM_COL32(235, 175, 50, 255)); // enemy stagger: full = Hurt
 		const ImVec2 playerBar(40.0f, H - 60.0f); // bottom-left; the test-mode label stands on it
 		const float playerBarWidth = W * 0.3f, playerBarHeight = 12.0f; // the rage gauge lines up under it

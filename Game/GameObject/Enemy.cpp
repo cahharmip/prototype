@@ -49,12 +49,29 @@ Enemy::Enemy()
 	m_staggerMaxSlot = m_attributes.Find("staggerMax");
 }
 
+bool Enemy::Load(const std::string& actorFile, std::vector<std::string>& problems)
+{
+	const size_t before = problems.size();
+	ActorBody::BodyDef def;
+	ActorBody::ParseBodyFile(actorFile, def, problems);
+	// the colliders its attack files name must be attack colliders of this body, or a file would bind to nothing
+	for (const char* name : EnemyAttackFiles::kHitboxes)
+	{
+		auto it = std::find_if(def.colliders.begin(), def.colliders.end(), [&](const ActorBody::ColliderDef& c) { return c.id == name; });
+		if (it == def.colliders.end()) problems.push_back(std::string("body.colliders: no collider \"") + name + "\" (the attack files name it)");
+		else if (it->role != ActorBody::ColliderRole::Attack) problems.push_back(std::string("body.colliders (") + name + "): the attack files turn it on as an attack, its \"role\" must be attack");
+	}
+	if (problems.size() != before) return false;
+	if (!ActorBody::LoadBodyFiles(def, *m_mesh, m_materials, problems)) return false;
+	m_body = std::move(def);
+	return true;
+}
+
 void Enemy::Init(ID3D11Device* device)
 {
-	LoadAssets();
 	HitReaction::Load(HitReaction::kPath, m_reactions);
 	EnemyAttackTest::Load(EnemyAttackTest::kPath, m_test);
-	transform->SetRotation(0.0f, 180.0f, 0.0f);
+	transform->SetRotation(0.0f, m_body.yaw, 0.0f);
 	transform->SetPosition(3.0f, 0.0f, 5.0f);
 	GameObject::Init(device);
 
@@ -106,7 +123,7 @@ void Enemy::DrawTuningUI()
 	const char* attackItems[] = { "cycle", "swipe", "pattern 1 (punch, hook, thrust)", "pattern 2 (punch, hook, swipe)", "pattern 3 (sequence + slam)" }; // after a roar; a run-in picks basic or pattern 1 at random
 	int forced = m_forcedAttack + 1; // list index 0 = cycle
 	if (ImGui::Combo("Next attack", &forced, attackItems, IM_ARRAYSIZE(attackItems))) m_forcedAttack = forced - 1;
-	if (ImGui::SliderFloat("Slam radius", &m_slamRadius, 0.2f, 3.0f)) m_slamHitbox->SetRadius(m_slamRadius);
+	if (ImGui::SliderFloat("Slam radius", &m_slamDef->radius, 0.2f, 3.0f)) ActorBody::SetRadius(m_slamHitbox, m_slamDef->radius);
 	ImGui::SliderInt("Slam ring points", &m_slamRingPoints, 4, 48);
 	if (ImGui::Button("Test slam ring"))
 	{
@@ -122,9 +139,16 @@ void Enemy::DrawTuningUI()
 	ImGui::Checkbox("Flip strafe direction", &m_flipStrafe);
 
 	ImGui::SeparatorText("Counter box (only counter moves hit it, on while attacking)");
-	ImGui::SliderFloat("Counter box radius", &m_counterBoxRadius, 0.5f, 3.0f);
-	ImGui::SliderFloat("Counter box half height", &m_counterBoxHalfHeight, 0.0f, 2.0f);
-	ImGui::Text("Counter box: %s", m_counterBox != nullptr && m_counterBox->IsEnabled() ? "on" : "off");
+	for (size_t i = 0; i < m_body.colliders.size() && i < m_colliders.size(); ++i)
+	{
+		ActorBody::ColliderDef& counter = m_body.colliders[i];
+		if (counter.role != ActorBody::ColliderRole::Counter) continue;
+		// UpdateCounterBox pushes these to the box every frame it is on
+		ImGui::SliderFloat("Counter box radius", &counter.radius, 0.5f, 3.0f);
+		ImGui::SliderFloat("Counter box half height", &counter.halfHeight, 0.0f, 2.0f);
+		ImGui::Text("Counter box: %s", m_colliders[i]->IsEnabled() ? "on" : "off");
+		break;
+	}
 	ImGui::SeparatorText("Stagger");
 	// read-only: the gauge is an attribute, and only the Status resolver writes attributes (Q-06)
 	ImGui::Text("Points %.0f / %.0f", m_attributes.Value(m_staggerSlot), m_attributes.Value(m_staggerMaxSlot));
@@ -140,9 +164,13 @@ void Enemy::DrawTuningUI()
 
 	if (ImGui::TreeNode("Hurtboxes"))
 	{
-		for (size_t i = 0; i < m_hurtboxDefs.size() && i < m_hurtboxes.size(); ++i)
+		// the body's capsules on a bone that get hit (the file's "hurt" colliders)
+		auto isHurtbox = [](const ActorBody::ColliderDef& def) { return def.role == ActorBody::ColliderRole::Hurt && !def.sphere && !def.onLimb; };
+		for (size_t i = 0; i < m_body.colliders.size() && i < m_colliders.size(); ++i)
 		{
-			HurtboxDef& def = m_hurtboxDefs[i];
+			ActorBody::ColliderDef& def = m_body.colliders[i];
+			if (!isHurtbox(def)) continue;
+			CapsuleCollider* box = static_cast<CapsuleCollider*>(m_colliders[i]);
 			ImGui::PushID((int)i);
 			if (ImGui::TreeNode(def.bone.c_str()))
 			{
@@ -153,24 +181,27 @@ void Enemy::DrawTuningUI()
 				changed |= ImGui::SliderFloat3("Axis (bone local)", &def.axis.x, -1.0f, 1.0f);
 				if (changed)
 				{
-					m_hurtboxes[i]->SetRadius(def.radius);
-					m_hurtboxes[i]->SetHalfHeight(def.halfHeight);
-					m_hurtboxes[i]->SetCenterOffset(def.offset);
-					m_hurtboxes[i]->SetLocalAxis(def.axis);
+					box->SetRadius(def.radius);
+					box->SetHalfHeight(def.halfHeight);
+					box->SetCenterOffset(def.offset);
+					box->SetLocalAxis(def.axis);
 				}
 				ImGui::TreePop();
 			}
 			ImGui::PopID();
 		}
-		// Copies the table in C++ form to the clipboard, ready to paste back into SetupCollider()
+		// Copies them as collider lines of the actor file, ready to paste over the same lines in its "colliders"
 		if (ImGui::Button("Copy hurtbox values"))
 		{
 			std::string table;
-			for (const HurtboxDef& def : m_hurtboxDefs)
+			for (const ActorBody::ColliderDef& def : m_body.colliders)
 			{
-				char line[256];
-				sprintf_s(line, "\t\t{ \"%s\", %.2ff, %.2ff, { %.2ff, %.2ff, %.2ff }, { %.1ff, %.1ff, %.1ff } },\n",
-					def.bone.c_str(), def.radius, def.halfHeight, def.axis.x, def.axis.y, def.axis.z, def.offset.x, def.offset.y, def.offset.z);
+				if (!isHurtbox(def)) continue;
+				char line[384];
+				sprintf_s(line, "      { \"id\": \"%s\", \"shape\": \"capsule\", \"role\": \"hurt\", \"enabled\": %s, \"radius\": %.2f, \"bone\": \"%s\", \"halfHeight\": %.2f, "
+					"\"axis\": [%.2f, %.2f, %.2f], \"offset\": [%.1f, %.1f, %.1f] },\n",
+					def.id.c_str(), def.enabled ? "true" : "false", def.radius, def.bone.c_str(), def.halfHeight, def.axis.x, def.axis.y, def.axis.z,
+					def.offset.x, def.offset.y, def.offset.z);
 				table += line;
 			}
 			ImGui::SetClipboardText(table.c_str());
@@ -179,33 +210,12 @@ void Enemy::DrawTuningUI()
 	}
 }
 
-void Enemy::LoadAssets()
-{
-	const std::string modelPath = EnemyAttackFiles::kModelFile;
-	if (!m_mesh->Load(modelPath, ""))
-	{
-		MessageBox(nullptr, L"MeshRenderer: Model Load failed", L"Error", MB_OK);
-	}
-	// R09: the material file names the maps + the material ID map (0 leather/horn/teeth, 1 hide, 2 spikes)
-	m_materials = &ResourceManager::GetInstance().GetMaterialSet(m_materialPath);
-	if (!m_materials->file.materialIdMap.empty())
-		m_mesh->SplitIntoSlots(m_materials->file.materialIdMap, m_materials->file.SlotCount());
-
-	// the clip table is shared with the editor, which checks the attack files' clip names and ranges against it
-	for (const EnemyAttackFiles::ClipFile& clip : EnemyAttackFiles::kClips)
-	{
-		if (!ResourceManager::GetInstance().LoadAnimation(clip.path, clip.name, modelPath))
-		{
-			MessageBox(nullptr, L"Animation: Animation Load failed", L"Error", MB_OK);
-		}
-	}
-}
-
 void Enemy::SetupMaterial(ID3D11Device* device)
 {
 	// R09: every slot's shading model and parameters come from the material file (Game/Assets/Materials/);
 	// the maps it names are the Mixamo bear's own (side-car PNGs, the cooked .model keeps only the diffuse)
-	ApplyMaterialSet(device, *m_mesh, *m_materials, L"Engine/Shader/SkinnedVertexShader.hlsl");
+	const std::wstring shader = Debug::ToWideString(m_body.vertexShader.c_str());
+	ApplyMaterialSet(device, *m_mesh, *m_materials, shader.c_str());
 }
 
 void Enemy::SetupCollider()
@@ -231,7 +241,7 @@ void Enemy::SetupCollider()
 				bool otherIsAttack = otherAttacker != nullptr && otherAttacker->IsAttackCollider(info.collide);
 				if (!otherIsAttack) continue;
 				// the counter box only takes counter moves; anything else has to reach a real hurtbox
-				if (info.owner == m_counterBox && !otherAttacker->IsCounterAttack()) continue;
+				if (RoleOf(info.owner) == ActorBody::ColliderRole::Counter && !otherAttacker->IsCounterAttack()) continue;
 
 				uint32_t attackId = otherAttacker->GetAttackId();
 				auto it = m_lastHitAttackId.find(other);
@@ -278,85 +288,26 @@ void Enemy::SetupCollider()
 			return result;
 		}
 	);
-	// Hurtboxes: one capsule per body part, each following its bone. Sizes are first guesses: tune them with
-	// F1 -> Enemy -> Hurtboxes while the debug draw is on, then "Copy hurtbox values" and paste the lines back here.
-	// radius / halfHeight = world units; offset = bone-local units (file cm, x0.02 by the model scale).
-	m_hurtboxDefs = {
-		//  bone                        radius  halfH   axis              offset (bone local)
-		{ "mixamorig:Hips",             0.9f,   0.3f,   { 0, 1, 0 },      { 0, 10, 0 } },
-		{ "mixamorig:Spine2",           1.0f,   0.5f,   { 0, 1, 0 },      { 0, 15, 0 } },
-		{ "mixamorig:Head",             0.55f,  0.25f,  { 0, 1, 0 },      { 0, 12, 0 } },
-		{ "mixamorig:LeftArm",          0.45f,  0.45f,  { 0, 1, 0 },      { 0, 15, 0 } },
-		{ "mixamorig:RightArm",         0.45f,  0.45f,  { 0, 1, 0 },      { 0, 15, 0 } },
-		{ "mixamorig:LeftForeArm",      0.4f,   0.45f,  { 0, 1, 0 },      { 0, 15, 0 } },
-		{ "mixamorig:RightForeArm",     0.4f,   0.45f,  { 0, 1, 0 },      { 0, 15, 0 } },
-		{ "mixamorig:LeftUpLeg",        0.55f,  0.5f,   { 0, 1, 0 },      { 0, 25, 0 } },
-		{ "mixamorig:RightUpLeg",       0.55f,  0.5f,   { 0, 1, 0 },      { 0, 25, 0 } },
-		{ "mixamorig:LeftLeg",          0.5f,   0.5f,   { 0, 1, 0 },      { 0, 20, 0 } }, // the old single hurtbox
-		{ "mixamorig:RightLeg",         0.5f,   0.5f,   { 0, 1, 0 },      { 0, 20, 0 } },
-	};
-
-	for (const HurtboxDef& def : m_hurtboxDefs)
-	{
-		CapsuleCollider* box = m_collider->AddCapsuleCollider(def.bone, m_skeleton->GetBoneWorldTransform(def.bone),
-			def.radius, def.halfHeight, def.axis, def.offset);
-		std::string bone = def.bone;
-		box->AddOnUpdate(
-			[this, box, bone](float deltatime)
-			{
-				box->SetCenter(m_skeleton->GetBoneWorldTransform(bone));
-			}
-		);
-		m_hurtboxes.push_back(box);
-	}
-
-	// the attack boxes' shapes are shared with the editor's preview (EnemyAttackFiles::kHitboxShapes)
-	const EnemyAttackFiles::HitboxShape& left = EnemyAttackFiles::kHitboxShapes[EnemyAttackFiles::kLeftHand];
-	m_handHitbox = m_collider->AddCapsuleCollider("RightHand", m_skeleton->GetBoneWorldTransform(left.bone),
-		left.radius, left.halfHeight,
-		{ 0.0f, 1.0f, 0.0f },
-		{ 0.0f, left.offsetY, 0.0f },
-		false
-	);
-
-	m_handHitbox->AddOnUpdate(
-		[this, bone = std::string(left.bone)](float deltatime)
+	// its colliders from the actor file, in file order (the hit checks walk them in it): the hurtboxes (one capsule per
+	// body part, tuned with F1 -> Enemy -> Hurtboxes while the debug draw is on), the attack boxes its attack files
+	// turn on, the counter box (on only while it attacks, UpdateCounterBox)
+	m_colliders = ActorBody::BuildColliders(*m_collider, *m_skeleton, m_body.colliders);
+	auto find = [this](const char* id) -> BaseCollider*
 		{
-			m_handHitbox->SetCenter(m_skeleton->GetBoneWorldTransform(bone));
-		}
-	);
+			for (size_t i = 0; i < m_body.colliders.size(); ++i) if (m_body.colliders[i].id == id) return m_colliders[i];
+			return nullptr;
+		};
+	m_handHitbox = find(EnemyAttackFiles::kHitboxes[EnemyAttackFiles::kLeftHand]);
+	m_rightHandHitbox = find(EnemyAttackFiles::kHitboxes[EnemyAttackFiles::kRightHand]);
+	m_slamHitbox = find(EnemyAttackFiles::kHitboxes[EnemyAttackFiles::kSlam]);
+	for (ActorBody::ColliderDef& c : m_body.colliders) if (c.id == EnemyAttackFiles::kHitboxes[EnemyAttackFiles::kSlam]) m_slamDef = &c;
+}
 
-	const EnemyAttackFiles::HitboxShape& right = EnemyAttackFiles::kHitboxShapes[EnemyAttackFiles::kRightHand];
-	m_rightHandHitbox = m_collider->AddCapsuleCollider("RightHandAttack", m_skeleton->GetBoneWorldTransform(right.bone),
-		right.radius, right.halfHeight,
-		{ 0.0f, 1.0f, 0.0f },
-		{ 0.0f, right.offsetY, 0.0f },
-		false
-	);
-	m_rightHandHitbox->AddOnUpdate(
-		[this, bone = std::string(right.bone)](float deltatime)
-		{
-			m_rightHandHitbox->SetCenter(m_skeleton->GetBoneWorldTransform(bone));
-		}
-	);
-
-	// counter box: round the spine, off until UpdateCounterBox turns it on (Attacking only)
-	m_counterBox = m_collider->AddCapsuleCollider("CounterBox", m_skeleton->GetBoneWorldTransform("mixamorig:Spine2"),
-		m_counterBoxRadius, m_counterBoxHalfHeight, { 0.0f, 1.0f, 0.0f }, {}, false);
-	m_counterBox->SetDebugColor({ 1.0f, 0.5f, 0.0f, 0.9f }); // orange: not a hurtbox
-
-	// slam: one sphere halfway between both hands (they come down together)
-	m_slamHitbox = m_collider->AddSphereCollider("Slam", DirectX::XMMatrixIdentity(), m_slamRadius, {}, false);
-	const EnemyAttackFiles::HitboxShape& slam = EnemyAttackFiles::kHitboxShapes[EnemyAttackFiles::kSlam];
-	m_slamHitbox->AddOnUpdate(
-		[this, a = std::string(slam.bone), b = std::string(slam.bone2)](float deltatime)
-		{
-			DirectX::XMMATRIX left = m_skeleton->GetBoneWorldTransform(a);
-			DirectX::XMMATRIX right = m_skeleton->GetBoneWorldTransform(b);
-			DirectX::XMVECTOR middle = DirectX::XMVectorScale(DirectX::XMVectorAdd(left.r[3], right.r[3]), 0.5f);
-			m_slamHitbox->SetCenter(DirectX::XMMatrixTranslationFromVector(middle));
-		}
-	);
+std::optional<ActorBody::ColliderRole> Enemy::RoleOf(const BaseCollider* collider) const
+{
+	for (size_t i = 0; i < m_colliders.size(); ++i)
+		if (m_colliders[i] == collider) return m_body.colliders[i].role;
+	return std::nullopt;
 }
 
 void Enemy::SetupAnimation()
@@ -375,8 +326,8 @@ void Enemy::SetupAnimation()
 	);
 
 	// The attacks are data (Game/Assets/Timelines/Enemy/*.timeline). A file names a hitbox or a tracking behaviour;
-	// these are the ones the enemy offers.
-	// Same order as EnemyAttackFiles::kHitboxes / kTracking, where the names are written once (the editor checks the
+	// these are the ones the enemy offers. A hitbox name is its collider's id in the actor file; the tracking
+	// functions are in EnemyAttackFiles::kTracking order, where the names are written once (the editor checks the
 	// files against those names too).
 	BaseCollider* hitboxes[] = { m_handHitbox, m_rightHandHitbox, m_slamHitbox };
 	// Every tracking window carries its own reach / warp numbers (the file), so one behaviour serves windows that end at
@@ -643,11 +594,17 @@ void Enemy::LandAtReach(float reach, float maxStep, float progress, float lastPr
 void Enemy::UpdateCounterBox()
 {
 	bool on = m_stateMachine->GetCurrentState() == State::Attacking && !IsDead();
-	m_counterBox->SetEnable(on);
-	if (!on) return;
-	m_counterBox->SetRadius(m_counterBoxRadius);
-	m_counterBox->SetHalfHeight(m_counterBoxHalfHeight);
-	m_counterBox->SetCenter(m_skeleton->GetBoneWorldTransform("mixamorig:Spine2"));
+	for (size_t i = 0; i < m_body.colliders.size() && i < m_colliders.size(); ++i)
+	{
+		const ActorBody::ColliderDef& def = m_body.colliders[i];
+		if (def.role != ActorBody::ColliderRole::Counter) continue;
+		BaseCollider* box = m_colliders[i];
+		box->SetEnable(on);
+		if (!on) continue;
+		ActorBody::SetRadius(box, def.radius);
+		if (box->GetShape() == ColliderShape::Capsule) static_cast<CapsuleCollider*>(box)->SetHalfHeight(def.halfHeight);
+		box->Update(0.0f); // its own placement (on its bone), with the size just set
+	}
 }
 
 void Enemy::UpdateAttackIds()
@@ -759,7 +716,7 @@ void Enemy::EmitSlamRing(DirectX::XMFLOAT3 center)
 		float dz = sinf(angle);
 
 		SparkBurst edge;
-		edge.position = { center.x + dx * m_slamRadius, groundY, center.z + dz * m_slamRadius };
+		edge.position = { center.x + dx * m_slamDef->radius, groundY, center.z + dz * m_slamDef->radius };
 		edge.direction = { dx * 0.3f, 1.0f, dz * 0.3f }; // up and a little outward
 		edge.count = 4;
 		edge.spread = 0.25f;

@@ -11,6 +11,7 @@
 #include "IAttacker.h"
 #include "IHitReceiver.h"
 #include "HitReaction.h"
+#include "../Actor/Body/ActorBody.h"
 #include "../Actor/Runtime/Attributes.h"
 #include "../Actor/Runtime/Event.h"
 #include "../Timeline/EnemyAttackEvents.h"
@@ -67,12 +68,14 @@ public:
 	bool StrikePoint(DirectX::XMFLOAT3& out) const override; // the centre of the attack box open now
 
 	uint32_t GetAttackId() const override { return m_actionStatus.attackId; }
-	bool IsAttackCollider(const BaseCollider* collider) const override {
-		return collider != nullptr && (collider == m_handHitbox || collider == m_rightHandHitbox || collider == m_slamHitbox);
-	}
+	bool IsAttackCollider(const BaseCollider* collider) const override { return RoleOf(collider) == ActorBody::ColliderRole::Attack; }
 
 	Enemy();
 
+	// its body from the actor file's "body" section, by the same parser and loaders as any actor's body (ActorBody):
+	// false = refused, every problem in `problems`, nothing of it may run. Call before Init.
+	bool Load(const std::string& actorFile, std::vector<std::string>& problems);
+	float DefaultScale() const { return m_body.scale; }
 	void Init(ID3D11Device* device) override;
 	void Update(float deltaTime) override;
 	bool IsDead() const { return m_attributes.Value(m_hpSlot) <= 0.0f; }
@@ -107,7 +110,6 @@ private:
 	};
 
 
-	void LoadAssets();
 	void SetupMaterial(ID3D11Device* device);
 	void SetupCollider();
 	void SetupAnimation();
@@ -140,33 +142,25 @@ private:
 	void ReadVerdicts(); // its board: what the Status resolver decided last tick -> its own reactions
 
 	MeshRenderer* m_mesh = nullptr;
-	const std::string m_materialPath = EnemyAttackFiles::kMaterialFile; // shared with the editor's preview
 	MaterialSet* m_materials = nullptr; // R09b: the shared set (ResourceManager), same objects in every scene
 	Collider* m_collider = nullptr;
-	struct HurtboxDef
-	{
-		std::string bone;
-		float radius;                  // world units
-		float halfHeight;              // world units
-		DirectX::XMFLOAT3 axis;        // bone local
-		DirectX::XMFLOAT3 offset;      // bone local (file units, scaled by the model)
-	};
-	std::vector<HurtboxDef> m_hurtboxDefs;        // filled in SetupCollider(); F1 edits these and pushes them to the capsules
-	std::vector<CapsuleCollider*> m_hurtboxes;    // same order as m_hurtboxDefs
-	CapsuleCollider* m_handHitbox = nullptr;      // the LEFT hand (m_handBoneName), used by the swipe
-	CapsuleCollider* m_rightHandHitbox = nullptr;
-	SphereCollider* m_slamHitbox = nullptr;       // between both hands (pattern 3 slam)
+	// the actor file's body; F1 edits its collider numbers in memory and pushes them to the colliders
+	ActorBody::BodyDef m_body;
+	std::vector<BaseCollider*> m_colliders; // m_body.colliders order
+	std::optional<ActorBody::ColliderRole> RoleOf(const BaseCollider* collider) const; // empty = not one of its colliders
+	// the attack boxes its attack files name (EnemyAttackFiles::kHitboxes), found by those names in its body
+	BaseCollider* m_handHitbox = nullptr;         // the LEFT hand, used by the swipe
+	BaseCollider* m_rightHandHitbox = nullptr;
+	BaseCollider* m_slamHitbox = nullptr;         // between both hands (pattern 3 slam)
+	ActorBody::ColliderDef* m_slamDef = nullptr;  // its radius is the slam ring's too
 	bool m_counterHold = false;
 	bool m_furyHold = false; // HoldForFury .. ReleaseFuryHold: no time for its states, frozen pose, no attack
 	int m_counterHoldFrames = 0;                  // safety: released by itself after kCounterHoldMaxFrames
 	static constexpr int kCounterHoldMaxFrames = 240;
 	static constexpr int kFuryHoldFreezeFrames = 2; // re-armed every held tick: only ReleaseFuryHold ends the hold
-	// Counter box: a bigger capsule round the body, on only while it attacks, hit only by counter moves (the knee).
-	// Makes a counter land when the knee comes near, instead of having to touch the exact body-part hurtboxes.
-	// Normal attacks pass through it (they still need the real hurtboxes). TUNE in F1 > Enemy > Counter box.
-	CapsuleCollider* m_counterBox = nullptr;
-	float m_counterBoxRadius = 1.6f;      // the spine hurtbox is 1.0
-	float m_counterBoxHalfHeight = 0.6f;
+	// Counter box: its "counter" colliders (a bigger capsule round the body, hit only by counter moves, the knee) are
+	// on only while it attacks. Makes a counter land when the knee comes near, instead of having to touch the exact
+	// body-part hurtboxes. TUNE in F1 > Enemy > Counter box (the first one).
 	void UpdateCounterBox();
 	bool m_attackColliderWasOn[3] = {};           // left, right, slam: last frame's enabled, for UpdateAttackIds
 	Skeleton* m_skeleton = nullptr;
@@ -190,7 +184,6 @@ private:
 	float m_trackDegPerFrame = 6.0f;
 	float m_lastTrackProgress = -1.0f;
 	float m_lastComboProgress = -1.0f;
-	float m_slamRadius = EnemyAttackFiles::kHitboxShapes[EnemyAttackFiles::kSlam].radius; // F1 tunes it live
 	ParticleSystem* m_particles = nullptr;
 	int m_slamRingPoints = 16;   // bursts around the edge: the ring shows the slam radius
 	int m_nextAttack = 0;        // cycles through the attacks
