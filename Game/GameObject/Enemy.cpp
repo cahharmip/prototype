@@ -14,6 +14,7 @@
 #include "HitMotion.h"
 #include "StageMover.h"
 #include <algorithm>
+#include <cassert>
 #include <iterator>
 
 namespace
@@ -53,7 +54,8 @@ bool Enemy::Load(const std::string& actorFile, std::vector<std::string>& problem
 {
 	const size_t before = problems.size();
 	ActorBody::BodyDef def;
-	ActorBody::ParseBodyFile(actorFile, def, problems);
+	// a body that does not parse has no trustworthy collider list: its own problems are the whole story
+	if (!ActorBody::ParseBodyFile(actorFile, def, problems)) return false;
 	// the colliders its attack files name must be attack colliders of this body, or a file would bind to nothing
 	for (const char* name : EnemyAttackFiles::kHitboxes)
 	{
@@ -123,7 +125,7 @@ void Enemy::DrawTuningUI()
 	const char* attackItems[] = { "cycle", "swipe", "pattern 1 (punch, hook, thrust)", "pattern 2 (punch, hook, swipe)", "pattern 3 (sequence + slam)" }; // after a roar; a run-in picks basic or pattern 1 at random
 	int forced = m_forcedAttack + 1; // list index 0 = cycle
 	if (ImGui::Combo("Next attack", &forced, attackItems, IM_ARRAYSIZE(attackItems))) m_forcedAttack = forced - 1;
-	if (ImGui::SliderFloat("Slam radius", &m_slamDef->radius, 0.2f, 3.0f)) ActorBody::SetRadius(m_slamHitbox, m_slamDef->radius);
+	if (float& slam = SlamRadius(); ImGui::SliderFloat("Slam radius", &slam, 0.2f, 3.0f)) ActorBody::SetRadius(m_slamHitbox, slam);
 	ImGui::SliderInt("Slam ring points", &m_slamRingPoints, 4, 48);
 	if (ImGui::Button("Test slam ring"))
 	{
@@ -241,7 +243,7 @@ void Enemy::SetupCollider()
 				bool otherIsAttack = otherAttacker != nullptr && otherAttacker->IsAttackCollider(info.collide);
 				if (!otherIsAttack) continue;
 				// the counter box only takes counter moves; anything else has to reach a real hurtbox
-				if (RoleOf(info.owner) == ActorBody::ColliderRole::Counter && !otherAttacker->IsCounterAttack()) continue;
+				if (ActorBody::PassesThrough(m_colliders, m_body.colliders, info.owner, *otherAttacker)) continue;
 
 				uint32_t attackId = otherAttacker->GetAttackId();
 				auto it = m_lastHitAttackId.find(other);
@@ -300,14 +302,14 @@ void Enemy::SetupCollider()
 	m_handHitbox = find(EnemyAttackFiles::kHitboxes[EnemyAttackFiles::kLeftHand]);
 	m_rightHandHitbox = find(EnemyAttackFiles::kHitboxes[EnemyAttackFiles::kRightHand]);
 	m_slamHitbox = find(EnemyAttackFiles::kHitboxes[EnemyAttackFiles::kSlam]);
-	for (ActorBody::ColliderDef& c : m_body.colliders) if (c.id == EnemyAttackFiles::kHitboxes[EnemyAttackFiles::kSlam]) m_slamDef = &c;
+	for (size_t i = 0; i < m_body.colliders.size(); ++i) if (m_body.colliders[i].id == EnemyAttackFiles::kHitboxes[EnemyAttackFiles::kSlam]) m_slamIndex = (int)i;
 }
 
-std::optional<ActorBody::ColliderRole> Enemy::RoleOf(const BaseCollider* collider) const
+float& Enemy::SlamRadius()
 {
-	for (size_t i = 0; i < m_colliders.size(); ++i)
-		if (m_colliders[i] == collider) return m_body.colliders[i].role;
-	return std::nullopt;
+	// Load refuses a body without the slam collider, so the index is always set once the enemy runs
+	assert(m_slamIndex >= 0 && m_slamIndex < (int)m_body.colliders.size());
+	return m_body.colliders[m_slamIndex].radius;
 }
 
 void Enemy::SetupAnimation()
@@ -603,7 +605,9 @@ void Enemy::UpdateCounterBox()
 		if (!on) continue;
 		ActorBody::SetRadius(box, def.radius);
 		if (box->GetShape() == ColliderShape::Capsule) static_cast<CapsuleCollider*>(box)->SetHalfHeight(def.halfHeight);
-		box->Update(0.0f); // its own placement (on its bone), with the size just set
+		// the Collider component's pass ran before this frame's pose and skipped the box while it was off: run its own
+		// placement now (bone, limb or between, whatever the file says), with the size just set, before the hit checks
+		box->Update(0.0f);
 	}
 }
 
@@ -716,7 +720,7 @@ void Enemy::EmitSlamRing(DirectX::XMFLOAT3 center)
 		float dz = sinf(angle);
 
 		SparkBurst edge;
-		edge.position = { center.x + dx * m_slamDef->radius, groundY, center.z + dz * m_slamDef->radius };
+		edge.position = { center.x + dx * SlamRadius(), groundY, center.z + dz * SlamRadius() };
 		edge.direction = { dx * 0.3f, 1.0f, dz * 0.3f }; // up and a little outward
 		edge.count = 4;
 		edge.spread = 0.25f;

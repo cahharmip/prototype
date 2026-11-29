@@ -95,6 +95,11 @@ public:
 	static std::vector<BaseCollider*> BuildColliders(Collider& collider, Skeleton& skeleton, const std::vector<ColliderDef>& defs);
 	// a capsule's or a sphere's radius (the two keep it apart)
 	static void SetRadius(BaseCollider* box, float radius);
+	// the role of `collider` among `boxes` (built from `defs`, same order); empty = not one of them
+	static std::optional<ColliderRole> RoleOf(const std::vector<BaseCollider*>& boxes, const std::vector<ColliderDef>& defs, const BaseCollider* collider);
+	// true = `attacker`'s blow passes through our `collider` (a "counter" collider takes only a counter move)
+	static bool PassesThrough(const std::vector<BaseCollider*>& boxes, const std::vector<ColliderDef>& defs, const BaseCollider* collider,
+		const IAttacker& attacker);
 
 	// reads the "body" section of an actor file; false = refused, every problem in `problems` (call before Init)
 	bool Load(const std::string& actorFile, std::vector<std::string>& problems);
@@ -146,7 +151,6 @@ public:
 
 private:
 	void SetupColliders();
-	std::optional<ColliderRole> RoleOf(const BaseCollider* collider) const; // empty = not one of this body's colliders
 	static void PlaceOnLimb(Skeleton& skeleton, BaseCollider* box, const ColliderDef& def);
 	HitResult ClassifyHit(const std::vector<HitInfo>& hits);
 	void BeforeBehavior(ActorRuntime& actor); // the body's own step each tick (lock-on, the move direction)

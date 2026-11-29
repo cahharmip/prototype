@@ -68,7 +68,10 @@ public:
 	bool StrikePoint(DirectX::XMFLOAT3& out) const override; // the centre of the attack box open now
 
 	uint32_t GetAttackId() const override { return m_actionStatus.attackId; }
-	bool IsAttackCollider(const BaseCollider* collider) const override { return RoleOf(collider) == ActorBody::ColliderRole::Attack; }
+	bool IsAttackCollider(const BaseCollider* collider) const override
+	{
+		return ActorBody::RoleOf(m_colliders, m_body.colliders, collider) == ActorBody::ColliderRole::Attack;
+	}
 
 	Enemy();
 
@@ -147,12 +150,12 @@ private:
 	// the actor file's body; F1 edits its collider numbers in memory and pushes them to the colliders
 	ActorBody::BodyDef m_body;
 	std::vector<BaseCollider*> m_colliders; // m_body.colliders order
-	std::optional<ActorBody::ColliderRole> RoleOf(const BaseCollider* collider) const; // empty = not one of its colliders
 	// the attack boxes its attack files name (EnemyAttackFiles::kHitboxes), found by those names in its body
 	BaseCollider* m_handHitbox = nullptr;         // the LEFT hand, used by the swipe
 	BaseCollider* m_rightHandHitbox = nullptr;
 	BaseCollider* m_slamHitbox = nullptr;         // between both hands (pattern 3 slam)
-	ActorBody::ColliderDef* m_slamDef = nullptr;  // its radius is the slam ring's too
+	int m_slamIndex = -1;                         // the slam's place in m_body.colliders: its radius is the slam ring's too
+	float& SlamRadius();
 	bool m_counterHold = false;
 	bool m_furyHold = false; // HoldForFury .. ReleaseFuryHold: no time for its states, frozen pose, no attack
 	int m_counterHoldFrames = 0;                  // safety: released by itself after kCounterHoldMaxFrames

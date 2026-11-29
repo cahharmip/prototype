@@ -349,7 +349,7 @@ HitResult ActorBody::ClassifyHit(const std::vector<HitInfo>& hits)
 		const GameObject* other = info.collide->owner;
 		IAttacker* otherAttacker = dynamic_cast<IAttacker*>(info.collide->owner);
 		if (otherAttacker == nullptr || !otherAttacker->IsAttackCollider(info.collide)) continue;
-		if (RoleOf(info.owner) == ColliderRole::Counter && !otherAttacker->IsCounterAttack()) continue; // only a counter move reaches it
+		if (PassesThrough(m_colliders, m_def.colliders, info.owner, *otherAttacker)) continue;
 		const uint32_t attackId = otherAttacker->GetAttackId();
 		auto it = m_lastHitAttackId.find(other);
 		if (it != m_lastHitAttackId.end() && it->second == attackId) continue;
@@ -396,16 +396,23 @@ void ActorBody::BeginAttack(const std::string& tag, bool isCounter, SwingSide sw
 	m_swing = swing;
 }
 
-std::optional<ActorBody::ColliderRole> ActorBody::RoleOf(const BaseCollider* collider) const
+std::optional<ActorBody::ColliderRole> ActorBody::RoleOf(const std::vector<BaseCollider*>& boxes, const std::vector<ColliderDef>& defs,
+	const BaseCollider* collider)
 {
-	for (size_t i = 0; i < m_colliders.size(); ++i)
-		if (m_colliders[i] == collider) return m_def.colliders[i].role;
+	for (size_t i = 0; i < boxes.size() && i < defs.size(); ++i)
+		if (boxes[i] == collider) return defs[i].role;
 	return std::nullopt;
+}
+
+bool ActorBody::PassesThrough(const std::vector<BaseCollider*>& boxes, const std::vector<ColliderDef>& defs, const BaseCollider* collider,
+	const IAttacker& attacker)
+{
+	return RoleOf(boxes, defs, collider) == ColliderRole::Counter && !attacker.IsCounterAttack();
 }
 
 bool ActorBody::IsAttackCollider(const BaseCollider* collider) const
 {
-	return RoleOf(collider) == ColliderRole::Attack;
+	return RoleOf(m_colliders, m_def.colliders, collider) == ColliderRole::Attack;
 }
 
 float ActorBody::StrikeSide() const
