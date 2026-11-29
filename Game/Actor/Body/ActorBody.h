@@ -60,8 +60,9 @@ public:
 	bool HasClip(const std::string& id) const; // one of the body section's clips (loaded and bound to its model)
 
 	// an attack starts (a strike, a counter): a new attack id (each victim takes one hit per id), the tag the status
-	// resolver and the Director's cue table key on, and whether the enemy's counter box may take it
-	void BeginAttack(const std::string& tag, bool isCounter);
+	// resolver and the Director's cue table key on, whether the enemy's counter box may take it, and the side the
+	// blow comes from (the victim's reaction follows it)
+	void BeginAttack(const std::string& tag, bool isCounter, SwingSide swing);
 	void EndCounter() { m_isCounter = false; }
 
 	// IAttacker
@@ -71,6 +72,7 @@ public:
 	std::string AttackTag() const override { return m_attackTag; }
 	GameObject* CurrentTarget() const override;
 	float StrikeSide() const override;
+	SwingSide CurrentSwing() const override { return m_swing; }
 	bool StrikePoint(DirectX::XMFLOAT3& out) const override;
 
 	// IHitReceiver
@@ -143,5 +145,6 @@ private:
 	uint32_t m_attackId = 0;
 	std::string m_attackTag = "unknown";
 	bool m_isCounter = false;
+	SwingSide m_swing = SwingSide::Straight;
 	std::unordered_map<const GameObject*, uint32_t> m_lastHitAttackId; // one hit per attacker per attack
 };

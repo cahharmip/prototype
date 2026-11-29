@@ -25,6 +25,7 @@ namespace
 			TaskTuning::Text(tuning, "hitbox", m_tuning.hitbox, problems);
 			TaskTuning::Frames(tuning, "active", m_tuning.active, problems);
 			TaskTuning::Num(tuning, "turnSpeed", m_tuning.turnSpeed, problems);
+			TaskTuning::Swing(tuning, "side", m_tuning.side, problems);
 		}
 
 		void Bind(ActorRuntime& actor, std::vector<std::string>& problems) override
@@ -56,7 +57,7 @@ namespace
 		void Enter(TaskContext&) override
 		{
 			if (m_body == nullptr) return;
-			m_body->BeginAttack(m_tuning.attackTag, true);
+			m_body->BeginAttack(m_tuning.attackTag, true, m_tuning.side);
 			m_body->Playlist()->Play(kTimeline);
 		}
 		void Update(TaskContext& ctx) override { if (m_body) m_body->Motor()->TurnTowardLockTarget(ctx.deltaTime, m_tuning.turnSpeed); }
@@ -72,6 +73,7 @@ namespace
 			std::string hitbox;              // a collider of the body (the knee)
 			TaskTuning::Window active;       // hitbox + armor, frames@60 of the whole counter (contact at 30)
 			float turnSpeed = 0.0f;          // 1/s
+			SwingSide side = SwingSide::Straight; // where the knee comes from: the victim leans / slides the way it carries
 		} m_tuning;
 		Param<bool> m_armor;
 		ActorBody* m_body = nullptr;
