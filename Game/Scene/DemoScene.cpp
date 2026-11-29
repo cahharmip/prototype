@@ -88,6 +88,7 @@ void DemoScene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Rendere
 	// Main camera
 	m_main_camera = std::make_unique<MainCamera>();
 	m_main_camera->Init(device);
+	m_main_camera->LoadTuning(kCameraPath); // before the Director loads: its camera.Kick cues are checked against it
 	m_camera = m_main_camera->GetComponent<CameraComponent>();
 
 	m_skybox = std::make_unique<Skybox>();
@@ -262,6 +263,7 @@ void DemoScene::Update(uint64_t deltaTime)
 		m_main_camera->Shake(2.0f, m_fightRoarShakeAmplitude, 0.6f, m_roarShakeRampIn); // the roar is cut to 2 s
 	m_enemyWasRoaring = roaring;
 	m_main_camera->SetEnemyBody(m_tune.stage.enemy.radius, m_tune.stage.enemy.height); // every frame: the sliders can change them
+	m_main_camera->SetAspect(m_height > 0 ? (float)m_width / (float)m_height : 1.0f); // every frame: the window can be resized
 	m_main_camera->Update(dT_f); // must run after UpdateObjects so it orbits the player's position for THIS frame, not last frame's
 	// R11b: a body the camera is nearly inside is dithered away, not drawn over the whole screen
 	if (MeshRenderer* mesh = m_playerBody != nullptr ? m_playerBody->GetComponent<MeshRenderer>() : nullptr)

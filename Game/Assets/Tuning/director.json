@@ -13,6 +13,7 @@
         { "verb": "vfx.PlayHit", "weight": "Medium" },
         { "verb": "camera.Shake", "seconds": 0.2, "amplitude": 0.0 },
         { "verb": "camera.KickSideways", "amount": 0.06, "sideSign": 1.0 },
+        { "verb": "camera.Kick", "kick": "hitLanded" },
         { "verb": "sound.Play", "file": "hit.wav" }
       ]
     },
@@ -33,7 +34,8 @@
       "also": true,
       "when": { "victimActor": "player", "verdict": "hpLost" },
       "do": [
-        { "verb": "screenFx.PlayHurtFlash" }
+        { "verb": "screenFx.PlayHurtFlash" },
+        { "verb": "camera.Kick", "kick": "hitTaken" }
       ]
     },
     {
@@ -147,6 +149,13 @@
       "when": { "event": "BadassModeChanged" },
       "do": [
         { "verb": "aura.Follow", "profile": "rage" }
+      ]
+    },
+    {
+      "id": "player_attack_started", "name": "The player starts a swing (each combo hit)",
+      "when": { "event": "PlayerAttackStarted" },
+      "do": [
+        { "verb": "camera.Kick", "kick": "attack" }
       ]
     },
     {

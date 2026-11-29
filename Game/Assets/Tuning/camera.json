@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "clock": "real",
+  "lockOn": {
+    "framing": {
+      "keys": [
+        { "gap": 2.0, "back": 3.0, "up": 2.4, "side": 0.75, "lookShare": 0.5 },
+        { "gap": 4.5, "back": 2.4, "up": 2.0, "side": 0.65, "lookShare": 0.42 },
+        { "gap": 9.0, "back": 1.8, "up": 1.6, "side": 0.55, "lookShare": 0.38 }
+      ],
+      "enemyFitShare": 0.6
+    },
+    "composer": {
+      "centerX": 0.05,
+      "deadZone": 0.08,
+      "softZone": 0.4,
+      "hardLimit": 0.75,
+      "softTurnDegPerSec": 300.0,
+      "fastTurnDegPerSec": 600.0
+    },
+    "springs": { "anchorSeconds": 0.1, "framingSeconds": 0.2, "pitchSeconds": 0.12 }
+  },
+  "drift": { "yawDeg": 0.35, "pitchDeg": 0.25, "frequencyHz": 0.35, "octaves": 2, "fadeSeconds": 0.5 },
+  "kicks": [
+    { "id": "attack", "name": "Player swings", "right": 0.0, "up": 0.0, "forward": 0.06, "frequencyHz": 5.0, "damping": 0.5 },
+    { "id": "hitLanded", "name": "Player's hit lands", "right": 0.0, "up": -0.03, "forward": 0.12, "frequencyHz": 7.0, "damping": 0.4 },
+    { "id": "hitTaken", "name": "Player is hit", "right": 0.0, "up": 0.06, "forward": -0.2, "frequencyHz": 6.0, "damping": 0.45 }
+  ]
+}

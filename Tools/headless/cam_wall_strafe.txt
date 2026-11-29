@@ -1,0 +1,18 @@
+# cam_wall_strafe (S9b fix 1): the player's back to a wall while locked on, the enemy close. He runs east (lock off,
+# as in wall_walk_dodge) to the gate wall at x 21.2 and locks on with the enemy to the west: the camera's place behind
+# him is inside the wall, so the spring arm pulls the eye in. The forced attacks bring the enemy to him there; he
+# strafes a little both ways along the wall. The enemy must never leave the screen
+# (scratch log patch checks/patches/s9b_camlog.py; --s9b-slowturn=on pushes it to the composer's hard limit).
+5   press R3               # lock-on off: the stick is camera-relative, the camera holds still
+10  stick -0.707 0.707     # run east (+x) to the gate wall
+330 stick 0 0
+340 press R3               # lock-on on, back to the wall
+350 enemy_attack basic     # its run-in brings it to him
+560 stick 1 0              # strafe along the wall
+600 stick -1 0             # and back
+640 stick 0 0
+660 enemy_attack swipe
+820 stick 1 0
+850 stick -1 0
+880 stick 0 0
+950 end

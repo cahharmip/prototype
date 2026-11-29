@@ -43,6 +43,7 @@ namespace
 		{ "motion.Pushback", { "distance", "seconds" }, {}, true, false },
 		{ "camera.Shake", { "seconds", "amplitude" }, {}, true, true },
 		{ "camera.KickSideways", { "amount", "sideSign" }, {}, true, false },
+		{ "camera.Kick", {}, { "kick" }, true, true }, // a named shape from camera.json (S9b E layer)
 		{ "sparks.Burst", { "count", "speed", "speedMinShare", "spread", "length" }, {}, true, false },
 		{ "sparks.KneePressure", { "scale", "jetCount", "ringCount", "bodyRingBack" }, {}, true, false },
 		{ "vfx.PlayHit", {}, { "weight" }, true, false },
@@ -253,6 +254,10 @@ bool ScenarioDirector::Load(const std::string& path)
 					}
 					if (verb.verb == "vfx.PlayAtSource" && m_vfx != nullptr && !m_vfx->Has(verb.Text("effect")))
 						problems.push_back(vw + ": no VFX effect \"" + verb.Text("effect") + "\"");
+					// a refused camera.json said so itself and plays no kick: its names can't be checked, and one camera typo
+					// must not silence every cue here
+					if (verb.verb == "camera.Kick" && m_camera != nullptr && m_camera->TuningLoaded() && !m_camera->HasKick(verb.Text("kick")))
+						problems.push_back(vw + ": no camera kick \"" + verb.Text("kick") + "\" (camera.json kicks)");
 					if (verb.verb == "vfx.PlayHit" || verb.verb == "vfx.PlaySplash")
 					{
 						const std::string& wname = verb.Text("weight");
@@ -491,6 +496,7 @@ void ScenarioDirector::PlayVerb(const Verb& v, Context& ctx)
 		motion->PlayPushback(FlatDirection(ctx.attacker->transform->GetPosition(), ctx.victim->transform->GetPosition()), v.Num("distance"), v.Num("seconds"), delay);
 	}
 	else if (name == "camera.Shake") { if (m_camera) m_camera->Shake(v.Num("seconds"), v.Num("amplitude")); }
+	else if (name == "camera.Kick") { if (m_camera) m_camera->Kick(v.Text("kick")); }
 	else if (name == "camera.KickSideways")
 	{
 		const IAttacker* attacker = dynamic_cast<const IAttacker*>(ctx.attacker);
