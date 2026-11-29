@@ -10,7 +10,8 @@ using JsonStrict::Strict;
 namespace
 {
 	// the impacts the file names, each checked against the hits that exist; empty + problems = refused
-	std::vector<std::string> ReadImpacts(const std::string& path, const std::vector<std::string>& hitNames, std::vector<std::string>& problems)
+	std::vector<std::string> ReadImpacts(const std::string& path, const std::vector<std::string>& hitNames,
+		const std::vector<std::string>& refused, std::vector<std::string>& problems)
 	{
 		json j;
 		std::ifstream in(path);
@@ -29,6 +30,8 @@ namespace
 			{
 				if (!n.is_string()) { problems.push_back("impacts: every entry must be text"); continue; }
 				const std::string name = n.get<std::string>();
+				// an attack whose timeline file was refused has no hits to check against; its refusal names the file
+				if (std::find(refused.begin(), refused.end(), name.substr(0, name.find('.'))) != refused.end()) continue;
 				if (std::find(hitNames.begin(), hitNames.end(), name) == hitNames.end())
 					problems.push_back("impacts: no enemy hit \"" + name + "\" (a hit is \"<timeline>.<hit>\", e.g. attack_pattern3.slam)");
 				else if (std::find(impacts.begin(), impacts.end(), name) != impacts.end())
@@ -41,11 +44,14 @@ namespace
 
 EnemyAttackEvents::Names EnemyAttackEvents::Attach(const std::string& path, const std::vector<EnemyAttackSlowdown::Attack>& attacks, const Post& post)
 {
-	std::vector<std::string> hitNames;
+	std::vector<std::string> hitNames, refused;
 	for (const EnemyAttackSlowdown::Attack& a : attacks)
+	{
+		if (a.refused) refused.push_back(a.timeline);
 		for (const EnemyAttackSlowdown::Hit& h : a.hits) hitNames.push_back(a.timeline + "." + h.id);
+	}
 	std::vector<std::string> problems;
-	const std::vector<std::string> impacts = ReadImpacts(path, hitNames, problems);
+	const std::vector<std::string> impacts = ReadImpacts(path, hitNames, refused, problems);
 	if (!problems.empty())
 	{
 		std::wstring msg = L"ENEMY ATTACK EVENTS REFUSED " + Debug::ToWideString(path.c_str()) + L" (" + std::to_wstring(problems.size()) +
@@ -57,6 +63,7 @@ EnemyAttackEvents::Names EnemyAttackEvents::Attach(const std::string& path, cons
 	Names names;
 	for (const EnemyAttackSlowdown::Attack& attack : attacks)
 	{
+		if (attack.refused) continue; // it never plays an attack, so it has no beats
 		const std::string timeline = attack.timeline;
 		attack.target->AddTrack(new EventTimelineTrack(0, 0, [post, timeline] { post("EnemyAttackStarted", timeline); }, nullptr));
 		names.push_back({ "EnemyAttackStarted", timeline });

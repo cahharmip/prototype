@@ -6,7 +6,8 @@
 #include <vector>
 
 // The enemy's attack beats, posted to the Director's inbox from the attack timelines themselves (tracks added to the
-// BUILT timelines, at the frames of each hit's own collider window, so the generated timeline files stay as they are):
+// BUILT timelines, at the frames of each hit's own collider window in its .timeline file, so moving a hit moves its
+// beats):
 //   EnemyAttackStarted  "<timeline>"        frame 0
 //   EnemyHitWindup      "<timeline>.<hit>"  where the hit before it ends (frame 0 for the first hit)
 //   EnemyHitActive      "<timeline>.<hit>"  its collider opens

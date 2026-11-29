@@ -3,14 +3,9 @@
 #include "../../Engine/Core/ResourceManager.h"
 #include "../Timeline/EnemyIdleTimeline.h"
 #include "../Timeline/EnemyHurtTimeline.h"
-#include "../Timeline/EnemyAttackTimeline.h"
 #include "../Timeline/EnemyCounterHurtTimeline.h"
 #include "../Timeline/OneShotTimeline.h"
-#include "../Timeline/EnemyAttackBasic.h"
-#include "../Timeline/EnemyAttackPattern1.h"
-#include "../Timeline/EnemyAttackPattern2.h"
-#include "../Timeline/EnemyAttackPattern3.h"
-#include "../Timeline/EnemyAttackSlowdown.h"
+#include "../Timeline/EnemyAttackFiles.h"
 #include "IAttacker.h"
 #include "../../Engine/Library/imgui/imgui.h"
 #include "../../Engine/Core/ParticleSystem.h"
@@ -397,64 +392,47 @@ void Enemy::SetupAnimation()
 		[this](float t) { ApplyModelBend(t, HitReaction::Kind::Hurt); },
 		[this] { m_skeleton->ClearBoneOffsets(); }),
 		"hurt");
-	EnemyAttackTimeline* swipe = new EnemyAttackTimeline(m_animator, m_handHitbox,
-		[this](float progress)
-		{
-			TrackTarget(progress);
-		},
-		[this] {m_lastTrackProgress = -1.0f;});
-	m_timeline_playlist->AddTimeline(swipe, "attack");
 	m_timeline_playlist->AddTimeline(new EnemyCounterHurtTimeline(m_animator,
 		[this](float t) { ApplyModelBend(t, HitReaction::Kind::Countered); },
 		[this] { m_skeleton->ClearBoneOffsets();}),
 		"countered"
 	);
-	// Combo tracking: turn + slide to m_comboReach. The resets do nothing on purpose:
-	// InterpolationTimelineTrack calls them EVERY frame outside their window (see TrackTargetCombo).
-	// each window lands on the reach of the hit right after it (members, so F1 can tune them live)
-	auto comboTo = [this](const float* reach) { return [this, reach](float t) { TrackTargetCombo(t, *reach); }; };
-	auto noReset = [] {};
 
-	EnemyAttackBasic* basic = new EnemyAttackBasic(m_animator, m_handHitbox, m_rightHandHitbox);
-	m_timeline_playlist->AddTimeline(basic, "attack_basic");
-	EnemyAttackPattern1* pattern1 = new EnemyAttackPattern1(m_animator,
-		comboTo(&m_hookReach), noReset,   // before hit 2 (hook)
-		comboTo(&m_thrustReach), noReset, // before hit 3 (thrust)
-		m_rightHandHitbox, m_handHitbox, m_rightHandHitbox);
-	m_timeline_playlist->AddTimeline(pattern1, "attack_pattern1");
-	EnemyAttackPattern2* pattern2 = new EnemyAttackPattern2(m_animator,
-		comboTo(&m_comboReach), noReset,
-		[this](float t) { TrackTarget(t, true); }, [this] { m_lastTrackProgress = -1.0f; }, // the swipe part: same tracking as "attack", lands exactly
-		m_rightHandHitbox, m_handHitbox, m_handHitbox);                                  // the swipe slams with m_handHitbox, like "attack"
-	m_timeline_playlist->AddTimeline(pattern2, "attack_pattern2");
-	EnemyAttackPattern3* pattern3 = new EnemyAttackPattern3(m_animator,
-		m_rightHandHitbox, m_handHitbox, m_slamHitbox,
-		comboTo(&m_punchReach), noReset, // before hit 1
-		comboTo(&m_closeReach), noReset, // before hit 2
-		comboTo(&m_closeReach), noReset); // before the slam
-	m_timeline_playlist->AddTimeline(pattern3, "attack_pattern3");
-
-	// S10 / D-84: every hit's wind-up plays slower (enemy_attacks.json). The hits are each timeline's own collider
-	// windows (true = the swipe clip, which D-84 exempts); its own play-speed windows are read from the timeline.
-	using P1 = EnemyAttackPattern1; using P2 = EnemyAttackPattern2; using P3 = EnemyAttackPattern3; using B = EnemyAttackBasic;
-	const std::vector<EnemyAttackSlowdown::Attack> attacks = {
-		{ "attack", swipe, { { "swipe", swipe->HitboxStart(), swipe->HitboxEnd(), true } } },
-		{ "attack_basic", basic, {
-			{ "hookLeft", B::kLeftColliderEnabledStart, B::kLeftColliderEnabledEnd, false },
-			{ "hookRight", B::kRightColliderEnabledStart, B::kRightColliderEnabledEnd, false } } },
-		{ "attack_pattern1", pattern1, {
-			{ "punch", P1::kRightColliderEnabledStart, P1::kRightColliderEnabledEnd, false },
-			{ "hookLeft", P1::kLeftColliderEnabledStart, P1::kLeftColliderEnabledEnd, false },
-			{ "thrust", P1::kRightColliderEnabled2Start, P1::kRightColliderEnabled2End, false } } },
-		{ "attack_pattern2", pattern2, {
-			{ "punch", P2::kRightColliderEnabledStart, P2::kRightColliderEnabledEnd, false },
-			{ "hookLeft", P2::kLeftColliderEnabledStart, P2::kLeftColliderEnabledEnd, false },
-			{ "swipe", P2::kRightColliderEnabled2Start, P2::kRightColliderEnabled2End, true } } },
-		{ "attack_pattern3", pattern3, {
-			{ "rightHand", P3::kRightHitboxEnabledStart, P3::kRightHitboxEnabledEnd, false },
-			{ "leftHand", P3::kLeftHitboxEnabledStart, P3::kLeftHitboxEnabledEnd, false },
-			{ "slam", P3::kSlamHitboxEnabledStart, P3::kSlamHitboxEnabledEnd, false } } },
+	// The attacks are data (Game/Assets/Timelines/Enemy/*.timeline). A file names a hitbox or a tracking behaviour;
+	// these are the ones the enemy offers.
+	TimelineFile::Bindings bindings;
+	bindings.animator = m_animator;
+	bindings.hitboxes = { { "leftHand", m_handHitbox }, { "rightHand", m_rightHandHitbox }, { "slam", m_slamHitbox } };
+	// Combo tracking: turn + slide to a reach. The resets do nothing on purpose: InterpolationTimelineTrack calls them
+	// EVERY frame outside their window (see TrackTargetCombo). Each reach is a member, so F1 can tune it live.
+	auto comboTo = [this](const float* reach) { return TimelineFile::Slot{ [this, reach](float t) { TrackTargetCombo(t, *reach); }, [] {} }; };
+	bindings.tracking = {
+		{ "swipe", { [this](float t) { TrackTarget(t); }, [this] { m_lastTrackProgress = -1.0f; } } },
+		{ "swipeLand", { [this](float t) { TrackTarget(t, true); }, [this] { m_lastTrackProgress = -1.0f; } } }, // lands exactly
+		{ "comboReach", comboTo(&m_comboReach) },
+		{ "hookReach", comboTo(&m_hookReach) },
+		{ "thrustReach", comboTo(&m_thrustReach) },
+		{ "punchReach", comboTo(&m_punchReach) },
+		{ "closeReach", comboTo(&m_closeReach) },
 	};
+	std::vector<EnemyAttackSlowdown::Attack> attacks;
+	for (const char* name : EnemyAttackFiles::kNames)
+	{
+		TimelineFile::Doc doc;
+		Timeline* timeline = TimelineFile::Load(EnemyAttackFiles::PathOf(name), bindings, doc);
+		const bool refused = timeline == nullptr;
+		if (refused)
+		{
+			// a one-frame stand-in, so a pick of this attack ends its Attacking state at once instead of waiting forever
+			timeline = new Timeline(1);
+			timeline->isLooping = false;
+			Debug::Log(L"Enemy: the attack \"" + Debug::ToWideString(name) + L"\" is skipped (its timeline file was refused)\n");
+		}
+		m_timeline_playlist->AddTimeline(timeline, name);
+		attacks.push_back({ name, timeline, refused ? std::vector<EnemyAttackSlowdown::Hit>{} : EnemyAttackFiles::HitsOf(doc), refused });
+	}
+
+	// every hit's wind-up plays slower (enemy_attacks.json), placed from each hit's collider window
 	EnemyAttackSlowdown::Apply(EnemyAttackSlowdown::kPath, attacks);
 	m_directorEventNames = EnemyAttackEvents::Attach(EnemyAttackEvents::kPath, attacks,
 		[this](const char* id, const std::string& name) { PostToDirector(id, name); });

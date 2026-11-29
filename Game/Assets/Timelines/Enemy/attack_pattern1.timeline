@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "displayName": "Pattern 1: punch, hook, thrust",
+  "length": 161,
+  "loop": false,
+  "clips": [
+    { "clip": "monster_attack_quick_punch_animation", "start": 0, "clipIn": 0, "clipOut": 35 },
+    { "clip": "monster_hook_left_animation_edit", "start": 22, "clipIn": 0, "clipOut": 45 },
+    { "clip": "monster_thrust_right", "start": 51, "clipIn": 0, "clipOut": 110 }
+  ],
+  "tracks": [
+    { "type": "tracking", "id": "toHook", "tracking": "hookReach", "start": 23, "end": 40 },
+    { "type": "tracking", "id": "toThrust", "tracking": "thrustReach", "start": 53, "end": 80 },
+    { "type": "hitbox", "id": "punch", "hitbox": "rightHand", "start": 15, "end": 23, "swipe": false },
+    { "type": "hitbox", "id": "hookLeft", "hitbox": "leftHand", "start": 43, "end": 53, "swipe": false },
+    { "type": "hitbox", "id": "thrust", "hitbox": "rightHand", "start": 85, "end": 106, "swipe": false },
+    { "type": "playSpeed", "id": "thrustSnap", "start": 80, "end": 106, "speed": 2.0 }
+  ]
+}

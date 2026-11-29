@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "displayName": "Hooks L + R",
+  "length": 98,
+  "loop": false,
+  "clips": [
+    { "clip": "monster_hook_left_animation_edit", "start": 0, "clipIn": 0, "clipOut": 60 },
+    { "clip": "monster_hook_right_animation_edit", "start": 34, "clipIn": 0, "clipOut": 64 }
+  ],
+  "tracks": [
+    { "type": "hitbox", "id": "hookLeft", "hitbox": "leftHand", "start": 20, "end": 30, "swipe": false },
+    { "type": "hitbox", "id": "hookRight", "hitbox": "rightHand", "start": 58, "end": 68, "swipe": false }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "displayName": "Swipe",
+  "length": 160,
+  "loop": false,
+  "clips": [
+    { "clip": "monster_swipe", "start": 0, "clipIn": 0, "clipOut": 160 }
+  ],
+  "tracks": [
+    { "type": "tracking", "id": "aim", "tracking": "swipe", "start": 0, "end": 67,
+      "note": "0-40% of the clip is the wind-up; turning stops at 42%, the direction is locked from there" },
+    { "type": "hitbox", "id": "swipe", "hitbox": "leftHand", "start": 76, "end": 99, "swipe": true,
+      "note": "the hand comes down in front at 48-62% of the clip; later it would still hit during the recovery" }
+  ]
+}

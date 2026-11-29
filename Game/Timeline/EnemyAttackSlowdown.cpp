@@ -20,20 +20,8 @@ namespace
 		float playSpeed = 1.0f;     // timeline frames per world tick inside the window
 	};
 
-	// a play-speed window, the timeline's own or one placed here, [start, end) in timeline frames
-	struct Window
-	{
-		int start = 0, end = 0;
-		float speed = 1.0f;
-	};
-
-	struct Placed
-	{
-		const EnemyAttackSlowdown::Attack* attack = nullptr;
-		std::string hit;
-		Window window;
-		std::string note; // how the window was placed, for the log
-	};
+	using EnemyAttackSlowdown::Placed;
+	using EnemyAttackSlowdown::Window;
 
 	std::string Range(int s, int e) { return std::to_string(s) + "-" + std::to_string(e); }
 	bool Overlap(const Window& a, int s, int e) { return a.start < e && s < a.end; }
@@ -42,7 +30,7 @@ namespace
 	// speed-ups already covers those frames and starts before the collider opens (Pattern1's thrust is x2 from 80,
 	// its collider opens at 85), that speed-up IS the strike's launch: the slow window then ends where the speed-up
 	// starts and keeps its length (slow wind-up, then the fast snap) instead of fighting it for the same frames.
-	Placed Place(const EnemyAttackSlowdown::Attack& attack, const std::vector<Window>& own,
+	Placed PlaceOne(const EnemyAttackSlowdown::Attack& attack, const std::vector<Window>& own,
 		const EnemyAttackSlowdown::Hit& hit, const Setting& s)
 	{
 		Placed p{ &attack, hit.id, { hit.colliderStart - s.slowTimelineFrames, hit.colliderStart, s.playSpeed }, "" };
@@ -61,19 +49,11 @@ namespace
 	}
 }
 
-bool EnemyAttackSlowdown::Apply(const std::string& path, const std::vector<Attack>& attacks)
+EnemyAttackSlowdown::Plan EnemyAttackSlowdown::Place(const std::string& path, const std::vector<Attack>& attacks,
+	const std::vector<std::vector<Window>>& own)
 {
-	// each timeline's own play-speed windows, read before any is added here (a window added later in the timeline
-	// editor is checked the same way)
-	std::vector<std::vector<Window>> own;
-	for (const Attack& a : attacks)
-	{
-		std::vector<Window> list;
-		for (const PlaySpeedTrack* t : a.target->PlaySpeedWindows()) list.push_back({ t->startFrame, t->endFrame, t->Speed() });
-		own.push_back(list);
-	}
-
-	std::vector<std::string> problems;
+	Plan plan;
+	std::vector<std::string>& problems = plan.problems;
 	json j;
 	{
 		std::ifstream in(path);
@@ -85,8 +65,8 @@ bool EnemyAttackSlowdown::Apply(const std::string& path, const std::vector<Attac
 		}
 	}
 
-	std::vector<Placed> placed;
-	std::vector<std::string> skipped; // swipe hits, for the log
+	std::vector<Placed>& placed = plan.windows;
+	std::vector<std::string>& skipped = plan.swipes;
 	if (problems.empty())
 	{
 		Strict s{ problems };
@@ -119,6 +99,7 @@ bool EnemyAttackSlowdown::Apply(const std::string& path, const std::vector<Attac
 			for (size_t ai = 0; ai < attacks.size(); ++ai)
 			{
 				const Attack& a = attacks[ai];
+				if (a.refused) continue; // its hits are unknown; its own refusal already names the file
 				const std::string where = "attacks." + a.timeline;
 				auto entry = list->find(a.timeline);
 				if (entry == list->end()) { problems.push_back(where + " is missing (every enemy attack is listed, swipes too)"); continue; }
@@ -160,7 +141,7 @@ bool EnemyAttackSlowdown::Apply(const std::string& path, const std::vector<Attac
 						s.Int(*hit, "slowTimelineFrames", setting.slowTimelineFrames, kSlowFramesMin, kSlowFramesMax, at);
 					if (hit->contains("playSpeed"))
 						s.Num(*hit, "playSpeed", setting.playSpeed, kPlaySpeedMin, kPlaySpeedMax, at);
-					placed.push_back(Place(a, own[ai], h, setting));
+					placed.push_back(PlaceOne(a, own[ai], h, setting));
 				}
 			}
 		}
@@ -188,7 +169,24 @@ bool EnemyAttackSlowdown::Apply(const std::string& path, const std::vector<Attac
 						Range(placed[k].window.start, placed[k].window.end));
 		}
 	}
+	if (!problems.empty()) placed.clear();
+	return plan;
+}
 
+bool EnemyAttackSlowdown::Apply(const std::string& path, const std::vector<Attack>& attacks)
+{
+	// each timeline's own play-speed windows, read before any is added here (a window added later in the file is
+	// checked the same way)
+	std::vector<std::vector<Window>> own;
+	for (const Attack& a : attacks)
+	{
+		std::vector<Window> list;
+		if (a.target != nullptr)
+			for (const PlaySpeedTrack* t : a.target->PlaySpeedWindows()) list.push_back({ t->startFrame, t->endFrame, t->Speed() });
+		own.push_back(list);
+	}
+	const Plan plan = Place(path, attacks, own);
+	const std::vector<std::string>& problems = plan.problems;
 	if (!problems.empty())
 	{
 		std::wstring msg = L"ENEMY ATTACK SLOWDOWN REFUSED " + Debug::ToWideString(path.c_str()) + L" (" + std::to_wstring(problems.size()) +
@@ -199,13 +197,15 @@ bool EnemyAttackSlowdown::Apply(const std::string& path, const std::vector<Attac
 	}
 
 	std::wstring log = L"Enemy attack slowdown (" + Debug::ToWideString(path.c_str()) + L"), timeline frames [start-end):\n";
-	for (const Placed& p : placed)
+	for (const Placed& p : plan.windows)
 	{
 		log += L"  " + Debug::ToWideString((p.attack->timeline + "/" + p.hit + " slow " + Range(p.window.start, p.window.end) +
 			" x" + Fmt(p.window.speed) + p.note).c_str()) + L"\n";
 		p.attack->target->AddTrack(new PlaySpeedTrack(p.attack->target, p.window.start, p.window.end, p.window.speed));
 	}
-	for (const std::string& s : skipped) log += L"  " + Debug::ToWideString(s.c_str()) + L" swipe: no slow window (D-84)\n";
+	for (const std::string& s : plan.swipes) log += L"  " + Debug::ToWideString(s.c_str()) + L" swipe: no slow window (D-84)\n";
+	for (const Attack& a : attacks)
+		if (a.refused) log += L"  " + Debug::ToWideString(a.timeline.c_str()) + L": its timeline file was refused, no slow window\n";
 	Debug::Log(log);
 	return true;
 }

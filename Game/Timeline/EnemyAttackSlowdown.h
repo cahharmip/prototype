@@ -3,10 +3,11 @@
 #include <string>
 #include <vector>
 
-// S10 / D-84 (F06): the frames right before each enemy hit's collider opens play slower, so the wind-up of every
-// hit reads, except swipe hits ("the swipe is a very slow move already"). How many frames and how slow is data:
-// Game/Assets/Tuning/enemy_attacks.json. Where each collider opens stays the timeline's own frames; this only adds
-// play-speed windows (PlaySpeedTrack) to the BUILT timelines, so the generated timeline files keep their content.
+// The frames right before each enemy hit's collider opens play slower, so the wind-up of every hit reads, except
+// swipe hits ("the swipe is a very slow move already"). How many frames and how slow is data:
+// Game/Assets/Tuning/enemy_attacks.json. Where each collider opens stays the attack's own .timeline file; this only
+// adds play-speed windows (PlaySpeedTrack) to the BUILT timelines, placed from each hit's collider frame, so a hit
+// moved in its file takes its slow wind-up with it.
 // Clock: the window is counted in the attack's timeline frames; at playSpeed s it lasts frames / s world ticks.
 namespace EnemyAttackSlowdown
 {
@@ -18,16 +19,41 @@ namespace EnemyAttackSlowdown
 		std::string id;
 		int colliderStart = 0;
 		int colliderEnd = 0;
-		bool swipe = false; // the hit is the swipe clip: the file must say so too (D-84: no slow window)
+		bool swipe = false; // the hit is the swipe clip (its .timeline says so): this file must say so too
 	};
 	struct Attack
 	{
 		std::string timeline;       // its playlist name = its key in the file
 		Timeline* target = nullptr; // the built timeline; its own play-speed windows are read from it
 		std::vector<Hit> hits;
+		bool refused = false;       // its timeline file was refused: its entry in this file is skipped, not checked
 	};
 
-	// Reads the file, places one slow window per non-swipe hit and adds them to the timelines (one log line each).
+	// a play-speed window, the timeline's own or a placed slow one, [start, end) in timeline frames
+	struct Window
+	{
+		int start = 0, end = 0;
+		float speed = 1.0f;
+	};
+	struct Placed
+	{
+		const Attack* attack = nullptr;
+		std::string hit;
+		Window window;
+		std::string note; // how the window was placed, for the log
+	};
+	struct Plan
+	{
+		std::vector<Placed> windows;
+		std::vector<std::string> swipes;   // "<timeline>/<hit>" that get no window
+		std::vector<std::string> problems; // not empty = refused
+	};
+
+	// Reads the file and places one slow window per non-swipe hit; adds nothing. `own` = each attack's own
+	// play-speed windows, in the order of `attacks` (the editor reads them from the files, the game from the timelines).
+	Plan Place(const std::string& path, const std::vector<Attack>& attacks, const std::vector<std::vector<Window>>& own);
+
+	// Place, then the windows are added to the timelines (one log line each).
 	// false = refused: every problem in one message and NO window is added, so the attacks keep their authored speed.
 	bool Apply(const std::string& path, const std::vector<Attack>& attacks);
 }
