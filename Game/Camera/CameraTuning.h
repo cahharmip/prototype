@@ -32,6 +32,13 @@ struct CameraTuning
 		float softTurnDegPerSec = 0.0f; // turn speed at the soft zone's edge (0 at the dead zone's edge)
 		float fastTurnDegPerSec = 0.0f; // turn speed outside the soft zone
 	};
+	// The lock-on rig's own springs (critically damped, like R10's SmoothDamp): seconds to about catch up, 0 = rigid
+	struct Springs
+	{
+		float anchorSeconds = 0.0f;  // the player point the camera orbits (a short one: he never drifts far off)
+		float framingSeconds = 0.0f; // back / up / side / look height when the gap changes (no snap)
+		float pitchSeconds = 0.0f;   // the pitch toward the enemy's look height (a hop or a slam doesn't jerk it)
+	};
 	// E: the slight always-on handheld drift (lock-on only), a small turn of the view, never a move of the shot
 	struct Drift
 	{
@@ -56,11 +63,13 @@ struct CameraTuning
 
 	Framing framing;
 	Composer composer;
+	Springs springs;
 	Drift drift;
 	std::vector<Kick> kicks;
-	bool loaded = false; // false = refused or never read: the lock-on keeps its fixed shoulder, no kicks, no drift
+	bool loaded = false; // false = never loaded: lock-on is a plain follow camera on the enemy axis, no kicks, no drift
 
-	// Q-13: every problem in the file is listed in ONE log message and nothing of it is used
+	// Q-13: every problem in the file is listed in ONE log message and nothing of it is used; a refused (re)load keeps
+	// the last good values (a typo while tuning never swaps the camera under the player)
 	bool Load(const std::string& path);
 	const Kick* FindKick(const std::string& id) const;
 };

@@ -5,7 +5,11 @@
 #include <algorithm>
 #include <cmath>
 
-namespace { constexpr float kMinEyeGap = 0.05f; } // m: keeps the eye off the look point (LookAt needs a direction)
+namespace
+{
+	constexpr float kMinEyeGap = 0.05f;   // m: keeps the eye off the look point (LookAt needs a direction)
+	constexpr int kKeepOnScreenSteps = 3; // the hard limit's re-solve on the shown eye: each step lands within a few 0.001
+}
 
 void MainCamera::Init(ID3D11Device* device)
 {
@@ -30,14 +34,15 @@ void MainCamera::Update(float deltatime)
 	const bool driftOn = m_tuning.loaded && m_enemy != nullptr && m_stateMachine->GetCurrentState() == State::LockOn;
 	m_impulses.Update(deltatime, driftOn, m_tuning.drift);
 	m_lockRigRan = false;
+	m_keepOnScreen = false; // only a lock-on frame that ran its composer asks for it
 	GameObject::Update(deltatime); // CameraComponent, then the state machine (see Init)
 }
 
 bool MainCamera::LoadTuning(const std::string& path)
 {
+	// the rig is NOT restarted: new framing numbers are eased into by its springs, and a refused file changes nothing
+	// (a restart re-centres the enemy at once, a visible snap mid-fight)
 	m_tuningPath = path;
-	m_lockFollow.valid = false; // new framing numbers: the rig starts from them, it doesn't spring over from the old ones
-	m_impulses.Clear();
 	return m_tuning.Load(path);
 }
 
@@ -68,8 +73,6 @@ void MainCamera::DrawTuningUI()
 	ImGui::SliderFloat("Pivot ground", &m_followDamping.pivotSmoothXZ, 0.0f, 1.0f);
 	ImGui::SliderFloat("Pivot height", &m_followDamping.pivotSmoothY, 0.0f, 1.0f);
 	ImGui::SliderFloat("Free look angles", &m_followDamping.angleSmooth, 0.0f, 0.5f);
-	ImGui::SliderFloat("Lock-on eye", &m_followDamping.lockEyeSmooth, 0.0f, 1.0f);
-	ImGui::SliderFloat("Lock-on look", &m_followDamping.lockLookSmooth, 0.0f, 1.0f);
 	ImGui::SliderFloat("Distance", &m_followDamping.distanceSmooth, 0.0f, 1.0f);
 	ImGui::SeparatorText("Collision (spring arm)");
 	ImGui::Checkbox("Arm collision", &m_collision.enabled);
@@ -87,12 +90,7 @@ void MainCamera::DrawTuningUI()
 	if (ImGui::Button("Reload camera.json")) LoadTuning(m_tuningPath);
 	if (!m_tuning.loaded)
 	{
-		ImGui::TextColored(ImVec4(1.0f, 0.6f, 0.3f, 1.0f), "camera.json refused or not read: the fixed shoulder below runs (see the log)");
-		ImGui::SeparatorText("Lock-on (fixed shoulder)");
-		ImGui::SliderFloat("Lock side", &m_lockOnProperties.side, -2.0f, 2.0f);
-		ImGui::SliderFloat("Lock up", &m_lockOnProperties.up, 0.0f, 4.0f);
-		ImGui::SliderFloat("Lock back", &m_lockOnProperties.back, 0.5f, 8.0f);
-		ImGui::SliderFloat("Enemy look height", &m_lockOnProperties.enemyLookHeight, 0.0f, 4.0f);
+		ImGui::TextColored(ImVec4(1.0f, 0.6f, 0.3f, 1.0f), "camera.json never loaded: lock-on is a plain follow camera (see the log)");
 	}
 	else
 	{
@@ -109,6 +107,9 @@ void MainCamera::DrawTuningUI()
 		ImGui::SliderFloat("Soft turn (deg/s)", &c.softTurnDegPerSec, 0.0f, 600.0f);
 		ImGui::SliderFloat("Fast turn (deg/s)", &c.fastTurnDegPerSec, 0.0f, 1500.0f);
 		ImGui::SliderFloat("Enemy fits in (screen share)", &m_tuning.framing.enemyFitShare, 0.1f, 1.0f);
+		ImGui::SliderFloat("Follow the player (s)", &m_tuning.springs.anchorSeconds, 0.0f, 1.0f);
+		ImGui::SliderFloat("Framing change (s)", &m_tuning.springs.framingSeconds, 0.0f, 1.0f);
+		ImGui::SliderFloat("Pitch follow (s)", &m_tuning.springs.pitchSeconds, 0.0f, 1.0f);
 		ImGui::SliderFloat("Drift yaw (deg)", &m_tuning.drift.yawDeg, 0.0f, 5.0f);
 		ImGui::SliderFloat("Drift pitch (deg)", &m_tuning.drift.pitchDeg, 0.0f, 5.0f);
 		ImGui::SliderFloat("Drift speed (Hz)", &m_tuning.drift.frequencyHz, 0.01f, 5.0f);
@@ -199,8 +200,47 @@ void MainCamera::ApplyOrbit(const Orbit& stateOrbit, bool rootAtPlayer)
 	offset = { offset.x + impulse.view.x, offset.y + impulse.view.y, offset.z + impulse.view.z };
 	m_shownEye = { eye.x + offset.x + impulse.eye.x, eye.y + offset.y + impulse.eye.y, eye.z + offset.z + impulse.eye.z };
 	transform->SetPosition(m_shownEye.x, m_shownEye.y, m_shownEye.z);
+	DirectX::XMFLOAT3 look{ orbit.pivot.x + offset.x + impulse.look.x, orbit.pivot.y + offset.y + impulse.look.y, orbit.pivot.z + offset.z + impulse.look.z };
+	// S9b fix 1: the composer's hard limit again, on the eye the arm, zoom and impulses really left (the enter blend
+	// is the one exception: it swings in from a view that may face away, and its end frame is checked)
+	if (m_keepOnScreen && m_enterBlendTime < 0.0f) look = KeepInsideHardLimit(m_shownEye, look, m_keepOnScreenPoint);
 	// overrides the yaw/pitch-derived `m_at` that CameraComponent::Update() computed this frame
-	m_camera->SetLookAt({ orbit.pivot.x + offset.x + impulse.look.x, orbit.pivot.y + offset.y + impulse.look.y, orbit.pivot.z + offset.z + impulse.look.z });
+	m_camera->SetLookAt(look);
+}
+
+float MainCamera::TanHalfFovX() const
+{
+	return tanf(DirectX::XMConvertToRadians(m_camera->GetFov()) * 0.5f) * m_aspect;
+}
+
+DirectX::XMFLOAT3 MainCamera::KeepInsideHardLimit(const DirectX::XMFLOAT3& eye, DirectX::XMFLOAT3 look, const DirectX::XMFLOAT3& point) const
+{
+	using namespace DirectX;
+	const CameraTuning::Composer& c = m_tuning.composer;
+	const float tanHalfX = TanHalfFovX();
+	// a few exact steps: measure the point's screen x through the same look-at as the view matrix, turn the look about
+	// the eye (around world Y) by the angle that would put it on the limit, measure again (the turn is small: 3 settle it)
+	for (int step = 0; step < kKeepOnScreenSteps; ++step)
+	{
+		const XMVECTOR e = XMLoadFloat3(&eye);
+		const XMVECTOR back = XMVector3Normalize(XMVectorSubtract(e, XMLoadFloat3(&look))); // view +z (right-handed: looks along -z)
+		const XMVECTOR right = XMVector3Normalize(XMVector3Cross(XMVectorSet(0.0f, 1.0f, 0.0f, 0.0f), back));
+		const XMVECTOR d = XMVectorSubtract(XMLoadFloat3(&point), e);
+		const float ahead = -XMVectorGetX(XMVector3Dot(d, back));
+		const float across = XMVectorGetX(XMVector3Dot(d, right));
+		// beside or behind the eye: no screen x; treat it as far out on its side (the turn below brings it in)
+		const float x = ahead > 1e-3f ? across / (ahead * tanHalfX) : (across >= 0.0f ? 1e3f : -1e3f);
+		const float off = x - c.centerX;
+		if (fabsf(off) <= c.hardLimit) break;
+		const float edge = c.centerX + (off > 0.0f ? c.hardLimit : -c.hardLimit);
+		// as LockOnRig: screen x = tan(yaw - bearing) / tanHalfX, so the yaw has to change by the difference of the two
+		const float now = ahead > 1e-3f ? atanf(x * tanHalfX) : (across >= 0.0f ? XM_PIDIV2 : -XM_PIDIV2);
+		const float turn = atanf(edge * tanHalfX) - now; // radians, + = yaw up (forward toward +X from +Z)
+		const float vx = look.x - eye.x, vz = look.z - eye.z;
+		look.x = eye.x + vx * cosf(turn) + vz * sinf(turn);
+		look.z = eye.z - vx * sinf(turn) + vz * cosf(turn);
+	}
+	return look;
 }
 
 float MainCamera::ProbeArm(const DirectX::XMFLOAT3& root, const DirectX::XMFLOAT3& eye) const
@@ -464,31 +504,35 @@ void MainCamera::SetupStateMachine()
 
 	StateNode<State> lockOn(L"LockOn");
 	lockOn.AddTransition(State::FreeCamera, [this] { return !IsLockedOn(); });
-	lockOn.SetOnEnter([this] { BeginEnterBlend(); m_damper.valid = false; m_lockDamper.valid = false; m_lockFollow.valid = false; });
+	lockOn.SetOnEnter([this] { BeginEnterBlend(); m_damper.valid = false; m_lockFollow.valid = false; });
 	lockOn.SetOnUpdate([this](float deltaTime)
 		{
 			if (m_player == nullptr) return;
 
 			DirectX::XMFLOAT3 playerPos = m_player->transform->GetPosition();
 
-			if (m_enemy == nullptr) // nothing to look at: hold the free-camera framing
+			// no enemy, or camera.json never loaded (S9b fix 1: no second lock-on camera): the free camera's follow
+			// framing; with an enemy its yaw is the player -> enemy axis, so W still walks straight at it
+			if (m_enemy == nullptr || !m_tuning.loaded)
 			{
+				if (m_enemy != nullptr)
+				{
+					const DirectX::XMFLOAT3 e = m_enemy->transform->GetPosition();
+					m_camera->m_yaw = DirectX::XMConvertToDegrees(atan2f(e.x - playerPos.x, e.z - playerPos.z));
+				}
 				Orbit target;
 				target.pivot = { playerPos.x, playerPos.y + m_freeCameraProperties.pivotHeight, playerPos.z };
 				target.yaw = m_camera->m_yaw;
 				target.pitch = m_camera->m_pitch;
 				target.distance = m_freeCameraProperties.orbitDistance;
-				m_lockDamper.valid = false; // the enemy comes back: start from the screen, don't travel from an old framing
-				m_lockFollow.valid = false;
+				m_lockFollow.valid = false; // the enemy comes back: the rig starts from the screen, not an old framing
 				ApplyWithEnterBlend(DampOrbit(target, m_followDamping.angleSmooth, deltaTime), deltaTime);
 				return;
 			}
 
 			const DirectX::XMFLOAT3 enemyPos = m_enemy->transform->GetPosition();
 			m_damper.valid = false; // the free damper restarts from the screen if lock-on loses its enemy
-			const float axisYawDeg = DirectX::XMConvertToDegrees(atan2f(enemyPos.x - playerPos.x, enemyPos.z - playerPos.z));
-			if (m_tuning.loaded) UpdateLockComposed(playerPos, enemyPos, axisYawDeg, deltaTime);
-			else UpdateLockFixed(playerPos, enemyPos, axisYawDeg, deltaTime);
+			UpdateLockComposed(playerPos, enemyPos, DirectX::XMConvertToDegrees(atan2f(enemyPos.x - playerPos.x, enemyPos.z - playerPos.z)), deltaTime);
 		}
 	);
 
@@ -614,16 +658,17 @@ void MainCamera::UpdateLockComposed(const DirectX::XMFLOAT3& playerPos, const Di
 {
 	const float gapX = enemyPos.x - playerPos.x, gapZ = enemyPos.z - playerPos.z;
 	const float gap = sqrtf(gapX * gapX + gapZ * gapZ);
-	// the base FOV, not the shown one: a roar's or a zoom's FOV blend must not move the camera or its zones
-	const float tanHalfFovY = tanf(DirectX::XMConvertToRadians(m_baseFov) * 0.5f);
-	const float tanHalfFovX = tanHalfFovY * m_aspect;
+	// the zones are on the screen as it is NOW (a roar's narrower FOV included), so the hard limit holds on it (fix 1)
+	const float tanHalfFovX = TanHalfFovX();
 
-	// 1. B two-target framing: the gap and the enemy's size choose back / up / side / the look height
+	// 1. B two-target framing: the gap and the enemy's size choose back / up / side / the look height. The fit uses
+	//    the base FOV: a roar's FOV blend must not pull the camera back
 	const LockOnRig::Shot shot = LockOnRig::Frame(m_tuning.framing, gap, m_collision.enemyHeight, m_baseFov);
 
-	// 2. R10 springs: the player point the rig orbits, and the framing values (a gap change eases, never snaps)
+	// 2. springs (camera.json lockOn.springs): the player point the rig orbits, the framing values (a gap change
+	//    eases, never snaps)
 	LockFollow& f = m_lockFollow;
-	const FollowDampingProperties& damp = m_followDamping;
+	const CameraTuning::Springs& damp = m_tuning.springs;
 	const bool start = !f.valid;
 	if (start)
 	{
@@ -635,15 +680,16 @@ void MainCamera::UpdateLockComposed(const DirectX::XMFLOAT3& playerPos, const Di
 	}
 	else
 	{
-		DampPoint(f.anchor, playerPos, f.anchorVelocity, damp.lockEyeSmooth, deltaTime);
-		f.shot.back = SmoothDamp(f.shot.back, shot.back, f.shotVelocity.back, damp.distanceSmooth, deltaTime);
-		f.shot.up = SmoothDamp(f.shot.up, shot.up, f.shotVelocity.up, damp.distanceSmooth, deltaTime);
-		f.shot.side = SmoothDamp(f.shot.side, shot.side, f.shotVelocity.side, damp.distanceSmooth, deltaTime);
-		f.shot.lookHeight = SmoothDamp(f.shot.lookHeight, shot.lookHeight, f.shotVelocity.lookHeight, damp.distanceSmooth, deltaTime);
+		DampPoint(f.anchor, playerPos, f.anchorVelocity, damp.anchorSeconds, deltaTime);
+		f.shot.back = SmoothDamp(f.shot.back, shot.back, f.shotVelocity.back, damp.framingSeconds, deltaTime);
+		f.shot.up = SmoothDamp(f.shot.up, shot.up, f.shotVelocity.up, damp.framingSeconds, deltaTime);
+		f.shot.side = SmoothDamp(f.shot.side, shot.side, f.shotVelocity.side, damp.framingSeconds, deltaTime);
+		f.shot.lookHeight = SmoothDamp(f.shot.lookHeight, shot.lookHeight, f.shotVelocity.lookHeight, damp.framingSeconds, deltaTime);
 	}
 
 	// 3. A composer: the yaw turns only when the enemy leaves the dead zone. It reads the damped rig and the enemy's
-	//    real position, so the hard limit holds on this very frame (a damped enemy point would lag a run-in)
+	//    real position (a damped enemy point would lag a run-in); ApplyOrbit checks the hard limit once more on the eye
+	//    the spring arm leaves
 	const DirectX::XMFLOAT3 look{ enemyPos.x, enemyPos.y + f.shot.lookHeight, enemyPos.z };
 	if (start) m_lockRig.Start(m_tuning.composer, f.anchor, f.shot, look, tanHalfFovX);
 	const float yaw = start ? m_lockRig.Last().yaw : m_lockRig.Compose(m_tuning.composer, f.anchor, f.shot, look, tanHalfFovX, deltaTime);
@@ -654,11 +700,11 @@ void MainCamera::UpdateLockComposed(const DirectX::XMFLOAT3& playerPos, const Di
 	const float dx = look.x - eye.x, dy = look.y - eye.y, dz = look.z - eye.z;
 	const float flat = sqrtf(dx * dx + dz * dz);
 	const float pitchTarget = DirectX::XMConvertToDegrees(atan2f(dy, flat));
-	f.pitch = start ? pitchTarget : SmoothDamp(f.pitch, pitchTarget, f.pitchVelocity, damp.lockLookSmooth, deltaTime);
+	f.pitch = start ? pitchTarget : SmoothDamp(f.pitch, pitchTarget, f.pitchVelocity, damp.pitchSeconds, deltaTime);
 	f.valid = true;
 
 	// the framing as an Orbit around a pivot as far away as the enemy: the enter blend, the dodge zoom and the counter
-	// shot treat it exactly like the fixed shoulder's
+	// shot treat it like any other state's
 	Orbit target;
 	target.yaw = yaw;
 	target.pitch = f.pitch;
@@ -670,49 +716,8 @@ void MainCamera::UpdateLockComposed(const DirectX::XMFLOAT3& playerPos, const Di
 	// walks straight at the enemy and A/D circle it however far the composed yaw drifts
 	m_camera->m_yaw = axisYawDeg;
 	m_camera->m_pitch = target.pitch;
-	ApplyWithEnterBlend(target, deltaTime, true); // root = the chest: the look point is the enemy
-}
-
-void MainCamera::UpdateLockFixed(const DirectX::XMFLOAT3& playerPos, const DirectX::XMFLOAT3& enemyPos, float axisYawDeg, float deltaTime)
-{
-	LockOnProperties& lock = m_lockOnProperties;
-
-	// 1. Eye: "behind the right shoulder" is written in the player's own space (facing the enemy),
-	//    then turned by the player->enemy angle into world X/Z.
-	//    Right-handed, Y-up (same as Player::ReadInput): forward = (sin, 0, cos), right = (-cos, 0, sin).
-	float axisYawRad = DirectX::XMConvertToRadians(axisYawDeg);
-	DirectX::XMFLOAT3 forward{ sinf(axisYawRad), 0.0f, cosf(axisYawRad) };
-	DirectX::XMFLOAT3 right{ -cosf(axisYawRad), 0.0f, sinf(axisYawRad) };
-	DirectX::XMFLOAT3 eye{
-		playerPos.x + right.x * lock.side - forward.x * lock.back,
-		playerPos.y + lock.up,
-		playerPos.z + right.z * lock.side - forward.z * lock.back
-	};
-
-	// 2. Look: the enemy's chest
-	DirectX::XMFLOAT3 look{ enemyPos.x, enemyPos.y + lock.enemyLookHeight, enemyPos.z };
-
-	// 3. R10b: damp the eye and look POINTS, then turn them into the same framing as an Orbit (the enter blend,
-	//    dodge zoom and counter keep working unchanged)
-	LockDamper& ld = m_lockDamper;
-	if (!ld.valid)
-	{
-		ld.eye = eye;
-		ld.look = look;
-		ld.eyeVelocity = ld.lookVelocity = {};
-		ld.valid = true;
-	}
-	else
-	{
-		DampPoint(ld.eye, eye, ld.eyeVelocity, m_followDamping.lockEyeSmooth, deltaTime);
-		DampPoint(ld.look, look, ld.lookVelocity, m_followDamping.lockLookSmooth, deltaTime);
-	}
-	Orbit target = OrbitFromLook(ld.eye, ld.look);
-
-	// m_yaw is also the player's move direction (Player::ReadInput): the player->enemy axis, so W walks
-	// straight at the enemy and A/D circle it (the look yaw is a few degrees off because of `side`)
-	m_camera->m_yaw = axisYawDeg;
-	m_camera->m_pitch = target.pitch;
+	m_keepOnScreen = true;
+	m_keepOnScreenPoint = look;
 	ApplyWithEnterBlend(target, deltaTime, true); // root = the chest: the look point is the enemy
 }
 

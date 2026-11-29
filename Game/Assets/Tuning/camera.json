@@ -17,7 +17,8 @@
       "hardLimit": 0.75,
       "softTurnDegPerSec": 300.0,
       "fastTurnDegPerSec": 600.0
-    }
+    },
+    "springs": { "anchorSeconds": 0.1, "framingSeconds": 0.2, "pitchSeconds": 0.12 }
   },
   "drift": { "yawDeg": 0.35, "pitchDeg": 0.25, "frequencyHz": 0.35, "octaves": 2, "fadeSeconds": 0.5 },
   "kicks": [

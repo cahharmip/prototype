@@ -66,7 +66,6 @@ const CameraTuning::Kick* CameraTuning::FindKick(const std::string& id) const
 
 bool CameraTuning::Load(const std::string& path)
 {
-	loaded = false;
 	std::vector<std::string> problems;
 	json root;
 	{
@@ -85,13 +84,21 @@ bool CameraTuning::Load(const std::string& path)
 	{
 		Reader r{ problems };
 		r.Keys(root, "file", { "version", "clock", "lockOn", "drift", "kicks" });
-		if (root.value("version", 0) != 1) problems.push_back("file: \"version\" must be 1");
+		// typed checks, not json::value(): a wrong-typed value is a listed problem, never an exception
+		auto version = root.find("version");
+		if (version == root.end() || !version->is_number_integer() || version->get<int>() != 1) problems.push_back("file: \"version\" must be 1");
 		// the one clock this file can name: the camera is updated with real time (DemoScene), so a world-clock kick
 		// would need a different update, not a different number
-		if (root.value("clock", std::string()) != "real") problems.push_back("file: \"clock\" must be \"real\" (every second / Hz here is real time)");
+		auto clock = root.find("clock");
+		if (clock == root.end() || !clock->is_string() || clock->get<std::string>() != "real") problems.push_back("file: \"clock\" must be \"real\" (every second / Hz here is real time)");
 
 		const json& lock = r.Object(root, "lockOn", "file");
-		r.Keys(lock, "lockOn", { "framing", "composer" });
+		r.Keys(lock, "lockOn", { "framing", "composer", "springs" });
+		const json& sp = r.Object(lock, "springs", "lockOn");
+		r.Keys(sp, "lockOn.springs", { "anchorSeconds", "framingSeconds", "pitchSeconds" });
+		r.Num(sp, "anchorSeconds", t.springs.anchorSeconds, 0.0f, 2.0f, "lockOn.springs");
+		r.Num(sp, "framingSeconds", t.springs.framingSeconds, 0.0f, 2.0f, "lockOn.springs");
+		r.Num(sp, "pitchSeconds", t.springs.pitchSeconds, 0.0f, 2.0f, "lockOn.springs");
 		const json& fr = r.Object(lock, "framing", "lockOn");
 		r.Keys(fr, "lockOn.framing", { "keys", "enemyFitShare" });
 		r.Num(fr, "enemyFitShare", t.framing.enemyFitShare, 0.1f, 1.0f, "lockOn.framing");
@@ -158,10 +165,10 @@ bool CameraTuning::Load(const std::string& path)
 	if (!problems.empty())
 	{
 		std::wstring msg = L"CAMERA REFUSED " + Debug::ToWideString(path.c_str()) + L" (" + std::to_wstring(problems.size()) +
-			L" problems): lock-on keeps the fixed shoulder framing, no kicks, no drift:\n";
+			(loaded ? L" problems): nothing of it is used, the last good camera.json stays:\n"
+			        : L" problems): nothing of it is used; lock-on is a plain follow camera on the enemy axis, no kicks, no drift:\n");
 		for (const std::string& p : problems) msg += L"  - " + Debug::ToWideString(p.c_str()) + L"\n";
 		Debug::Log(msg);
-		*this = CameraTuning{};
 		return false;
 	}
 	*this = std::move(t);
