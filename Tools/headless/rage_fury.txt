@@ -1,0 +1,33 @@
+# rage_fury: Fury triggers inside Rage Mode. Light combos fill the meter (as rage.txt; a full meter waits, it only
+# drains in the mode). Two forced basic attacks are perfect-dodged (Adrenaline Rush 1 -> 2), the activation is
+# pressed (Rage Mode on, 600 frames owner clock), a third is perfect-dodged inside the mode (Rush 3), and Attack at
+# 3 stacks enters Fury with the rageMode effect still on: its four strikes deal x1.5 (the enemy's hp 24 -> 18).
+# Timing (seed 1, measured): after the combos the enemy strafes and roars, so the first hook lands late (799);
+# the later ones come in from further away (approach, no roar). Each dodge is pressed 11 ticks before its contact.
+5   stick 0 1          # run at the enemy (locked on)
+64  stick 0 0          # close enough for the jab's step-in
+66  press R1
+96  press R1
+126 press R1
+156 press R1
+186 press R1
+216 press R1
+246 press R1
+276 press R1
+306 press R1
+336 press R1
+366 press R1
+396 press R1
+426 press R1
+456 press R1
+486 press R1
+516 press R1
+530  enemy_attack basic  # hook contact 799
+788  press Cross         # perfect dodge 1 -> Rush 1
+840  enemy_attack basic  # hook contact 1040
+1029 press Cross         # perfect dodge 2 -> Rush 2
+1080 enemy_attack basic  # hook contact 1292
+1120 press L2            # full meter -> the activation pose, Rage Mode on (Q on the keyboard)
+1281 press Cross         # perfect dodge 3 inside Rage Mode -> Rush 3
+1390 press R1            # Attack at 3 stacks -> Fury, Rage Mode still on
+1600 end

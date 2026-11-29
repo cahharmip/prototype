@@ -1,0 +1,26 @@
+# rage_armor: the Rage Mode activation pose is armored (the counter's armor param + hitRule, its own window).
+# Light combos fill the meter (as rage.txt), a forced basic attack is sent in, and the activation is pressed just
+# before its hook lands. Timing (seed 1, measured with no activation): the enemy strafes, roars, and the left hook
+# hits the standing player on tick 799. Pressed on 790, the pose (36 frames, armored 0-36) is on frame ~9 then:
+# the hit is Absorbed, no HP is lost and the pose plays on (no Hurt).
+5   stick 0 1          # run at the enemy (locked on)
+64  stick 0 0          # close enough for the jab's step-in
+66  press R1
+96  press R1
+126 press R1
+156 press R1
+186 press R1
+216 press R1
+246 press R1
+276 press R1
+306 press R1
+336 press R1
+366 press R1
+396 press R1
+426 press R1
+456 press R1
+486 press R1
+516 press R1
+530 enemy_attack basic   # Strafing, Roaring, Attacking from 762, hook contact 799
+790 press L2             # full meter -> the activation pose (Q on the keyboard)
+900 end
