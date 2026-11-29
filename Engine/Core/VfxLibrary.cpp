@@ -193,6 +193,7 @@ bool VfxLibrary::LoadEffect(const std::filesystem::path& file)
 		JsonUtil::Get(e, "aspect", look.aspect);
 		JsonUtil::Get(e, "velocityStretch", look.velocityStretch);
 		JsonUtil::Get(e, "cameraOffset", look.cameraOffset);
+		JsonUtil::Get(e, "pivot", look.pivot);
 		JsonUtil::Get(e, "fps", look.fps);
 		JsonUtil::Get(e, "frameBlend", look.frameBlend);
 		JsonUtil::Get(e, "randomFrame", look.randomStartFrame);
@@ -204,7 +205,7 @@ bool VfxLibrary::LoadEffect(const std::filesystem::path& file)
 		using SettingsClamp::Clamp;
 		Clamp(look.additive, 0.0f, 1.0f); Clamp(look.emissive, 0.0f, 50.0f); Clamp(look.softDistance, 0.0f, 5.0f);
 		Clamp(look.nearFade, 0.0f, 5.0f); Clamp(look.aspect, 0.05f, 20.0f); Clamp(look.fps, 0.0f, 120.0f);
-		Clamp(look.velocityStretch, 0.0f, 1.0f); Clamp(look.cameraOffset, 0.0f, 10.0f);
+		Clamp(look.velocityStretch, 0.0f, 1.0f); Clamp(look.cameraOffset, 0.0f, 10.0f); Clamp(look.pivot, -1.0f, 1.0f);
 
 		Emitter em;
 		em.look = m_particles->AddLook(look);
