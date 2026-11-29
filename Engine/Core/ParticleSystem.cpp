@@ -168,7 +168,8 @@ float ParticleSystem::CurrentSize(const Particle& p) const
 	if (p.look == 0) return 0.0f; // streaks are thin: never "big"
 	const ParticleLook& look = m_looks[p.look];
 	const float age = 1.0f - std::clamp(p.life / p.maxLife, 0.0f, 1.0f);
-	return p.size * look.size.Eval(age) * (std::max)(1.0f, look.aspect); // its longest side, as it is NOW
+	// its longest side, as it is NOW; the velocityStretch tail is left out: a thin streak costs little fill however long
+	return p.size * look.size.Eval(age) * (std::max)(1.0f, look.aspect);
 }
 
 void ParticleSystem::EnforceBigBudget()
@@ -376,7 +377,11 @@ void ParticleSystem::BuildQuad(const Particle& p, FXMVECTOR cam)
 			// looking straight down the axis: the long side collapses to a dot; keep it a square instead
 			if (XMVectorGetX(XMVector3LengthSq(side)) < 1e-6f) side = XMVector3Cross(XMVectorSet(0, 1, 0, 0), toCam);
 			side = XMVector3Normalize(side);
-			ex = XMVectorScale(along, half * look.aspect); // image x = the long side (wind streaks run along +x)
+			// the velocityStretch only adds a tail: the head stays where the particle is, so a spray starts AT its origin
+			// instead of poking back through it
+			const float tail = look.quad == ParticleLook::Quad::Velocity ? look.velocityStretch * XMVectorGetX(XMVector3Length(XMLoadFloat3(&p.velocity))) : 0.0f;
+			center = XMVectorSubtract(pos, XMVectorScale(along, tail * 0.5f));
+			ex = XMVectorScale(along, half * look.aspect + tail * 0.5f); // image x = the long side (wind streaks run along +x)
 			ey = XMVectorScale(side, half);
 			break;
 		}
@@ -414,6 +419,16 @@ void ParticleSystem::BuildQuad(const Particle& p, FXMVECTOR cam)
 		params.x = blendK;
 		params.z = look.softDistance > 0.0f ? 1.0f / look.softDistance : 0.0f;
 		params.w = 1.0f + (look.keepColor ? 2.0f : 0.0f);
+	}
+
+	if (look.cameraOffset > 0.0f && camDist > kMinCameraGap)
+	{
+		// every corner slides along its own view ray (a scale about the camera), so the image does not move or
+		// change size; only its depth comes nearer. Never closer than the gap: no quad through the near plane
+		const float k = (camDist - (std::min)(look.cameraOffset, camDist - kMinCameraGap)) / camDist;
+		center = XMVectorAdd(cam, XMVectorScale(XMVectorSubtract(center, cam), k));
+		ex = XMVectorScale(ex, k);
+		ey = XMVectorScale(ey, k);
 	}
 
 	auto corner = [&](float u, float v) -> Vertex

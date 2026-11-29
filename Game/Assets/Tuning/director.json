@@ -37,6 +37,38 @@
       ]
     },
     {
+      "id": "splash_strike", "name": "Impact splash: the player's combo punches",
+      "also": true,
+      "when": { "hitType": "Normal", "attackTag": "player.strike" },
+      "do": [
+        { "verb": "vfx.PlaySplash", "weight": "Light", "swingDegrees": -24.2, "liftDegrees": 0.0, "screenSideways": 0.7 }
+      ]
+    },
+    {
+      "id": "splash_heavy_strike", "name": "Impact splash: the player's heavy attacks",
+      "also": true,
+      "when": { "hitType": "Normal", "attackTag": "player.heavy" },
+      "do": [
+        { "verb": "vfx.PlaySplash", "weight": "Heavy", "swingDegrees": -24.2, "liftDegrees": 0.0, "screenSideways": 0.7 }
+      ]
+    },
+    {
+      "id": "splash_fury", "name": "Impact splash: the Fury's strikes",
+      "also": true,
+      "when": { "hitType": "Normal", "attackTag": "player.fury" },
+      "do": [
+        { "verb": "vfx.PlaySplash", "weight": "Finisher", "swingDegrees": -24.2, "liftDegrees": 0.0, "screenSideways": 0.7 }
+      ]
+    },
+    {
+      "id": "splash_enemy", "name": "Impact splash: the enemy's blows",
+      "also": true,
+      "when": { "hitType": "Normal", "attackTag": "enemy.*" },
+      "do": [
+        { "verb": "vfx.PlaySplash", "weight": "Heavy", "swingDegrees": 0.0, "liftDegrees": 10.0, "screenSideways": 0.5 }
+      ]
+    },
+    {
       "id": "absorbed", "name": "Armor takes the hit",
       "when": { "hitType": "Absorbed" },
       "do": [
@@ -51,9 +83,10 @@
         { "verb": "time.HitStop", "frames": 18 },
         { "verb": "sequence.Counter", "knockbackDistance": 2.0, "knockbackSeconds": 0.25 },
         { "verb": "screenFx.Play", "profile": "slowMo", "length": "slowMotion" },
-        { "verb": "sparks.Burst", "count": 40, "speed": 14.0, "speedMinShare": 0.1, "spread": 1.1, "length": 4.0 },
-        { "verb": "sparks.KneePressure", "scale": 1.0, "jetCount": 40, "ringCount": 36, "bodyRingBack": 0.5 },
+        { "verb": "sparks.Burst", "count": 16, "speed": 14.0, "speedMinShare": 0.1, "spread": 1.1, "length": 2.0 },
+        { "verb": "sparks.KneePressure", "scale": 0.6, "jetCount": 16, "ringCount": 14, "bodyRingBack": 0.5 },
         { "verb": "vfx.PlayHit", "weight": "Counter" },
+        { "verb": "vfx.PlaySplash", "weight": "Counter", "swingDegrees": -24.2, "liftDegrees": 10.0, "screenSideways": 0.3 },
         { "verb": "sound.Play", "file": "counter_hit.wav" }
       ]
     },

@@ -55,13 +55,18 @@ struct FightTuning
 	// VFX: the textured effect each hit weight plays at the contact point (Game/Assets/Vfx/<effect>.vfx.json).
 	// Rows = HitWeight::Index. Before F07 there is no per-strike weight: a normal hit uses Medium, a counter Counter;
 	// the other rows are kept so the data already has the shape the Director's cue table (S2a) will read.
+	// D-92: each row also names the directional impact splash its weight sprays (vfx.PlaySplash), with its
+	// own size so the splash and the flash can be balanced apart
 	struct HitVfx
 	{
 		std::string effect; // empty = none
 		float scale;       // size x
+		std::string splash; // empty = none
+		float splashScale;  // size and speed x
 	};
 	HitVfx hitVfx[HitWeight::kCount] = {
-		{ "hit_light", 1.0f }, { "hit_medium", 1.0f }, { "hit_heavy", 1.0f }, { "hit_counter", 1.0f }, { "hit_finisher", 1.0f } };
+		{ "hit_light", 1.0f, "splash_light", 1.3f }, { "hit_medium", 1.0f, "splash_light", 1.5f }, { "hit_heavy", 1.0f, "splash_heavy", 1.0f },
+		{ "hit_counter", 1.0f, "splash_counter", 1.0f }, { "hit_finisher", 1.0f, "splash_fury", 1.0f } };
 
 	// S9a (D-81) the fighters' bodies against the arena: walls and pillars stop and slide them (StageMover)
 	StageCollisionTuning stage;

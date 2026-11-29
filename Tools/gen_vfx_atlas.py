@@ -13,6 +13,10 @@ filtering never bleed one frame into the next.
   wind   4x4 x 128 px  air streaks sliding along +x (axis-aligned quads stretch them along the strike)
   flash  2x2 x 256 px  4 impact stars (random rays), one per cell
   glow   1x1 x 256 px  soft round glow
+  streak 2x2 x 128 px  S16 impact spray: one liquid streak per cell along +x (bright head at +x, thinning tail),
+                       held per particle (randomFrame); the game stretches it along the velocity
+  vapor  4x2 x 256 px  impact spray vapour (D-94): a wispy turbulent plume streaming along +x from a root near
+  vaporB 4x2 x 256 px  the left edge, growing over its life then thinning into wisps (vaporB: another seed)
 Run: python Tools/gen_vfx_atlas.py   Placeholder art: swap for real sheets later, same layout (or edit the json).
 """
 import json, os
@@ -152,6 +156,64 @@ def glow_cell(n=256):
     return [(np.ones_like(r), a * edge_fade(n))]
 
 
+def streak_cells(n=128, variants=4):
+    """Water-like spray streaks: a thin core with a soft sheath, widest just behind the head, tapering to the tail.
+    Variants differ in thickness, a forked tail and droplet gaps, so a burst of identical quads never reads as clones."""
+    x, y = cell_grid(n)
+    along = (x + 1) * 0.5                                   # 0 tail .. 1 head
+    out = []
+    for v in range(variants):
+        width = 0.10 + 0.05 * v                             # half-thickness of the sheath (cell units)
+        taper = smooth(along * 1.3) * smooth((1 - along) * 9)  # long fade-in from the tail, short round head
+        thick = width * (0.35 + 0.65 * along)
+        sheath = np.exp(-(y / thick) ** 2)
+        core = np.exp(-(y / (thick * 0.3)) ** 2)
+        if v % 2 == 1:                                      # forked tail: two strands that join near the head
+            split = (1 - along) * 0.22
+            sheath = np.maximum(np.exp(-((y - split) / thick) ** 2), np.exp(-((y + split) / thick) ** 2)) * 0.8 + sheath * 0.4
+        gaps = 1 - 0.55 * smooth((np.sin(along * (10 + 5 * v) + v) - 0.6) * 3) * (1 - along)  # droplets break the tail
+        a = np.clip((sheath * 0.55 + core) * taper * gaps, 0, 1)
+        out.append((np.clip(0.7 + 0.3 * core, 0, 1), a * edge_fade(n)))
+    return out
+
+
+def vapor_frames(n=256, frames=8):
+    """Spray vapour, not a round puff: a fan that widens away from its root (x = -0.85), its density torn by
+    domain-warped noise stretched along the flow, so the edges are wisps. Over the frames the plume lengthens,
+    widens, drifts out along +x and erodes into strands (the last frame is nearly gone)."""
+    x, y = cell_grid(n)
+    def field(sigma):  # smooth noise, stretched along the flow by an anisotropic blur (y, x)
+        g = gaussian_filter(rng.standard_normal((n, n * 2)), sigma=sigma, mode="wrap")
+        return (g - g.min()) / (g.max() - g.min())
+    body = field((5, 14))      # the plume's lumps
+    wisps = field((2.5, 12))    # fine streaming strands
+    warp_y = field((10, 10)) - 0.5
+    warp_x = field((10, 10)) - 0.5
+    root = -0.85
+    out = []
+    for f in range(frames):
+        t = f / (frames - 1)
+        shift = int(t * n * 0.35)  # the noise flows outward with the plume
+        def sample(fld, wx, wy):
+            rows = np.clip((y + 1) * 0.5 * (n - 1) + wy * n * 0.12, 0, n - 1)
+            cols = ((x + 1) * 0.5 * (n - 1) - shift + wx * n * 0.12) % (n * 2)
+            return map_coordinates(fld, [rows, cols], order=1, mode="wrap")
+        wx = sample(warp_x, 0, 0); wy = sample(warp_y, 0, 0)
+        lump = sample(body, wx, wy); strand = sample(wisps, wx * 1.5, wy * 1.5)
+        s_along = np.clip((x - root) / (0.95 - root), 0, None)           # 0 at the root .. 1 near the right edge
+        length = 0.8 + 0.2 * smooth(t * 2.0)  # fills the cell early: the quad's size is the plume's
+        half_w = (0.22 + 0.7 * s_along ** 0.6) * (0.8 + 0.2 * smooth(t * 2))
+        bend = (wy * 0.35) * s_along                                       # the plume meanders, never a straight cone
+        across = np.exp(-((y - bend) / np.maximum(half_w, 1e-3)) ** 2)
+        along = smooth(s_along * 8) * smooth((length - s_along) / 0.3) * (x > root)
+        density = across * along * (0.45 + 0.8 * lump) * (0.6 + 0.55 * strand)
+        density -= smooth(t * 1.3) * (0.25 + 0.5 * (1 - strand))           # erodes from the thin parts: wisps last
+        a = np.clip(density * 1.6, 0, 1) ** 1.2
+        shade = np.clip(0.62 + 0.38 * lump * strand + 0.15 * across, 0, 1)
+        out.append((shade, a * edge_fade(n)))
+    return out
+
+
 atlas = np.zeros((SIZE, SIZE, 4), dtype=np.float64)
 meta = {"size": SIZE, "sheets": {}}
 
@@ -172,6 +234,9 @@ place("ring", ring_frames(), 128, 4, 0, 1024, False)
 place("wind", wind_frames(), 128, 4, 512, 1024, False)
 place("flash", flash_cells(), 256, 2, 1024, 1024, False)
 place("glow", glow_cell(), 256, 1, 1536, 1024, False)
+place("streak", streak_cells(), 128, 2, 1792, 1024, False)  # after the others: their noise (one shared rng) is unchanged
+place("vapor", vapor_frames(), 256, 4, 0, 1536, False)       # appended last for the same reason
+place("vaporB", vapor_frames(), 256, 4, 1024, 1536, False)
 
 os.makedirs(OUT, exist_ok=True)
 Image.fromarray((np.clip(atlas, 0, 1) * 255 + 0.5).astype(np.uint8), "RGBA").save(os.path.join(OUT, "vfx_atlas.png"))
