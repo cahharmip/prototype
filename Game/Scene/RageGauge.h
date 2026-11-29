@@ -1,9 +1,13 @@
 #pragma once
 #include <DirectXMath.h>
+#include <functional>
 #include <string>
 
-// The rage gauge's look (S12, D-61): how the HUD bar under the player's HP shows the meter. It is drawn with
-// DemoScene::DrawHud's own bar helper; this only decides where, how tall and in what colour. Data:
+struct ImDrawList;
+
+// The rage gauge (S12, D-61): how the HUD bar under the player's HP shows the meter. It draws with
+// DemoScene::DrawHud's own bar helper (handed in), so it looks like the other bars; it decides where under the
+// bar above, how tall and in what colour. It reads nothing itself: the HUD hands it the ratio and the mode. Data:
 // Game/Assets/Tuning/rage_gauge.json (refused with every problem listed, then the gauge is not drawn).
 //   filling   fillColor
 //   full      fullColor <-> pulseColor at pulseHz (real time), and a glow round the bar: "press now"
@@ -14,6 +18,11 @@ public:
 	bool Load(const std::string& path);
 	bool IsLoaded() const { return m_loaded; }
 	void Update(float realDeltaTime) { m_time += realDeltaTime; } // the pulse runs on real time (a slow-mo never stalls it)
+
+	// DrawHud's bar helper: x, y, width, height, ratio 0..1, colour (IM_COL32)
+	using BarFn = std::function<void(float, float, float, float, float, unsigned int)>;
+	// under the bar that ends at `top` (its frame included), `width` wide; nothing when the file was refused
+	void Draw(ImDrawList* dl, const BarFn& bar, float x, float top, float width, float ratio, bool inMode) const;
 
 	struct Look
 	{

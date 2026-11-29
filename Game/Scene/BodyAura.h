@@ -1,9 +1,9 @@
 #pragma once
+#include "../../Engine/Core/VfxLibrary.h"
 #include <string>
 #include <vector>
 
 class GameObject;
-class VfxLibrary;
 
 // The body-aura receiver (D-87, D-04): ONE shared effect that clings to a body, with data profiles. The Director
 // TELLS it (aura.Follow in director.json) which profile a body shows and at what level; how that looks is this
@@ -38,7 +38,7 @@ private:
 	struct Running { int profile = -1; GameObject* body = nullptr; int handle = 0; int level = 0; };
 
 	int Find(const std::string& id) const;
-	void Place(const Running& r) const; // the loop's context for its body and level now
+	VfxContext ContextFor(const Running& r) const; // the loop's context for its body and level now
 
 	VfxLibrary* m_vfx = nullptr;
 	std::vector<Profile> m_profiles;

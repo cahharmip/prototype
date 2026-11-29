@@ -34,7 +34,7 @@ public:
 	int PlayLooped(const std::string& name, const VfxContext& ctx); // a handle; runs until Stop (fire, a torch)
 	void Stop(int handle);
 	// a looped effect's context from now on (its source moved: an aura on a body); live particles stay where they are
-	void Move(int handle, const VfxContext& ctx);
+	void SetLoopContext(int handle, const VfxContext& ctx);
 	void StopAll();                                     // scene reset: no delayed / looped spawns survive it
 	bool Has(const std::string& name) const { return m_effects.count(name) != 0; }
 	void Reseed(uint32_t seed) { m_rng.seed(seed); }    // per run, like the sparks: the same seed looks the same

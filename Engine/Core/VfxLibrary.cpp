@@ -261,7 +261,7 @@ int VfxLibrary::PlayLooped(const std::string& name, const VfxContext& ctx)
 
 void VfxLibrary::Stop(int handle) { m_loops.erase(handle); }
 
-void VfxLibrary::Move(int handle, const VfxContext& ctx)
+void VfxLibrary::SetLoopContext(int handle, const VfxContext& ctx)
 {
 	auto it = m_loops.find(handle);
 	if (it != m_loops.end()) it->second.ctx = ctx;

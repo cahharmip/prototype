@@ -735,9 +735,10 @@ void DemoScene::DrawHud()
 			ImVec2 ts = font->CalcTextSizeA(size, FLT_MAX, 0.0f, text);
 			dl->AddText(font, size, ImVec2((W - ts.x) * 0.5f, centerY - ts.y * 0.5f), color, text);
 		};
+	constexpr float kBarFrame = 2.0f; // px of dark frame round every HUD bar
 	auto bar = [&](float x, float y, float w, float h, float ratio, ImU32 fill)
 		{
-			dl->AddRectFilled(ImVec2(x - 2, y - 2), ImVec2(x + w + 2, y + h + 2), IM_COL32(10, 8, 12, 200)); // frame
+			dl->AddRectFilled(ImVec2(x - kBarFrame, y - kBarFrame), ImVec2(x + w + kBarFrame, y + h + kBarFrame), IM_COL32(10, 8, 12, 200)); // frame
 			dl->AddRectFilled(ImVec2(x, y), ImVec2(x + w * std::clamp(ratio, 0.0f, 1.0f), y + h), fill);
 		};
 
@@ -748,22 +749,16 @@ void DemoScene::DrawHud()
 		bar(W * 0.2f, 40.0f, W * 0.6f, 14.0f, m_enemyPtr->GetHpRatio(), IM_COL32(170, 30, 40, 255));  // enemy: wide, top
 		//bar(W * 0.2f, 60.0f, W * 0.6f, 5.0f, m_enemyPtr->GetStaggerRatio(), IM_COL32(235, 175, 50, 255)); // enemy stagger: full = Hurt
 		const ImVec2 playerBar(40.0f, H - 60.0f); // bottom-left; the test-mode label stands on it
-		if (m_playerBody != nullptr) bar(playerBar.x, playerBar.y, W * 0.3f, 12.0f, PlayerHpRatio(), IM_COL32(150, 90, 220, 255));
-		// S12 rage gauge, under the HP bar: fills from play, pulses when full, drains through Badass Mode
+		const float playerBarWidth = W * 0.3f, playerBarHeight = 12.0f; // the rage gauge lines up under it
+		if (m_playerBody != nullptr) bar(playerBar.x, playerBar.y, playerBarWidth, playerBarHeight, PlayerHpRatio(), IM_COL32(150, 90, 220, 255));
+		// S12 rage gauge, under the HP bar: the player's meter and whether its mode is on; RageGauge draws it
 		IHitReceiver* player = dynamic_cast<IHitReceiver*>(m_playerBody);
 		AttributeSet* attrs = player != nullptr ? player->Attributes() : nullptr;
 		const int rage = attrs != nullptr ? attrs->Find(m_status.RageAttribute()) : -1;
-		if (m_rageGauge.IsLoaded() && rage >= 0 && attrs->Max(rage) > 0.0f)
+		if (rage >= 0 && attrs->Max(rage) > 0.0f)
 		{
-			const float ratio = attrs->Value(rage) / attrs->Max(rage);
 			const bool inMode = player->Effects() != nullptr && player->Effects()->HasTag(m_status.ModeEffectTag());
-			const RageGauge::Look look = m_rageGauge.LookFor(ratio, inMode);
-			auto col = [](const DirectX::XMFLOAT4& c, float alpha) { return IM_COL32((int)(c.x * 255), (int)(c.y * 255), (int)(c.z * 255), (int)(c.w * alpha * 255)); };
-			const float y = playerBar.y + 12.0f + 2.0f + m_rageGauge.gap; // under the HP bar's frame
-			const float w = W * 0.3f, g = m_rageGauge.glowSize;
-			if (look.glow > 0.0f)
-				dl->AddRectFilled(ImVec2(playerBar.x - g, y - g), ImVec2(playerBar.x + w + g, y + m_rageGauge.height + g), col(m_rageGauge.glowColor, look.glow), g);
-			bar(playerBar.x, y, w, m_rageGauge.height, ratio, col(look.fill, 1.0f));
+			m_rageGauge.Draw(dl, bar, playerBar.x, playerBar.y + playerBarHeight + kBarFrame, playerBarWidth, attrs->Value(rage) / attrs->Max(rage), inMode);
 		}
 		TesterModes::DrawLabel(dl, font, playerBar, m_actors);
 	}

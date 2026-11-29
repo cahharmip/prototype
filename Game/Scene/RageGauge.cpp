@@ -1,6 +1,7 @@
 #include "RageGauge.h"
 #include "../../Engine/Library/nlohmann/json.hpp"
 #include "../../Engine/pch.h"
+#include "../../Engine/Library/imgui/imgui.h"
 #include <cmath>
 #include <fstream>
 #include <sstream>
@@ -73,4 +74,15 @@ RageGauge::Look RageGauge::LookFor(float ratio, bool inMode) const
 	look.fill = { mix(m_full.x, m_pulse.x), mix(m_full.y, m_pulse.y), mix(m_full.z, m_pulse.z), mix(m_full.w, m_pulse.w) };
 	look.glow = k;
 	return look;
+}
+
+void RageGauge::Draw(ImDrawList* dl, const BarFn& bar, float x, float top, float width, float ratio, bool inMode) const
+{
+	if (!m_loaded || dl == nullptr) return;
+	const Look look = LookFor(ratio, inMode);
+	auto col = [](const DirectX::XMFLOAT4& c, float alpha) { return IM_COL32((int)(c.x * 255), (int)(c.y * 255), (int)(c.z * 255), (int)(c.w * alpha * 255)); };
+	const float y = top + gap, g = glowSize;
+	if (look.glow > 0.0f) // full: a glow round the bar, "press now"
+		dl->AddRectFilled(ImVec2(x - g, y - g), ImVec2(x + width + g, y + height + g), col(glowColor, look.glow), g);
+	bar(x, y, width, height, ratio, col(look.fill, 1.0f));
 }

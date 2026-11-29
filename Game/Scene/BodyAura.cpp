@@ -1,7 +1,6 @@
 #include "BodyAura.h"
 #include "../../Engine/Library/nlohmann/json.hpp"
 #include "../../Engine/Core/GameObject.h"
-#include "../../Engine/Core/VfxLibrary.h"
 #include <algorithm>
 #include <cmath>
 #include <fstream>
@@ -108,16 +107,16 @@ void BodyAura::Show(const std::string& profile, GameObject* body, int level)
 	if (it == m_running.end())
 	{
 		Running r{ p, body, 0, level };
-		r.handle = m_vfx->PlayLooped(m_profiles[p].effect, {});
+		r.handle = m_vfx->PlayLooped(m_profiles[p].effect, ContextFor(r)); // its one-shot emitters play at the body
 		if (r.handle == 0) return; // the effect is gone (a VFX hot reload): nothing to show
 		m_running.push_back(r);
 		it = m_running.end() - 1;
 	}
 	it->level = level;
-	Place(*it);
+	m_vfx->SetLoopContext(it->handle, ContextFor(*it));
 }
 
-void BodyAura::Place(const Running& r) const
+VfxContext BodyAura::ContextFor(const Running& r) const
 {
 	const Profile& p = m_profiles[r.profile];
 	const Level& l = p.levels[std::clamp(r.level, 1, (int)p.levels.size()) - 1];
@@ -130,12 +129,12 @@ void BodyAura::Place(const Running& r) const
 	ctx.tint = { l.brightness, l.brightness, l.brightness, 1.0f };
 	ctx.rateScale = l.rate;
 	ctx.lifeScale = l.trail;
-	m_vfx->Move(r.handle, ctx);
+	return ctx;
 }
 
 void BodyAura::Update()
 {
-	for (const Running& r : m_running) Place(r);
+	for (const Running& r : m_running) m_vfx->SetLoopContext(r.handle, ContextFor(r));
 }
 
 void BodyAura::Reset()
