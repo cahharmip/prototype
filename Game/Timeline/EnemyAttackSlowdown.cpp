@@ -27,9 +27,9 @@ namespace
 	bool Overlap(const Window& a, int s, int e) { return a.start < e && s < a.end; }
 
 	// The window sits right before the collider opens: [open - frames, open). When one of the timeline's own
-	// speed-ups already covers those frames and starts before the collider opens (Pattern1's thrust is x2 from 80,
-	// its collider opens at 85), that speed-up IS the strike's launch: the slow window then ends where the speed-up
-	// starts and keeps its length (slow wind-up, then the fast snap) instead of fighting it for the same frames.
+	// speed-ups already covers those frames and starts before the collider opens (pattern 1's thrust snaps a few
+	// frames before its collider opens), that speed-up IS the strike's launch: the slow window then ends where the
+	// speed-up starts and keeps its length (slow wind-up, then the fast snap) instead of fighting it for the same frames.
 	Placed PlaceOne(const EnemyAttackSlowdown::Attack& attack, const std::vector<Window>& own,
 		const EnemyAttackSlowdown::Hit& hit, const Setting& s)
 	{
@@ -121,7 +121,7 @@ EnemyAttackSlowdown::Plan EnemyAttackSlowdown::Place(const std::string& path, co
 					const size_t before = problems.size();
 					JsonStrict::Bool(s, *hit, "swipe", swipe, at);
 					if (problems.size() != before) continue;
-					// the flag states which hits D-84 exempts; it must match the clip the hit really plays
+					// the flag states which hits are exempt (the swipe is a slow move already); it must match the clip the hit plays
 					if (swipe != h.swipe)
 					{
 						problems.push_back(at + ".swipe = " + (swipe ? "true" : "false") + ", but this hit " +
@@ -130,9 +130,9 @@ EnemyAttackSlowdown::Plan EnemyAttackSlowdown::Place(const std::string& path, co
 					}
 					if (swipe)
 					{
-						// D-84: no slow window on a swipe; a number here would be a value nobody sees work
+						// no slow window on a swipe (it is slow already); a number here would be a value nobody sees work
 						if (hit->contains("slowTimelineFrames") || hit->contains("playSpeed"))
-							problems.push_back(at + ": a swipe gets no slow window (D-84), remove slowTimelineFrames / playSpeed");
+							problems.push_back(at + ": a swipe gets no slow window (it is a slow move already), remove slowTimelineFrames / playSpeed");
 						skipped.push_back(a.timeline + "/" + h.id);
 						continue;
 					}
@@ -203,7 +203,7 @@ bool EnemyAttackSlowdown::Apply(const std::string& path, const std::vector<Attac
 			" x" + Fmt(p.window.speed) + p.note).c_str()) + L"\n";
 		p.attack->target->AddTrack(new PlaySpeedTrack(p.attack->target, p.window.start, p.window.end, p.window.speed));
 	}
-	for (const std::string& s : plan.swipes) log += L"  " + Debug::ToWideString(s.c_str()) + L" swipe: no slow window (D-84)\n";
+	for (const std::string& s : plan.swipes) log += L"  " + Debug::ToWideString(s.c_str()) + L" swipe: no slow window (a slow move already)\n";
 	for (const Attack& a : attacks)
 		if (a.refused) log += L"  " + Debug::ToWideString(a.timeline.c_str()) + L": its timeline file was refused, no slow window\n";
 	Debug::Log(log);
