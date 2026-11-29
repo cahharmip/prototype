@@ -2,6 +2,7 @@
 #include "../../Engine/Component/PlaySpeedTrack.h"
 #include "../../Engine/Core/JsonStrict.h"
 #include <fstream>
+#include <sstream>
 
 using nlohmann::json;
 using JsonStrict::Fmt;
@@ -52,17 +53,23 @@ namespace
 EnemyAttackSlowdown::Plan EnemyAttackSlowdown::Place(const std::string& path, const std::vector<Attack>& attacks,
 	const std::vector<std::vector<Window>>& own)
 {
+	std::ifstream in(path);
+	std::ostringstream text;
+	if (in) text << in.rdbuf();
+	return PlaceText((bool)in, text.str(), attacks, own);
+}
+
+EnemyAttackSlowdown::Plan EnemyAttackSlowdown::PlaceText(bool readable, const std::string& text, const std::vector<Attack>& attacks,
+	const std::vector<std::vector<Window>>& own)
+{
 	Plan plan;
 	std::vector<std::string>& problems = plan.problems;
 	json j;
+	if (!readable) problems.push_back("cannot open the file");
+	else
 	{
-		std::ifstream in(path);
-		if (!in) problems.push_back("cannot open the file");
-		else
-		{
-			j = json::parse(in, nullptr, false);
-			if (j.is_discarded() || !j.is_object()) problems.push_back("not a valid JSON object");
-		}
+		j = json::parse(text, nullptr, false);
+		if (j.is_discarded() || !j.is_object()) problems.push_back("not a valid JSON object");
 	}
 
 	std::vector<Placed>& placed = plan.windows;

@@ -3,6 +3,7 @@
 #include "../Game/Timeline/TimelineFile.h"
 #include "../Engine/Library/imgui/imgui.h"
 #include "ModelPreview.h"
+#include <filesystem>
 #include <string>
 #include <vector>
 
@@ -103,6 +104,11 @@ private:
 	// every text in the tuning files, with its file: a hit other data names ("<attack>.<hit>") is looked up here
 	// (read at Reload, so a drag doesn't read a dozen files every frame)
 	std::vector<std::pair<std::string, std::string>> m_tuningTexts;
+	// enemy_attacks.json as last read: read again only when its save time changes (not on every dragged frame)
+	void ReadSlowdownFile();
+	std::string m_slowdownText;
+	bool m_slowdownReadable = false;
+	std::filesystem::file_time_type m_slowdownStamp{};
 
 	int m_track = -1;            // the selected bar: a track, or
 	int m_clip = -1;             // a clip (only one of the two is >= 0)

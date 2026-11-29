@@ -9,6 +9,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <sstream>
 
 namespace
 {
@@ -178,6 +179,19 @@ void TimelineTab::Reload()
 	m_status = "Read " + std::to_string(m_entries.size()) + " files" + (kept > 0 ? ", " + std::to_string(kept) + " with unsaved changes kept" : "");
 }
 
+void TimelineTab::ReadSlowdownFile()
+{
+	std::error_code ec;
+	const auto stamp = std::filesystem::last_write_time(EnemyAttackSlowdown::kPath, ec);
+	if (!ec && m_slowdownReadable && stamp == m_slowdownStamp) return;
+	std::ifstream in(EnemyAttackSlowdown::kPath, std::ios::binary);
+	std::ostringstream text;
+	if (in) text << in.rdbuf();
+	m_slowdownReadable = (bool)in;
+	m_slowdownText = text.str();
+	m_slowdownStamp = stamp;
+}
+
 void TimelineTab::PlaceSlowWindows()
 {
 	// the slow wind-ups, placed by the game's own rule from the docs' hitbox and play-speed windows
@@ -189,7 +203,7 @@ void TimelineTab::PlaceSlowWindows()
 		m_attacks.push_back({ e.name, nullptr, refused ? std::vector<EnemyAttackSlowdown::Hit>{} : EnemyAttackFiles::HitsOf(e.doc), refused });
 		own.push_back(refused ? std::vector<EnemyAttackSlowdown::Window>{} : EnemyAttackFiles::OwnWindowsOf(e.doc));
 	}
-	m_slow = EnemyAttackSlowdown::Place(EnemyAttackSlowdown::kPath, m_attacks, own);
+	m_slow = EnemyAttackSlowdown::PlaceText(m_slowdownReadable, m_slowdownText, m_attacks, own);
 }
 
 std::vector<std::string> TimelineTab::ProblemsOf(const Entry& e) const
@@ -210,7 +224,7 @@ std::vector<std::string> TimelineTab::ProblemsOf(const Entry& e) const
 		attacks.push_back({ o.name, nullptr, refused ? std::vector<EnemyAttackSlowdown::Hit>{} : EnemyAttackFiles::HitsOf(d), refused });
 		own.push_back(refused ? std::vector<EnemyAttackSlowdown::Window>{} : EnemyAttackFiles::OwnWindowsOf(d));
 	}
-	const EnemyAttackSlowdown::Plan plan = EnemyAttackSlowdown::Place(EnemyAttackSlowdown::kPath, attacks, own);
+	const EnemyAttackSlowdown::Plan plan = EnemyAttackSlowdown::PlaceText(m_slowdownReadable, m_slowdownText, attacks, own);
 	for (const std::string& p : plan.problems)
 		problems.push_back(std::string(EnemyAttackSlowdown::kPath) + ": " + p + " (every hit needs its line there)");
 
@@ -230,6 +244,7 @@ std::vector<std::string> TimelineTab::ProblemsOf(const Entry& e) const
 
 void TimelineTab::Refresh(Entry& e)
 {
+	ReadSlowdownFile();
 	e.text = TimelineFile::ToText(e.doc);
 	e.problems = e.Editable() ? ProblemsOf(e) : e.diskProblems;
 	PlaceSlowWindows();

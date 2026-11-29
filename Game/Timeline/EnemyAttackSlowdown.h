@@ -52,6 +52,9 @@ namespace EnemyAttackSlowdown
 	// Reads the file and places one slow window per non-swipe hit; adds nothing. `own` = each attack's own
 	// play-speed windows, in the order of `attacks` (the editor reads them from the files, the game from the timelines).
 	Plan Place(const std::string& path, const std::vector<Attack>& attacks, const std::vector<std::vector<Window>>& own);
+	// Place on the file's text read earlier (the editor keeps it while a bar is dragged); readable = false: the file
+	// could not be opened
+	Plan PlaceText(bool readable, const std::string& text, const std::vector<Attack>& attacks, const std::vector<std::vector<Window>>& own);
 
 	// Place, then the windows are added to the timelines (one log line each).
 	// false = refused: every problem in one message and NO window is added, so the attacks keep their authored speed.
