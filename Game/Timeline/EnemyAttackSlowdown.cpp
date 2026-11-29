@@ -1,11 +1,11 @@
 #include "EnemyAttackSlowdown.h"
-#include "../../Engine/Component/StateTimelineTrack.h"
-#include "../../Engine/Core/JsonUtil.h"
-#include <algorithm>
-#include <cstdio>
+#include "../../Engine/Component/PlaySpeedTrack.h"
+#include "../../Engine/Core/JsonStrict.h"
 #include <fstream>
 
 using nlohmann::json;
+using JsonStrict::Fmt;
+using JsonStrict::Strict;
 
 namespace
 {
@@ -16,63 +16,44 @@ namespace
 
 	struct Setting
 	{
-		int slowFrames = 0;   // attack timeline frames slowed before the collider opens
-		float playSpeed = 1.0f; // timeline frames per tick inside the window
+		int slowTimelineFrames = 0; // attack timeline frames slowed before the collider opens
+		float playSpeed = 1.0f;     // timeline frames per world tick inside the window
+	};
+
+	// a play-speed window, the timeline's own or one placed here, [start, end) in timeline frames
+	struct Window
+	{
+		int start = 0, end = 0;
+		float speed = 1.0f;
 	};
 
 	struct Placed
 	{
-		std::string attack, hit;
-		int start = 0, end = 0;
-		float playSpeed = 1.0f;
+		const EnemyAttackSlowdown::Attack* attack = nullptr;
+		std::string hit;
+		Window window;
 		std::string note; // how the window was placed, for the log
 	};
 
-	std::string Fmt(float x) { char b[32]; snprintf(b, sizeof(b), "%g", x); return b; }
 	std::string Range(int s, int e) { return std::to_string(s) + "-" + std::to_string(e); }
-	bool Overlap(int s0, int e0, int s1, int e1) { return s0 < e1 && s1 < e0; }
+	bool Overlap(const Window& a, int s, int e) { return a.start < e && s < a.end; }
 
-	// Q-13: keys known, present, the right type, in range; a problem is listed, never defaulted
-	void Keys(const json& o, const std::string& where, std::initializer_list<const char*> known, std::vector<std::string>& problems)
+	// The window sits right before the collider opens: [open - frames, open). When one of the timeline's own
+	// speed-ups already covers those frames and starts before the collider opens (Pattern1's thrust is x2 from 80,
+	// its collider opens at 85), that speed-up IS the strike's launch: the slow window then ends where the speed-up
+	// starts and keeps its length (slow wind-up, then the fast snap) instead of fighting it for the same frames.
+	Placed Place(const EnemyAttackSlowdown::Attack& attack, const std::vector<Window>& own,
+		const EnemyAttackSlowdown::Hit& hit, const Setting& s)
 	{
-		for (auto it = o.begin(); it != o.end(); ++it)
+		Placed p{ &attack, hit.id, { hit.colliderStart - s.slowTimelineFrames, hit.colliderStart, s.playSpeed }, "" };
+		for (const Window& w : own)
 		{
-			bool ok = false;
-			for (const char* k : known) ok |= it.key() == k;
-			if (!ok) problems.push_back(where + ": unknown key \"" + it.key() + "\"");
-		}
-	}
-	void ReadSetting(const json& o, const std::string& where, bool required, Setting& out, std::vector<std::string>& problems)
-	{
-		auto frames = o.find("slowFrames");
-		if (frames == o.end()) { if (required) problems.push_back(where + ": \"slowFrames\" is missing"); }
-		else if (!frames->is_number_integer() || frames->get<int>() < kSlowFramesMin || frames->get<int>() > kSlowFramesMax)
-			problems.push_back(where + ".slowFrames = " + frames->dump() + " must be a whole number in " +
-				std::to_string(kSlowFramesMin) + " .. " + std::to_string(kSlowFramesMax));
-		else out.slowFrames = frames->get<int>();
-
-		auto speed = o.find("playSpeed");
-		if (speed == o.end()) { if (required) problems.push_back(where + ": \"playSpeed\" is missing"); }
-		else if (!speed->is_number() || !(speed->get<float>() >= kPlaySpeedMin && speed->get<float>() <= kPlaySpeedMax))
-			problems.push_back(where + ".playSpeed = " + speed->dump() + " must be a number in " + Fmt(kPlaySpeedMin) + " .. " + Fmt(kPlaySpeedMax));
-		else out.playSpeed = speed->get<float>();
-	}
-
-	// The window sits right before the collider opens: [open - slowFrames, open). When the hit's own authored
-	// speed-up already covers those frames (Pattern1's thrust is x2 from 80, its collider opens at 85), the
-	// speed-up IS the strike's launch: the slow window then ends where the speed-up starts and keeps its length
-	// (slow wind-up, then the fast snap) instead of fighting it for the same frames.
-	Placed Place(const EnemyAttackSlowdown::Attack& attack, const EnemyAttackSlowdown::Hit& hit, const Setting& s)
-	{
-		Placed p{ attack.timeline, hit.id, hit.colliderStart - s.slowFrames, hit.colliderStart, s.playSpeed, "" };
-		for (const EnemyAttackSlowdown::SpeedWindow& w : attack.authored)
-		{
-			if (w.start < hit.colliderStart && Overlap(p.start, p.end, w.start, w.end))
+			if (w.start < hit.colliderStart && Overlap(w, p.window.start, p.window.end))
 			{
-				p.note = " (moved from " + Range(p.start, p.end) + ": ends where " + w.name + " x" + Fmt(w.speed) +
-					" starts, " + Range(w.start, w.end) + ")";
-				p.end = w.start;
-				p.start = w.start - s.slowFrames;
+				p.note = " (moved from " + Range(p.window.start, p.window.end) + ": ends where the timeline's x" + Fmt(w.speed) +
+					" window " + Range(w.start, w.end) + " starts)";
+				p.window.end = w.start;
+				p.window.start = w.start - s.slowTimelineFrames;
 				break;
 			}
 		}
@@ -82,6 +63,16 @@ namespace
 
 bool EnemyAttackSlowdown::Apply(const std::string& path, const std::vector<Attack>& attacks)
 {
+	// each timeline's own play-speed windows, read before any is added here (a window added later in the timeline
+	// editor is checked the same way)
+	std::vector<std::vector<Window>> own;
+	for (const Attack& a : attacks)
+	{
+		std::vector<Window> list;
+		for (const PlaySpeedTrack* t : a.target->PlaySpeedWindows()) list.push_back({ t->startFrame, t->endFrame, t->Speed() });
+		own.push_back(list);
+	}
+
 	std::vector<std::string> problems;
 	json j;
 	{
@@ -98,23 +89,26 @@ bool EnemyAttackSlowdown::Apply(const std::string& path, const std::vector<Attac
 	std::vector<std::string> skipped; // swipe hits, for the log
 	if (problems.empty())
 	{
-		Keys(j, "file", { "version", "defaults", "attacks" }, problems);
-		auto version = j.find("version");
-		if (version == j.end() || !version->is_number_integer() || version->get<int>() != 1)
-			problems.push_back("file: \"version\" must be 1");
+		Strict s{ problems };
+		s.Keys(j, "file", { "version", "defaults", "attacks" });
+		int version = 0;
+		s.Int(j, "version", version, 1, 1, "file");
 
 		Setting defaults;
-		auto d = j.find("defaults");
-		if (d == j.end() || !d->is_object()) problems.push_back("file: \"defaults\" must be an object");
-		else
+		if (const json* d = s.Find(j, "defaults", "file"))
 		{
-			Keys(*d, "defaults", { "slowFrames", "playSpeed" }, problems);
-			ReadSetting(*d, "defaults", true, defaults, problems);
+			if (!d->is_object()) problems.push_back("defaults must be an object");
+			else
+			{
+				s.Keys(*d, "defaults", { "slowTimelineFrames", "playSpeed" }, { { "slowFrames", "slowTimelineFrames (attack timeline frames)" } });
+				s.Int(*d, "slowTimelineFrames", defaults.slowTimelineFrames, kSlowFramesMin, kSlowFramesMax, "defaults");
+				s.Num(*d, "playSpeed", defaults.playSpeed, kPlaySpeedMin, kPlaySpeedMax, "defaults");
+			}
 		}
 
-		auto list = j.find("attacks");
-		if (list == j.end() || !list->is_object()) problems.push_back("file: \"attacks\" must be an object of attacks by timeline name");
-		else
+		const json* list = s.Find(j, "attacks", "file");
+		if (list != nullptr && !list->is_object()) problems.push_back("attacks must be an object of attacks by timeline name");
+		else if (list != nullptr)
 		{
 			for (auto it = list->begin(); it != list->end(); ++it)
 			{
@@ -122,8 +116,9 @@ bool EnemyAttackSlowdown::Apply(const std::string& path, const std::vector<Attac
 				for (const Attack& a : attacks) known |= a.timeline == it.key();
 				if (!known) problems.push_back("attacks: unknown attack \"" + it.key() + "\"");
 			}
-			for (const Attack& a : attacks)
+			for (size_t ai = 0; ai < attacks.size(); ++ai)
 			{
+				const Attack& a = attacks[ai];
 				const std::string where = "attacks." + a.timeline;
 				auto entry = list->find(a.timeline);
 				if (entry == list->end()) { problems.push_back(where + " is missing (every enemy attack is listed, swipes too)"); continue; }
@@ -140,20 +135,32 @@ bool EnemyAttackSlowdown::Apply(const std::string& path, const std::vector<Attac
 					auto hit = entry->find(h.id);
 					if (hit == entry->end()) { problems.push_back(at + " is missing"); continue; }
 					if (!hit->is_object()) { problems.push_back(at + " must be an object"); continue; }
-					Keys(*hit, at, { "swipe", "slowFrames", "playSpeed" }, problems);
-					auto swipe = hit->find("swipe");
-					if (swipe == hit->end() || !swipe->is_boolean()) { problems.push_back(at + ": \"swipe\" must be true / false"); continue; }
-					if (swipe->get<bool>())
+					s.Keys(*hit, at, { "swipe", "slowTimelineFrames", "playSpeed" }, { { "slowFrames", "slowTimelineFrames (attack timeline frames)" } });
+					bool swipe = h.swipe;
+					const size_t before = problems.size();
+					JsonStrict::Bool(s, *hit, "swipe", swipe, at);
+					if (problems.size() != before) continue;
+					// the flag states which hits D-84 exempts; it must match the clip the hit really plays
+					if (swipe != h.swipe)
+					{
+						problems.push_back(at + ".swipe = " + (swipe ? "true" : "false") + ", but this hit " +
+							(h.swipe ? "is" : "is not") + " the swipe clip");
+						continue;
+					}
+					if (swipe)
 					{
 						// D-84: no slow window on a swipe; a number here would be a value nobody sees work
-						if (hit->contains("slowFrames") || hit->contains("playSpeed"))
-							problems.push_back(at + ": a swipe gets no slow window (D-84), remove slowFrames / playSpeed");
+						if (hit->contains("slowTimelineFrames") || hit->contains("playSpeed"))
+							problems.push_back(at + ": a swipe gets no slow window (D-84), remove slowTimelineFrames / playSpeed");
 						skipped.push_back(a.timeline + "/" + h.id);
 						continue;
 					}
-					Setting s = defaults;
-					ReadSetting(*hit, at, false, s, problems);
-					placed.push_back(Place(a, h, s));
+					Setting setting = defaults;
+					if (hit->contains("slowTimelineFrames"))
+						s.Int(*hit, "slowTimelineFrames", setting.slowTimelineFrames, kSlowFramesMin, kSlowFramesMax, at);
+					if (hit->contains("playSpeed"))
+						s.Num(*hit, "playSpeed", setting.playSpeed, kPlaySpeedMin, kPlaySpeedMax, at);
+					placed.push_back(Place(a, own[ai], h, setting));
 				}
 			}
 		}
@@ -164,19 +171,21 @@ bool EnemyAttackSlowdown::Apply(const std::string& path, const std::vector<Attac
 		for (size_t i = 0; i < placed.size(); ++i)
 		{
 			const Placed& p = placed[i];
-			const std::string at = "attacks." + p.attack + "." + p.hit + " (slow " + Range(p.start, p.end) + ")";
-			const Attack* a = nullptr;
-			for (const Attack& x : attacks) if (x.timeline == p.attack) a = &x;
-			if (p.start < 0) problems.push_back(at + ": starts before frame 0");
-			for (const SpeedWindow& w : a->authored)
-				if (Overlap(p.start, p.end, w.start, w.end))
-					problems.push_back(at + ": overlaps the timeline's " + w.name + " x" + Fmt(w.speed) + " " + Range(w.start, w.end));
-			for (const Hit& h : a->hits)
-				if (Overlap(p.start, p.end, h.colliderStart, h.colliderEnd))
+			const Window& w = p.window;
+			const Attack& a = *p.attack;
+			const std::vector<Window>& ownWindows = own[p.attack - attacks.data()];
+			const std::string at = "attacks." + a.timeline + "." + p.hit + " (slow " + Range(w.start, w.end) + ")";
+			if (w.start < 0) problems.push_back(at + ": starts before frame 0");
+			for (const Window& o : ownWindows)
+				if (Overlap(o, w.start, w.end))
+					problems.push_back(at + ": overlaps the timeline's x" + Fmt(o.speed) + " window " + Range(o.start, o.end));
+			for (const Hit& h : a.hits)
+				if (Overlap(w, h.colliderStart, h.colliderEnd))
 					problems.push_back(at + ": overlaps the collider of hit " + h.id + " " + Range(h.colliderStart, h.colliderEnd));
 			for (size_t k = i + 1; k < placed.size(); ++k)
-				if (placed[k].attack == p.attack && Overlap(p.start, p.end, placed[k].start, placed[k].end))
-					problems.push_back(at + ": overlaps the slow window of hit " + placed[k].hit + " " + Range(placed[k].start, placed[k].end));
+				if (placed[k].attack == p.attack && Overlap(w, placed[k].window.start, placed[k].window.end))
+					problems.push_back(at + ": overlaps the slow window of hit " + placed[k].hit + " " +
+						Range(placed[k].window.start, placed[k].window.end));
 		}
 	}
 
@@ -191,19 +200,12 @@ bool EnemyAttackSlowdown::Apply(const std::string& path, const std::vector<Attac
 
 	std::wstring log = L"Enemy attack slowdown (" + Debug::ToWideString(path.c_str()) + L"), timeline frames [start-end):\n";
 	for (const Placed& p : placed)
-		log += L"  " + Debug::ToWideString((p.attack + "/" + p.hit + " slow " + Range(p.start, p.end) + " x" + Fmt(p.playSpeed) + p.note).c_str()) + L"\n";
+	{
+		log += L"  " + Debug::ToWideString((p.attack->timeline + "/" + p.hit + " slow " + Range(p.window.start, p.window.end) +
+			" x" + Fmt(p.window.speed) + p.note).c_str()) + L"\n";
+		p.attack->target->AddTrack(new PlaySpeedTrack(p.attack->target, p.window.start, p.window.end, p.window.speed));
+	}
 	for (const std::string& s : skipped) log += L"  " + Debug::ToWideString(s.c_str()) + L" swipe: no slow window (D-84)\n";
 	Debug::Log(log);
-
-	// Added at the FRONT of each timeline, earliest window first: a window that ends where an authored speed-up
-	// starts must update before it (Timeline::AddTrackFirst), or its exit write of 1 lands on the speed-up's frame.
-	std::sort(placed.begin(), placed.end(), [](const Placed& x, const Placed& y) { return x.start > y.start; });
-	for (const Placed& p : placed)
-	{
-		Timeline* tl = nullptr;
-		for (const Attack& a : attacks) if (a.timeline == p.attack) tl = a.target;
-		tl->AddTrackFirst(new StateTimelineTrack<float>(p.start, p.end, p.playSpeed, 1.0f,
-			[tl](const float& speed) { tl->playSpeed = speed; }));
-	}
 	return true;
 }

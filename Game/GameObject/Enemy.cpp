@@ -418,28 +418,25 @@ void Enemy::SetupAnimation()
 	m_timeline_playlist->AddTimeline(pattern3, "attack_pattern3");
 
 	// S10 / D-84: every hit's wind-up plays slower (enemy_attacks.json). The hits are each timeline's own collider
-	// windows, and its own play-speed windows are listed so a slow window never fights one of them.
+	// windows (true = the swipe clip, which D-84 exempts); its own play-speed windows are read from the timeline.
 	using P1 = EnemyAttackPattern1; using P2 = EnemyAttackPattern2; using P3 = EnemyAttackPattern3; using B = EnemyAttackBasic;
 	EnemyAttackSlowdown::Apply(EnemyAttackSlowdown::kPath, {
-		{ "attack", swipe, { { "swipe", swipe->HitboxStart(), swipe->HitboxEnd() } }, {} },
+		{ "attack", swipe, { { "swipe", swipe->HitboxStart(), swipe->HitboxEnd(), true } } },
 		{ "attack_basic", basic, {
-			{ "hookLeft", B::kLeftColliderEnabledStart, B::kLeftColliderEnabledEnd },
-			{ "hookRight", B::kRightColliderEnabledStart, B::kRightColliderEnabledEnd } }, {} },
+			{ "hookLeft", B::kLeftColliderEnabledStart, B::kLeftColliderEnabledEnd, false },
+			{ "hookRight", B::kRightColliderEnabledStart, B::kRightColliderEnabledEnd, false } } },
 		{ "attack_pattern1", pattern1, {
-			{ "punch", P1::kRightColliderEnabledStart, P1::kRightColliderEnabledEnd },
-			{ "hookLeft", P1::kLeftColliderEnabledStart, P1::kLeftColliderEnabledEnd },
-			{ "thrust", P1::kRightColliderEnabled2Start, P1::kRightColliderEnabled2End } },
-			{ { "IncreaseThrustSpeed", P1::kIncreaseThrustSpeedStart, P1::kIncreaseThrustSpeedEnd, 2.0f } } },
+			{ "punch", P1::kRightColliderEnabledStart, P1::kRightColliderEnabledEnd, false },
+			{ "hookLeft", P1::kLeftColliderEnabledStart, P1::kLeftColliderEnabledEnd, false },
+			{ "thrust", P1::kRightColliderEnabled2Start, P1::kRightColliderEnabled2End, false } } },
 		{ "attack_pattern2", pattern2, {
-			{ "punch", P2::kRightColliderEnabledStart, P2::kRightColliderEnabledEnd },
-			{ "hookLeft", P2::kLeftColliderEnabledStart, P2::kLeftColliderEnabledEnd },
-			{ "swipe", P2::kRightColliderEnabled2Start, P2::kRightColliderEnabled2End } },
-			{ { "IncreaseThrustSpeed", P2::kIncreaseThrustSpeedStart, P2::kIncreaseThrustSpeedEnd, 2.0f } } },
+			{ "punch", P2::kRightColliderEnabledStart, P2::kRightColliderEnabledEnd, false },
+			{ "hookLeft", P2::kLeftColliderEnabledStart, P2::kLeftColliderEnabledEnd, false },
+			{ "swipe", P2::kRightColliderEnabled2Start, P2::kRightColliderEnabled2End, true } } },
 		{ "attack_pattern3", pattern3, {
-			{ "rightHand", P3::kRightHitboxEnabledStart, P3::kRightHitboxEnabledEnd },
-			{ "leftHand", P3::kLeftHitboxEnabledStart, P3::kLeftHitboxEnabledEnd },
-			{ "slam", P3::kSlamHitboxEnabledStart, P3::kSlamHitboxEnabledEnd } },
-			{ { "increaseSpeed2", P3::kIncreaseSpeed2Start, P3::kIncreaseSpeed2End, 2.3f } } },
+			{ "rightHand", P3::kRightHitboxEnabledStart, P3::kRightHitboxEnabledEnd, false },
+			{ "leftHand", P3::kLeftHitboxEnabledStart, P3::kLeftHitboxEnabledEnd, false },
+			{ "slam", P3::kSlamHitboxEnabledStart, P3::kSlamHitboxEnabledEnd, false } } },
 	});
 
 	// Between attacks. Run / strafe loop until the state leaves; the roar is cut to its loud part.

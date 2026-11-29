@@ -141,6 +141,7 @@
     <ClInclude Include="Component\SphereCollider.h" />
     <ClInclude Include="Component\StateMachine.h" />
     <ClInclude Include="Component\StateNode.h" />
+    <ClInclude Include="Component\PlaySpeedTrack.h" />
     <ClInclude Include="Component\StateTimelineTrack.h" />
     <ClInclude Include="Component\Timeline.h" />
     <ClInclude Include="Component\TimelinePlaylist.h" />
@@ -157,6 +158,7 @@
     <ClInclude Include="Core\ImGuiLayer.h" />
     <ClInclude Include="Core\InputManager.h" />
     <ClInclude Include="Core\IScene.h" />
+    <ClInclude Include="Core\JsonStrict.h" />
     <ClInclude Include="Core\JsonUtil.h" />
     <ClInclude Include="Core\LookProfile.h" />
     <ClInclude Include="Core\Material.h" />

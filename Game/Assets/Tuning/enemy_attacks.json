@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "defaults": { "slowFrames": 10, "playSpeed": 0.5 },
+  "defaults": { "slowTimelineFrames": 10, "playSpeed": 0.5 },
   "attacks": {
     "attack": {
       "swipe": { "swipe": true }

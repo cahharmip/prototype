@@ -16,6 +16,7 @@ public:
 		endFrame = newEndFrame;
 	}
 	~StateTimelineTrack() override = default;
+	void LeaveAt(float frame) override;
 	void Update(int frame) override;
 	void Reset() override;
 private:
@@ -25,11 +26,24 @@ private:
 	bool m_inside = false; // was inside the window last update: the default is written once, on the way out
 };
 
-// Inside the window: write the active value (every update). Outside: write the default ONCE, on the update it
-// leaves the window, and then leave the target alone. Before, it wrote the default on every update outside its
-// window, so two tracks driving the same target (two speed sections, two windows of one hitbox) fought and the
-// track added last always won: the earlier window never took effect.
+// Outside the window: write the default ONCE, on the tick it leaves the window, and then leave the target alone.
+// Before, it wrote the default on every update outside its window, so two tracks driving the same target (two
+// speed sections, two windows of one hitbox) fought and the track added last always won. The leave runs in the
+// timeline's first pass (Timeline::Update), before any window writes its value, so a window that starts on the
+// frame this one ends keeps its value whichever track was added first.
 // Two windows on the same target must not OVERLAP (then the last one written still wins).
+template<class T>
+inline void StateTimelineTrack<T>::LeaveAt(float frame)
+{
+	const int f = (int)frame;
+	if (m_inside && !(f >= startFrame && f < endFrame))
+	{
+		if (m_apply != nullptr) m_apply(m_defaultValue);
+		m_inside = false;
+	}
+}
+
+// Inside the window: write the active value (every update).
 template<class T>
 inline void StateTimelineTrack<T>::Update(int frame)
 {
@@ -37,11 +51,6 @@ inline void StateTimelineTrack<T>::Update(int frame)
 	{
 		if (m_apply != nullptr) m_apply(m_activeValue);
 		m_inside = true;
-	}
-	else if (m_inside)
-	{
-		if (m_apply != nullptr) m_apply(m_defaultValue);
-		m_inside = false;
 	}
 }
 
