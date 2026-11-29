@@ -295,6 +295,11 @@ Timeline* TimelineFile::Load(const std::string& path, const Bindings& bindings, 
 	std::vector<std::string> problems;
 	Check(path, offer, doc, problems);
 	if (!doc.clips.empty() && bindings.animator == nullptr) problems.push_back("clips: this owner has no animator to play them");
+	// the names passed the check against the registry's list; the lookups that build the tracks are guarded too, so a
+	// registry that changed in between refuses the file instead of building a track with no motion
+	for (size_t i = 0; i < doc.tracks.size() && problems.empty(); ++i)
+		if (doc.tracks[i].kind == Kind::Tracking && (bindings.motions == nullptr || MotionRegistry::Find(doc.tracks[i].tracking) == nullptr))
+			problems.push_back(TrackWhere(i, doc.tracks[i]) + ": no registered motion \"" + doc.tracks[i].tracking + "\" for this owner");
 	if (!problems.empty()) { Refuse(path, problems); return nullptr; }
 
 	auto hitbox = [&](const std::string& name) { for (const auto& [n, c] : bindings.hitboxes) if (n == name) return c; return (BaseCollider*)nullptr; };
@@ -309,14 +314,15 @@ Timeline* TimelineFile::Load(const std::string& path, const Bindings& bindings, 
 		}
 		else if (t.kind == Kind::Tracking)
 		{
-			// the check above found the id: the motion is there; it gets the window's own numbers
+			// found above; it gets the window's own numbers and its state on this owner (shared by its memory key)
 			const MotionDef* motion = MotionRegistry::Find(t.tracking);
 			MotionOwner* owner = bindings.motions;
+			MotionState* state = &motion->StateOn(*owner);
 			const Reach reach = t.reach;
 			auto apply = motion->apply;
 			auto reset = motion->reset;
-			timeline->AddTrack(new InterpolationTimelineTrack(t.start, t.end, [apply, owner, reach](float x) { apply(*owner, x, reach); },
-				[reset, owner] { reset(*owner); }));
+			timeline->AddTrack(new InterpolationTimelineTrack(t.start, t.end, [apply, owner, state, reach](float x) { apply(*owner, *state, x, reach); },
+				[reset, owner, state] { reset(*owner, *state); }));
 		}
 		else timeline->AddTrack(new PlaySpeedTrack(timeline, t.start, t.end, t.speed));
 	}

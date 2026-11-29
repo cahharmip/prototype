@@ -1,4 +1,6 @@
 #pragma once
+#include <map>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -17,14 +19,23 @@ struct MotionNumbers
 	float maxStep = 0.0f;  // metres per timeline frame at most, so the body slides instead of teleporting
 };
 enum class MotionNumber { Reach, WarpGain, MaxStep };
-const char* MotionNumberKey(MotionNumber n); // the .timeline key it is written under
 
-// What a motion remembers between frames, per body. A hit stop plays the same t again, and the guard against
-// turning twice spans windows, so every name that runs the same math shares one value, as one body has one turn.
-struct MotionMemory
+// What one motion remembers between frames on one body. Each motion file declares its own kind (derived from this)
+// and how to make it, so a new stateful motion never edits this header.
+struct MotionState
 {
-	float lastTwistProgress = -1.0f; // the twisting wind-ups (body aims off the target, the head stays on it)
-	float lastFaceProgress = -1.0f;  // face the target and slide to the reach
+	virtual ~MotionState() = default;
+};
+
+// Every motion state of one body, one per memory key: the ids registered with the same key share one state
+// (several names for one motion, as one body has one turn)
+class MotionMemory
+{
+public:
+	MotionState* Find(const std::string& key);
+	MotionState* Add(const std::string& key, std::unique_ptr<MotionState> state); // kept for the body's life
+private:
+	std::map<std::string, std::unique_ptr<MotionState>> m_states;
 };
 
 // The body a motion moves. Its owner says how it turns and twists; where it may step is the stage's (StageMover).
@@ -46,16 +57,23 @@ struct MotionDef
 	std::string id;          // what a .timeline names
 	std::string description; // the editor's words for it
 	std::vector<MotionNumber> reads; // the window's numbers this motion uses; the editor greys out the others
-	void (*apply)(MotionOwner& owner, float t, const MotionNumbers& numbers) = nullptr; // t = 0..1 over the window
-	void (*reset)(MotionOwner& owner) = nullptr; // every frame outside the window (the engine's interpolation track)
+	// its state on each body: made once per body and memory key ("" = the id), handed to every call
+	std::string memory;
+	std::unique_ptr<MotionState> (*newState)() = nullptr;
+	void (*apply)(MotionOwner& owner, MotionState& state, float t, const MotionNumbers& numbers) = nullptr; // t = 0..1 over the window
+	void (*reset)(MotionOwner& owner, MotionState& state) = nullptr; // every frame outside the window (the engine's interpolation track)
 	bool Reads(MotionNumber n) const;
+	const std::string& MemoryKey() const { return memory.empty() ? id : memory; }
+	// this motion's state on `owner`, made on first use; every id with the same memory key gets the same one
+	MotionState& StateOn(MotionOwner& owner) const;
 };
 
 // The one registry: id -> motion. Each motion adds ONE line to RegisterGameMotions (Game/Actor/Motions/MotionList.cpp).
 class MotionRegistry
 {
 public:
-	static void Register(MotionDef def);
+	// false = refused (logged, asserts in a debug build): an empty id, a missing function, or an id already taken
+	static bool Register(MotionDef def);
 	static const MotionDef* Find(const std::string& id); // null = no such motion
 	static std::vector<std::string> Ids();               // registration order
 	static void RegisterGameMotions(); // once at start-up, before any timeline loads

@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cfloat>
 #include <cmath>
+#include <memory>
 
 // The motions that bring a body to a distance from its target during a wind-up, so a target that stands still is hit
 // wherever it stood when the attack started. Each runs every frame of its window with t = 0..1.
@@ -55,15 +56,22 @@ namespace
 		StageMover::Move(&body, pos);
 	}
 
+	// what a wind-up remembers on one body: its last t (a hit stop plays the same t again, so it must not turn twice)
+	struct LastProgress : MotionState
+	{
+		float t = -1.0f;
+	};
+	std::unique_ptr<MotionState> NewLastProgress() { return std::make_unique<LastProgress>(); }
+
 	// The body twists into the strike direction little by little (0 at the start of the wind-up, full at the lock)
 	// while the neck turns the same amount back, so the FACE stays on the target the whole wind-up.
-	void TwistWindUp(MotionOwner& owner, float progress, const MotionNumbers& numbers, bool landExactly)
+	void TwistWindUp(MotionOwner& owner, MotionState& state, float progress, const MotionNumbers& numbers, bool landExactly)
 	{
 		owner.KeepHeadTwist();
-		MotionMemory& memory = owner.Memory();
-		if (progress == memory.lastTwistProgress) return; // a hit stop plays the same t again: don't turn twice
-		float lastProgress = memory.lastTwistProgress;
-		memory.lastTwistProgress = progress;
+		LastProgress& last = static_cast<LastProgress&>(state);
+		if (progress == last.t) return; // a hit stop plays the same t again: don't turn twice
+		float lastProgress = last.t;
+		last.t = progress;
 
 		float w = progress * progress * (3.0f - 2.0f * progress); // smoothstep
 		float bodyOffset = owner.WindUpYawOffset() * w;
@@ -75,42 +83,63 @@ namespace
 	}
 
 	// Outside its window the twisting wind-up forgets its last t, so its next window starts fresh
-	void ForgetTwist(MotionOwner& owner) { owner.Memory().lastTwistProgress = -1.0f; }
+	void ForgetTwist(MotionOwner&, MotionState& state) { static_cast<LastProgress&>(state).t = -1.0f; }
 
 	// Face the target and slide to the window's reach. No yaw offset or head twist.
-	void FaceAndLand(MotionOwner& owner, float progress, const MotionNumbers& numbers)
+	void FaceAndLand(MotionOwner& owner, MotionState& state, float progress, const MotionNumbers& numbers)
 	{
 		// a hit stop calls it again with the same t: don't turn twice. A new window never starts at the last
 		// window's t, so the guard needs no reset.
-		MotionMemory& memory = owner.Memory();
-		if (progress == memory.lastFaceProgress) return;
-		float lastProgress = memory.lastFaceProgress;
-		memory.lastFaceProgress = progress;
+		LastProgress& last = static_cast<LastProgress&>(state);
+		if (progress == last.t) return;
+		float lastProgress = last.t;
+		last.t = progress;
 
 		owner.AimAtTarget(0.0f);
 		LandAtReach(owner, numbers.reach, numbers.maxStep, progress, lastProgress);
 	}
 
 	// nothing on purpose: the engine's interpolation track calls a reset EVERY frame outside the window (see FaceAndLand)
-	void KeepFace(MotionOwner&) {}
+	void KeepFace(MotionOwner&, MotionState&) {}
+
+	// The memory keys: the two twisting wind-ups share one last t on a body, and so do all the face-and-land names,
+	// because one body has one turn (a window of one name follows a window of another in the same attack)
+	constexpr const char* kTwistMemory = "twistWindUp";
+	constexpr const char* kFaceMemory = "faceAndLand";
 }
 
 MotionDef MakeTwistWarpMotion()
 {
-	return { "", "Twists into the strike while the face stays on the target, and warps toward the reach (a share of the gap per frame).",
-		{ MotionNumber::Reach, MotionNumber::WarpGain, MotionNumber::MaxStep },
-		[](MotionOwner& o, float t, const MotionNumbers& n) { TwistWindUp(o, t, n, false); }, &ForgetTwist };
+	MotionDef d;
+	d.description = "Twists into the strike while the face stays on the target, and warps toward the reach (a share of the gap per frame).";
+	d.reads = { MotionNumber::Reach, MotionNumber::WarpGain, MotionNumber::MaxStep };
+	d.memory = kTwistMemory;
+	d.newState = &NewLastProgress;
+	d.apply = [](MotionOwner& o, MotionState& s, float t, const MotionNumbers& n) { TwistWindUp(o, s, t, n, false); };
+	d.reset = &ForgetTwist;
+	return d;
 }
 
 MotionDef MakeTwistLandMotion()
 {
-	return { "", "Twists into the strike while the face stays on the target, and lands exactly on the reach by the window's end.",
-		{ MotionNumber::Reach, MotionNumber::MaxStep },
-		[](MotionOwner& o, float t, const MotionNumbers& n) { TwistWindUp(o, t, n, true); }, &ForgetTwist };
+	MotionDef d;
+	d.description = "Twists into the strike while the face stays on the target, and lands exactly on the reach by the window's end.";
+	d.reads = { MotionNumber::Reach, MotionNumber::MaxStep };
+	d.memory = kTwistMemory;
+	d.newState = &NewLastProgress;
+	d.apply = [](MotionOwner& o, MotionState& s, float t, const MotionNumbers& n) { TwistWindUp(o, s, t, n, true); };
+	d.reset = &ForgetTwist;
+	return d;
 }
 
 MotionDef MakeFaceLandMotion()
 {
-	return { "", "Faces the target and lands exactly on the reach by the window's end.",
-		{ MotionNumber::Reach, MotionNumber::MaxStep }, &FaceAndLand, &KeepFace };
+	MotionDef d;
+	d.description = "Faces the target and lands exactly on the reach by the window's end.";
+	d.reads = { MotionNumber::Reach, MotionNumber::MaxStep };
+	d.memory = kFaceMemory;
+	d.newState = &NewLastProgress;
+	d.apply = &FaceAndLand;
+	d.reset = &KeepFace;
+	return d;
 }
