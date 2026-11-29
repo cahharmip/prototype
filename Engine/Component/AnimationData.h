@@ -45,6 +45,8 @@ public:
 
     const AnimationFrame& SampleFrame(float frame, AnimationFrame& scratch) const;
 
+    // a clip's length in timeline frames: what CreateFromChannels gives `duration`, for readers that only need the length
+    static int FrameCount(double clipSeconds);
     static void BlendPose(const AnimationFrame& a, const AnimationFrame& b, float weight, AnimationFrame& out);
     
     void ComputeModelSpacePose(AnimationFrame& frame) const;

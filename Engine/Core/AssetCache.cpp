@@ -51,6 +51,16 @@ namespace
 	}
 }
 
+bool AssetCache::ReadAnimationSeconds(const std::string& animPath, double& outSeconds)
+{
+	std::ifstream in(animPath, std::ios::binary);
+	double seconds = 0.0;
+	Read(in, seconds);
+	if (!in) return false;
+	outSeconds = seconds;
+	return true;
+}
+
 bool AssetCache::ReadAnimationFile(const std::string& animPath, AnimationData& out, const MeshData* bindMesh)
 {
 	std::ifstream in(animPath, std::ios::binary);

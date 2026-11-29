@@ -48,12 +48,17 @@ namespace
 
 }
 
+int AnimationData::FrameCount(double clipSeconds)
+{
+    return (int)(std::max)(1.0, std::round(clipSeconds * TimestepConfig::kUpdatePerSecond));
+}
+
 void AnimationData::CreateFromChannels(std::vector<BoneChannel> channels, double clipSeconds, const MeshData* meshData)
 {
     m_meshData = meshData;
     m_channels = std::move(channels);
     durationSeconds = clipSeconds;
-    duration = (std::max)(1.0, std::round(durationSeconds * TimestepConfig::kUpdatePerSecond));
+    duration = (double)FrameCount(durationSeconds);
 
     int frameCount = (int)duration;
     m_bakedFrames.clear();

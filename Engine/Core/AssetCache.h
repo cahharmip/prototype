@@ -13,6 +13,8 @@
 namespace AssetCache
 {
 	bool ReadAnimationFile(const std::string& animPath, AnimationData& outAnim, const MeshData* bindMesh);
+	// only the clip's length (the file's first field), without baking it: a tool that checks frame ranges needs no pose
+	bool ReadAnimationSeconds(const std::string& animPath, double& outSeconds);
 	// textureBytes[material] = the image file as stored (png / jpg), empty = no texture
 	bool ReadModelFile(const std::string& modelPath, MeshData& outMesh, std::vector<std::vector<unsigned char>>& outTextureBytes);
 }
