@@ -84,6 +84,39 @@
       ]
     },
     {
+      "id": "rush_aura", "name": "The Rush stacks changed: the blue-white aura follows them (bigger per stack, gone at 0)",
+      "when": { "event": "RushStacksChanged" },
+      "do": [
+        { "verb": "aura.Follow", "profile": "rush" }
+      ]
+    },
+    {
+      "id": "badass_started", "name": "Badass Mode is released: a burst from the body, a short freeze, a camera hit, the red screen edge",
+      "when": { "event": "BadassStarted" },
+      "do": [
+        { "verb": "vfx.PlayAtSource", "effect": "badass_burst", "offsetY": 1.0 },
+        { "verb": "time.HitStop", "frames": 10 },
+        { "verb": "camera.Shake", "seconds": 0.35, "amplitude": 0.3 },
+        { "verb": "screenFx.Play", "profile": "badass", "length": "untilStop" },
+        { "verb": "sound.Play", "file": "counter_hit.wav" }
+      ]
+    },
+    {
+      "id": "badass_over", "name": "Badass Mode is over: the flame and the red screen edge go (keep this row ABOVE badass_aura: the first matching row wins)",
+      "when": { "event": "BadassModeChanged", "value": 0 },
+      "do": [
+        { "verb": "aura.Follow", "profile": "rage" },
+        { "verb": "screenFx.Stop", "profile": "badass" }
+      ]
+    },
+    {
+      "id": "badass_aura", "name": "Badass Mode is on: the red flame aura",
+      "when": { "event": "BadassModeChanged" },
+      "do": [
+        { "verb": "aura.Follow", "profile": "rage" }
+      ]
+    },
+    {
       "id": "slam_landed", "name": "The enemy's slam hits the ground",
       "when": { "event": "SlamLanded" },
       "do": [

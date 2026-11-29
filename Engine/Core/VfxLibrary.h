@@ -16,6 +16,8 @@ struct VfxContext
 	DirectX::XMFLOAT3 up{ 0, 1, 0 };
 	float scale = 1.0f;                     // sizes, offsets and speeds x this (a heavier hit, a smaller landing)
 	DirectX::XMFLOAT4 tint{ 1, 1, 1, 1 };   // x every emitter's colour (a blue parry flash from the white one)
+	float rateScale = 1.0f;                 // x a looped emitter's rate (a body aura that thickens per level)
+	float lifeScale = 1.0f;                 // x every particle's life (a longer trail behind a moving source)
 };
 
 // VFX effect assets (エフェクトアセット, like Unreal Niagara systems / Unity VFX graphs, data only): one file per effect,
@@ -31,6 +33,8 @@ public:
 	void Play(const std::string& name, const VfxContext& ctx);
 	int PlayLooped(const std::string& name, const VfxContext& ctx); // a handle; runs until Stop (fire, a torch)
 	void Stop(int handle);
+	// a looped effect's context from now on (its source moved: an aura on a body); live particles stay where they are
+	void SetLoopContext(int handle, const VfxContext& ctx);
 	void StopAll();                                     // scene reset: no delayed / looped spawns survive it
 	bool Has(const std::string& name) const { return m_effects.count(name) != 0; }
 	void Reseed(uint32_t seed) { m_rng.seed(seed); }    // per run, like the sparks: the same seed looks the same

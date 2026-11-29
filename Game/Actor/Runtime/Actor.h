@@ -132,9 +132,27 @@ public:
 		else input.ClearThisTick();
 		if (beforeBehavior) beforeBehavior(*this);
 		input.TickBuffer(ownerFrozen);
+		m_stacksBefore.resize(effectDefs.size()); // kept between ticks: no allocation per tick
+		for (size_t i = 0; i < effectDefs.size(); ++i) m_stacksBefore[i] = effects.Stacks((int)i);
 		events.BeginTick();
 		behavior.Tick(deltaTime);
 		events.EndTick(steps);
 		effects.Tick(steps);
+		AnnounceEffectChanges(m_stacksBefore);
 	}
+
+private:
+	// every effect with "announce" whose stacks changed this tick (a row added / removed it, or it ran out)
+	void AnnounceEffectChanges(const std::vector<int>& stacksBefore)
+	{
+		if (directorInbox == nullptr) return;
+		for (size_t i = 0; i < effectDefs.size(); ++i)
+		{
+			const int now = effects.Stacks((int)i);
+			if (effectDefs[i].announce.empty() || now == stacksBefore[i]) continue;
+			const int decl = FindEventDecl(effectDefs[i].announce);
+			if (decl >= 0) directorInbox->Post(eventDecls[decl].Make({ body, nullptr, {}, (float)now }));
+		}
+	}
+	std::vector<int> m_stacksBefore; // each effect's stacks at the start of this tick (AnnounceEffectChanges)
 };

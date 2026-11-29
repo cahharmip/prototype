@@ -151,9 +151,14 @@ namespace
 				if (!r.Str(j, "attribute", id, w)) return false;
 				row.index = actor.attributes.Find(id);
 				if (row.index < 0) { r.Bad(w, "unknown attribute \"" + id + "\""); return false; }
-				if (!r.Num(j, "value", row.value, w)) return false;
+				if (auto v = j.find("value"); v != j.end() && v->is_string())
+				{
+					if (v->get<std::string>() != "max") { r.Bad(w, "\"value\" is a number or \"max\" (the attribute's max)"); return false; }
+					row.valueIsMax = true;
+				}
+				else if (!r.Num(j, "value", row.value, w)) return false;
 				row.compare = true;
-				row.text = prefix + "attribute " + id + " " + opText + " " + Shown(row.value);
+				row.text = prefix + "attribute " + id + " " + opText + " " + (row.valueIsMax ? std::string("max") : Shown(row.value));
 			}
 			else if (j.contains("effect"))
 			{
@@ -526,6 +531,7 @@ namespace
 					bool ok = r.Str(e, "id", d.id, w) & r.Str(e, "name", d.name, w) & r.Str(e, "tag", d.tag, w) &
 						r.Int(e, "durationFrames", d.durationFrames, w, true, 0) & r.Int(e, "maxStacks", d.maxStacks, w, true, 1) & r.Str(e, "clock", clock, w);
 					if (!ParseClock(clock, d.clock)) { r.Bad(w, "\"clock\" must be real / world / owner"); ok = false; }
+					r.Str(e, "announce", d.announce, w, false); // checked against "events" once they are read
 					if (const json* mods = r.Array(e, "modifiers", w))
 						for (size_t m = 0; m < mods->size(); ++m)
 						{
@@ -563,6 +569,10 @@ namespace
 					if (actor.FindEventDecl(d.id) >= 0) { r.Bad(w, "event \"" + d.id + "\" is declared twice"); continue; }
 					actor.eventDecls.push_back(d);
 				}
+
+			for (const EffectDef& d : actor.effectDefs)
+				if (!d.announce.empty() && actor.FindEventDecl(d.announce) < 0)
+					r.Bad("effect " + d.id, "\"announce\": \"" + d.announce + "\" is not one of the file's \"events\"");
 
 			ReadModes(root);
 			ReadBehavior(root);

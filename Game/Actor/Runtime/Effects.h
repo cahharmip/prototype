@@ -27,6 +27,10 @@ struct EffectDef
 	DurationClock clock = DurationClock::World;
 	int maxStacks = 1;
 	std::vector<ModifierDef> modifiers;
+	// optional: an event of the actor's file, posted to the Director's inbox whenever the stack count changes (added,
+	// stacked, removed, run out), payload value = the stacks now (0 = gone). How the Director learns of a change
+	// without polling (D-31) or each row that adds / removes the effect also posting (an expiry has no row).
+	std::string announce;
 };
 
 class EffectSet

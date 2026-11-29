@@ -44,10 +44,18 @@ static std::string HeadlessPlayerJson(GameObject* body, const std::vector<std::u
 	if (a != nullptr)
 		for (const EffectSet::Active& e : a->effects.ActiveEffects())
 			if (e.stacks > 0) effects += std::string(effects.empty() ? "" : ",") + "\"" + (*a->effects.Defs())[e.def].id + "\":" + std::to_string(e.stacks);
+	// rage (S12) only while the meter is not empty, for the same reason: a fight with no hit logs as before
+	std::string rage;
+	if (const float r = a != nullptr ? a->attributes.ValueOr("rage", 0.0f) : 0.0f; r > 0.0f)
+	{
+		char rs[32];
+		snprintf(rs, sizeof(rs), ",\"rage\":%.4f", r);
+		rage = rs;
+	}
 	char s[512];
 	snprintf(s, sizeof(s), "{\"state\":\"%s\",\"pos\":[%.4f,%.4f,%.4f],\"yaw\":%.4f,\"hp\":%d,\"frame\":%.4f,\"buffer\":{\"action\":\"%s\",\"frames\":%d}",
 		state, pp.x, pp.y, pp.z, body->transform->GetRotation().y, hp, tl != nullptr ? tl->CurrentFrame() : 0.0f, action, a != nullptr ? a->input.SlotFramesLeft() : 0);
-	return s + (effects.empty() ? std::string() : ",\"effects\":{" + effects + "}") + "}";
+	return s + rage + (effects.empty() ? std::string() : ",\"effects\":{" + effects + "}") + "}";
 }
 static void HeadlessLogTick(const std::string& player, Enemy* e)
 {
@@ -161,6 +169,7 @@ void DemoScene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Rendere
 		m_objects.push_back(std::move(body)); // before the enemy: the legacy update and hit-check order
 	}
 	m_playerBody = playerBody;
+	m_status.CheckActors(m_actors); // the rage names in status.json against the actors that made it (Q-13)
 	if (playerBody != nullptr)
 	{
 		BodyMotor* motor = playerBody->Motor();
@@ -195,6 +204,10 @@ void DemoScene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Rendere
 	m_screenFx.SetTuning(&m_tune);
 	m_screenFx.Reset();
 	m_director.SetScreenFx(&m_screenFx);
+	m_aura.SetVfx(&m_vfx);
+	m_aura.Load(kAuraPath); // after the VFX library: it checks its effect names
+	m_rageGauge.Load(kRageGaugePath);
+	m_director.SetAura(&m_aura);
 	m_director.Load(kDirectorPath);
 	m_director.Reset();
 	for (auto& actor : m_actors) actor->directorInbox = &m_director.Inbox();
@@ -258,6 +271,11 @@ void DemoScene::Update(uint64_t deltaTime)
 	// D-02: Event resolver (collisions -> HitResult) -> Status resolver (the verdict, the only HP writer) ->
 	// Director (cues, with the verdict as context, then its inbox)
 	const std::vector<HitResult> hits = EventResolver::Resolve(GetComponents<Collider>());
+	{
+		std::vector<GameObject*> bodies;
+		for (const auto& actor : m_actors) if (actor->body != nullptr) bodies.push_back(actor->body);
+		m_status.DrainMeters(bodies); // before the hits: a mode that ran out this tick empties the meter first
+	}
 	const std::vector<StatusResult> verdict = m_status.Resolve(hits);
 	for (const StatusResult& v : verdict)
 		if (v.victim != nullptr && v.victim == m_playerBody)
@@ -277,9 +295,11 @@ void DemoScene::Update(uint64_t deltaTime)
 		if (HitMotion* motion = obj->GetComponent<HitMotion>()) motion->Advance(dT_f, dT_f * GameTime::ScaleOf(obj.get()));
 	m_particles.emissive = m_tune.sparkEmissive;
 	UpdateEmbers(gameDt); // R08
+	m_aura.Update(); // the auras' loops to where their bodies are now, before they spawn
 	m_vfx.Update(gameDt); // delayed / looped emitters + its file watch, before the particles move
 	m_particles.Update(gameDt, dT_f); // each on its look's clock (flashes on real time, dust on the world's)
 	m_screenFx.Update(dT_f); // after the Director: this tick's tells (hurt, slow-mo) are in
+	m_rageGauge.Update(dT_f);
 
 	if (InputManager::Get().IsKeyPressed(VK_F1)) ImGuiLayer::Get().ToggleDebug();
 	UpdateFlow(dT_f);
@@ -715,9 +735,10 @@ void DemoScene::DrawHud()
 			ImVec2 ts = font->CalcTextSizeA(size, FLT_MAX, 0.0f, text);
 			dl->AddText(font, size, ImVec2((W - ts.x) * 0.5f, centerY - ts.y * 0.5f), color, text);
 		};
+	constexpr float kBarFrame = 2.0f; // px of dark frame round every HUD bar
 	auto bar = [&](float x, float y, float w, float h, float ratio, ImU32 fill)
 		{
-			dl->AddRectFilled(ImVec2(x - 2, y - 2), ImVec2(x + w + 2, y + h + 2), IM_COL32(10, 8, 12, 200)); // frame
+			dl->AddRectFilled(ImVec2(x - kBarFrame, y - kBarFrame), ImVec2(x + w + kBarFrame, y + h + kBarFrame), IM_COL32(10, 8, 12, 200)); // frame
 			dl->AddRectFilled(ImVec2(x, y), ImVec2(x + w * std::clamp(ratio, 0.0f, 1.0f), y + h), fill);
 		};
 
@@ -728,7 +749,17 @@ void DemoScene::DrawHud()
 		bar(W * 0.2f, 40.0f, W * 0.6f, 14.0f, m_enemyPtr->GetHpRatio(), IM_COL32(170, 30, 40, 255));  // enemy: wide, top
 		//bar(W * 0.2f, 60.0f, W * 0.6f, 5.0f, m_enemyPtr->GetStaggerRatio(), IM_COL32(235, 175, 50, 255)); // enemy stagger: full = Hurt
 		const ImVec2 playerBar(40.0f, H - 60.0f); // bottom-left; the test-mode label stands on it
-		if (m_playerBody != nullptr) bar(playerBar.x, playerBar.y, W * 0.3f, 12.0f, PlayerHpRatio(), IM_COL32(150, 90, 220, 255));
+		const float playerBarWidth = W * 0.3f, playerBarHeight = 12.0f; // the rage gauge lines up under it
+		if (m_playerBody != nullptr) bar(playerBar.x, playerBar.y, playerBarWidth, playerBarHeight, PlayerHpRatio(), IM_COL32(150, 90, 220, 255));
+		// S12 rage gauge, under the HP bar: the player's meter and whether its mode is on; RageGauge draws it
+		IHitReceiver* player = dynamic_cast<IHitReceiver*>(m_playerBody);
+		AttributeSet* attrs = player != nullptr ? player->Attributes() : nullptr;
+		const int rage = attrs != nullptr ? attrs->Find(m_status.RageAttribute()) : -1;
+		if (rage >= 0 && attrs->Max(rage) > 0.0f)
+		{
+			const bool inMode = player->Effects() != nullptr && player->Effects()->HasTag(m_status.ModeEffectTag());
+			m_rageGauge.Draw(dl, bar, playerBar.x, playerBar.y + playerBarHeight + kBarFrame, playerBarWidth, attrs->Value(rage) / attrs->Max(rage), inMode);
+		}
 		TesterModes::DrawLabel(dl, font, playerBar, m_actors);
 	}
 
@@ -939,7 +970,9 @@ void DemoScene::Dispose()
 	m_director.SetParticles(nullptr);
 	m_director.SetVfx(nullptr, nullptr);
 	m_director.SetScreenFx(nullptr);
+	m_director.SetAura(nullptr);
 	m_screenFx.Reset();
+	m_aura.Reset();
 	m_vfx.StopAll();
 	m_particles.Clear();
 	m_director.Reset();

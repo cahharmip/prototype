@@ -1,9 +1,11 @@
 #include "StatusResolver.h"
 #include "../../Engine/Library/nlohmann/json.hpp"
 #include "../../Engine/Core/GameObject.h"
+#include "../Actor/Runtime/Actor.h"
 #include "../Actor/Runtime/Attributes.h"
 #include "../GameObject/IAttacker.h"
 #include "../GameObject/IHitReceiver.h"
+#include <algorithm>
 #include <fstream>
 #include <sstream>
 
@@ -32,6 +34,7 @@ bool StatusResolver::Load(const std::string& path)
 	std::vector<AttackRow> attacks;
 	HitTypeRow hitTypes[5] = {};
 	std::vector<EventDecl> verdicts;
+	RageRow rage;
 	if (problems.empty())
 	{
 		auto text = [&](const json& j, const char* key, std::string& out, const std::string& where)
@@ -81,6 +84,26 @@ bool StatusResolver::Load(const std::string& path)
 				if (s == it->end() || !s->is_boolean()) problems.push_back(w + ": \"addsStagger\" must be true / false");
 				else hitTypes[t].addsStagger = s->get<bool>();
 			}
+		// "rage": { "attribute", "onLanding": { per hit type }, "onTaken": { per hit type }, "onParry", "modeEffectTag" }
+		auto rj = root.find("rage");
+		if (rj == root.end() || !rj->is_object()) problems.push_back("file: \"rage\" (the meter's gains, D-61) is missing");
+		else
+		{
+			text(*rj, "attribute", rage.attribute, "rage");
+			text(*rj, "modeEffectTag", rage.modeEffectTag, "rage");
+			number(*rj, "onParry", rage.onParry, "rage");
+			for (const auto& [key, table] : { std::pair<const char*, float*>{ "onLanding", rage.onLanding }, { "onTaken", rage.onTaken } })
+			{
+				auto tj = rj->find(key);
+				const std::string w = std::string("rage.") + key;
+				if (tj == rj->end() || !tj->is_object()) { problems.push_back(w + " needs a gain per hit type (Normal Absorbed Counter PerfectDodge)"); continue; }
+				for (int t = 1; t < 5; ++t)
+				{
+					number(*tj, kHitTypeNames[t], table[t], w);
+					if (table[t] < 0.0f) problems.push_back(w + "." + kHitTypeNames[t] + " must be >= 0 (the meter only drains in its mode)");
+				}
+			}
+		}
 		auto events = root.find("verdictEvents");
 		if (events == root.end() || !events->is_array()) problems.push_back("file: \"verdictEvents\" is missing");
 		else
@@ -114,8 +137,37 @@ bool StatusResolver::Load(const std::string& path)
 	m_attacks = attacks;
 	for (int t = 0; t < 5; ++t) m_hitTypes[t] = hitTypes[t];
 	m_verdicts = verdicts;
+	m_rage = rage;
+	m_draining.clear();
 	m_loaded = true;
 	return true;
+}
+
+bool StatusResolver::CheckActors(const std::vector<std::unique_ptr<ActorRuntime>>& actors)
+{
+	if (!m_loaded) return false;
+	std::vector<std::string> problems;
+	bool hasMeter = false, hasMode = false;
+	for (const auto& actor : actors)
+	{
+		hasMeter |= actor->attributes.Find(m_rage.attribute) >= 0;
+		for (const EffectDef& d : actor->effectDefs)
+		{
+			if (d.tag != m_rage.modeEffectTag) continue;
+			hasMode = true;
+			if (d.durationFrames <= 0)
+				problems.push_back("rage.modeEffectTag \"" + m_rage.modeEffectTag + "\": " + actor->id + "'s effect " + d.id +
+					" has no durationFrames (the meter drains with the mode's time left, so the mode needs a timer)");
+		}
+	}
+	if (!hasMeter) problems.push_back("rage.attribute \"" + m_rage.attribute + "\" is no actor's attribute");
+	if (!hasMode) problems.push_back("rage.modeEffectTag \"" + m_rage.modeEffectTag + "\" is no actor's effect tag");
+	if (problems.empty()) return true;
+	std::wstring msg = L"STATUS REFUSED (checked against the actors, " + std::to_wstring(problems.size()) + L" problems, no damage is applied):\n";
+	for (const std::string& p : problems) msg += L"  - " + Debug::ToWideString(p.c_str()) + L"\n";
+	Debug::Log(msg);
+	m_loaded = false;
+	return false;
 }
 
 std::vector<std::string> StatusResolver::VerdictEventIds() const
@@ -142,6 +194,58 @@ void StatusResolver::Post(GameObject* who, const char* eventId, const EventPaylo
 	if (receiver == nullptr || receiver->Events() == nullptr) return;
 	for (const EventDecl& d : m_verdicts)
 		if (d.id == eventId) { receiver->Events()->Post(d.Make(payload)); return; }
+}
+
+bool StatusResolver::InMode(GameObject* body) const
+{
+	const IHitReceiver* r = dynamic_cast<const IHitReceiver*>(body);
+	return r != nullptr && r->Effects() != nullptr && r->Effects()->HasTag(m_rage.modeEffectTag);
+}
+
+void StatusResolver::GainRage(GameObject* body, float amount, const AttributeWriteKey& key) const
+{
+	IHitReceiver* r = dynamic_cast<IHitReceiver*>(body);
+	AttributeSet* attrs = r != nullptr ? r->Attributes() : nullptr;
+	const int slot = attrs != nullptr ? attrs->Find(m_rage.attribute) : -1;
+	// in the mode the meter is its timer (DrainMeters): a hit must not stretch the mode it is paying for
+	if (slot < 0 || amount <= 0.0f || InMode(body)) return;
+	const bool wasFull = attrs->Base(slot) >= attrs->Max(slot);
+	attrs->SetBase(key, slot, attrs->Base(slot) + amount);
+	if (!wasFull && attrs->Base(slot) >= attrs->Max(slot))
+		Debug::Log(L"Status: " + Debug::ToWideString(r->ActorId()) + L" rage full (" + std::to_wstring((int)attrs->Max(slot)) + L")\n");
+}
+
+void StatusResolver::DrainMeters(const std::vector<GameObject*>& bodies)
+{
+	if (!m_loaded) return;
+	const AttributeWriteKey key;
+	for (GameObject* body : bodies)
+	{
+		IHitReceiver* r = dynamic_cast<IHitReceiver*>(body);
+		AttributeSet* attrs = r != nullptr ? r->Attributes() : nullptr;
+		const EffectSet* effects = r != nullptr ? r->Effects() : nullptr;
+		const int slot = attrs != nullptr ? attrs->Find(m_rage.attribute) : -1;
+		if (slot < 0 || effects == nullptr) continue;
+		const auto was = std::find(m_draining.begin(), m_draining.end(), body);
+		// the mode's effect, if on: its time left is the meter (one rule, so the bar and the mode end on the same tick)
+		float share = -1.0f;
+		for (const EffectSet::Active& a : effects->ActiveEffects())
+		{
+			const EffectDef& d = (*effects->Defs())[a.def];
+			if (d.tag == m_rage.modeEffectTag && d.durationFrames > 0) share = effects->FramesLeft(a.def) / (float)d.durationFrames;
+		}
+		if (share >= 0.0f)
+		{
+			attrs->SetBase(key, slot, attrs->Max(slot) * share);
+			if (was == m_draining.end()) m_draining.push_back(body);
+		}
+		else if (was != m_draining.end())
+		{
+			attrs->SetBase(key, slot, 0.0f);
+			m_draining.erase(was);
+			Debug::Log(L"Status: " + Debug::ToWideString(r->ActorId()) + L" mode over (" + Debug::ToWideString(m_rage.modeEffectTag.c_str()) + L"), rage -> 0\n");
+		}
+	}
 }
 
 std::vector<StatusResult> StatusResolver::Resolve(const std::vector<HitResult>& hits)
@@ -214,6 +318,10 @@ std::vector<StatusResult> StatusResolver::Resolve(const std::vector<HitResult>& 
 		case HitType::Normal: Post(hit.attacker, kHitLanded, toAttacker); break;
 		default: break;
 		}
+
+		// 7. rage (D-61): landing it and taking it both fill the meter; a body without the attribute gains nothing
+		GainRage(hit.attacker, m_rage.onLanding[(int)hit.type], key);
+		GainRage(hit.victim, m_rage.onTaken[(int)hit.type], key);
 		results.push_back(r);
 	}
 	return results;

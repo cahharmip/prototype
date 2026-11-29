@@ -1,0 +1,26 @@
+# badass: S12 Badass Mode (D-86 / D-61). Light combos fill the rage meter (8 per landed hit, status.json),
+# Q (pad L2) at a full meter enters the activation pose; its release frame tells the Director BadassStarted (burst);
+# the badassMode effect (600 frames, owner clock) drains the meter to 0, and the mode ends on the same tick.
+5   stick 0 1          # run at the enemy (locked on)
+64  stick 0 0          # close enough for the jab's step-in
+66  press R1
+96  press R1
+126 press R1
+156 press R1
+186 press R1
+216 press R1
+246 press R1
+276 press R1
+306 press R1
+336 press R1
+366 press R1
+396 press R1
+426 press R1
+456 press R1
+486 press R1
+516 press R1
+576 press L2           # full meter -> activation (Q on the keyboard)
+640 press R1           # hits inside the mode: damageDealt x1.5 (the enemy's hp drops 1.5 a hit)
+670 press R1
+700 press R1
+1276 end

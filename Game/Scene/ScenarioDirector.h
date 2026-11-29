@@ -10,6 +10,7 @@
 #include <utility>
 #include <vector>
 
+class BodyAura;
 class MainCamera;
 class ParticleSystem;
 class VfxLibrary;
@@ -24,6 +25,12 @@ class VfxLibrary;
 // D-04 / Q-05: it TELLS, it never puppeteers. Every verb is a synchronous call on a receiver whose body decides how:
 //   camera.*  (MainCamera)   sparks.* (HitSparks)   vfx.* (VfxLibrary)   sound.Play   motion.* (the body's HitMotion)
 //   screenFx.* (ScreenFx: the player's screen; a profile plays for this cue's slow-mo window or until Stop)
+//   aura.Follow (BodyAura: the event source's body shows a profile at the level the event carries, 0 = off)
+//   vfx.PlayAtSource (an effect at the event source's feet + offsetY); time.HitStop also plays on event rows (the
+//   source + the event's other side, or the source's lock-on target)
+// An event row may also ask for the event's number: when { event, value } (an effect's announce: its stacks now).
+// Row order matters there too: "badass_over" (value 0) sits above "badass_aura" (any value), or the general row
+// would win the end of the mode and the screen edge would never stop.
 //   time.HitStop / sequence.* go through RequestTimeScale / RequestHitStop: the ONE place time is asked for, so S3b
 //   swaps GameTime's implementation without touching a cue.
 // Replaces ScenarioResolver (S2a).
@@ -36,6 +43,7 @@ public:
 	void SetParticles(ParticleSystem* particles) { m_sparks.SetParticles(particles); }
 	void SetVfx(VfxLibrary* vfx, const FightTuning* tuning) { m_vfx = vfx; m_tune = tuning; }
 	void SetScreenFx(ScreenFx* screen) { m_screen = screen; } // before Load: the loader checks the profile names
+	void SetAura(BodyAura* aura) { m_aura = aura; }           // before Load: the loader checks the profile names
 
 	EventBoard& Inbox() { return m_inbox; } // actors post here (D-08)
 	// once per tick, after the Status resolver: the hit cues, then the inbox (events posted earlier this tick)
@@ -65,6 +73,8 @@ private:
 		std::vector<std::string> victimEffects; // effect tags the victim must have
 		std::string verdict;             // "" / died / staggerBroke / flinched / hpLost
 		std::string event;               // inbox event id
+		bool hasValue = false;           // event rows: only when the event's payload value is `value`
+		float value = 0.0f;
 		std::vector<Verb> verbs;
 		bool also = false;               // plays on top of the row that decides (never decides, never blocks)
 	};
@@ -125,6 +135,7 @@ private:
 	VfxLibrary* m_vfx = nullptr;
 	const FightTuning* m_tune = nullptr;
 	ScreenFx* m_screen = nullptr;
+	BodyAura* m_aura = nullptr;
 	std::string m_path;
 	std::string m_fileStatus;
 };
