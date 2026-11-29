@@ -117,6 +117,22 @@ namespace
 	// the low bound wins, and the file check reports what is out of range, instead of an invalid-bounds assert
 	int Within(int v, int lo, int hi) { return std::clamp(v, lo, (std::max)(lo, hi)); }
 
+	// a text field on a std::string, any length (ImGui grows the string through the resize callback)
+	bool InputString(const char* id, const char* hint, std::string& text)
+	{
+		auto grow = [](ImGuiInputTextCallbackData* d)
+			{
+				if (d->EventFlag == ImGuiInputTextFlags_CallbackResize)
+				{
+					std::string* s = (std::string*)d->UserData;
+					s->resize((size_t)d->BufTextLen);
+					d->Buf = s->data();
+				}
+				return 0;
+			};
+		return ImGui::InputTextWithHint(id, hint, text.data(), text.capacity() + 1, ImGuiInputTextFlags_CallbackResize, grow, &text);
+	}
+
 	int RulerStep(float pixelsPerFrame)
 	{
 		for (int step : { 1, 2, 5, 10, 20, 25, 50, 100, 200, 500 })
@@ -490,7 +506,7 @@ bool TimelineTab::Save()
 	Refresh(*e);
 	if (!e->problems.empty())
 	{
-		m_status = "Not saved: the game would refuse it (" + std::to_string(e->problems.size()) + " problem" + (e->problems.size() == 1 ? "" : "s") + ", listed above)";
+		m_status = "Not saved: the game would refuse it (" + std::to_string(e->problems.size()) + " problem" + (e->problems.size() == 1 ? "" : "s") + ", listed above the lanes)";
 		std::wstring msg = L"TIMELINE TAB SAVE REFUSED " + Debug::ToWideString(e->path.c_str()) + L" (" + std::to_wstring(e->problems.size()) + L" problems, nothing written):\n";
 		for (const std::string& p : e->problems) msg += L"  - " + Debug::ToWideString(p.c_str()) + L"\n";
 		Debug::Log(msg);
@@ -698,7 +714,6 @@ void TimelineTab::DrawBody(Entry& e, ImVec2 size)
 
 	ImGui::PushStyleColor(ImGuiCol_Text, EditorStyle::kTextMuted);
 	ImGui::Text("%s    %d frames (60 Hz timeline frames)    %s", e.path.c_str(), e.doc.length, e.doc.loop ? "loops" : "plays once");
-	ImGui::TextUnformatted(m_status.c_str());
 	ImGui::PopStyleColor();
 	ImGui::Dummy(ImVec2(0, 4));
 
@@ -1114,10 +1129,8 @@ void TimelineTab::DrawTrackInspector(Entry& e, Track& t)
 		ImGui::SetNextItemWidth(200);
 		ImGui::DragFloat("Speed (x)", &t.speed, kSpeedDragStep, kSpeedMin, kSpeedMax, "%.2f");
 	}
-	char note[256];
-	snprintf(note, sizeof(note), "%s", t.note.c_str());
 	ImGui::SetNextItemWidth(-1);
-	if (ImGui::InputTextWithHint("##note", "note (free text)", note, sizeof(note))) t.note = note;
+	InputString("##note", "note (free text)", t.note);
 
 	ImGui::Dummy(ImVec2(0, 4));
 	const int index = m_track;
