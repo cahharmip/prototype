@@ -2,6 +2,8 @@
 #include "../pch.h"
 #include "ITimelineTrack.h"
 
+class PlaySpeedTrack;
+
 class Timeline
 {
 public:
@@ -11,6 +13,8 @@ public:
 
 	void Update(bool advanceUpdate = true);
 	void AddTrack(ITimelineTrack* track);
+	// its own play-speed windows, so data that adds windows later can check them against these
+	std::vector<const PlaySpeedTrack*> PlaySpeedWindows() const;
 	void OnChangeTimeline();
 	void Reset();
 

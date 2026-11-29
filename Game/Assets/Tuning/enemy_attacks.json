@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "defaults": { "slowTimelineFrames": 10, "playSpeed": 0.5 },
+  "attacks": {
+    "attack": {
+      "swipe": { "swipe": true }
+    },
+    "attack_basic": {
+      "hookLeft": { "swipe": false },
+      "hookRight": { "swipe": false }
+    },
+    "attack_pattern1": {
+      "punch": { "swipe": false },
+      "hookLeft": { "swipe": false },
+      "thrust": { "swipe": false }
+    },
+    "attack_pattern2": {
+      "punch": { "swipe": false },
+      "hookLeft": { "swipe": false },
+      "swipe": { "swipe": true }
+    },
+    "attack_pattern3": {
+      "rightHand": { "swipe": false },
+      "leftHand": { "swipe": false },
+      "slam": { "swipe": false }
+    }
+  }
+}

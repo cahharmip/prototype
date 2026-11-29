@@ -2,13 +2,14 @@
 # every PerfectDodged adds one adrenalineRush stack with no button (the reaction on Dodging), 1 -> 2 -> 3.
 # The stacks stay after each slow-mo ends. Then one Attack press at 3 stacks: the Fury state (its onEnter
 # removes the Rush and tells the Director FuryStarted).
-# Timing (seed 1, measured): each forced basic attack is in Attacking 27 ticks before its left hook lands;
-# the dodge pressed 11 ticks before that contact puts the hook in the perfect-dodge frames.
-10  enemy_attack basic   # Attacking from 65, hook contact 92
-81  press Cross          # perfect dodge 1
-200 enemy_attack basic   # Attacking from 236, contact 263
-252 press Cross          # perfect dodge 2
-380 enemy_attack basic   # Attacking from 416, contact 443
-432 press Cross          # perfect dodge 3
-540 press R1             # Attack at 3 stacks -> Fury
-800 end
+# Timing (seed 1, measured): each forced basic attack is in Attacking 37 ticks before its left hook lands (S10:
+# the hooks' wind-ups play at x0.5, enemy_attacks.json; it was 27), and the whole attack takes 20 ticks longer, so
+# each later line moved too. The dodge pressed 11 ticks before that contact puts the hook in the perfect-dodge frames.
+10  enemy_attack basic   # Attacking from 65, hook contact 102
+91  press Cross          # perfect dodge 1
+220 enemy_attack basic   # Attacking from 256, contact 293
+282 press Cross          # perfect dodge 2
+420 enemy_attack basic   # Attacking from 456, contact 493
+482 press Cross          # perfect dodge 3
+600 press R1             # Attack at 3 stacks -> Fury
+860 end

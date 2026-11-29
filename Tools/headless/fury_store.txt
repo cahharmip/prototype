@@ -4,14 +4,15 @@
 # panel flips the same mode mid-fight). Same three perfect dodges as fury.txt, but a perfect dodge only makes
 # "RushReady" (30 frames on the player's clock); pressing Store (R / L1) while it is on, still in the dodge, adds
 # the stack. fury.txt with --rush-mode store (no Store press) shows no stack at all.
+# S10: every line after tick 10 moved with fury.txt (the enemy hooks' slowed wind-ups, enemy_attacks.json).
 10  enemy_attack basic
-81  press Cross          # perfect dodge 1
-100 press L1             # store -> 1 stack
-200 enemy_attack basic
-252 press Cross          # perfect dodge 2
-275 press L1             # store -> 2 stacks
-380 enemy_attack basic
-432 press Cross          # perfect dodge 3
-455 press L1             # store -> 3 stacks
-540 press R1             # Attack at 3 stacks -> Fury
-800 end
+91  press Cross          # perfect dodge 1
+110 press L1             # store -> 1 stack
+220 enemy_attack basic
+282 press Cross          # perfect dodge 2
+305 press L1             # store -> 2 stacks
+420 enemy_attack basic
+482 press Cross          # perfect dodge 3
+505 press L1             # store -> 3 stacks
+600 press R1             # Attack at 3 stacks -> Fury
+860 end

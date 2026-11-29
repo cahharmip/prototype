@@ -10,6 +10,7 @@
 #include "../Timeline/EnemyAttackPattern1.h"
 #include "../Timeline/EnemyAttackPattern2.h"
 #include "../Timeline/EnemyAttackPattern3.h"
+#include "../Timeline/EnemyAttackSlowdown.h"
 #include "IAttacker.h"
 #include "../../Engine/Library/imgui/imgui.h"
 #include "../../Engine/Core/ParticleSystem.h"
@@ -379,13 +380,13 @@ void Enemy::SetupAnimation()
 		[this](float t) { ApplyModelBend(t, m_hurtPeakAngleDeg); },
 		[this] { m_skeleton->ClearBoneOffsets(); }),
 		"hurt");
-	m_timeline_playlist->AddTimeline(new EnemyAttackTimeline(m_animator, m_handHitbox,
+	EnemyAttackTimeline* swipe = new EnemyAttackTimeline(m_animator, m_handHitbox,
 		[this](float progress)
 		{
 			TrackTarget(progress);
 		},
-		[this] {m_lastTrackProgress = -1.0f;}),
-		"attack");
+		[this] {m_lastTrackProgress = -1.0f;});
+	m_timeline_playlist->AddTimeline(swipe, "attack");
 	m_timeline_playlist->AddTimeline(new EnemyCounterHurtTimeline(m_animator,
 		[this](float t) { ApplyModelBend(t, m_counteredPeakAngleDeg); },
 		[this] { m_skeleton->ClearBoneOffsets();}),
@@ -397,23 +398,46 @@ void Enemy::SetupAnimation()
 	auto comboTo = [this](const float* reach) { return [this, reach](float t) { TrackTargetCombo(t, *reach); }; };
 	auto noReset = [] {};
 
-	m_timeline_playlist->AddTimeline(new EnemyAttackBasic(m_animator, m_handHitbox, m_rightHandHitbox), "attack_basic");
-	m_timeline_playlist->AddTimeline(new EnemyAttackPattern1(m_animator,
+	EnemyAttackBasic* basic = new EnemyAttackBasic(m_animator, m_handHitbox, m_rightHandHitbox);
+	m_timeline_playlist->AddTimeline(basic, "attack_basic");
+	EnemyAttackPattern1* pattern1 = new EnemyAttackPattern1(m_animator,
 		comboTo(&m_hookReach), noReset,   // before hit 2 (hook)
 		comboTo(&m_thrustReach), noReset, // before hit 3 (thrust)
-		m_rightHandHitbox, m_handHitbox, m_rightHandHitbox),
-		"attack_pattern1");
-	m_timeline_playlist->AddTimeline(new EnemyAttackPattern2(m_animator,
+		m_rightHandHitbox, m_handHitbox, m_rightHandHitbox);
+	m_timeline_playlist->AddTimeline(pattern1, "attack_pattern1");
+	EnemyAttackPattern2* pattern2 = new EnemyAttackPattern2(m_animator,
 		comboTo(&m_comboReach), noReset,
 		[this](float t) { TrackTarget(t, true); }, [this] { m_lastTrackProgress = -1.0f; }, // the swipe part: same tracking as "attack", lands exactly
-		m_rightHandHitbox, m_handHitbox, m_handHitbox),                                  // the swipe slams with m_handHitbox, like "attack"
-		"attack_pattern2");
-	m_timeline_playlist->AddTimeline(new EnemyAttackPattern3(m_animator,
+		m_rightHandHitbox, m_handHitbox, m_handHitbox);                                  // the swipe slams with m_handHitbox, like "attack"
+	m_timeline_playlist->AddTimeline(pattern2, "attack_pattern2");
+	EnemyAttackPattern3* pattern3 = new EnemyAttackPattern3(m_animator,
 		m_rightHandHitbox, m_handHitbox, m_slamHitbox,
 		comboTo(&m_punchReach), noReset, // before hit 1
 		comboTo(&m_closeReach), noReset, // before hit 2
-		comboTo(&m_closeReach), noReset), // before the slam
-		"attack_pattern3");
+		comboTo(&m_closeReach), noReset); // before the slam
+	m_timeline_playlist->AddTimeline(pattern3, "attack_pattern3");
+
+	// S10 / D-84: every hit's wind-up plays slower (enemy_attacks.json). The hits are each timeline's own collider
+	// windows (true = the swipe clip, which D-84 exempts); its own play-speed windows are read from the timeline.
+	using P1 = EnemyAttackPattern1; using P2 = EnemyAttackPattern2; using P3 = EnemyAttackPattern3; using B = EnemyAttackBasic;
+	EnemyAttackSlowdown::Apply(EnemyAttackSlowdown::kPath, {
+		{ "attack", swipe, { { "swipe", swipe->HitboxStart(), swipe->HitboxEnd(), true } } },
+		{ "attack_basic", basic, {
+			{ "hookLeft", B::kLeftColliderEnabledStart, B::kLeftColliderEnabledEnd, false },
+			{ "hookRight", B::kRightColliderEnabledStart, B::kRightColliderEnabledEnd, false } } },
+		{ "attack_pattern1", pattern1, {
+			{ "punch", P1::kRightColliderEnabledStart, P1::kRightColliderEnabledEnd, false },
+			{ "hookLeft", P1::kLeftColliderEnabledStart, P1::kLeftColliderEnabledEnd, false },
+			{ "thrust", P1::kRightColliderEnabled2Start, P1::kRightColliderEnabled2End, false } } },
+		{ "attack_pattern2", pattern2, {
+			{ "punch", P2::kRightColliderEnabledStart, P2::kRightColliderEnabledEnd, false },
+			{ "hookLeft", P2::kLeftColliderEnabledStart, P2::kLeftColliderEnabledEnd, false },
+			{ "swipe", P2::kRightColliderEnabled2Start, P2::kRightColliderEnabled2End, true } } },
+		{ "attack_pattern3", pattern3, {
+			{ "rightHand", P3::kRightHitboxEnabledStart, P3::kRightHitboxEnabledEnd, false },
+			{ "leftHand", P3::kLeftHitboxEnabledStart, P3::kLeftHitboxEnabledEnd, false },
+			{ "slam", P3::kSlamHitboxEnabledStart, P3::kSlamHitboxEnabledEnd, false } } },
+	});
 
 	// Between attacks. Run / strafe loop until the state leaves; the roar is cut to its loud part.
 	Timeline* run = new OneShotTimeline(m_animator, "monster_run");
