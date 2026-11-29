@@ -29,7 +29,7 @@ namespace RenamedIds
 		return nullptr;
 	}
 
-	// one problem line per old id met: `renamed: "badassMode" is now "rageMode" (at effects[1].id)`
+	// one problem line per old id met: `renamed: "badassMode" is now "rageMode" (at file.effects[1].id)`
 	inline void Check(const nlohmann::json& j, std::vector<std::string>& problems, const std::string& where = "file")
 	{
 		auto meet = [&](const std::string& id, const std::string& at)

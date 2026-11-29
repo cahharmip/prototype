@@ -11,7 +11,7 @@
       ]
     },
     {
-      "id": "rage", "name": "Rage Mode: red like a flame (D-87)",
+      "id": "rage", "name": "Rage Mode: red like a flame",
       "effect": "aura_rage", "height": 0.0,
       "levels": [
         { "scale": 1.0, "brightness": 1.0, "rate": 1.0, "trail": 1.0 }
