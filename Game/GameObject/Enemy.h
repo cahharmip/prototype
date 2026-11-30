@@ -34,8 +34,6 @@ public:
 	enum class State { Idle, Strafing, Approaching, Roaring, Attacking, Hurt, Countered, Dead };
 
 	// S2a: its starting attributes (the enemy is not an actor file yet; enemy tuning JSON is out of tonight's scope)
-	static constexpr int kMaxHp = 40;
-	static constexpr int kStaggerMax = 14; // a full gauge (this many staggering hits) -> Hurt
 
 	// no target (no player in the scene, the intro, look-dev): its states stay in Idle, nothing reads a target
 	void SetTarget(GameObject* target) { m_target = target; }
@@ -79,7 +77,7 @@ public:
 	// its body from the actor file's "body" section, by the same parser and loaders as any actor's body (ActorBody),
 	// and its attacks from its timeline folder (ActorTimelines): false = refused, every problem in `problems`, nothing
 	// of it may run. Call before Init.
-	bool Load(const std::string& actorId, const std::string& actorFile, std::vector<std::string>& problems);
+	bool Load(const std::string& actorId, const std::string& actorFile, const AttributeSet& fileAttributes, std::vector<std::string>& problems);
 	float DefaultScale() const { return m_body.scale; }
 	void Init(ID3D11Device* device) override;
 	void Update(float deltaTime) override;

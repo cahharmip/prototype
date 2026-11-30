@@ -45,7 +45,7 @@ void FightCast::Run(ID3D11Device* device, const std::vector<std::string>& extern
 	{
 		RefusedActorFile verdict(enemyActor->file);
 		enemy = std::make_unique<Enemy>();
-		if (!enemy->Load(enemyActor->id, enemyActor->file, verdict.problems))
+		if (!enemy->Load(enemyActor->id, enemyActor->file, enemyActor->attributes, verdict.problems))
 		{
 			LogRefusedActor(verdict);
 			enemy.reset();

@@ -43,16 +43,9 @@ Enemy::Enemy()
 	AddComponent<HitMotion>(); // the Director's pushback / knockback verbs move it through this
 	AddComponent<StageMover>(); // its steps meet the arena (S9a); DemoScene gives it the stage
 	SetName(L"Enemy");
-	// S2a: an attribute set, written only by the Status resolver (Q-06)
-	m_attributes.Declare({ "hp", "HP", (float)kMaxHp, 0.0f, (float)kMaxHp });
-	m_attributes.Declare({ "stagger", "Stagger", 0.0f, 0.0f, (float)kStaggerMax });
-	m_attributes.Declare({ "staggerMax", "Stagger gauge", (float)kStaggerMax, 1.0f, (float)kStaggerMax });
-	m_hpSlot = m_attributes.Find("hp");
-	m_staggerSlot = m_attributes.Find("stagger");
-	m_staggerMaxSlot = m_attributes.Find("staggerMax");
 }
 
-bool Enemy::Load(const std::string& actorId, const std::string& actorFile, std::vector<std::string>& problems)
+bool Enemy::Load(const std::string& actorId, const std::string& actorFile, const AttributeSet& fileAttributes, std::vector<std::string>& problems)
 {
 	const size_t before = problems.size();
 	ActorBody::BodyDef def;
@@ -70,8 +63,22 @@ bool Enemy::Load(const std::string& actorId, const std::string& actorFile, std::
 	for (const std::string& name : picked)
 		if (std::find(names.begin(), names.end(), name) == names.end())
 			problems.push_back("timelines: it picks the attack \"" + name + "\", there is no " + ActorTimelines::PathOf(actorId, name));
+	// its HP and stagger gauge are the actor file's attributes (the Actor tab edits them); the Status resolver is
+	// the only writer of them during the fight
+	const int hp = fileAttributes.Find("hp"), stagger = fileAttributes.Find("stagger");
+	if (hp < 0) problems.push_back("attributes: no \"hp\" (the enemy's health)");
+	if (stagger < 0) problems.push_back("attributes: no \"stagger\" (its max = how many staggering hits send it to Hurt)");
+	else if (fileAttributes.Decls()[stagger].max < 1.0f) problems.push_back("attributes (stagger): \"max\" must be at least 1");
 	if (problems.size() != before) return false;
 	if (!ActorBody::LoadBodyFiles(def, *m_mesh, m_materials, problems)) return false;
+	const AttributeDecl& staggerDecl = fileAttributes.Decls()[stagger];
+	m_attributes.Declare(fileAttributes.Decls()[hp]);
+	m_attributes.Declare(staggerDecl);
+	// the gauge's size, kept as its own attribute so an effect could change it; it starts at the stagger max
+	m_attributes.Declare({ "staggerMax", "Stagger gauge", staggerDecl.max, 1.0f, staggerDecl.max });
+	m_hpSlot = m_attributes.Find("hp");
+	m_staggerSlot = m_attributes.Find("stagger");
+	m_staggerMaxSlot = m_attributes.Find("staggerMax");
 	m_body = std::move(def);
 	m_actorId = actorId;
 	m_attackNames = names;
@@ -933,7 +940,7 @@ void Enemy::ReadVerdicts()
 {
 	m_events.BeginTick();
 	if (const Event* damaged = m_events.Find(StatusResolver::kDamaged))
-		Debug::Log(L"Enemy : HP " + std::to_wstring((int)m_attributes.Value(m_hpSlot)) + L"/" + std::to_wstring(kMaxHp) +
+		Debug::Log(L"Enemy : HP " + std::to_wstring((int)m_attributes.Value(m_hpSlot)) + L"/" + std::to_wstring((int)m_attributes.Max(m_hpSlot)) +
 			L" (-" + std::to_wstring((int)damaged->payload.value) + L")\n");
 	if (m_events.Has(StatusResolver::kDied)) Debug::Log(L"Enemy : dead\n");
 	if (m_events.Has(StatusResolver::kCountered))
