@@ -115,8 +115,8 @@
           "onEnter": [ { "do": "RemoveEffect", "effect": "adrenalineRush" }, { "do": "Post", "event": "FuryStarted", "to": "director" } ],
           "tuning": { "attackTag": "player.fury", "endEvent": "FuryEnded", "turnSpeed": 30, "strikeRange": 1.00, "handOverParam": "handOver",
             "strikes": [
-              { "timeline": "fury_jab", "side": "straight" },
-              { "timeline": "fury_cross", "side": "straight" },
+              { "timeline": "fury_jab", "side": "left" },
+              { "timeline": "fury_cross", "side": "right" },
               { "timeline": "fury_hook", "side": "left" },
               { "timeline": "fury_leap", "side": "straight" }
             ] },

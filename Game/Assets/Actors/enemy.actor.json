@@ -42,8 +42,8 @@
     ]
   },
   "attributes": [
-    { "id": "hp", "name": "HP", "base": 40, "min": 0, "max": 40 },
-    { "id": "stagger", "name": "Stagger (max = staggering hits until Hurt)", "base": 0, "min": 0, "max": 14 }
+    { "id": "hp", "name": "HP", "base": 80, "min": 0, "max": 80 },
+    { "id": "stagger", "name": "Stagger (max = staggering hits until Hurt)", "base": 0, "min": 0, "max": 50 }
   ],
   "inputActions": [],
   "effects": [],
