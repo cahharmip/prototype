@@ -8,7 +8,7 @@
       "when": { "hitType": "Normal", "attackTag": "player.*" },
       "do": [
         { "verb": "time.HitStop", "frames": 5 },
-        { "verb": "motion.Pushback", "distance": 0.2, "sideDistance": 0.5, "seconds": 0.15 },
+        { "verb": "motion.Pushback", "distance": 0.1, "sideDistance": 0.1, "seconds": 0.15 },
         { "verb": "sparks.Burst", "count": 20, "speed": 8.0, "speedMinShare": 0.4, "spread": 0.8, "length": 0.2 },
         { "verb": "vfx.PlayHit", "weight": "Medium" },
         { "verb": "camera.Shake", "seconds": 0.2, "amplitude": 0.0 },
