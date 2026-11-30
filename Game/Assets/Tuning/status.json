@@ -3,6 +3,7 @@
   "attributes": { "hp": "hp", "stagger": "stagger", "staggerMax": "staggerMax", "damageDealt": "damageDealt", "damageTaken": "damageTaken" },
   "attacks": [
     { "tag": "player.heavy", "damage": 2, "stagger": 3 },
+    { "tag": "player.fury", "damage": 1, "stagger": 1, "breaksStagger": true },
     { "tag": "*", "damage": 1, "stagger": 1 }
   ],
   "hitTypes": {

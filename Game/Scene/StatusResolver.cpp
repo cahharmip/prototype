@@ -71,6 +71,12 @@ bool StatusResolver::Load(const std::string& path)
 			{
 				const std::string w = "attacks[" + std::to_string(i) + "]";
 				AttackRow row;
+				// optional "breaksStagger": true / false (left out = false)
+				if (auto b = (*list)[i].find("breaksStagger"); b != (*list)[i].end())
+				{
+					if (!b->is_boolean()) problems.push_back(w + ": \"breaksStagger\" must be true / false");
+					else row.breaksStagger = b->get<bool>();
+				}
 				if (text((*list)[i], "tag", row.tag, w) & number((*list)[i], "damage", row.damage, w) & number((*list)[i], "stagger", row.stagger, w)) attacks.push_back(row);
 			}
 		auto types = root.find("hitTypes");
@@ -300,7 +306,8 @@ std::vector<StatusResult> StatusResolver::Resolve(const std::vector<HitResult>& 
 		// stagger: only a hit type that adds it, only on a victim not already reacting (its classification); an
 		// attacker in the mode breaks it even then, because in the mode every blow is meant to hurt again
 		const int staggerSlot = attrs.Find(m_stagger);
-		const bool modeBreaks = m_rage.modeBreaksStagger && InMode(hit.attacker);
+		// the attacker's mode, or an attack that always breaks it (a Fury strike), staggers even a victim already reacting
+		const bool modeBreaks = (m_rage.modeBreaksStagger && InMode(hit.attacker)) || (attack != nullptr && attack->breaksStagger);
 		if (type.addsStagger && (hit.staggerable || modeBreaks) && staggerSlot >= 0 && attack != nullptr)
 		{
 			const float next = attrs.Base(staggerSlot) + attack->stagger;

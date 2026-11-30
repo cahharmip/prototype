@@ -102,12 +102,15 @@ void Enemy::Init(ID3D11Device* device)
 void Enemy::Update(float deltaTime)
 {
 	ReadVerdicts(); // before its state machine: last tick's verdict is acted on this tick, as the old hit flags were
-	// held for a Fury: its states get no time (no strafe, no run-in, no cooldown), so it stands where it is
-	GameObject::Update(m_furyHold ? 0.0f : deltaTime);
+	// held for a Fury: its states get no time (no strafe, no run-in, no cooldown), so it stands where it is. A Fury
+	// strike staggers it (status.json), and that reaction plays: in Hurt it gets its time (the world's slow-down
+	// still applies), so the blow shows; when the hurt ends it is held again until the next strike
+	const bool reacting = m_furyHold && m_stateMachine->GetCurrentState() == State::Hurt;
+	GameObject::Update(m_furyHold && !reacting ? 0.0f : deltaTime);
 	if (m_furyHold)
 	{
 		// a hit stop on it (each Fury strike) replaces the freeze with a short one: freeze it again
-		if (!m_timeline_playlist->IsFrozen()) m_timeline_playlist->Freeze(kFuryHoldFreezeFrames);
+		if (!reacting && !m_timeline_playlist->IsFrozen()) m_timeline_playlist->Freeze(kFuryHoldFreezeFrames);
 		for (BaseCollider* box : m_attackBoxes) box->SetEnable(false);
 	}
 	if (m_counterHold)

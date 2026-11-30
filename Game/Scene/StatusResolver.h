@@ -70,7 +70,8 @@ public:
 	static constexpr const char* kHitLanded = "HitLanded";         // to the attacker of a normal hit
 
 private:
-	struct AttackRow { std::string tag; float damage = 1.0f; float stagger = 1.0f; }; // tag "*" = any, "enemy.*" = prefix
+	// tag "*" = any, "enemy.*" = prefix; breaksStagger: every stagger-adding hit of it breaks the gauge (a Fury strike)
+	struct AttackRow { std::string tag; float damage = 1.0f; float stagger = 1.0f; bool breaksStagger = false; };
 	struct HitTypeRow { float damageScale = 1.0f; bool addsStagger = false; };
 	const AttackRow* FindAttack(const std::string& tag) const;
 	void Post(GameObject* who, const char* eventId, const EventPayload& payload) const;
