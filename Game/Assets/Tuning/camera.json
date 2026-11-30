@@ -11,10 +11,10 @@
       "enemyFitShare": 0.6
     },
     "composer": {
-      "centerX": 0.05,
+      "centerX": 0.375,
       "deadZone": 0.08,
       "softZone": 0.4,
-      "hardLimit": 0.75,
+      "hardLimit": 0.6,
       "softTurnDegPerSec": 300.0,
       "fastTurnDegPerSec": 600.0,
       "maxAxisDriftDeg": 30.0
