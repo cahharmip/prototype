@@ -334,7 +334,9 @@ void TimelineTab::PlaceSlowWindows()
 		m_attacks.push_back({ e.name, nullptr, refused ? std::vector<EnemyAttackSlowdown::Hit>{} : EnemyAttackSlowdown::HitsOf(e.doc), refused });
 		own.push_back(refused ? std::vector<EnemyAttackSlowdown::Window>{} : EnemyAttackSlowdown::OwnWindowsOf(e.doc));
 	}
-	m_slow = EnemyAttackSlowdown::PlaceText(m_slowdownReadable, m_slowdownText, m_actorId, m_attacks, own);
+	std::vector<std::pair<std::string, const Doc*>> docs;
+	for (const Entry& e : m_entries) if (e.Editable()) docs.push_back({ e.name, &e.doc });
+	m_slow = EnemyAttackSlowdown::PlaceText(m_slowdownReadable, SyncedSlowdownText(docs), m_actorId, m_attacks, own);
 }
 
 std::vector<std::string> TimelineTab::ProblemsOf(const Entry& e) const
@@ -355,7 +357,8 @@ std::vector<std::string> TimelineTab::ProblemsOf(const Entry& e) const
 		attacks.push_back({ o.name, nullptr, refused ? std::vector<EnemyAttackSlowdown::Hit>{} : EnemyAttackSlowdown::HitsOf(d), refused });
 		own.push_back(refused ? std::vector<EnemyAttackSlowdown::Window>{} : EnemyAttackSlowdown::OwnWindowsOf(d));
 	}
-	const EnemyAttackSlowdown::Plan plan = EnemyAttackSlowdown::PlaceText(m_slowdownReadable, m_slowdownText, m_actorId, attacks, own);
+	// with this doc's hit lines as Save will write them (its bars decide which lines exist)
+	const EnemyAttackSlowdown::Plan plan = EnemyAttackSlowdown::PlaceText(m_slowdownReadable, SyncedSlowdownText({ { e.name, &e.doc } }), m_actorId, attacks, own);
 	for (const std::string& p : plan.problems)
 		problems.push_back(std::string(EnemyAttackSlowdown::kPath) + ": " + p + " (every hit needs its line there)");
 
@@ -672,6 +675,31 @@ bool TimelineTab::Save()
 	e->diskProblems.clear();
 	e->diskText = e->text;
 	m_status = "Saved " + e->path + ": the game uses it from this timeline's next start";
+	// its hit lines in enemy_attacks.json follow its bars (deleted ones go, new ones get a line): written the same way
+	const std::string slowdown = SyncedSlowdownText({ { e->name, &e->doc } });
+	if (slowdown != m_slowdownText)
+	{
+		const std::string path = EnemyAttackSlowdown::kPath, slowTmp = path + ".tmp";
+		bool written = false;
+		{
+			std::ofstream out(slowTmp, std::ios::binary | std::ios::trunc);
+			out << slowdown;
+			out.flush();
+			written = (bool)out;
+		}
+		if (written && MoveFileExW(Debug::ToWideString(slowTmp.c_str()).c_str(), Debug::ToWideString(path.c_str()).c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
+		{
+			m_slowdownText = slowdown;
+			std::error_code stampError;
+			m_slowdownStamp = std::filesystem::last_write_time(path, stampError);
+			m_status += "; its hit lines in " + path + " updated";
+		}
+		else
+		{
+			DeleteFileA(slowTmp.c_str());
+			m_status = "Saved " + e->path + ", but " + path + " could not be updated (in use?): press Save again";
+		}
+	}
 	Debug::Log(Debug::ToWideString(("Timeline tab: saved " + e->path + " (written to " + tmp + ", then put in its place)\n").c_str()));
 	return true;
 }
@@ -1428,4 +1456,84 @@ void TimelineTab::DrawNewTimeline()
 	ImGui::SameLine();
 	if (ImGui::Button("Cancel", ImVec2(110, 0))) ImGui::CloseCurrentPopup();
 	ImGui::EndPopup();
+}
+
+namespace
+{
+	// a small value on one line, the way enemy_attacks.json is written by hand: { "a": 1, "b": true }
+	std::string OneLine(const nlohmann::ordered_json& v)
+	{
+		if (!v.is_object()) return v.dump();
+		std::string s = "{";
+		bool first = true;
+		for (auto it = v.begin(); it != v.end(); ++it) { s += (first ? " " : ", ") + nlohmann::json(it.key()).dump() + ": " + OneLine(it.value()); first = false; }
+		return s + (first ? "}" : " }");
+	}
+	// the file's own layout: top keys one per line, every attack a block, every hit one line
+	std::string SlowdownToText(const nlohmann::ordered_json& j)
+	{
+		std::string s = "{\n";
+		size_t i = 0;
+		for (auto it = j.begin(); it != j.end(); ++it, ++i)
+		{
+			s += "  " + nlohmann::json(it.key()).dump() + ": ";
+			if (it.key() == "attacks" && it->is_object())
+			{
+				s += "{\n";
+				size_t a = 0;
+				for (auto at = it->begin(); at != it->end(); ++at, ++a)
+				{
+					if (at->empty()) { s += "    " + nlohmann::json(at.key()).dump() + ": {}" + (a + 1 < it->size() ? ",\n" : "\n"); continue; }
+					s += "    " + nlohmann::json(at.key()).dump() + ": {\n";
+					size_t h = 0;
+					for (auto hit = at->begin(); hit != at->end(); ++hit, ++h)
+						s += "      " + nlohmann::json(hit.key()).dump() + ": " + OneLine(hit.value()) + (h + 1 < at->size() ? ",\n" : "\n");
+					s += std::string("    }") + (a + 1 < it->size() ? ",\n" : "\n");
+				}
+				s += "  }";
+			}
+			else s += OneLine(it.value());
+			s += i + 1 < j.size() ? ",\n" : "\n";
+		}
+		return s + "}\n";
+	}
+}
+
+std::string TimelineTab::SyncedSlowdownText(const std::vector<std::pair<std::string, const Doc*>>& docs) const
+{
+	if (!m_slowdownReadable) return m_slowdownText;
+	nlohmann::ordered_json j = nlohmann::ordered_json::parse(m_slowdownText, nullptr, false);
+	// a file about another actor, or one the game refuses anyway: left exactly as it is (its own check reports it)
+	if (j.is_discarded() || !j.is_object() || !j.contains("actor") || !j["actor"].is_string() || j["actor"].get<std::string>() != m_actorId ||
+		!j.contains("attacks") || !j["attacks"].is_object())
+		return m_slowdownText;
+	nlohmann::ordered_json& attacks = j["attacks"];
+	bool changed = false;
+	for (const auto& [name, doc] : docs)
+	{
+		const std::vector<EnemyAttackSlowdown::Hit> hits = EnemyAttackSlowdown::HitsOf(*doc);
+		nlohmann::ordered_json before = attacks.contains(name) ? attacks[name] : nlohmann::ordered_json::object();
+		nlohmann::ordered_json after = nlohmann::ordered_json::object();
+		for (const EnemyAttackSlowdown::Hit& hit : hits)
+		{
+			// a line it already had keeps its settings; the swipe flag always follows the bar (the game checks they match)
+			nlohmann::ordered_json line = before.contains(hit.id) && before[hit.id].is_object() ? before[hit.id] : nlohmann::ordered_json::object();
+			line["swipe"] = hit.swipe;
+			after[hit.id] = line;
+		}
+		// only attacks the file already lists: the game takes its attacks from the actor file, and refuses a name here that
+		// the actor doesn't attack with, so a timeline not listed yet is left for its own "is missing" problem to name
+		if (!attacks.contains(name)) continue;
+		if (after != before) { attacks[name] = after; changed = true; }
+	}
+	if (!changed) return m_slowdownText;
+	// the file keeps its own line endings, so a diff shows only the lines that changed
+	std::string text = SlowdownToText(j);
+	if (m_slowdownText.find("\r\n") != std::string::npos)
+	{
+		std::string crlf;
+		for (char c : text) { if (c == '\n') crlf += '\r'; crlf += c; }
+		text = crlf;
+	}
+	return text;
 }

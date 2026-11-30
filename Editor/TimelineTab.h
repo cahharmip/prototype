@@ -104,6 +104,9 @@ private:
 	void Refresh(Entry& e);      // problems + slow wind-ups for doc as it is now
 	void Commit();               // after this frame's edits: an undo step when a gesture ended, problems refreshed
 	std::vector<std::string> ProblemsOf(const Entry& e) const;
+	// enemy_attacks.json as it must read with these docs (attack name -> its doc): each attack's hit lines follow its
+	// hitbox bars (a deleted bar's line goes, a new bar gets one); other attacks and keys stay as they are
+	std::string SyncedSlowdownText(const std::vector<std::pair<std::string, const TimelineFile::Doc*>>& docs) const;
 	void PlaceSlowWindows();     // the slow wind-ups the game would add, from the docs as the tab shows them
 	float SpeedAt(const Entry& e, int frame) const;          // the timeline's play speed at a frame, wind-ups included
 	int LaneFrames(const Entry& e) const;
