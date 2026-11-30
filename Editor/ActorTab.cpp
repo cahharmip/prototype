@@ -311,7 +311,7 @@ ActorTab::Goto ActorTab::Draw(ImVec2 origin, ImVec2 size)
 	ImGui::End();
 
 	const int a = Current();
-	if (a >= 0 && m_clip < 0) // an actor opens on the animation it stands in
+	if (a >= 0 && m_clip == -1) // an actor opens on the animation it stands in (kNoClip = held still on purpose)
 	{
 		const OrderedJson& body = Body(m_ws->At(a).doc);
 		if (const OrderedJson* clips = List(body, "clips"))
@@ -347,13 +347,16 @@ ActorTab::Goto ActorTab::Draw(ImVec2 origin, ImVec2 size)
 		if (show)
 		{
 			const OrderedJson& body = Body(m_ws->At(a).doc);
-			std::string what = Str(body, "model").empty() ? "no model" : ShortName(Str(body, "model"));
-			const OrderedJson* clips = List(body, "clips");
-			if (clips && m_clip >= 0 && m_clip < (int)clips->size()) what += "  ·  playing " + Str((*clips)[m_clip], "id");
 			ImGui::SameLine();
 			ImGui::PushStyleColor(ImGuiCol_Text, EditorStyle::kViewportTextMuted);
-			ImGui::TextUnformatted(what.c_str());
+			ImGui::TextUnformatted(Str(body, "model").empty() ? "no model" : ShortName(Str(body, "model")).c_str());
 			ImGui::PopStyleColor();
+			ImGui::SameLine(0.0f, 16.0f);
+			ImGui::TextUnformatted("Animation");
+			ImGui::SameLine();
+			ImGui::PopStyleColor(); // the combo and buttons draw in the panel colours, readable on their own fills
+			DrawViewportClips(a);
+			ImGui::PushStyleColor(ImGuiCol_Text, EditorStyle::kViewportText);
 		}
 		const std::string& status = show ? m_preview->Status() : std::string("Nothing to show");
 		if (!status.empty())
@@ -472,8 +475,6 @@ void ActorTab::DrawParts(int a, ImVec2, Goto& go)
 	ImGui::BeginChild("##parts_scroll", ImVec2(0, 0), ImGuiChildFlags_None);
 	DrawProblems(d);
 	ScrollMark(Section::Model); DrawModel(a);
-	ScrollMark(Section::Animations); DrawAnimations(a);
-	ScrollMark(Section::Timelines); DrawTimelines(a, go);
 	ScrollMark(Section::Behaviors); DrawBehaviors(a, go);
 	ScrollMark(Section::Attributes); DrawAttributes(a);
 	ScrollMark(Section::Effects); DrawEffects(a);
@@ -596,51 +597,44 @@ void ActorTab::DrawModel(int a)
 	Label("Stands in");
 	pick("##stand", "standClip", entries(List(body, "clips")), "(pick an animation)");
 	ImGui::SameLine();
-	EditorStyle::Hint("plays when nothing else does");
-	const OrderedJson* inputs = List(doc, "inputActions");
-	Label("Lock-on button");
-	pick("##lockon", "lockOnAction", entries(inputs), "(pick a button)");
-	Label("Move with");
-	pick("##move", "moveAction", entries(inputs), "(pick a stick)");
-	if (!inputs || inputs->empty())
-	{
-		ImGui::Dummy(ImVec2(kLabelWidth - ImGui::GetStyle().ItemSpacing.x, 0));
-		ImGui::SameLine();
-		EditorStyle::Hint("this actor has no buttons yet (they are added in its file for now)");
-	}
-	ImGui::Dummy(ImVec2(kLabelWidth - ImGui::GetStyle().ItemSpacing.x, 0));
-	ImGui::SameLine();
-	EditorStyle::Hint(("Drawn with " + ShortName(Str(body, "vertexShader"))).c_str());
+	// ticked = the viewport plays the stand animation; unticked = the viewport holds the model still
+	const int stand = ClipIndex(a, Str(body, "standClip"));
+	bool playing = stand >= 0 && m_clip == stand;
+	ImGui::BeginDisabled(stand < 0);
+	if (ImGui::Checkbox("Play in preview", &playing)) m_clip = playing ? stand : kNoClip;
+	ImGui::EndDisabled();
+	if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) ImGui::SetTooltip("The stand animation plays when nothing else does");
 	EditorStyle::EndCard();
 }
 
-void ActorTab::DrawAnimations(int a)
+int ActorTab::ClipIndex(int a, const std::string& id) const
 {
 	const OrderedJson* clips = List(Body(m_ws->At(a).doc), "clips");
-	EditorStyle::BeginCard("##card_anims");
-	SectionStart(Section::Animations, "Animations");
-	Label("Play in viewport");
-	PickFromList("##clip", clips, m_clip, "(no animations yet)");
-	ImGui::SameLine();
-	if (EditorStyle::QuietButton("+ Add Animation")) OpenEntry("clips", -1);
-	if (clips && !clips->empty())
-	{
-		ImGui::SameLine();
-		if (EditorStyle::QuietButton("Edit##clip")) OpenEntry("clips", m_clip);
-		ImGui::Dummy(ImVec2(kLabelWidth - ImGui::GetStyle().ItemSpacing.x, 0));
-		ImGui::SameLine();
-		EditorStyle::Hint((std::to_string(clips->size()) + " animation" + (clips->size() == 1 ? "" : "s") + "  ·  " + ShortName(Str((*clips)[m_clip], "file"))).c_str());
-	}
-	EditorStyle::EndCard();
+	for (int i = 0; clips && i < (int)clips->size(); ++i) if (Str((*clips)[i], "id") == id) return i;
+	return -1;
 }
 
-void ActorTab::DrawTimelines(int, Goto& go)
+// on the viewport's bar: which animation the viewport plays, and the actor's animation list (add / edit)
+void ActorTab::DrawViewportClips(int a)
 {
-	EditorStyle::BeginCard("##card_timelines");
-	SectionStart(Section::Timelines, "Timelines");
-	EditorStyle::Hint("A state plays the animations above by their ID. Timelines (hitboxes, sounds, effects per frame) are made in the Timeline Editor.");
-	if (EditorStyle::QuietButton("+ New Timeline")) go = Goto::Timeline;
-	EditorStyle::EndCard();
+	const OrderedJson* clips = List(Body(m_ws->At(a).doc), "clips");
+	const bool any = clips && !clips->empty();
+	const std::string shown = m_clip >= 0 && any && m_clip < (int)clips->size() ? Str((*clips)[m_clip], "id")
+		: any ? std::string("(still)") : std::string("(no animations yet)");
+	ImGui::SetNextItemWidth(170);
+	if (ImGui::BeginCombo("##viewport_clip", shown.c_str(), ImGuiComboFlags_HeightLarge))
+	{
+		if (any && ImGui::Selectable("(still)", m_clip < 0)) m_clip = kNoClip;
+		for (int i = 0; any && i < (int)clips->size(); ++i)
+			if (ImGui::Selectable(Title((*clips)[i]).c_str(), i == m_clip)) m_clip = i;
+		ImGui::EndCombo();
+	}
+	ImGui::SameLine();
+	if (ImGui::SmallButton("+ Add")) OpenEntry("clips", -1);
+	ImGui::SameLine();
+	ImGui::BeginDisabled(m_clip < 0);
+	if (ImGui::SmallButton("Edit")) OpenEntry("clips", m_clip);
+	ImGui::EndDisabled();
 }
 
 void ActorTab::DrawBehaviors(int a, Goto& go)
