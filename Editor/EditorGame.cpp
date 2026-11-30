@@ -28,12 +28,11 @@ namespace
 	constexpr float kTopBarHeight = 52.0f;
 	constexpr float kFooterHeight = 30.0f;
 
-	enum Tab { kActor, kAnimation, kTimeline, kBehavior, kScenario, kPlayground, kTabCount };
-	const char* kTabNames[kTabCount] = { "Actor Editor", "Animation Editor", "Timeline Editor", "Behavior Editor", "Scenario Editor", "Playground (For Test)" };
+	enum Tab { kActor, kTimeline, kBehavior, kScenario, kPlayground, kTabCount };
+	const char* kTabNames[kTabCount] = { "Actor Editor", "Timeline Editor", "Behavior Editor", "Scenario Editor", "Playground (For Test)" };
 	// what an unbuilt tab says it will do (D-50 lists the tabs; S7 builds Scenario + Playground)
 	const char* kTabTodo[kTabCount] = {
 		"",
-		"Animation Editor: preview clips, bend and trim them, mark events on the clip.",
 		"",
 		"",
 		"Scenario Editor: what the Director tells the camera, time and effects when something happens.",
