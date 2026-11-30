@@ -197,8 +197,8 @@ const ActorTab::ListSpec& ActorTab::Spec(const std::string& list)
 		{ "limb.joint", "Past the joint", K::Bone, {}, "the capsule lies past this joint, pointing along the limb", S::OnLimb },
 		{ "limb.back", "Starts (m past it)", K::Number, {}, "a minus value starts it before the joint", S::OnLimb },
 		{ "limb.reach", "Ends (m past it)", K::Number, {}, nullptr, S::OnLimb },
-		{ "strikeSide", "Camera kick side", K::Side, {}, "the camera kicks toward the arm that strikes" },
-		{ "strikePoint", "Wind starts here", K::YesNo, {}, "the counter knee's wind pressure starts at this collider" } },
+		// "strikePoint" (where the counter knee's wind starts) stays in the file but is not set here
+		{ "strikeSide", "Camera kick side", K::Side, {}, "the camera kicks toward the side that strikes" } },
 		OrderedJson{ { "id", "" }, { "shape", "capsule" }, { "role", "hurt" }, { "enabled", true }, { "radius", 0.2 }, { "bone", "" }, { "halfHeight", 0.3 } } };
 	static const ListSpec clips{ "clips", "animation", "body", false, {
 		{ "id", "ID", K::Id, {}, "what states and Tasks play it by" }, { "file", "Clip file", K::Clip } },
@@ -957,13 +957,13 @@ void ActorTab::DrawEntryWindow(int a)
 		case Field::Kind::Side:
 		{
 			const double side = FieldNumber(e, key, 0);
-			const char* shown = side < 0 ? "Left arm" : side > 0 ? "Right arm" : "Neither";
+			const char* shown = side < 0 ? "Left" : side > 0 ? "Right" : "Neither";
 			ImGui::SetNextItemWidth(160);
 			if (ImGui::BeginCombo("##v", shown))
 			{
 				if (ImGui::Selectable("Neither", side == 0)) e.erase(key);
-				if (ImGui::Selectable("Left arm", side < 0)) put(-1);
-				if (ImGui::Selectable("Right arm", side > 0)) put(1);
+				if (ImGui::Selectable("Left", side < 0)) put(-1);
+				if (ImGui::Selectable("Right", side > 0)) put(1);
 				ImGui::EndCombo();
 			}
 			break;
