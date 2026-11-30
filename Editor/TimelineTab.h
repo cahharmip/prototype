@@ -3,6 +3,7 @@
 #include "../Game/Timeline/TimelineFile.h"
 #include "../Game/Actor/Body/ActorBody.h"
 #include "../Engine/Library/imgui/imgui.h"
+#include "../Engine/Library/nlohmann/json.hpp"
 #include "ActorDocument.h"
 #include "ModelPreview.h"
 #include <filesystem>
@@ -18,10 +19,11 @@ class Renderer;
 // the attack's clips with the engine's own AnimationTimelineTrack at the frame under the playhead, the attack boxes on
 // at that frame, and a tracking bar's reach as a ring with a stand-in target. The slow wind-ups the game adds at load
 // are drawn from the game's own placement rule. Save writes the file only when the game's own checks pass: the file
-// check against the names the actor offers (its attack colliders and clips, from its actor file) and the registered
-// motions (ActorTimelines::OfferOf, as the game binds them), enemy_attacks.json's hit list, and every tuning file
-// that names one of its hits; anything else is listed and nothing is written. The game reads a saved file again
-// before the enemy's next start of that attack.
+// check against the names the actor offers (its attack colliders and clips, from its actor file), the registered
+// motions its body can run and the params of the states that play the file (ActorTimelines::OfferOf / ParamsFor,
+// as the game binds them), and the tuning files that cover this actor: enemy_attacks.json's hit list ("actor" names
+// whose timelines it covers) and every tuning file that names one of its hits; anything else is listed and nothing
+// is written. The game reads a saved file again before that timeline's next start.
 class TimelineTab
 {
 public:
@@ -127,7 +129,9 @@ private:
 	bool m_followed = false; // FollowSelection has run once (the first actor may have the id "")
 	std::filesystem::file_time_type m_actorSaveTime{}; // m_actorFile's save time when the body was read
 	ActorBody::BodyDef m_body; // the actor's body section: its clips, model and boxes
-	TimelineFile::Offer m_offer;
+	TimelineFile::Offer m_offer;  // the actor's names; a file's own params are added per file (OfferFor)
+	nlohmann::json m_actorJson;   // the actor file as last read: which states play which file, their params
+	TimelineFile::Offer OfferFor(const std::string& name) const;
 	// every text in the tuning files, with its file: a hit other data names ("<attack>.<hit>") is looked up here
 	// (read at Reload, so a drag doesn't read a dozen files every frame)
 	std::vector<std::pair<std::string, std::string>> m_tuningTexts;

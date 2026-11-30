@@ -51,6 +51,7 @@ namespace
 		{
 		case Kind::Hitbox: return EditorStyle::kChipMode; // not the error red: a hitbox is not a problem
 		case Kind::Tracking: return EditorStyle::kChipAttribute;
+		case Kind::Param: return EditorStyle::kChipCurrent; // a value of the current state, as in the Behavior tab
 		default: return EditorStyle::kChipEffect;
 		}
 	}
@@ -63,7 +64,8 @@ namespace
 		switch (kind)
 		{
 		case Kind::Hitbox: return "Hitbox (attack box on)";
-		case Kind::Tracking: return "Tracking (turn + slide to the player)";
+		case Kind::Tracking: return "Tracking (moves toward the target)";
+		case Kind::Param: return "State value on";
 		default: return "Play speed";
 		}
 	}
@@ -234,9 +236,14 @@ void TimelineTab::ReadBody()
 	// the boxes (the registry's motions are the tracking)
 	std::vector<std::string> problems;
 	m_body = {};
-	m_offer = ActorTimelines::OfferOf(m_body);
+	m_actorJson = nlohmann::json();
+	m_offer = ActorTimelines::OfferOf(m_body, m_actorId);
 	m_actorSaveTime = SaveTimeOf(m_actorFile);
 	if (m_actorFile.empty()) return; // no actor, or one never saved: nothing is refused, the tab lists none
+	{
+		std::ifstream in(m_actorFile, std::ios::binary);
+		m_actorJson = nlohmann::json::parse(in, nullptr, false); // a broken file: no state plays anything (the Actor tab says why)
+	}
 	if (!ActorBody::ParseBodyFile(m_actorFile, m_body, problems))
 	{
 		std::wstring msg = L"TIMELINE TAB: the body of \"" + Debug::ToWideString(m_actorId.c_str()) + L"\" (" + Debug::ToWideString(m_actorFile.c_str()) +
@@ -245,7 +252,14 @@ void TimelineTab::ReadBody()
 		Debug::Log(msg);
 		m_body = {};
 	}
-	m_offer = ActorTimelines::OfferOf(m_body);
+	m_offer = ActorTimelines::OfferOf(m_body, m_actorId);
+}
+
+TimelineFile::Offer TimelineTab::OfferFor(const std::string& name) const
+{
+	TimelineFile::Offer offer = m_offer;
+	offer.params = ActorTimelines::ParamsFor(m_actorJson, name);
+	return offer;
 }
 
 void TimelineTab::Reload()
@@ -260,7 +274,7 @@ void TimelineTab::Reload()
 		Entry e;
 		e.name = name;
 		e.path = ActorTimelines::PathOf(m_actorId, name);
-		TimelineFile::Check(e.path, m_offer, e.disk, e.diskProblems);
+		TimelineFile::Check(e.path, OfferFor(name), e.disk, e.diskProblems);
 		e.diskText = TimelineFile::ToText(e.disk);
 		e.doc = e.disk;
 		for (Entry& o : old)
@@ -277,6 +291,8 @@ void TimelineTab::Reload()
 		std::ifstream in(file.path());
 		const nlohmann::json j = nlohmann::json::parse(in, nullptr, false);
 		if (j.is_discarded()) continue; // that file's own loader reports it
+		// a file about another actor's timelines names none of this actor's hits
+		if (const std::string whose = ActorTimelines::ActorOfTuning(j); !whose.empty() && whose != m_actorId) continue;
 		std::vector<std::string> texts;
 		Strings(j, texts);
 		for (const std::string& t : texts) m_tuningTexts.push_back({ file.path().generic_string(), t });
@@ -314,7 +330,7 @@ void TimelineTab::PlaceSlowWindows()
 		m_attacks.push_back({ e.name, nullptr, refused ? std::vector<EnemyAttackSlowdown::Hit>{} : EnemyAttackSlowdown::HitsOf(e.doc), refused });
 		own.push_back(refused ? std::vector<EnemyAttackSlowdown::Window>{} : EnemyAttackSlowdown::OwnWindowsOf(e.doc));
 	}
-	m_slow = EnemyAttackSlowdown::PlaceText(m_slowdownReadable, m_slowdownText, m_attacks, own);
+	m_slow = EnemyAttackSlowdown::PlaceText(m_slowdownReadable, m_slowdownText, m_actorId, m_attacks, own);
 }
 
 std::vector<std::string> TimelineTab::ProblemsOf(const Entry& e) const
@@ -322,7 +338,7 @@ std::vector<std::string> TimelineTab::ProblemsOf(const Entry& e) const
 	std::vector<std::string> problems;
 	// 1. the file, through the game's own check, on the exact text Save would write
 	TimelineFile::Doc read;
-	TimelineFile::CheckText(TimelineFile::ToText(e.doc), m_offer, read, problems);
+	TimelineFile::CheckText(TimelineFile::ToText(e.doc), OfferFor(e.name), read, problems);
 	if (!problems.empty()) return problems;
 
 	// 2. enemy_attacks.json against this doc and the OTHER attacks as the game will read them (their files on disk)
@@ -335,7 +351,7 @@ std::vector<std::string> TimelineTab::ProblemsOf(const Entry& e) const
 		attacks.push_back({ o.name, nullptr, refused ? std::vector<EnemyAttackSlowdown::Hit>{} : EnemyAttackSlowdown::HitsOf(d), refused });
 		own.push_back(refused ? std::vector<EnemyAttackSlowdown::Window>{} : EnemyAttackSlowdown::OwnWindowsOf(d));
 	}
-	const EnemyAttackSlowdown::Plan plan = EnemyAttackSlowdown::PlaceText(m_slowdownReadable, m_slowdownText, attacks, own);
+	const EnemyAttackSlowdown::Plan plan = EnemyAttackSlowdown::PlaceText(m_slowdownReadable, m_slowdownText, m_actorId, attacks, own);
 	for (const std::string& p : plan.problems)
 		problems.push_back(std::string(EnemyAttackSlowdown::kPath) + ": " + p + " (every hit needs its line there)");
 
@@ -537,6 +553,12 @@ void TimelineTab::AddTrack(Kind kind)
 		if (from != nullptr) { t.tracking = from->tracking; t.reach = from->reach; }
 		else if (!m_offer.tracking.empty()) t.tracking = m_offer.tracking.front();
 	}
+	else if (kind == Kind::Param)
+	{
+		t.id = UniqueId(e->doc, "value");
+		const std::vector<std::string> params = OfferFor(e->name).params;
+		t.param = params.empty() ? std::string() : params.front(); // none: the check says no state plays this file
+	}
 	else { t.id = UniqueId(e->doc, "speed"); t.speed = 1.0f; }
 	e->doc.tracks.push_back(t);
 	SelectTrack((int)e->doc.tracks.size() - 1);
@@ -643,7 +665,7 @@ bool TimelineTab::Save()
 	e->disk = e->doc;
 	e->diskProblems.clear();
 	e->diskText = e->text;
-	m_status = "Saved " + e->path + ": the game uses it from the enemy's next start of this attack";
+	m_status = "Saved " + e->path + ": the game uses it from this timeline's next start";
 	Debug::Log(Debug::ToWideString(("Timeline tab: saved " + e->path + " (written to " + tmp + ", then put in its place)\n").c_str()));
 	return true;
 }
@@ -897,11 +919,15 @@ void TimelineTab::DrawLanes(Entry& e)
 	{
 		const Track& t = d.tracks[i];
 		std::string sub = t.kind == Kind::Hitbox ? t.hitbox + (t.swipe ? ", swipe" : "")
-			: t.kind == Kind::Tracking ? t.tracking + ", " + Metres(t.reach.reach) : "play speed " + Speed(t.speed);
+			: t.kind == Kind::Tracking ? t.tracking + ", " + Metres(t.reach.reach)
+			: t.kind == Kind::Param ? t.param + " on" : "play speed " + Speed(t.speed);
 		rows.push_back({ false, t.id, sub, false, i });
 	}
-	rows.push_back({ true, "Added when the game loads", "" });
-	rows.push_back({ false, "slow wind-ups", "enemy_attacks.json", false, -1 });
+	if (m_slow.covers) // only the actor whose timelines enemy_attacks.json covers gets slow wind-ups
+	{
+		rows.push_back({ true, "Added when the game loads", "" });
+		rows.push_back({ false, "slow wind-ups", "enemy_attacks.json", false, -1 });
+	}
 
 	ImDrawList* dl = ImGui::GetWindowDrawList();
 	const ImVec2 origin = ImGui::GetCursorScreenPos();
@@ -1015,13 +1041,15 @@ void TimelineTab::DrawLanes(Entry& e)
 			dl->AddRectFilled(a, b, ImGui::GetColorU32(EditorStyle::WithAlpha(ColourOf(t.kind), kBarAlpha)), kRounding);
 			if (t.kind == Kind::Tracking) dl->AddLine(ImVec2(a.x, b.y - 1), ImVec2(b.x, a.y + 1), ImGui::GetColorU32(EditorStyle::WithAlpha(EditorStyle::kOnFill, 0.5f)), 1.5f); // t ramps 0 -> 1
 			const std::string text = t.kind == Kind::Hitbox ? "hit " + std::to_string(s) + "-" + std::to_string(en)
-				: t.kind == Kind::Tracking ? Metres(t.reach.reach) + "  " + std::to_string(s) + "-" + std::to_string(en) : Speed(t.speed);
+				: t.kind == Kind::Tracking ? Metres(t.reach.reach) + "  " + std::to_string(s) + "-" + std::to_string(en)
+				: t.kind == Kind::Param ? t.param + " " + std::to_string(s) + "-" + std::to_string(en) : Speed(t.speed);
 			barText(a, b, a.x, text, y, h);
 			if (selected) dl->AddRect(a, b, ImGui::GetColorU32(EditorStyle::kText), kRounding, 0, 2.0f);
 			if (rowHovered && mouse.x >= a.x && mouse.x <= b.x)
 			{
 				tip = t.kind == Kind::Hitbox ? "hitbox \"" + t.hitbox + "\" is on, " + Frames(s, en) + (t.swipe ? "\nthe swipe clip: no slow wind-up" : "")
-					: t.kind == Kind::Tracking ? "turns + slides toward the player (" + t.tracking + "), " + Frames(s, en) + "\nends " + Metres(t.reach.reach) + " from the player"
+					: t.kind == Kind::Tracking ? "moves toward the target (" + t.tracking + "), " + Frames(s, en) + "\nends " + Metres(t.reach.reach) + " from it"
+					: t.kind == Kind::Param ? "the state value \"" + t.param + "\" is on, " + Frames(s, en) + "\noff before and after"
 					: "plays " + Speed(t.speed) + ", " + Frames(s, en);
 				if (!t.note.empty()) tip += "\n" + t.note;
 			}
@@ -1096,7 +1124,8 @@ void TimelineTab::DrawLanes(Entry& e)
 	key("hitbox on", ColourOf(Kind::Hitbox));
 	key("tracking", ColourOf(Kind::Tracking));
 	key("play speed", ColourOf(Kind::PlaySpeed));
-	key("added at load", kAddedColour);
+	key("state value", ColourOf(Kind::Param));
+	if (m_slow.covers) key("added at load", kAddedColour); // only the actor the slow wind-ups file covers has them
 	ImGui::NewLine();
 }
 
@@ -1131,7 +1160,11 @@ void TimelineTab::DrawPreview(const Entry* e, ImVec2 pos, ImVec2 size)
 		auto s = std::find_if(m_body.colliders.begin(), m_body.colliders.end(), [&](const ActorBody::ColliderDef& d) { return d.id == box; });
 		if (s == m_body.colliders.end()) continue; // the game refuses that body: nothing to draw
 		ModelPreview::ColliderShape c;
-		c.bone = s->Between() ? s->betweenA : s->bone;
+		c.bone = s->onLimb ? s->from : s->Between() ? s->betweenA : s->bone;
+		c.joint = s->joint;
+		c.onLimb = s->onLimb;
+		c.reach = s->reach;
+		c.back = s->back;
 		c.bone2 = s->betweenB;
 		c.capsule = !s->sphere;
 		c.radius = s->radius;
@@ -1164,7 +1197,7 @@ void TimelineTab::DrawPreview(const Entry* e, ImVec2 pos, ImVec2 size)
 	ImGui::SetCursorScreenPos(ImVec2(pos.x + 14, pos.y + size.y - 2 * ImGui::GetTextLineHeightWithSpacing() - 8));
 	ImGui::PushStyleColor(ImGuiCol_Text, EditorStyle::kViewportTextMuted);
 	ImGui::Text("hitbox on: %s", on.empty() ? "none" : on.c_str());
-	if (reach != nullptr) ImGui::Text("ring: %s ends %s from the player", reach->id.c_str(), Metres(reach->reach.reach).c_str());
+	if (reach != nullptr) ImGui::Text("ring: %s ends %s from the target", reach->id.c_str(), Metres(reach->reach.reach).c_str());
 	else ImGui::TextUnformatted("ring: no tracking bar here");
 	ImGui::PopStyleColor();
 	if (!m_preview.Status().empty())
@@ -1193,6 +1226,8 @@ void TimelineTab::DrawInspector(Entry& e)
 	if (EditorStyle::QuietButton("+ Tracking")) AddTrack(Kind::Tracking);
 	ImGui::SameLine();
 	if (EditorStyle::QuietButton("+ Play speed")) AddTrack(Kind::PlaySpeed);
+	ImGui::SameLine();
+	if (EditorStyle::QuietButton("+ State value")) AddTrack(Kind::Param);
 	ImGui::SetNextItemWidth(260);
 	if (ImGui::BeginCombo("##addclip", "+ Clip (after the last one)"))
 	{
@@ -1200,7 +1235,8 @@ void TimelineTab::DrawInspector(Entry& e)
 			if (ImGui::Selectable(c.id.c_str())) AddClip(c.id);
 		ImGui::EndCombo();
 	}
-	EditorStyle::Hint("A new bar starts at the playhead. A new hitbox also needs its line in enemy_attacks.json (Save says so).");
+	EditorStyle::Hint(m_slow.covers ? "A new bar starts at the playhead. A new hitbox also needs its line in enemy_attacks.json (Save says so)."
+		: "A new bar starts at the playhead.");
 
 	ImGui::Dummy(ImVec2(0, 10));
 	EditorStyle::SectionTitle("Timeline");
@@ -1242,6 +1278,13 @@ void TimelineTab::DrawTrackInspector(Entry& e, Track& t)
 		pick("Attack box", t.hitbox, m_offer.hitboxes);
 		ImGui::Checkbox("The swipe (gets no slow wind-up)", &t.swipe);
 	}
+	else if (t.kind == Kind::Param)
+	{
+		const std::vector<std::string> params = OfferFor(e.name).params;
+		pick("State value", t.param, params);
+		EditorStyle::Hint(params.empty() ? "No state plays this file, so it has no state values to turn on."
+			: "On in this window, off before and after it: what the state's rows read (its cancel window, its armor).");
+	}
 	else if (t.kind == Kind::Tracking)
 	{
 		pick("Motion", t.tracking, m_offer.tracking);
@@ -1259,7 +1302,7 @@ void TimelineTab::DrawTrackInspector(Entry& e, Track& t)
 			EditorStyle::Hint(reads ? hint : "This motion does not use it.");
 		};
 		number(MotionNumber::Reach, "Reach (m)", &t.reach.reach, kReachDragStep, kReachMin, kReachMax, "%.2f",
-			"Where the player stands when the window ends, centre to centre. The ring in the preview.");
+			"Where the target stands when the window ends, centre to centre. The ring in the preview.");
 		number(MotionNumber::WarpGain, "Warp gain", &t.reach.warpGain, kGainDragStep, kWarpGainMin, kWarpGainMax, "%.3f", "Share of the gap closed per frame.");
 		number(MotionNumber::MaxStep, "Max step (m / frame)", &t.reach.maxStep, kStepDragStep, kMaxStepMin, kMaxStepMax, "%.3f",
 			"The most it slides in one frame.");
