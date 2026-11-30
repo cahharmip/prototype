@@ -93,4 +93,5 @@ private:
 	std::vector<std::string> m_bones;                       // the selected model's bones
 	std::string m_bonesOf;
 	std::string m_importMessage; // the last FBX import: what was added, or why it failed
+	bool m_importInPlace = true;  // imports drop the clip's root motion (the game moves the body itself)
 };

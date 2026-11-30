@@ -49,7 +49,7 @@ bool FbxImport::PickFbx(std::string& path)
 	return true;
 }
 
-bool FbxImport::ConvertAnimation(const std::string& fbx, const std::string& anim, std::string& message)
+bool FbxImport::ConvertAnimation(const std::string& fbx, const std::string& anim, bool inPlace, std::string& message)
 {
 	const std::wstring exe = ConverterPath();
 	if (!std::filesystem::exists(exe)) { message = "AssetConverter.exe is missing next to the editor: build Tools/AssetConverter"; return false; }
@@ -65,7 +65,7 @@ bool FbxImport::ConvertAnimation(const std::string& fbx, const std::string& anim
 	si.hStdOutput = writeEnd;
 	si.hStdError = writeEnd;
 	PROCESS_INFORMATION pi{};
-	std::wstring command = L"\"" + exe + L"\" --anim \"" + Wide(fbx) + L"\" \"" + Wide(anim) + L"\"";
+	std::wstring command = L"\"" + exe + L"\" --anim \"" + Wide(fbx) + L"\" \"" + Wide(anim) + L"\"" + (inPlace ? L" --in-place" : L"");
 	std::vector<wchar_t> line(command.begin(), command.end());
 	line.push_back(L'\0');
 	const BOOL started = CreateProcessW(nullptr, line.data(), nullptr, nullptr, TRUE, CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi);

@@ -640,6 +640,9 @@ void ActorTab::DrawViewportClips(int a)
 	ImGui::SameLine();
 	if (ImGui::SmallButton("Import FBX...")) ImportFbx(a);
 	ImGui::SameLine();
+	ImGui::Checkbox("In place", &m_importInPlace);
+	if (ImGui::IsItemHovered()) ImGui::SetTooltip("Imported clips lose their root motion: the hips keep their height, not their travel");
+	ImGui::SameLine();
 	ImGui::BeginDisabled(m_clip < 0);
 	if (ImGui::SmallButton("Edit")) OpenEntry("clips", m_clip);
 	ImGui::EndDisabled();
@@ -1188,7 +1191,7 @@ void ActorTab::ImportFbx(int a)
 	const std::string actorId = m_ws->At(a).Id();
 	const std::string anim = FbxImport::AnimPathFor(actorId, fbx);
 	std::string message;
-	if (!FbxImport::ConvertAnimation(fbx, anim, message))
+	if (!FbxImport::ConvertAnimation(fbx, anim, m_importInPlace, message))
 	{
 		m_importMessage = "Import failed: " + message;
 		return;
