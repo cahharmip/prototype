@@ -25,6 +25,10 @@ namespace HitReaction
 	{
 		float sideSwingDegrees = 0.0f; // how far a side blow turns the push off the attacker -> victim line
 		float leanDegrees[(int)From::Count][(int)Kind::Count] = {}; // spine lean away from the hit at the impact
+		// the head whips away from the blow: a side blow turns the face away, a straight one snaps the chin back
+		float headSnapDegrees[(int)From::Count][(int)Kind::Count] = {};
+		// the chest turns about the vertical with a side blow (the shoulders rotate away); a straight one barely turns it
+		float twistDegrees[(int)From::Count][(int)Kind::Count] = {};
 		float flinchSeconds = 0.25f;   // how long a flinch (a hit that doesn't stagger) takes to settle back, game seconds
 		// the stagger's (Hurt) bend: rises to full over riseFrames, settled by bendFrames; then the hurt clip plays clean
 		int hurtBendFrames = 18;
@@ -42,6 +46,8 @@ namespace HitReaction
 		float towardRight = 0.0f;   // the push in the victim's own frame: + = toward its right
 		float towardBack = 0.0f;    //                                    + = toward its back
 		float degrees[(int)Kind::Count] = {};
+		float headDegrees[(int)Kind::Count] = {};
+		float twistDegrees[(int)Kind::Count] = {};
 	};
 	// the flat push of a blow from attackerPos onto victimPos (no distance: straight along +z)
 	DirectX::XMFLOAT3 Push(DirectX::XMFLOAT3 attackerPos, DirectX::XMFLOAT3 victimPos, SwingSide side, float swingDegrees);

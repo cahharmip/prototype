@@ -226,6 +226,8 @@ private:
 	// TODO: replace with the real bone name from the monster_model.fbx skeleton.
 	std::string m_neckBoneName = "mixamorig:Neck";
 	std::string m_bendBoneName = "mixamorig:Spine"; // hurt / countered / flinch bend (was mixamorig:LeftLeg)
+	std::string m_twistBoneName = "mixamorig:Spine2"; // the chest turn on a side blow
+	std::string m_headBoneName = "mixamorig:Head";    // the head snap (the neck carries the swipe's own twist)
 
 	// Directional reactions (enemy_reactions.json): the hit lambda reads which way each blow carries it (m_lastHit);
 	// a reaction that starts keeps that blow's lean until it is over, so a later hit never swings a bend mid-way

@@ -41,7 +41,8 @@ namespace
 		{ "time.HitStop", { "frames" }, {}, true, true }, // a hit: attacker + victim; an event: its source + the other side (or the source's target)
 		{ "sequence.Counter", { "knockbackDistance", "knockbackSeconds" }, {}, true, false },
 		{ "sequence.PerfectDodge", {}, {}, true, false },
-		{ "motion.Pushback", { "distance", "seconds" }, {}, true, false },
+		// distance for a straight blow, sideDistance for one that carries the victim fully sideways (blended between)
+		{ "motion.Pushback", { "distance", "sideDistance", "seconds" }, {}, true, false },
 		{ "camera.Shake", { "seconds", "amplitude" }, {}, true, true },
 		{ "camera.KickSideways", { "amount", "sideSign" }, {}, true, false },
 		{ "camera.Kick", {}, { "kick" }, true, true }, // a named shape from camera.json (S9b E layer)
@@ -528,7 +529,12 @@ void ScenarioDirector::PlayVerb(const Verb& v, Context& ctx)
 		HitMotion* motion = ctx.victim->GetComponent<HitMotion>();
 		if (motion == nullptr) return; // a body that can't be pushed (none today)
 		const float delay = ctx.hitStopFrames * (float)TimestepConfig::kSecondsPerUpdate; // waits out this cue's freeze
-		motion->PlayPushback(PushDirection(ctx.hitDirection, ctx.attacker, ctx.victim), v.Num("distance"), v.Num("seconds"), delay);
+		const DirectX::XMFLOAT3 push = PushDirection(ctx.hitDirection, ctx.attacker, ctx.victim);
+		// how far the blow turns off the attacker -> victim line: 0 = straight, 1 = fully sideways (a side blow slides further)
+		const DirectX::XMFLOAT3 line = FlatDirection(ctx.attacker->transform->GetPosition(), ctx.victim->transform->GetPosition());
+		const float sideways = fabsf(push.x * line.z - push.z * line.x);
+		const float distance = v.Num("distance") + (v.Num("sideDistance") - v.Num("distance")) * sideways;
+		motion->PlayPushback(push, distance, v.Num("seconds"), delay);
 	}
 	else if (name == "camera.Shake") { if (m_camera) m_camera->Shake(v.Num("seconds"), v.Num("amplitude")); }
 	else if (name == "camera.Kick") { if (m_camera) m_camera->Kick(v.Text("kick")); }

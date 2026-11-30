@@ -851,7 +851,10 @@ void Enemy::UpdateFlinch(float deltaTime)
 	if (t >= 1.0f)
 	{
 		m_flinchTime = -1.0f;
-		m_skeleton->RemoveBoneOffset(m_bendBoneName); // ONLY the bend: the neck twist may still be on
+		// ONLY the reaction's bones: the neck twist may still be on
+		m_skeleton->RemoveBoneOffset(m_bendBoneName);
+		m_skeleton->RemoveBoneOffset(m_twistBoneName);
+		m_skeleton->RemoveBoneOffset(m_headBoneName);
 		return;
 	}
 	ApplyModelBend(t, HitReaction::Kind::Flinch);
@@ -914,22 +917,38 @@ void Enemy::ApplyModelBend(float progress, HitReaction::Kind kind)
 		? (float)m_reactions.hurtBendRiseFrames / (float)m_reactions.hurtBendFrames : 0.0f;
 	const float settle = progress < rise ? 0.0f : (progress - rise) / (1.0f - rise);
 	float easedOut = progress < rise ? progress / rise : (1.0f - settle) * (1.0f - settle);
-	float angleRad = DirectX::XMConvertToRadians(lean.degrees[(int)kind] * easedOut);
+	const int k = (int)kind;
 
 	// tip the spine's top the way the blow carries it: the world axis up x push, brought into the space the offset
 	// rotates in (the bone's parent), so it leans away from the hit whatever the clip's pose
 	const DirectX::XMVECTOR worldAxis = DirectX::XMVectorSet(lean.push.z, 0.0f, -lean.push.x, 0.0f);
 	if (DirectX::XMVectorGetX(DirectX::XMVector3LengthSq(worldAxis)) < FLT_EPSILON) return;
-	const DirectX::XMMATRIX toParent = DirectX::XMMatrixInverse(nullptr, m_skeleton->GetParentWorldTransform(m_bendBoneName));
-	DirectX::XMVECTOR axis = DirectX::XMVector3Normalize(DirectX::XMVector3TransformNormal(worldAxis, toParent));
-	DirectX::XMVECTOR quat = DirectX::XMQuaternionRotationAxis(axis, angleRad);
+	const DirectX::XMVECTOR worldUp = DirectX::XMVectorSet(0.0f, 1.0f, 0.0f, 0.0f);
+	// a world axis turned by `degrees`, as a rotation in the bone's parent space (the space its offset rotates in)
+	auto turn = [&](const std::string& bone, DirectX::XMVECTOR axisWorld, float degrees)
+	{
+		const DirectX::XMMATRIX toParent = DirectX::XMMatrixInverse(nullptr, m_skeleton->GetParentWorldTransform(bone));
+		const DirectX::XMVECTOR axis = DirectX::XMVector3Normalize(DirectX::XMVector3TransformNormal(axisWorld, toParent));
+		return DirectX::XMQuaternionRotationAxis(axis, DirectX::XMConvertToRadians(degrees * easedOut));
+	};
+	auto set = [&](const std::string& bone, DirectX::XMVECTOR quat)
+	{
+		BoneTransform offset{};
+		offset.position = { 0.0f, 0.0f, 0.0f };
+		offset.scale = { 1.0f, 1.0f, 1.0f };
+		DirectX::XMStoreFloat4(&offset.rotation, quat);
+		m_skeleton->SetBoneOffset(bone, offset);
+	};
 
-	BoneTransform offset{};
-	offset.position = { 0.0f, 0.0f, 0.0f };
-	offset.scale = { 1.0f, 1.0f, 1.0f };
-	DirectX::XMStoreFloat4(&offset.rotation, quat);
-
-	m_skeleton->SetBoneOffset(m_bendBoneName, offset);
+	set(m_bendBoneName, turn(m_bendBoneName, worldAxis, lean.degrees[k]));
+	// turning about +y takes +z toward +x, the body's LEFT: a push toward its right (towardRight > 0) turns it the
+	// other way, so the face and shoulders go with the blow
+	// the chest turns with a side blow only (towardRight is ~0 for a straight one)
+	set(m_twistBoneName, turn(m_twistBoneName, worldUp, -lean.twistDegrees[k] * lean.towardRight));
+	// the head: turned away by the side share, its chin tipped the way of the push by the front / back share
+	set(m_headBoneName, DirectX::XMQuaternionMultiply(
+		turn(m_headBoneName, worldAxis, lean.headDegrees[k] * fabsf(lean.towardBack)),
+		turn(m_headBoneName, worldUp, -lean.headDegrees[k] * lean.towardRight)));
 }
 
 const char* Enemy::StateName() const

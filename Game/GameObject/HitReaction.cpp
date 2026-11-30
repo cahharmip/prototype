@@ -41,7 +41,8 @@ bool HitReaction::Load(const std::string& path, Tuning& out)
 	if (problems.empty())
 	{
 		JsonStrict::Strict s{ problems };
-		s.Keys(j, "file", { "version", "sideSwingDegrees", "flinchSeconds", "hurtBendFrames", "hurtBendRiseFrames", "counteredBendFrames", "leanDegrees" });
+		s.Keys(j, "file", { "version", "sideSwingDegrees", "flinchSeconds", "hurtBendFrames", "hurtBendRiseFrames", "counteredBendFrames",
+			"leanDegrees", "headSnapDegrees", "twistDegrees" });
 		int version = 0;
 		s.Int(j, "version", version, 1, 1, "file");
 		s.Num(j, "sideSwingDegrees", read.sideSwingDegrees, kSwingMin, kSwingMax, "file");
@@ -51,23 +52,26 @@ bool HitReaction::Load(const std::string& path, Tuning& out)
 		if (read.hurtBendRiseFrames >= read.hurtBendFrames)
 			problems.push_back("hurtBendRiseFrames must be below hurtBendFrames (the bend has to settle after it peaks)");
 		s.Int(j, "counteredBendFrames", read.counteredBendFrames, 1, kCounteredMaxFrames, "file");
-		if (const json* lean = s.Find(j, "leanDegrees", "file"))
+		// three tables of the same shape: per direction the blow comes from, degrees per reaction
+		auto table = [&](const char* key, float (&out)[(int)From::Count][(int)Kind::Count])
 		{
-			if (!lean->is_object()) problems.push_back("leanDegrees must be an object of directions (front, back, left, right)");
-			else
+			const json* t = s.Find(j, key, "file");
+			if (t == nullptr) return;
+			if (!t->is_object()) { problems.push_back(std::string(key) + " must be an object of directions (front, back, left, right)"); return; }
+			s.Keys(*t, key, { "front", "back", "left", "right" });
+			for (int d = 0; d < (int)From::Count; ++d)
 			{
-				s.Keys(*lean, "leanDegrees", { "front", "back", "left", "right" });
-				for (int d = 0; d < (int)From::Count; ++d)
-				{
-					const std::string where = std::string("leanDegrees.") + kFromKeys[d];
-					const json* row = s.Find(*lean, kFromKeys[d], "leanDegrees");
-					if (row == nullptr) continue;
-					if (!row->is_object()) { problems.push_back(where + " must be an object (flinch, hurt, countered)"); continue; }
-					s.Keys(*row, where, { "flinch", "hurt", "countered" });
-					for (int k = 0; k < (int)Kind::Count; ++k) s.Num(*row, kKindKeys[k], read.leanDegrees[d][k], kLeanMin, kLeanMax, where);
-				}
+				const std::string where = std::string(key) + "." + kFromKeys[d];
+				const json* row = s.Find(*t, kFromKeys[d], key);
+				if (row == nullptr) continue;
+				if (!row->is_object()) { problems.push_back(where + " must be an object (flinch, hurt, countered)"); continue; }
+				s.Keys(*row, where, { "flinch", "hurt", "countered" });
+				for (int k = 0; k < (int)Kind::Count; ++k) s.Num(*row, kKindKeys[k], out[d][k], kLeanMin, kLeanMax, where);
 			}
-		}
+		};
+		table("leanDegrees", read.leanDegrees);
+		table("headSnapDegrees", read.headSnapDegrees);
+		table("twistDegrees", read.twistDegrees);
 	}
 	if (!problems.empty())
 	{
@@ -118,6 +122,11 @@ HitReaction::Lean HitReaction::Read(DirectX::XMFLOAT3 push, float victimYawDegre
 	}
 	lean.from = (From)strongest;
 	for (int k = 0; k < (int)Kind::Count; ++k)
-		for (int d = 0; d < (int)From::Count; ++d) lean.degrees[k] += weight[d] * tuning.leanDegrees[d][k];
+		for (int d = 0; d < (int)From::Count; ++d)
+		{
+			lean.degrees[k] += weight[d] * tuning.leanDegrees[d][k];
+			lean.headDegrees[k] += weight[d] * tuning.headSnapDegrees[d][k];
+			lean.twistDegrees[k] += weight[d] * tuning.twistDegrees[d][k];
+		}
 	return lean;
 }
