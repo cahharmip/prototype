@@ -283,6 +283,10 @@ void TimelineTab::Reload()
 		e.committed = e.doc;
 		m_entries.push_back(e);
 	}
+	// a new timeline not saved yet has no file to read back: it stays as it is
+	for (Entry& o : old)
+		if (o.diskText.empty() && o.Dirty() && std::none_of(m_entries.begin(), m_entries.end(), [&](const Entry& e) { return e.name == o.name; }))
+			m_entries.push_back(o);
 	m_tuningTexts.clear();
 	std::error_code ec;
 	for (const auto& file : std::filesystem::directory_iterator(std::filesystem::path(EnemyAttackSlowdown::kPath).parent_path(), ec))
@@ -649,6 +653,8 @@ bool TimelineTab::Save()
 	// written whole to <file>.tmp, then put in the file's place in one step: the game's save-time check never reads a
 	// half-written file, and a failed write leaves the old file as it was. The game watches only the .timeline names.
 	const std::string tmp = e->path + ".tmp";
+	std::error_code dirError;
+	std::filesystem::create_directories(std::filesystem::path(e->path).parent_path(), dirError); // an actor's first timeline
 	{
 		std::ofstream out(tmp, std::ios::binary | std::ios::trunc);
 		out << e->text;
@@ -808,6 +814,8 @@ void TimelineTab::DrawList(ImVec2 size)
 		ImGui::PopID();
 	}
 	ImGui::Dummy(ImVec2(0, 8));
+	DrawNewTimeline();
+	ImGui::SameLine();
 	if (EditorStyle::QuietButton("Reload files")) Reload();
 	ImGui::Dummy(ImVec2(0, 4));
 	EditorStyle::Hint("Reload reads every file again; an attack with unsaved changes keeps them.");
@@ -1365,4 +1373,59 @@ void TimelineTab::DrawClipInspector(Entry& e, Clip& c)
 	else EditorStyle::Hint("The first clip.");
 	ImGui::Dummy(ImVec2(0, 4));
 	if (EditorStyle::QuietButton("Delete clip")) DeleteClip(m_clip);
+}
+
+bool TimelineTab::NewTimeline(const std::string& name, std::string& error)
+{
+	if (m_actorId.empty()) { error = "Pick an actor first."; return false; }
+	// the file name: letters, digits and _ (other characters become _), the name as typed is its display name
+	std::string id;
+	for (char c : name) id += (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ? c : '_';
+	if (id.empty() || name.find_first_not_of(' ') == std::string::npos) { error = "Give it a name."; return false; }
+	const std::string path = ActorTimelines::PathOf(m_actorId, id);
+	if (std::any_of(m_entries.begin(), m_entries.end(), [&](const Entry& e) { return e.name == id; }) || std::filesystem::exists(path))
+	{
+		error = "\"" + id + "\" is already a timeline of " + m_actorId + ".";
+		return false;
+	}
+	TimelineFile::Doc doc;
+	doc.displayName = name;
+	// the actor's stand animation as its first clip (any clip when it names none): a timeline plays at least one
+	std::string clip = m_body.standClip;
+	if (clip.empty() && !m_body.clips.empty()) clip = m_body.clips.front().id;
+	const int frames = clip.empty() ? 0 : m_offer.clipFrames(clip);
+	if (frames > 0) doc.clips.push_back({ clip, 0, 0, frames });
+	doc.length = frames > 0 ? frames : 60;
+	Entry e;
+	e.name = id;
+	e.path = path;
+	e.doc = doc;
+	e.committed = doc;
+	e.text = TimelineFile::ToText(doc); // diskText stays empty: a file never saved, so it shows as unsaved
+	m_entries.push_back(e);
+	Select(id);
+	if (Entry* added = Current()) Refresh(*added);
+	m_status = "New timeline \"" + id + "\": press Save (Ctrl+S) to write " + path;
+	return true;
+}
+
+void TimelineTab::DrawNewTimeline()
+{
+	ImGui::BeginDisabled(m_actorId.empty());
+	if (EditorStyle::QuietButton("+ New Timeline")) { m_newName[0] = '\0'; m_newError.clear(); ImGui::OpenPopup("New timeline"); }
+	ImGui::EndDisabled();
+	if (!ImGui::BeginPopupModal("New timeline", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings)) return;
+	ImGui::Text("A new timeline of %s", m_actorId.c_str());
+	if (ImGui::IsWindowAppearing()) ImGui::SetKeyboardFocusHere();
+	ImGui::SetNextItemWidth(320);
+	const bool enter = ImGui::InputText("##name", m_newName, sizeof(m_newName), ImGuiInputTextFlags_EnterReturnsTrue);
+	EditorStyle::Hint("Its file name is made from the name (letters, digits, _). It starts with the stand animation.");
+	if (!m_newError.empty()) ImGui::TextColored(EditorStyle::kBad, "%s", m_newError.c_str());
+	if (EditorStyle::AccentButton("Create", ImVec2(110, 0)) || enter)
+	{
+		if (NewTimeline(m_newName, m_newError)) ImGui::CloseCurrentPopup();
+	}
+	ImGui::SameLine();
+	if (ImGui::Button("Cancel", ImVec2(110, 0))) ImGui::CloseCurrentPopup();
+	ImGui::EndPopup();
 }

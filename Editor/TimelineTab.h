@@ -86,6 +86,9 @@ public:
 	void Undo();
 	void Revert();               // drop the selected attack's changes
 	bool Save();                 // false = refused: the problems are in Selected()->problems (and the log)
+	// a new timeline of the selected actor: its stand animation as the one clip, no bars yet; unsaved until Save
+	// (a file the game never saw). false = refused, `error` says why (no actor, an empty or used name)
+	bool NewTimeline(const std::string& name, std::string& error);
 
 private:
 	// a timeline list as the tab left it: an actor picked again gets its unsaved changes and its selected file back
@@ -107,6 +110,7 @@ private:
 	void HandleKeys();
 
 	void DrawList(ImVec2 size);
+	void DrawNewTimeline(); // the "+ New Timeline" button's name box
 	void DrawBody(Entry& e, ImVec2 size);
 	void DrawTransport(Entry& e);
 	void DrawLanes(Entry& e);
@@ -146,6 +150,8 @@ private:
 	int m_frame = 0;             // the playhead, timeline frames
 	bool m_playing = false;
 	float m_frameAccum = 0.0f;
+	char m_newName[64] = {};     // the New Timeline box's name, while it is open
+	std::string m_newError;
 	bool m_honourSpeed = true;   // play-speed windows and the slow wind-ups change the preview's speed, as in the game
 	int m_blendFrames = 10;      // "Crossfade with previous" overlap
 
