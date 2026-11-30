@@ -50,17 +50,17 @@ namespace
 	}
 }
 
-EnemyAttackSlowdown::Plan EnemyAttackSlowdown::Place(const std::string& path, const std::vector<Attack>& attacks,
+EnemyAttackSlowdown::Plan EnemyAttackSlowdown::Place(const std::string& path, const std::string& actorId, const std::vector<Attack>& attacks,
 	const std::vector<std::vector<Window>>& own)
 {
 	std::ifstream in(path);
 	std::ostringstream text;
 	if (in) text << in.rdbuf();
-	return PlaceText((bool)in, text.str(), attacks, own);
+	return PlaceText((bool)in, text.str(), actorId, attacks, own);
 }
 
-EnemyAttackSlowdown::Plan EnemyAttackSlowdown::PlaceText(bool readable, const std::string& text, const std::vector<Attack>& attacks,
-	const std::vector<std::vector<Window>>& own)
+EnemyAttackSlowdown::Plan EnemyAttackSlowdown::PlaceText(bool readable, const std::string& text, const std::string& actorId,
+	const std::vector<Attack>& attacks, const std::vector<std::vector<Window>>& own)
 {
 	Plan plan;
 	std::vector<std::string>& problems = plan.problems;
@@ -76,8 +76,17 @@ EnemyAttackSlowdown::Plan EnemyAttackSlowdown::PlaceText(bool readable, const st
 	std::vector<std::string>& skipped = plan.swipes;
 	if (problems.empty())
 	{
+		// whose timelines the file is about comes first: for another actor nothing else in it applies
+		std::string actor;
 		Strict s{ problems };
-		s.Keys(j, "file", { "version", "defaults", "attacks" });
+		if (const json* a = s.Find(j, "actor", "file"))
+		{
+			if (!a->is_string() || a->get<std::string>().empty()) problems.push_back("file.actor must be the id of the actor whose timelines it covers");
+			else actor = a->get<std::string>();
+		}
+		plan.covers = actor == actorId;
+		if (problems.empty() && !plan.covers) return plan;
+		s.Keys(j, "file", { "version", "actor", "defaults", "attacks" });
 		int version = 0;
 		s.Int(j, "version", version, 1, 1, "file");
 
@@ -180,7 +189,7 @@ EnemyAttackSlowdown::Plan EnemyAttackSlowdown::PlaceText(bool readable, const st
 	return plan;
 }
 
-bool EnemyAttackSlowdown::Apply(const std::string& path, const std::vector<Attack>& attacks)
+bool EnemyAttackSlowdown::Apply(const std::string& path, const std::string& actorId, const std::vector<Attack>& attacks)
 {
 	// each timeline's own play-speed windows, read before any is added here (a window added later in the file is
 	// checked the same way)
@@ -192,7 +201,7 @@ bool EnemyAttackSlowdown::Apply(const std::string& path, const std::vector<Attac
 			for (const PlaySpeedTrack* t : a.target->PlaySpeedWindows()) list.push_back({ t->startFrame, t->endFrame, t->Speed() });
 		own.push_back(list);
 	}
-	const Plan plan = Place(path, attacks, own);
+	const Plan plan = Place(path, actorId, attacks, own);
 	const std::vector<std::string>& problems = plan.problems;
 	if (!problems.empty())
 	{
@@ -200,6 +209,12 @@ bool EnemyAttackSlowdown::Apply(const std::string& path, const std::vector<Attac
 			L" problems, no slow window is added: the attacks keep their authored speed):\n";
 		for (const std::string& p : problems) msg += L"  - " + Debug::ToWideString(p.c_str()) + L"\n";
 		Debug::Log(msg);
+		return false;
+	}
+	if (!plan.covers)
+	{
+		Debug::Log(L"Enemy attack slowdown: " + Debug::ToWideString(path.c_str()) + L" covers another actor's timelines, none of " +
+			Debug::ToWideString(actorId.c_str()) + L"'s gets a slow window\n");
 		return false;
 	}
 
@@ -217,11 +232,12 @@ bool EnemyAttackSlowdown::Apply(const std::string& path, const std::vector<Attac
 	return true;
 }
 
-bool EnemyAttackSlowdown::ApplyOne(const std::string& path, const std::vector<Attack>& attacks, const std::vector<std::vector<Window>>& own,
-	size_t index, std::vector<std::string>& problems)
+bool EnemyAttackSlowdown::ApplyOne(const std::string& path, const std::string& actorId, const std::vector<Attack>& attacks,
+	const std::vector<std::vector<Window>>& own, size_t index, std::vector<std::string>& problems)
 {
-	const Plan plan = Place(path, attacks, own);
+	const Plan plan = Place(path, actorId, attacks, own);
 	if (!plan.problems.empty()) { problems.insert(problems.end(), plan.problems.begin(), plan.problems.end()); return false; }
+	if (!plan.covers) { problems.push_back("it covers another actor's timelines now"); return false; }
 	const Attack& a = attacks[index];
 	std::wstring log = L"Enemy attack slowdown for the reloaded " + Debug::ToWideString(a.timeline.c_str()) + L":";
 	for (const Placed& p : plan.windows)

@@ -1,4 +1,5 @@
 {
   "version": 1,
+  "actor": "enemy",
   "impacts": [ "attack_pattern3.slam" ]
 }

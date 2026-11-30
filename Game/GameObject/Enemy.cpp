@@ -364,8 +364,8 @@ void Enemy::SetupAnimation()
 	}
 
 	// every hit's wind-up plays slower (enemy_attacks.json), placed from each hit's collider window
-	m_slowdownApplied = EnemyAttackSlowdown::Apply(EnemyAttackSlowdown::kPath, attacks);
-	m_directorEventNames = EnemyAttackEvents::Attach(EnemyAttackEvents::kPath, attacks,
+	m_slowdownApplied = EnemyAttackSlowdown::Apply(EnemyAttackSlowdown::kPath, m_actorId, attacks);
+	m_directorEventNames = EnemyAttackEvents::Attach(EnemyAttackEvents::kPath, m_actorId, attacks,
 		[this](const char* id, const std::string& name) { PostToDirector(id, name); });
 	m_directorEventNames.push_back({ "EnemyRoar", "" });
 	for (const EnemyAttackSlowdown::Attack& a : attacks) m_directorEventNames.push_back({ "EnemyAttackEnded", a.timeline });
@@ -730,7 +730,7 @@ void Enemy::ReloadAttack(size_t index)
 		for (size_t i = 0; i < m_attackFiles.size(); ++i)
 			own.push_back(attacks[i].refused ? std::vector<EnemyAttackSlowdown::Window>{} : EnemyAttackSlowdown::OwnWindowsOf(i == index ? doc : m_attackFiles[i].doc));
 		std::vector<std::string> problems;
-		if (!EnemyAttackSlowdown::ApplyOne(EnemyAttackSlowdown::kPath, attacks, own, index, problems))
+		if (!EnemyAttackSlowdown::ApplyOne(EnemyAttackSlowdown::kPath, m_actorId, attacks, own, index, problems))
 		{
 			std::wstring msg = L"Enemy: the changed \"" + wname + L"\" file is refused, " + Debug::ToWideString(EnemyAttackSlowdown::kPath) +
 				L" does not fit it (" + std::to_wstring(problems.size()) + L" problems), the attack keeps the timeline it had:\n";
@@ -740,7 +740,7 @@ void Enemy::ReloadAttack(size_t index)
 			return;
 		}
 	}
-	EnemyAttackEvents::Attach(EnemyAttackEvents::kPath, attacks, [this](const char* id, const std::string& n) { PostToDirector(id, n); }, name);
+	EnemyAttackEvents::Attach(EnemyAttackEvents::kPath, m_actorId, attacks, [this](const char* id, const std::string& n) { PostToDirector(id, n); }, name);
 	delete file.reloaded; // saved twice before its next start: the newer one wins
 	file.reloaded = timeline;
 	file.reloadedDoc = doc;

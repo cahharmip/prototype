@@ -13,7 +13,8 @@
 //   EnemyHitActive      "<timeline>.<hit>"  its collider opens
 //   EnemyImpact         "<timeline>.<hit>"  its collider opens, for the hits the data names as impacts (a blow
 //                                           that meets the ground: Game/Assets/Tuning/enemy_attack_events.json)
-// Which hits are impacts is data; the frames are the timelines'.
+// Which hits are impacts is data; the frames are the timelines'. The file names the actor whose hits it lists
+// ("actor": "enemy"): for any other actor it names no impact and refuses nothing.
 namespace EnemyAttackEvents
 {
 	constexpr const char* kPath = "Game/Assets/Tuning/enemy_attack_events.json";
@@ -23,6 +24,6 @@ namespace EnemyAttackEvents
 	// Adds the tracks. A refused file (every problem in one message) adds the timing beats but no impact.
 	// Returns every (event id, name) the tracks can post, so the Director can refuse a row naming none of them.
 	// `only` = add the tracks to that attack alone (a reloaded file); the impacts are still checked against every attack.
-	Names Attach(const std::string& path, const std::vector<EnemyAttackSlowdown::Attack>& attacks, const Post& post,
-		const std::string& only = "");
+	Names Attach(const std::string& path, const std::string& actorId, const std::vector<EnemyAttackSlowdown::Attack>& attacks,
+		const Post& post, const std::string& only = "");
 }

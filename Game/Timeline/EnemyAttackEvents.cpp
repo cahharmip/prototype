@@ -10,7 +10,7 @@ using JsonStrict::Strict;
 namespace
 {
 	// the impacts the file names, each checked against the hits that exist; empty + problems = refused
-	std::vector<std::string> ReadImpacts(const std::string& path, const std::vector<std::string>& hitNames,
+	std::vector<std::string> ReadImpacts(const std::string& path, const std::string& actorId, const std::vector<std::string>& hitNames,
 		const std::vector<std::string>& refused, std::vector<std::string>& problems)
 	{
 		json j;
@@ -19,7 +19,13 @@ namespace
 		j = json::parse(in, nullptr, false);
 		if (j.is_discarded() || !j.is_object()) { problems.push_back("not a valid JSON object"); return {}; }
 		Strict s{ problems };
-		s.Keys(j, "file", { "version", "impacts" });
+		// whose hits the file lists comes first: another actor's names are not this one's to check
+		if (const json* a = s.Find(j, "actor", "file"))
+		{
+			if (!a->is_string() || a->get<std::string>().empty()) problems.push_back("file.actor must be the id of the actor whose hits it lists");
+			else if (a->get<std::string>() != actorId) return {};
+		}
+		s.Keys(j, "file", { "version", "actor", "impacts" });
 		int version = 0;
 		s.Int(j, "version", version, 1, 1, "file");
 		std::vector<std::string> impacts;
@@ -42,8 +48,8 @@ namespace
 	}
 }
 
-EnemyAttackEvents::Names EnemyAttackEvents::Attach(const std::string& path, const std::vector<EnemyAttackSlowdown::Attack>& attacks, const Post& post,
-	const std::string& only)
+EnemyAttackEvents::Names EnemyAttackEvents::Attach(const std::string& path, const std::string& actorId,
+	const std::vector<EnemyAttackSlowdown::Attack>& attacks, const Post& post, const std::string& only)
 {
 	std::vector<std::string> hitNames, refused;
 	for (const EnemyAttackSlowdown::Attack& a : attacks)
@@ -52,7 +58,7 @@ EnemyAttackEvents::Names EnemyAttackEvents::Attach(const std::string& path, cons
 		for (const EnemyAttackSlowdown::Hit& h : a.hits) hitNames.push_back(a.timeline + "." + h.id);
 	}
 	std::vector<std::string> problems;
-	const std::vector<std::string> impacts = ReadImpacts(path, hitNames, refused, problems);
+	const std::vector<std::string> impacts = ReadImpacts(path, actorId, hitNames, refused, problems);
 	if (!problems.empty())
 	{
 		std::wstring msg = L"ENEMY ATTACK EVENTS REFUSED " + Debug::ToWideString(path.c_str()) + L" (" + std::to_wstring(problems.size()) +
