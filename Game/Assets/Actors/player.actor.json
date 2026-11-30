@@ -113,7 +113,7 @@
           "task": "FuryStrike",
           "require": [ { "input": "attack", "is": "pressed" }, { "effect": "adrenalineRush", "stacks": 3, "op": "==" } ],
           "onEnter": [ { "do": "RemoveEffect", "effect": "adrenalineRush" }, { "do": "Post", "event": "FuryStarted", "to": "director" } ],
-          "tuning": { "attackTag": "player.fury", "endEvent": "FuryEnded", "turnSpeed": 30, "strikeRange": 2.15,
+          "tuning": { "attackTag": "player.fury", "endEvent": "FuryEnded", "turnSpeed": 30, "strikeRange": 1.00,
             "strikes": [
               { "clip": "jab", "hitbox": "leftFist", "active": { "start": 12, "end": 18 }, "next": 22, "side": "straight" },
               { "clip": "cross", "hitbox": "rightFist", "active": { "start": 12, "end": 19 }, "next": 26, "side": "straight" },
@@ -129,7 +129,7 @@
           "onEnter": [ { "do": "Post", "event": "PlayerAttackStarted", "to": "director" } ],
           "exit": [ { "taskDone": true } ],
           "tuning": { "cancelParam": "cancelWindow", "comboParam": "comboStep", "attackTag": "player.strike", "turnSpeed": 30,
-            "strikeRange": 2.15, "stepInMax": 1.0, "aimDot": 0.7,
+            "strikeRange": 1.00, "stepInMax": 1.0, "aimDot": 0.7,
             "combo": [
               { "clip": "jab", "hitbox": "leftFist", "active": { "start": 12, "end": 18 }, "cancelFrom": 22, "playSpeed": 1.0, "side": "straight" },
               { "clip": "cross", "hitbox": "rightFist", "active": { "start": 12, "end": 19 }, "cancelFrom": 26, "playSpeed": 1.0, "side": "straight" },
@@ -145,7 +145,7 @@
           "onEnter": [ { "do": "Post", "event": "PlayerAttackStarted", "to": "director" } ],
           "exit": [ { "taskDone": true } ],
           "tuning": { "cancelParam": "cancelWindow", "comboParam": "comboStep", "attackTag": "player.heavy", "turnSpeed": 30,
-            "strikeRange": 2.15, "stepInMax": 1.0, "aimDot": 0.7,
+            "strikeRange": 1.00, "stepInMax": 1.0, "aimDot": 0.7,
             "combo": [
               { "clip": "heavy1", "hitbox": "leftFist", "active": { "start": 10, "end": 17 }, "cancelFrom": 22, "playSpeed": 0.75, "side": "left" },
               { "clip": "heavy2", "hitbox": "rightFist", "active": { "start": 12, "end": 19 }, "cancelFrom": 26, "playSpeed": 0.75, "side": "straight" }

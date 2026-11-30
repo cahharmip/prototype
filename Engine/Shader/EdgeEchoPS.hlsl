@@ -9,6 +9,7 @@ Texture2D<float4> history : register(REG(t, SLOT_TEX_POST_IN1)); // last frame's
 float4 main(FullscreenOut i) : SV_Target
 {
     float3 now = scene.SampleLevel(linearClamp, i.uv, 0).rgb; // one bilinear tap = the 2x2 average
+    now = min(max(now, 0.0f), 64.0f);
     if (echoFirst != 0) return float4(now, 1.0f); // just started: no stale frames from an earlier echo
     float2 q = i.uv - 0.5f;
     // the wind: read where the echo was a moment ago, a little further in
@@ -20,5 +21,6 @@ float4 main(FullscreenOut i) : SV_Target
                  sin(angle * gustDetailWaves - time * gustDetailSpeed) * gustDetail;
     from += float2(-q.y, q.x) / len * gust * echoWobble;
     float3 past = history.SampleLevel(linearClamp, from, 0).rgb;
+    past = min(max(past, 0.0f), 64.0f);
     return float4(lerp(now, past, echoPersistence), 1.0f);
 }

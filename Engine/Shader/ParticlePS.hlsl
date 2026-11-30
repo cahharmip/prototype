@@ -85,5 +85,6 @@ float4 main(ParticlePSIn input) : SV_Target
     }
 
     if (!keepColor) rgb = ApplySaturation(rgb); // the slow-mo drain; payoff effects stay in colour
+    rgb = min(max(rgb, 0.0f), 64.0f);
     return float4(rgb, a * (1.0f - input.params.y));
 }

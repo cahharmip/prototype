@@ -13,6 +13,7 @@ float KarisWeight(float3 box) { return 1.0f / (1.0f + Luma(box)); }
 float3 Prefilter(float3 c)
 {
     float br = max(c.r, max(c.g, c.b));
+    c = min(max(c, 0.0f), 64.0f);
     float knee = bloomThreshold * 0.5f + 1e-4f;
     float soft = clamp(br - bloomThreshold + knee, 0.0f, 2.0f * knee);
     soft = soft * soft / (4.0f * knee);

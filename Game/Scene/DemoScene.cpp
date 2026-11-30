@@ -754,7 +754,7 @@ void DemoScene::DrawHud()
 			const bool inMode = player->Effects() != nullptr && player->Effects()->HasTag(m_status.ModeEffectTag());
 			m_rageGauge.Draw(dl, bar, playerBar.x, playerBar.y + playerBarHeight + kBarFrame, playerBarWidth, attrs->Value(rage) / attrs->Max(rage), inMode);
 		}
-		TesterModes::DrawLabel(dl, font, playerBar, m_actors);
+		//TesterModes::DrawLabel(dl, font, playerBar, m_actors);
 	}
 
 	switch (m_flow)
