@@ -66,6 +66,7 @@
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp20</LanguageStandard>
       <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
       <RuntimeLibrary>MultiThreadedDebug</RuntimeLibrary>
     </ClCompile>
     <Link>
@@ -87,6 +88,7 @@
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp20</LanguageStandard>
       <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
       <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
     </ClCompile>
     <Link>
@@ -102,55 +104,7 @@
     </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemGroup>
-    <ClCompile Include="Game\Camera\MainCamera.cpp" />
-    <ClCompile Include="Game\Camera\CameraTuning.cpp" />
-    <ClCompile Include="Game\Camera\LockOnRig.cpp" />
-    <ClCompile Include="Game\Camera\CameraImpulses.cpp" />
-    <ClCompile Include="Game\Camera\FramingLayer.cpp" />
     <ClCompile Include="Game\Game.cpp" />
-    <ClCompile Include="Game\Scene\FightTuning.cpp" />
-    <ClCompile Include="Game\Scene\TesterModes.cpp" />
-    <ClCompile Include="Game\GameObject\Arena.cpp" />
-    <ClCompile Include="Game\GameObject\ArenaParts.cpp" />
-    <ClCompile Include="Game\GameObject\BlobShadow.cpp" />
-    <ClCompile Include="Game\GameObject\Cube.cpp" />
-    <ClCompile Include="Game\GameObject\DirectionalLight.cpp" />
-    <ClCompile Include="Game\GameObject\Enemy.cpp" />
-    <ClCompile Include="Game\GameObject\Floor.cpp" />
-    <ClCompile Include="Game\Scene\CombatResolver.cpp" />
-    <ClCompile Include="Game\Scene\DemoScene.cpp" />
-    <ClCompile Include="Game\Actor\Runtime\InputActions.cpp" />
-    <ClCompile Include="Game\Actor\Runtime\Effects.cpp" />
-    <ClCompile Include="Game\Actor\Runtime\Task.cpp" />
-    <ClCompile Include="Game\Actor\Runtime\Motion.cpp" />
-    <ClCompile Include="Game\Actor\Runtime\Behavior.cpp" />
-    <ClCompile Include="Game\Actor\Runtime\ActorFile.cpp" />
-    <ClCompile Include="Game\Actor\Tasks\*.cpp" />
-    <ClCompile Include="Game\Actor\Motions\*.cpp" />
-    <ClCompile Include="Game\Actor\Body\ActorBody.cpp" />
-    <ClCompile Include="Game\Actor\Body\BodyMotor.cpp" />
-    <ClCompile Include="Game\Timeline\ClipTimeline.cpp" />
-    <ClCompile Include="Game\Scene\StatusResolver.cpp" />
-    <ClCompile Include="Game\Scene\FightCast.cpp" />
-    <ClCompile Include="Game\Scene\ScenarioDirector.cpp" />
-    <ClCompile Include="Game\Scene\ScreenFx.cpp" />
-    <ClCompile Include="Game\Scene\BodyAura.cpp" />
-    <ClCompile Include="Game\Scene\RageGauge.cpp" />
-    <ClCompile Include="Game\Scene\HitSparks.cpp" />
-    <ClCompile Include="Game\Scene\EventResolver.cpp" />
-    <ClCompile Include="Game\GameObject\HitMotion.cpp" />
-    <ClCompile Include="Game\GameObject\HitReaction.cpp" />
-    <ClCompile Include="Game\GameObject\StageMover.cpp" />
-    <ClCompile Include="Game\Scene\TitleScene.cpp" />
-    <ClCompile Include="Game\Timeline\EnemyAttackEvents.cpp" />
-    <ClCompile Include="Game\Timeline\EnemyAttackTest.cpp" />
-    <ClCompile Include="Game\Timeline\TimelineFile.cpp" />
-    <ClCompile Include="Game\Timeline\ActorTimelines.cpp" />
-    <ClCompile Include="Game\Timeline\EnemyAttackSlowdown.cpp" />
-    <ClCompile Include="Game\Timeline\EnemyCounterHurtTimeline.cpp" />
-    <ClCompile Include="Game\Timeline\EnemyHurtTimeline.cpp" />
-    <ClCompile Include="Game\Timeline\EnemyIdleTimeline.cpp" />
-    <ClCompile Include="Game\Timeline\OneShotTimeline.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Game\Camera\MainCamera.h" />
@@ -213,6 +167,9 @@
     <!-- the engine is built as a static lib and linked in (its #pragma comment(lib) lines bring d3d11, xaudio2 ...) -->
     <ProjectReference Include="Engine\dx11-engine.vcxproj">
       <Project>{5ccce79b-6395-4fab-bae0-0b9bc484ac35}</Project>
+    </ProjectReference>
+    <ProjectReference Include="GameCore\GameCore.vcxproj">
+      <Project>{7d3f2a61-58c4-4e0b-9a3e-2f6c1b8d4e17}</Project>
     </ProjectReference>
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
