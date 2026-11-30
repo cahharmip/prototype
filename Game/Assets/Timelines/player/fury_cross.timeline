@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "displayName": "Fury cross",
+  "length": 60,
+  "loop": false,
+  "clips": [
+    { "clip": "cross", "start": 0, "clipIn": 0, "clipOut": 60 }
+  ],
+  "tracks": [
+    { "type": "param", "id": "next", "param": "handOver", "start": 26, "end": 60,
+      "note": "the next Fury strike takes over here" },
+    { "type": "hitbox", "id": "hit", "hitbox": "rightFist", "start": 12, "end": 19, "swipe": false }
+  ]
+}

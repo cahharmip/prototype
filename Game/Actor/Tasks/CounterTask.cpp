@@ -1,15 +1,13 @@
 #include "TaskTuning.h"
+#include "TaskTimelines.h"
 #include "../Body/BodyMotor.h"
 #include "../../../Engine/Component/TimelinePlaylist.h"
-#include "../../../Engine/Component/BaseCollider.h"
-#include "../../../Engine/Component/AnimationTimelineTrack.h"
-#include "../../../Engine/Component/StateTimelineTrack.h"
-#include "../../../Engine/Core/ResourceManager.h"
 
-// Countering: the bare-fist counter, a stance (sinks into the coil) then the knee released from it. Around the
-// knee's contact its hitbox is on and so is this state's armor param (D-10 instance data): the hitRule that reads
-// it turns a hit on the body into Absorbed. While this state runs its attack counts as a counter (the enemy's
-// counter box takes only those). Ported from the legacy Player's Countering + PlayerCounterTimeline.
+// Countering: the bare-fist counter, a stance (sinks into the coil) then the knee released from it, as one of the
+// actor's .timeline files (two clips). Around the knee's contact the file turns its hitbox on and this state's armor
+// param (its instance data, enter to exit): the hitRule that reads it turns a hit on the body into Absorbed. While
+// this state runs its attack counts as a counter (the enemy's counter box takes only those). Ported from the legacy
+// Player's Countering + PlayerCounterTimeline.
 namespace
 {
 	class CounterTask : public Task
@@ -17,12 +15,9 @@ namespace
 	public:
 		void Configure(const nlohmann::json& tuning, const std::vector<ParamDecl>& schema, ParamTable& instance, std::vector<std::string>& problems) override
 		{
-			TaskTuning::BindArmor(tuning, schema, instance, m_armor, problems);
+			m_timelines.BindParams(schema, instance);
 			TaskTuning::Text(tuning, "attackTag", m_tuning.attackTag, problems);
-			TaskTuning::Text(tuning, "stanceClip", m_tuning.stanceClip, problems);
-			TaskTuning::Text(tuning, "strikeClip", m_tuning.strikeClip, problems);
-			TaskTuning::Text(tuning, "hitbox", m_tuning.hitbox, problems);
-			TaskTuning::Frames(tuning, "active", m_tuning.active, problems);
+			TaskTuning::Text(tuning, "timeline", m_tuning.file, problems);
 			TaskTuning::Num(tuning, "turnSpeed", m_tuning.turnSpeed, problems);
 			TaskTuning::Swing(tuning, "side", m_tuning.side, problems);
 		}
@@ -31,49 +26,29 @@ namespace
 		{
 			m_body = TaskTuning::BodyOf(actor);
 			if (m_body == nullptr) return;
-			BaseCollider* hitbox = TaskTuning::Collider(*m_body, "hitbox", m_tuning.hitbox, problems);
-			const bool clipsKnown = TaskTuning::Clip(*m_body, "stanceClip", m_tuning.stanceClip, problems) &
-				TaskTuning::Clip(*m_body, "strikeClip", m_tuning.strikeClip, problems);
-			if (hitbox == nullptr || !clipsKnown) return;
-			ResourceManager& rm = ResourceManager::GetInstance();
-			const AnimationData& stance = rm.GetAnimationData(m_tuning.stanceClip.c_str());
-			const AnimationData& strike = rm.GetAnimationData(m_tuning.strikeClip.c_str());
-			const int stanceFrames = (int)stance.duration;
-			Timeline* tl = new Timeline(stanceFrames + (int)strike.duration);
-			tl->isLooping = false;
-			tl->AddTrack(new StateTimelineTrack<bool>(m_tuning.active.start, m_tuning.active.end, true, false,
-				[hitbox](const bool& enabled) { hitbox->SetEnable(enabled); }));
-			tl->AddTrack(TaskTuning::ArmorTrack(m_tuning.active, m_armor));
-			// the stance ends on the exact pose the knee starts from, so the two clips join without a snap
-			AnimationTimelineTrack* anim = new AnimationTimelineTrack(m_body->GetAnimator());
-			anim->AddClip(&stance, 0);
-			anim->AddClip(&strike, stanceFrames);
-			tl->AddTrack(anim);
-			m_body->Playlist()->AddTimeline(tl, kTimeline);
+			m_timeline = m_timelines.Add(*m_body, actor.id, m_tuning.file, "counter." + m_tuning.file, "timeline", problems);
 		}
 
 		void Enter(TaskContext&) override
 		{
 			if (m_body == nullptr) return;
 			m_body->BeginAttack(m_tuning.attackTag, true, m_tuning.side);
-			m_body->Playlist()->Play(kTimeline);
+			m_timelines.Play(m_timeline, false);
 		}
 		void Update(TaskContext& ctx) override { if (m_body) m_body->Motor()->TurnTowardLockTarget(ctx.deltaTime, m_tuning.turnSpeed); }
 		void Exit(TaskContext&) override { if (m_body) m_body->EndCounter(); }
 		bool Done() const override { return m_body != nullptr && m_body->Playlist()->IsCurrentFinished(); }
 
 	private:
-		static constexpr const char* kTimeline = "counter.knee";
 		struct Tuning
 		{
 			std::string attackTag;           // "player.counter"
-			std::string stanceClip, strikeClip;
-			std::string hitbox;              // a collider of the body (the knee)
-			TaskTuning::Window active;       // hitbox + armor, frames@60 of the whole counter (contact at 30)
+			std::string file;                // the actor's .timeline: stance + knee, the knee's hitbox and the armor window
 			float turnSpeed = 0.0f;          // 1/s
 			SwingSide side = SwingSide::Straight; // where the knee comes from: the victim leans / slides the way it carries
 		} m_tuning;
-		Param<bool> m_armor;
+		TaskTimelines m_timelines;
+		int m_timeline = -1;
 		ActorBody* m_body = nullptr;
 	};
 }

@@ -69,9 +69,6 @@
     <ClCompile Include="Game\GameObject\Enemy.cpp">
       <Filter>Source Files\Game\GameObject</Filter>
     </ClCompile>
-    <ClCompile Include="Game\Timeline\PlayerStrikeTimeline.cpp">
-      <Filter>Source Files\Game\Timeline</Filter>
-    </ClCompile>
     <ClCompile Include="Game\GameObject\BlobShadow.cpp">
       <Filter>Source Files\Game\GameObject</Filter>
     </ClCompile>
@@ -211,9 +208,6 @@
     </ClInclude>
     <ClInclude Include="Game\GameObject\Enemy.h">
       <Filter>Source Files\Game\GameObject</Filter>
-    </ClInclude>
-    <ClInclude Include="Game\Timeline\PlayerStrikeTimeline.h">
-      <Filter>Source Files\Game\Timeline</Filter>
     </ClInclude>
     <ClInclude Include="Game\GameObject\BlobShadow.h">
       <Filter>Source Files\Game\GameObject</Filter>

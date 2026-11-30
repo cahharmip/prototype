@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "displayName": "Fury leap",
+  "length": 77,
+  "loop": false,
+  "clips": [
+    { "clip": "leap", "start": 0, "clipIn": 0, "clipOut": 77 }
+  ],
+  "tracks": [
+    { "type": "param", "id": "next", "param": "handOver", "start": 44, "end": 77,
+      "note": "the next Fury strike takes over here" },
+    { "type": "hitbox", "id": "hit", "hitbox": "rightFist", "start": 23, "end": 30, "swipe": false }
+  ]
+}

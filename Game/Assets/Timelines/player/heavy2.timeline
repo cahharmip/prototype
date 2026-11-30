@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "displayName": "Heavy 2",
+  "length": 60,
+  "loop": false,
+  "clips": [
+    { "clip": "heavy2", "start": 0, "clipIn": 0, "clipOut": 60 }
+  ],
+  "tracks": [
+    { "type": "param", "id": "cancel", "param": "cancelWindow", "start": 26, "end": 60,
+      "note": "from here to the end: dodge, move or the next hit may cut it" },
+    { "type": "hitbox", "id": "hit", "hitbox": "rightFist", "start": 12, "end": 19, "swipe": false },
+    { "type": "playSpeed", "id": "slow", "start": 0, "end": 60, "speed": 0.75,
+      "note": "the heavy hits play slower than the light ones" }
+  ]
+}

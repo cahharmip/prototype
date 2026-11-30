@@ -152,7 +152,6 @@
     <ClCompile Include="Game\Timeline\EnemyIdleTimeline.cpp" />
     <ClCompile Include="Game\Timeline\OneShotTimeline.cpp" />
     <ClCompile Include="Game\Timeline\PlayerNormalAttack.cpp" />
-    <ClCompile Include="Game\Timeline\PlayerStrikeTimeline.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Game\Camera\MainCamera.h" />
@@ -211,7 +210,6 @@
     <ClInclude Include="Game\Timeline\EnemyIdleTimeline.h" />
     <ClInclude Include="Game\Timeline\OneShotTimeline.h" />
     <ClInclude Include="Game\Timeline\PlayerNormalAttack.h" />
-    <ClInclude Include="Game\Timeline\PlayerStrikeTimeline.h" />
   </ItemGroup>
   <ItemGroup>
     <!-- the engine is built as a static lib and linked in (its #pragma comment(lib) lines bring d3d11, xaudio2 ...) -->

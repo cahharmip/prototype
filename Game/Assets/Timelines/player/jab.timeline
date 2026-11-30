@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "displayName": "Jab",
+  "length": 45,
+  "loop": false,
+  "clips": [
+    { "clip": "jab", "start": 0, "clipIn": 0, "clipOut": 45 }
+  ],
+  "tracks": [
+    { "type": "param", "id": "cancel", "param": "cancelWindow", "start": 22, "end": 45,
+      "note": "from here to the end: dodge, move or the next hit may cut it" },
+    { "type": "hitbox", "id": "hit", "hitbox": "leftFist", "start": 12, "end": 18, "swipe": false }
+  ]
+}

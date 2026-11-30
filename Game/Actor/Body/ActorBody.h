@@ -4,6 +4,8 @@
 #include "../../../Engine/Component/HitData.h"
 #include "../../GameObject/IAttacker.h"
 #include "../../GameObject/IHitReceiver.h"
+#include "../../Timeline/TimelineFile.h"
+#include "../Runtime/Motion.h"
 #include <memory>
 #include <optional>
 #include <unordered_map>
@@ -44,7 +46,7 @@ class TimelinePlaylist;
 //   applies to the offset (0.02 makes 10 file units 0.2 m). A "between" sphere has no bone frame: no offset.
 //   role "counter": gets hit like "hurt", but only by a counter move (an attack begun with isCounter); every other
 //   attack passes through it. It is not the body's centre (that is the first "hurt" collider).
-class ActorBody : public GameObject, public IHitReceiver, public IAttacker
+class ActorBody : public GameObject, public IHitReceiver, public IAttacker, public MotionOwner
 {
 public:
 	ActorBody();
@@ -121,6 +123,9 @@ public:
 	TimelinePlaylist* Playlist() const { return m_playlist; }
 	BaseCollider* FindCollider(const std::string& id) const; // by the collider's id in the body section; null = none
 	bool HasClip(const std::string& id) const; // one of the body section's clips (loaded and bound to its model)
+	// what a .timeline file played on this body may name: its attack colliders (by id, in the body section's order),
+	// its animator, the registered motions it can run (on itself); a Task adds its state's params
+	TimelineFile::Bindings FileBindings();
 
 	// an attack starts (a strike, a counter): a new attack id (each victim takes one hit per id), the tag the status
 	// resolver and the Director's cue table key on, whether the enemy's counter box may take it, and the side the
@@ -145,6 +150,12 @@ public:
 	const char* StateName() const override; // the behavior's current state id, "-" with none
 	const char* ActorId() const override;   // its actor file's id, "" with no actor
 	DirectX::XMFLOAT3 BodyCenter() const override;
+
+	// MotionOwner: a timeline's motion moves this body toward its lock-on target. No Turner: its Tasks turn it
+	// (BodyMotor), so only the motions that do not turn are offered to its files
+	GameObject& MovedBody() override { return *this; }
+	const GameObject* MotionTarget() const override;
+	MotionMemory& Memory() override { return m_motionMemory; }
 
 	MeshRenderer* GetLookMesh() const { return m_mesh; }
 	bool SaveMaterials() { return m_materials != nullptr && SaveMaterialSet(*m_materials); }
@@ -180,4 +191,5 @@ private:
 	bool m_isCounter = false;
 	SwingSide m_swing = SwingSide::Straight;
 	std::unordered_map<const GameObject*, uint32_t> m_lastHitAttackId; // one hit per attacker per attack
+	MotionMemory m_motionMemory;
 };

@@ -99,8 +99,7 @@
           "params": [ { "id": "armor", "name": "Armor", "type": "bool", "default": false } ],
           "require": [ { "input": "counter", "is": "pressed" } ],
           "exit": [ { "taskDone": true } ],
-          "tuning": { "armorParam": "armor", "attackTag": "player.counter", "stanceClip": "counter_prepare",
-            "strikeClip": "counter_knee", "hitbox": "rightKnee", "active": { "start": 28, "end": 34 }, "turnSpeed": 30, "side": "straight" } },
+          "tuning": { "attackTag": "player.counter", "timeline": "counter", "turnSpeed": 30, "side": "straight" } },
         { "id": "rageActivating", "name": "Rage Mode activation", "task": "Pose", "leaveWhen": "never",
           "params": [ { "id": "armor", "name": "Armor", "type": "bool", "default": false } ],
           "require": [ { "input": "rage", "is": "pressed" }, { "attribute": "rage", "op": ">=", "value": "max" },
@@ -111,14 +110,15 @@
             "armorParam": "armor", "armor": { "start": 0, "end": 36 } } },
         { "id": "fury", "name": "Fury", "leaveWhen": "never",
           "task": "FuryStrike",
+          "params": [ { "id": "handOver", "name": "Next strike may start", "type": "bool", "default": false } ],
           "require": [ { "input": "attack", "is": "pressed" }, { "effect": "adrenalineRush", "stacks": 3, "op": "==" } ],
           "onEnter": [ { "do": "RemoveEffect", "effect": "adrenalineRush" }, { "do": "Post", "event": "FuryStarted", "to": "director" } ],
-          "tuning": { "attackTag": "player.fury", "endEvent": "FuryEnded", "turnSpeed": 30, "strikeRange": 1.00,
+          "tuning": { "attackTag": "player.fury", "endEvent": "FuryEnded", "turnSpeed": 30, "strikeRange": 1.00, "handOverParam": "handOver",
             "strikes": [
-              { "clip": "jab", "hitbox": "leftFist", "active": { "start": 12, "end": 18 }, "next": 22, "side": "straight" },
-              { "clip": "cross", "hitbox": "rightFist", "active": { "start": 12, "end": 19 }, "next": 26, "side": "straight" },
-              { "clip": "hook", "hitbox": "leftFist", "active": { "start": 10, "end": 17 }, "next": 22, "side": "left" },
-              { "clip": "leap", "hitbox": "rightFist", "active": { "start": 23, "end": 30 }, "next": 44, "side": "straight" }
+              { "timeline": "fury_jab", "side": "straight" },
+              { "timeline": "fury_cross", "side": "straight" },
+              { "timeline": "fury_hook", "side": "left" },
+              { "timeline": "fury_leap", "side": "straight" }
             ] },
           "exit": [ { "taskDone": true } ] },
         { "id": "attacking", "name": "Attacking", "task": "Strike", "restartable": true,
@@ -128,15 +128,14 @@
           "leaveWhen": [ { "current": "cancelWindow", "value": true } ],
           "onEnter": [ { "do": "Post", "event": "PlayerAttackStarted", "to": "director" } ],
           "exit": [ { "taskDone": true } ],
-          "tuning": { "cancelParam": "cancelWindow", "comboParam": "comboStep", "attackTag": "player.strike", "turnSpeed": 30,
+          "tuning": { "comboParam": "comboStep", "attackTag": "player.strike", "turnSpeed": 30,
             "strikeRange": 1.00, "stepInMax": 1.0, "aimDot": 0.7,
             "combo": [
-              { "clip": "jab", "hitbox": "leftFist", "active": { "start": 12, "end": 18 }, "cancelFrom": 22, "playSpeed": 1.0, "side": "straight" },
-              { "clip": "cross", "hitbox": "rightFist", "active": { "start": 12, "end": 19 }, "cancelFrom": 26, "playSpeed": 1.0, "side": "straight" },
-              { "clip": "hook", "hitbox": "leftFist", "active": { "start": 10, "end": 17 }, "cancelFrom": 22, "playSpeed": 1.0, "side": "left" }
+              { "timeline": "jab", "side": "straight" },
+              { "timeline": "cross", "side": "straight" },
+              { "timeline": "hook", "side": "left" }
             ],
-            "leap": { "clip": "leap", "hitbox": "rightFist", "active": { "start": 23, "end": 30 }, "cancelFrom": 44, "playSpeed": 1.0, "side": "straight",
-              "flight": { "start": 10, "end": 26 }, "rangeMax": 7.0 } } },
+            "leap": { "timeline": "leap", "side": "straight", "rangeMax": 7.0 } } },
         { "id": "heavyAttacking", "name": "Heavy attacking", "task": "Strike", "restartable": true,
           "params": [ { "id": "cancelWindow", "name": "Can cancel", "type": "bool", "default": false },
                       { "id": "comboStep", "name": "Heavy combo hit", "type": "int", "default": 0, "keepOnRestart": true } ],
@@ -144,11 +143,11 @@
           "leaveWhen": [ { "current": "cancelWindow", "value": true } ],
           "onEnter": [ { "do": "Post", "event": "PlayerAttackStarted", "to": "director" } ],
           "exit": [ { "taskDone": true } ],
-          "tuning": { "cancelParam": "cancelWindow", "comboParam": "comboStep", "attackTag": "player.heavy", "turnSpeed": 30,
+          "tuning": { "comboParam": "comboStep", "attackTag": "player.heavy", "turnSpeed": 30,
             "strikeRange": 1.00, "stepInMax": 1.0, "aimDot": 0.7,
             "combo": [
-              { "clip": "heavy1", "hitbox": "leftFist", "active": { "start": 10, "end": 17 }, "cancelFrom": 22, "playSpeed": 0.75, "side": "left" },
-              { "clip": "heavy2", "hitbox": "rightFist", "active": { "start": 12, "end": 19 }, "cancelFrom": 26, "playSpeed": 0.75, "side": "straight" }
+              { "timeline": "heavy1", "side": "left" },
+              { "timeline": "heavy2", "side": "straight" }
             ] } },
         { "id": "dodging", "name": "Dodging", "task": "Dodge", "restartable": true,
           "params": [ { "id": "cancelWindow", "name": "Can cancel", "type": "bool", "default": false },

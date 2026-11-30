@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "displayName": "Counter (stance + knee)",
+  "length": 61,
+  "loop": false,
+  "clips": [
+    { "clip": "counter_prepare", "start": 0, "clipIn": 0, "clipOut": 16 },
+    { "clip": "counter_knee", "start": 16, "clipIn": 0, "clipOut": 45 }
+  ],
+  "tracks": [
+    { "type": "hitbox", "id": "knee", "hitbox": "rightKnee", "start": 28, "end": 34, "swipe": false,
+      "note": "the knee's contact is at frame 30" },
+    { "type": "param", "id": "armor", "param": "armor", "start": 28, "end": 34,
+      "note": "a hit on the body around the knee's contact is absorbed" }
+  ]
+}

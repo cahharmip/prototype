@@ -394,6 +394,18 @@ bool ActorBody::HasClip(const std::string& id) const
 
 GameObject* ActorBody::CurrentTarget() const { return m_motor != nullptr ? m_motor->LockTarget() : nullptr; }
 
+const GameObject* ActorBody::MotionTarget() const { return CurrentTarget(); }
+
+TimelineFile::Bindings ActorBody::FileBindings()
+{
+	TimelineFile::Bindings bindings;
+	bindings.animator = m_animator;
+	for (size_t i = 0; i < m_def.colliders.size() && i < m_colliders.size(); ++i)
+		if (m_def.colliders[i].role == ColliderRole::Attack) bindings.hitboxes.push_back({ m_def.colliders[i].id, m_colliders[i] });
+	bindings.motions = this;
+	return bindings;
+}
+
 void ActorBody::BeginAttack(const std::string& tag, bool isCounter, SwingSide swing)
 {
 	++m_attackId;

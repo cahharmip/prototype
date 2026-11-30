@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "displayName": "Fury hook",
+  "length": 45,
+  "loop": false,
+  "clips": [
+    { "clip": "hook", "start": 0, "clipIn": 0, "clipOut": 45 }
+  ],
+  "tracks": [
+    { "type": "param", "id": "next", "param": "handOver", "start": 22, "end": 45,
+      "note": "the next Fury strike takes over here" },
+    { "type": "hitbox", "id": "hit", "hitbox": "leftFist", "start": 10, "end": 17, "swipe": false }
+  ]
+}
