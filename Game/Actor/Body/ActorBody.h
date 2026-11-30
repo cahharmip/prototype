@@ -37,6 +37,7 @@ class TimelinePlaylist;
 //             "colliders": [ ... ] }                                      in this order (the hit checks walk it)
 //   a collider: { "id", "shape": "capsule" | "sphere", "role": "attack" | "hurt" | "counter", "enabled": bool, "radius",
 //                 "limb": { "from": bone, "joint": bone, "reach", "back" }    a capsule along a limb, past the joint
+//                                                                             (a sphere: centred `reach` past the joint)
 //              or "bone": name, "halfHeight" (capsule), "axis": [x, y, z], "offset": [x, y, z]   on a bone
 //              or "between": [bone, bone]                                    a sphere halfway between both bones' origins
 //                 "strikeSide": -1 | 1 (the camera kick follows the striking arm), "strikePoint": true (the counter

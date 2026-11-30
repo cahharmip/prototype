@@ -178,7 +178,7 @@ bool ActorBody::ParseBody(const std::string& actorText, BodyDef& def, std::vecto
 			if (c.onLimb && between != cj.end()) problems.push_back(w + ": a collider is on a \"limb\" or \"between\" two bones, not both");
 			if (c.onLimb)
 			{
-				if (c.sphere) problems.push_back(w + ": a \"limb\" collider is a capsule");
+				// a capsule lies from `back` to `reach` past the joint; a sphere sits at `reach` (a ball on the fist)
 				if (!limb->is_object()) problems.push_back(w + ": \"limb\" must be an object");
 				else
 				{
@@ -251,7 +251,8 @@ std::vector<BaseCollider*> ActorBody::BuildColliders(Collider& collider, Skeleto
 		if (c.onLimb)
 		{
 			// placed every frame along the limb (PlaceOnLimb); the start size is replaced before the first hit check
-			box = collider.AddCapsuleCollider(c.id, DirectX::XMMatrixIdentity(), c.radius, (c.reach - c.back) * 0.5f, { 0.0f, 1.0f, 0.0f }, c.offset, c.enabled);
+			if (c.sphere) box = collider.AddSphereCollider(c.id, DirectX::XMMatrixIdentity(), c.radius, {}, c.enabled);
+			else box = collider.AddCapsuleCollider(c.id, DirectX::XMMatrixIdentity(), c.radius, (c.reach - c.back) * 0.5f, { 0.0f, 1.0f, 0.0f }, c.offset, c.enabled);
 			const ColliderDef* def = &c;
 			box->AddOnUpdate([bones, box, def](float) { PlaceOnLimb(*bones, box, *def); });
 		}
@@ -296,6 +297,15 @@ void ActorBody::PlaceOnLimb(Skeleton& skeleton, BaseCollider* box, const Collide
 	XMVECTOR dir = XMVectorSubtract(joint, from);
 	if (XMVectorGetX(XMVector3LengthSq(dir)) < 1e-8f) dir = XMVectorSet(0.0f, 0.0f, 1.0f, 0.0f);
 	dir = XMVector3Normalize(dir);
+
+	if (def.sphere)
+	{
+		// a ball at the limb's end: reach metres past the joint, along the limb
+		SphereCollider* sphere = static_cast<SphereCollider*>(box);
+		sphere->SetRadius(def.radius);
+		sphere->SetCenter(XMMatrixTranslationFromVector(XMVectorAdd(joint, XMVectorScale(dir, def.reach))));
+		return;
+	}
 
 	// an unscaled frame whose Y axis points along the limb: the capsule axis (local Y) and the offset are in world units
 	XMVECTOR helper = fabsf(XMVectorGetY(dir)) > 0.9f ? XMVectorSet(1.0f, 0.0f, 0.0f, 0.0f) : XMVectorSet(0.0f, 1.0f, 0.0f, 0.0f);

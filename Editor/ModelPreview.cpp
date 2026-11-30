@@ -237,6 +237,14 @@ void ModelPreview::DrawColliders()
 			XMVECTOR dir = joint - from;
 			if (XMVectorGetX(XMVector3LengthSq(dir)) < 1e-8f) dir = XMVectorSet(0.0f, 0.0f, 1.0f, 0.0f);
 			dir = XMVector3Normalize(dir);
+			if (!c.capsule)
+			{
+				// a sphere on a limb sits at the reach point (ActorBody::PlaceOnLimb)
+				XMFLOAT3 p;
+				XMStoreFloat3(&p, joint + dir * c.reach);
+				m_lines.DrawSphere(p, c.radius, color);
+				continue;
+			}
 			XMFLOAT3 a, b;
 			XMStoreFloat3(&a, joint + dir * c.back);
 			XMStoreFloat3(&b, joint + dir * c.reach);
