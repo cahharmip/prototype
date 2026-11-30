@@ -14,6 +14,8 @@ namespace
 	// a lean past 90 degrees folds the spine over; a swing past 90 would carry the victim toward the attacker
 	constexpr float kLeanMin = 0.0f, kLeanMax = 90.0f;
 	constexpr float kSwingMin = 0.0f, kSwingMax = 90.0f;
+	// a flinch shorter than a few frames never shows; longer than a second overlaps the next hits of a combo
+	constexpr float kFlinchSecondsMin = 0.05f, kFlinchSecondsMax = 1.0f;
 }
 
 const char* HitReaction::KindName(Kind kind) { return kKindKeys[(int)kind]; }
@@ -37,10 +39,11 @@ bool HitReaction::Load(const std::string& path, Tuning& out)
 	if (problems.empty())
 	{
 		JsonStrict::Strict s{ problems };
-		s.Keys(j, "file", { "version", "sideSwingDegrees", "leanDegrees" });
+		s.Keys(j, "file", { "version", "sideSwingDegrees", "flinchSeconds", "leanDegrees" });
 		int version = 0;
 		s.Int(j, "version", version, 1, 1, "file");
 		s.Num(j, "sideSwingDegrees", read.sideSwingDegrees, kSwingMin, kSwingMax, "file");
+		s.Num(j, "flinchSeconds", read.flinchSeconds, kFlinchSecondsMin, kFlinchSecondsMax, "file");
 		if (const json* lean = s.Find(j, "leanDegrees", "file"))
 		{
 			if (!lean->is_object()) problems.push_back("leanDegrees must be an object of directions (front, back, left, right)");

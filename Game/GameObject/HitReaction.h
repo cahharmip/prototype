@@ -25,6 +25,7 @@ namespace HitReaction
 	{
 		float sideSwingDegrees = 0.0f; // how far a side blow turns the push off the attacker -> victim line
 		float leanDegrees[(int)From::Count][(int)Kind::Count] = {}; // spine lean away from the hit at the impact
+		float flinchSeconds = 0.25f;   // how long a flinch (a hit that doesn't stagger) takes to settle back, game seconds
 	};
 	// false = refused (logged with every problem); `out` then leans nothing and swings nothing
 	bool Load(const std::string& path, Tuning& out);

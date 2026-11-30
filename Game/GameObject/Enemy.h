@@ -212,7 +212,6 @@ private:
 	// Stagger: hits fill the gauge (the stagger attribute, written by the Status resolver); full -> Hurt state.
 	// Below that a hit only bends the spine (flinch).
 	float m_flinchTime = -1.0f;     // game seconds since the flinch started, not counting a hit stop; < 0 = none
-	float m_flinchSeconds = 0.25f;
 
 	// The swipe's wind-up turn (its reach and warp are its tracking window's numbers in the attack file)
 	float m_strikeYawOffset = 45.6f; // TUNE: the slam lands -45.6 deg off the facing (measured in-engine, 10/25), so the body aims +45.6

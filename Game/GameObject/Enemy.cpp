@@ -166,7 +166,7 @@ void Enemy::DrawTuningUI()
 	ImGui::SeparatorText("Stagger");
 	// read-only: the gauge is an attribute, and only the Status resolver writes attributes (Q-06)
 	ImGui::Text("Points %.0f / %.0f", m_attributes.Value(m_staggerSlot), m_attributes.Value(m_staggerMaxSlot));
-	ImGui::SliderFloat("Flinch seconds", &m_flinchSeconds, 0.05f, 1.0f);
+	ImGui::SliderFloat("Flinch seconds", &m_reactions.flinchSeconds, 0.05f, 1.0f);
 	// the reaction file's numbers, live (the next hit uses them; the file stays as it is)
 	ImGui::SliderFloat("Side blow swing deg", &m_reactions.sideSwingDegrees, 0.0f, 90.0f);
 	for (int d = 0; d < (int)HitReaction::From::Count; ++d)
@@ -847,7 +847,7 @@ void Enemy::UpdateFlinch(float deltaTime)
 	// holds also freeze the timeline but are not that moment: there the flinch keeps easing off as it did
 	const bool hitStop = m_timeline_playlist->IsFrozen() && !m_furyHold && !m_counterHold;
 	if (!hitStop) m_flinchTime += deltaTime;
-	float t = m_flinchTime / m_flinchSeconds;
+	float t = m_flinchTime / m_reactions.flinchSeconds;
 	if (t >= 1.0f)
 	{
 		m_flinchTime = -1.0f;
