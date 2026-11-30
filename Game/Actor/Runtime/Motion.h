@@ -38,7 +38,19 @@ private:
 	std::map<std::string, std::unique_ptr<MotionState>> m_states;
 };
 
-// The body a motion moves. Its owner says how it turns and twists; where it may step is the stage's (StageMover).
+// How a body turns for a motion: its own turn per frame, its wind-up twist, its neck. Only a body that has these
+// numbers offers it, so a turning motion can never run on a body that would have to make them up.
+class MotionTurner
+{
+public:
+	virtual ~MotionTurner() = default;
+	virtual void AimAtTarget(float yawOffsetDegrees) = 0; // turn toward the target + offset, at most its own turn per frame
+	virtual float WindUpYawOffset() const = 0;      // degrees a twisting wind-up aims off the target at its lock
+	virtual void KeepHeadTwist() = 0;               // a wind-up runs this frame: the head does not ease back yet
+	virtual void TwistHead(float degrees) = 0;      // the neck's turn against the body's, so the face stays on target
+};
+
+// The body a motion moves; where it may step is the stage's (StageMover).
 class MotionOwner
 {
 public:
@@ -46,10 +58,8 @@ public:
 	virtual GameObject& MovedBody() = 0;
 	virtual const GameObject* MotionTarget() const = 0; // null = nothing to track, the motion does nothing
 	virtual MotionMemory& Memory() = 0;
-	virtual void AimAtTarget(float yawOffsetDegrees) = 0; // turn toward the target + offset, at most its own turn per frame
-	virtual float WindUpYawOffset() const = 0;      // degrees a twisting wind-up aims off the target at its lock
-	virtual void KeepHeadTwist() = 0;               // a wind-up runs this frame: the head does not ease back yet
-	virtual void TwistHead(float degrees) = 0;      // the neck's turn against the body's, so the face stays on target
+	// null = this body does not turn for motions (its Tasks turn it): the motions that turn are not offered to it
+	virtual MotionTurner* Turner() { return nullptr; }
 };
 
 struct MotionDef
@@ -61,7 +71,13 @@ struct MotionDef
 	std::string memory;
 	std::unique_ptr<MotionState> (*newState)() = nullptr;
 	void (*apply)(MotionOwner& owner, MotionState& state, float t, const MotionNumbers& numbers) = nullptr; // t = 0..1 over the window
-	void (*reset)(MotionOwner& owner, MotionState& state) = nullptr; // every frame outside the window (the engine's interpolation track)
+	// every frame outside the window (the engine's interpolation track); a held motion: only when its timeline
+	// starts again or another one takes over
+	void (*reset)(MotionOwner& owner, MotionState& state) = nullptr;
+	bool turns = false; // it turns the body (MotionOwner::Turner): offered only to a body that has a turner
+	// held: it runs on EVERY frame of its timeline, t held at 0 before the window and at 1 after it, so a motion that
+	// spreads what is left of a gap finishes it on the first frame past the window even when the frames skip there
+	bool held = false;
 	bool Reads(MotionNumber n) const;
 	const std::string& MemoryKey() const { return memory.empty() ? id : memory; }
 	// this motion's state on `owner`, made on first use; every id with the same memory key gets the same one
@@ -76,5 +92,7 @@ public:
 	static bool Register(MotionDef def);
 	static const MotionDef* Find(const std::string& id); // null = no such motion
 	static std::vector<std::string> Ids();               // registration order
+	// the ones a body can run: the turning motions only for a body that turns for motions (registration order)
+	static std::vector<std::string> IdsFor(bool bodyTurns);
 	static void RegisterGameMotions(); // once at start-up, before any timeline loads
 };

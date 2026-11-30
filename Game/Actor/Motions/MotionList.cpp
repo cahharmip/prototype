@@ -19,4 +19,5 @@ void MotionRegistry::RegisterGameMotions()
 	{ MotionDef MakeFaceLandMotion(); Add("thrustReach", MakeFaceLandMotion()); }
 	{ MotionDef MakeFaceLandMotion(); Add("punchReach", MakeFaceLandMotion()); }
 	{ MotionDef MakeFaceLandMotion(); Add("closeReach", MakeFaceLandMotion()); }
+	{ MotionDef MakeLeapPullMotion(); Add("leapPull", MakeLeapPullMotion()); }
 }

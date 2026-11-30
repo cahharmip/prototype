@@ -63,3 +63,10 @@ std::vector<std::string> MotionRegistry::Ids()
 	for (const MotionDef& m : Motions()) ids.push_back(m.id);
 	return ids;
 }
+
+std::vector<std::string> MotionRegistry::IdsFor(bool bodyTurns)
+{
+	std::vector<std::string> ids;
+	for (const MotionDef& m : Motions()) if (bodyTurns || !m.turns) ids.push_back(m.id);
+	return ids;
+}

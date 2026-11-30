@@ -26,7 +26,7 @@
 
 class ParticleSystem;
 
-class Enemy : public GameObject, public IAttacker, public IHitReceiver, public MotionOwner
+class Enemy : public GameObject, public IAttacker, public IHitReceiver, public MotionOwner, public MotionTurner
 {
 public:
 	// Strafing (cooldown) -> far: Approaching (run in) -> Attacking (the hooks)
@@ -127,6 +127,7 @@ private:
 	GameObject& MovedBody() override { return *this; }
 	const GameObject* MotionTarget() const override { return m_target; }
 	MotionMemory& Memory() override { return m_motion; }
+	MotionTurner* Turner() override { return this; } // it has its own turn per frame, wind-up twist and neck
 	void AimAtTarget(float yawOffsetDegrees) override { TurnTowardTarget(m_trackDegPerFrame, yawOffsetDegrees); }
 	float WindUpYawOffset() const override { return m_strikeYawOffset; }
 	void KeepHeadTwist() override { m_trackedThisFrame = true; }

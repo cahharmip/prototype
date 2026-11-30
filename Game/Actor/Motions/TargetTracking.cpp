@@ -67,19 +67,20 @@ namespace
 	// while the neck turns the same amount back, so the FACE stays on the target the whole wind-up.
 	void TwistWindUp(MotionOwner& owner, MotionState& state, float progress, const MotionNumbers& numbers, bool landExactly)
 	{
-		owner.KeepHeadTwist();
+		MotionTurner& turner = *owner.Turner(); // a turning motion: offered only to a body with a turner
+		turner.KeepHeadTwist();
 		LastProgress& last = static_cast<LastProgress&>(state);
 		if (progress == last.t) return; // a hit stop plays the same t again: don't turn twice
 		float lastProgress = last.t;
 		last.t = progress;
 
 		float w = progress * progress * (3.0f - 2.0f * progress); // smoothstep
-		float bodyOffset = owner.WindUpYawOffset() * w;
-		owner.AimAtTarget(bodyOffset);
+		float bodyOffset = turner.WindUpYawOffset() * w;
+		turner.AimAtTarget(bodyOffset);
 		if (landExactly) LandAtReach(owner, numbers.reach, numbers.maxStep, progress, lastProgress);
 		else WarpToReach(owner, numbers);
 
-		owner.TwistHead(-bodyOffset);
+		turner.TwistHead(-bodyOffset);
 	}
 
 	// Outside its window the twisting wind-up forgets its last t, so its next window starts fresh
@@ -95,7 +96,7 @@ namespace
 		float lastProgress = last.t;
 		last.t = progress;
 
-		owner.AimAtTarget(0.0f);
+		owner.Turner()->AimAtTarget(0.0f); // a turning motion: offered only to a body with a turner
 		LandAtReach(owner, numbers.reach, numbers.maxStep, progress, lastProgress);
 	}
 
@@ -117,6 +118,7 @@ MotionDef MakeTwistWarpMotion()
 	d.newState = &NewLastProgress;
 	d.apply = [](MotionOwner& o, MotionState& s, float t, const MotionNumbers& n) { TwistWindUp(o, s, t, n, false); };
 	d.reset = &ForgetTwist;
+	d.turns = true;
 	return d;
 }
 
@@ -129,6 +131,7 @@ MotionDef MakeTwistLandMotion()
 	d.newState = &NewLastProgress;
 	d.apply = [](MotionOwner& o, MotionState& s, float t, const MotionNumbers& n) { TwistWindUp(o, s, t, n, true); };
 	d.reset = &ForgetTwist;
+	d.turns = true;
 	return d;
 }
 
@@ -141,5 +144,6 @@ MotionDef MakeFaceLandMotion()
 	d.newState = &NewLastProgress;
 	d.apply = &FaceAndLand;
 	d.reset = &KeepFace;
+	d.turns = true;
 	return d;
 }
