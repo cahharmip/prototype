@@ -16,6 +16,8 @@ namespace
 	constexpr float kSwingMin = 0.0f, kSwingMax = 90.0f;
 	// a flinch shorter than a few frames never shows; longer than a second overlaps the next hits of a combo
 	constexpr float kFlinchSecondsMin = 0.05f, kFlinchSecondsMax = 1.0f;
+	// a bend longer than its clip would be cut by the clip's end anyway; the countered timeline is 120 frames long
+	constexpr int kHurtBendMaxFrames = 240, kCounteredMaxFrames = 120;
 }
 
 const char* HitReaction::KindName(Kind kind) { return kKindKeys[(int)kind]; }
@@ -39,11 +41,16 @@ bool HitReaction::Load(const std::string& path, Tuning& out)
 	if (problems.empty())
 	{
 		JsonStrict::Strict s{ problems };
-		s.Keys(j, "file", { "version", "sideSwingDegrees", "flinchSeconds", "leanDegrees" });
+		s.Keys(j, "file", { "version", "sideSwingDegrees", "flinchSeconds", "hurtBendFrames", "hurtBendRiseFrames", "counteredBendFrames", "leanDegrees" });
 		int version = 0;
 		s.Int(j, "version", version, 1, 1, "file");
 		s.Num(j, "sideSwingDegrees", read.sideSwingDegrees, kSwingMin, kSwingMax, "file");
 		s.Num(j, "flinchSeconds", read.flinchSeconds, kFlinchSecondsMin, kFlinchSecondsMax, "file");
+		s.Int(j, "hurtBendFrames", read.hurtBendFrames, 1, kHurtBendMaxFrames, "file");
+		s.Int(j, "hurtBendRiseFrames", read.hurtBendRiseFrames, 0, kHurtBendMaxFrames - 1, "file");
+		if (read.hurtBendRiseFrames >= read.hurtBendFrames)
+			problems.push_back("hurtBendRiseFrames must be below hurtBendFrames (the bend has to settle after it peaks)");
+		s.Int(j, "counteredBendFrames", read.counteredBendFrames, 1, kCounteredMaxFrames, "file");
 		if (const json* lean = s.Find(j, "leanDegrees", "file"))
 		{
 			if (!lean->is_object()) problems.push_back("leanDegrees must be an object of directions (front, back, left, right)");

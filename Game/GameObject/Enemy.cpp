@@ -328,11 +328,11 @@ void Enemy::SetupAnimation()
 	m_skeleton->BindMesh(m_mesh->GetMeshData());
 	m_timeline_playlist->AddTimeline(new EnemyIdleTimeline(m_animator), "idle");
 	m_timeline_playlist->AddTimeline(new OneShotTimeline(m_animator, "monster_death"), "death");
-	m_timeline_playlist->AddTimeline(new EnemyHurtTimeline(m_animator,
+	m_timeline_playlist->AddTimeline(new EnemyHurtTimeline(m_animator, m_reactions.hurtBendFrames,
 		[this](float t) { ApplyModelBend(t, HitReaction::Kind::Hurt); },
 		[this] { m_skeleton->ClearBoneOffsets(); }),
 		"hurt");
-	m_timeline_playlist->AddTimeline(new EnemyCounterHurtTimeline(m_animator,
+	m_timeline_playlist->AddTimeline(new EnemyCounterHurtTimeline(m_animator, m_reactions.counteredBendFrames,
 		[this](float t) { ApplyModelBend(t, HitReaction::Kind::Countered); },
 		[this] { m_skeleton->ClearBoneOffsets();}),
 		"countered"
@@ -908,7 +908,12 @@ void Enemy::TurnTowardTarget(float maxDegrees, float yawOffset)
 void Enemy::ApplyModelBend(float progress, HitReaction::Kind kind)
 {
 	const HitReaction::Lean& lean = m_lean[(int)kind];
-	float easedOut = (1.0f - progress) * (1.0f - progress); // ease-out: snap in, settle back to neutral
+	// the stagger rises to full over its first frames (a push, not a pose that is just there); the others snap in.
+	// Then ease-out: settle back to neutral
+	const float rise = kind == HitReaction::Kind::Hurt && m_reactions.hurtBendFrames > 0
+		? (float)m_reactions.hurtBendRiseFrames / (float)m_reactions.hurtBendFrames : 0.0f;
+	const float settle = progress < rise ? 0.0f : (progress - rise) / (1.0f - rise);
+	float easedOut = progress < rise ? progress / rise : (1.0f - settle) * (1.0f - settle);
 	float angleRad = DirectX::XMConvertToRadians(lean.degrees[(int)kind] * easedOut);
 
 	// tip the spine's top the way the blow carries it: the world axis up x push, brought into the space the offset

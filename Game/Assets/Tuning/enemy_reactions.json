@@ -1,11 +1,14 @@
 {
   "version": 1,
-  "sideSwingDegrees": 50,
   "flinchSeconds": 0.4,
+  "hurtBendFrames": 18,
+  "hurtBendRiseFrames": 3,
+  "counteredBendFrames": 120,
+  "sideSwingDegrees": 80,
   "leanDegrees": {
-    "front": { "flinch": 25, "hurt": 45, "countered": 75 },
-    "back": { "flinch": 20, "hurt": 30, "countered": 50 },
-    "left": { "flinch": 25, "hurt": 35, "countered": 55 },
-    "right": { "flinch": 25, "hurt": 35, "countered": 55 }
+    "front": { "flinch": 25, "hurt": 35, "countered": 75 },
+    "back":  { "flinch": 20, "hurt": 30, "countered": 50 },
+    "left":  { "flinch": 30, "hurt": 55, "countered": 55 },
+    "right": { "flinch": 30, "hurt": 55, "countered": 55 }
   }
 }
