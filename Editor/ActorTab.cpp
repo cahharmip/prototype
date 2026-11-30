@@ -1,6 +1,7 @@
 #include "ActorTab.h"
 #include "EditorStyle.h"
 #include "ModelPreview.h"
+#include "FbxImport.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -370,6 +371,11 @@ ActorTab::Goto ActorTab::Draw(ImVec2 origin, ImVec2 size)
 		ImGui::SetCursorScreenPos(ImVec2(vpPos.x + 14, vpPos.y + size.y - 30));
 		ImGui::PushStyleColor(ImGuiCol_Text, EditorStyle::kViewportTextMuted);
 		ImGui::TextUnformatted("Drag: orbit   Wheel: zoom   Double-click: frame the body");
+		if (!m_importMessage.empty())
+		{
+			ImGui::SetCursorScreenPos(ImVec2(vpPos.x + 14, vpPos.y + 48));
+			ImGui::TextUnformatted(m_importMessage.c_str());
+		}
 		ImGui::PopStyleColor();
 		ImGui::PopStyleColor(); // kViewportText, pushed with the overlay bar above
 	}
@@ -631,6 +637,8 @@ void ActorTab::DrawViewportClips(int a)
 	}
 	ImGui::SameLine();
 	if (ImGui::SmallButton("+ Add")) OpenEntry("clips", -1);
+	ImGui::SameLine();
+	if (ImGui::SmallButton("Import FBX...")) ImportFbx(a);
 	ImGui::SameLine();
 	ImGui::BeginDisabled(m_clip < 0);
 	if (ImGui::SmallButton("Edit")) OpenEntry("clips", m_clip);
@@ -1171,4 +1179,33 @@ void ActorTab::UpdatePreview(int a)
 			shapes.push_back(s);
 		}
 	m_preview->SetColliders(std::move(shapes));
+}
+
+void ActorTab::ImportFbx(int a)
+{
+	std::string fbx;
+	if (!FbxImport::PickFbx(fbx)) return;
+	const std::string actorId = m_ws->At(a).Id();
+	const std::string anim = FbxImport::AnimPathFor(actorId, fbx);
+	std::string message;
+	if (!FbxImport::ConvertAnimation(fbx, anim, message))
+	{
+		m_importMessage = "Import failed: " + message;
+		return;
+	}
+	// a clip id the actor does not use yet (the file name; _2, _3 ... when taken)
+	const OrderedJson* clips = List(Body(m_ws->At(a).doc), "clips");
+	const std::string base = FbxImport::ClipIdFor(fbx);
+	std::string id = base;
+	for (int n = 2; ClipIndex(a, id) >= 0; ++n) id = base + "_" + std::to_string(n);
+	bool known = false; // the same file imported again: its clip entry is already there, only the .anim was rewritten
+	for (int i = 0; clips && i < (int)clips->size(); ++i) if (Str((*clips)[i], "file") == anim) { known = true; m_clip = i; }
+	if (!known)
+	{
+		const OrderedJson entry{ { "id", id }, { "file", anim } };
+		EditList(a, Spec("clips"), [&](OrderedJson& list) { list.push_back(entry); });
+		m_clip = (int)List(Body(m_ws->At(a).doc), "clips")->size() - 1;
+	}
+	RescanAssets(); // the new .anim shows in the animation pickers too
+	m_importMessage = known ? "Re-imported \"" + id + "\"" : "Imported \"" + id + "\" (Save to keep it)";
 }

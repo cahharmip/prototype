@@ -86,6 +86,12 @@
     <ProjectReference Include="..\Engine\dx11-engine.vcxproj">
       <Project>{5ccce79b-6395-4fab-bae0-0b9bc484ac35}</Project>
     </ProjectReference>
+    <!-- built with the editor so its Import FBX button finds AssetConverter.exe next to it; nothing is linked -->
+    <ProjectReference Include="..\Tools\AssetConverter\AssetConverter.vcxproj">
+      <Project>{3c9e1f47-8a2d-4b6e-9f10-5d7a2c4e8b31}</Project>
+      <LinkLibraryDependencies>false</LinkLibraryDependencies>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
     <ProjectReference Include="..\GameCore\GameCore.vcxproj">
       <Project>{7d3f2a61-58c4-4e0b-9a3e-2f6c1b8d4e17}</Project>
     </ProjectReference>

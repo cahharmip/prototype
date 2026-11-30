@@ -47,7 +47,8 @@ private:
 	void DrawRefused(const ActorDocument& d);
 	void DrawProblems(const ActorDocument& d);
 	void DrawModel(int actor);
-	void DrawViewportClips(int actor);                       // the viewport bar's animation box, + Add, Edit
+	void DrawViewportClips(int actor);                       // the viewport bar's animation box, + Add, Import FBX, Edit
+	void ImportFbx(int actor); // pick an FBX, convert it (Tools/AssetConverter), add it to the clips, play it
 	int ClipIndex(int actor, const std::string& id) const;  // -1 = no clip with that id
 	void DrawBehaviors(int actor, Goto& go);
 	void DrawAttributes(int actor);
@@ -91,4 +92,5 @@ private:
 	std::vector<std::string> m_models, m_materials, m_clips; // asset files (repo-relative, '/')
 	std::vector<std::string> m_bones;                       // the selected model's bones
 	std::string m_bonesOf;
+	std::string m_importMessage; // the last FBX import: what was added, or why it failed
 };

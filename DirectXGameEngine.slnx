@@ -6,4 +6,5 @@
   <Project Path="Engine/dx11-engine.vcxproj" Id="5ccce79b-6395-4fab-bae0-0b9bc484ac35" />
   <Project Path="GameCore/GameCore.vcxproj" Id="7d3f2a61-58c4-4e0b-9a3e-2f6c1b8d4e17" />
   <Project Path="Editor/BadassEditor.vcxproj" Id="b15b6a2d-1e18-44cb-bdc6-b2f8f7fe1e78" />
+  <Project Path="Tools/AssetConverter/AssetConverter.vcxproj" Id="3c9e1f47-8a2d-4b6e-9f10-5d7a2c4e8b31" />
 </Solution>
