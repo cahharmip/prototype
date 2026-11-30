@@ -32,7 +32,7 @@ namespace
 
 	bool KindOf(const std::string& word, TimelineFile::Kind& kind)
 	{
-		for (TimelineFile::Kind k : { TimelineFile::Kind::Hitbox, TimelineFile::Kind::Tracking, TimelineFile::Kind::PlaySpeed })
+		for (TimelineFile::Kind k : { TimelineFile::Kind::Hitbox, TimelineFile::Kind::Tracking, TimelineFile::Kind::PlaySpeed, TimelineFile::Kind::Param })
 			if (word == TimelineFile::KindName(k)) { kind = k; return true; }
 		return false;
 	}
@@ -45,6 +45,7 @@ namespace
 		{
 		case TimelineFile::Kind::Hitbox: return "hitbox \"" + t.hitbox + "\"";
 		case TimelineFile::Kind::Tracking: return "the tracking (turn + slide)";
+		case TimelineFile::Kind::Param: return "param \"" + t.param + "\"";
 		default: return "the play speed";
 		}
 	}
@@ -116,8 +117,35 @@ namespace
 				problems.push_back(where + ".hitbox = \"" + t.hitbox + "\" is not one of this actor's attack colliders (" + list(offer.hitboxes) + ")");
 			if (t.kind == TimelineFile::Kind::Tracking && !t.tracking.empty() && !offered(offer.tracking, t.tracking))
 				problems.push_back(where + ".tracking = \"" + t.tracking + "\" is not a registered motion (" + list(offer.tracking) + ")");
+			if (t.kind == TimelineFile::Kind::Param && !t.param.empty() && !offered(offer.params, t.param))
+				problems.push_back(where + ".param = \"" + t.param + "\" is not an on / off param of the states that play this timeline (" +
+					(offer.params.empty() ? std::string("they declare none") : list(offer.params)) + ")");
 		}
 	}
+
+	// A held motion's window (MotionDef::held): it runs on every frame of the timeline with t held at 0 before the
+	// window and 1 after it, and forgets only when the timeline starts again or is left (Timeline::Reset /
+	// OnChangeTimeline), never on a frame outside the window as the interpolation track does.
+	class HeldMotionTrack : public ITimelineTrack
+	{
+	public:
+		HeldMotionTrack(int start, int end, std::function<void(float)> apply, std::function<void()> reset)
+			: m_apply(std::move(apply)), m_reset(std::move(reset))
+		{
+			startFrame = start;
+			endFrame = end;
+		}
+		void Update(int frame) override { UpdateAt((float)frame); }
+		void UpdateAt(float frame) override
+		{
+			const float start = (float)startFrame, end = (float)endFrame;
+			m_apply(std::clamp((frame - start) / (end - start), 0.0f, 1.0f));
+		}
+		void Reset() override { m_reset(); }
+	private:
+		std::function<void(float)> m_apply;
+		std::function<void()> m_reset;
+	};
 }
 
 const char* TimelineFile::KindName(Kind kind)
@@ -126,6 +154,7 @@ const char* TimelineFile::KindName(Kind kind)
 	{
 	case Kind::Hitbox: return "hitbox";
 	case Kind::Tracking: return "tracking";
+	case Kind::Param: return "param";
 	default: return "playSpeed";
 	}
 }
@@ -189,13 +218,14 @@ bool TimelineFile::Parse(const std::string& text, Doc& doc, std::vector<std::str
 			if (type == t.end() || !type->is_string() || !KindOf(type->get<std::string>(), track.kind))
 			{
 				problems.push_back(where + ".type " + (type == t.end() ? std::string("is missing") : "= " + type->dump() + " is not a track type") +
-					" (hitbox, tracking, playSpeed)");
+					" (hitbox, tracking, playSpeed, param)");
 				continue;
 			}
 			Str(s, t, "id", track.id, where);
 			where = TrackWhere(i, track);
 			if (track.kind == Kind::Hitbox) s.Keys(t, where, { "type", "id", "start", "end", "note", "hitbox", "swipe" });
 			else if (track.kind == Kind::Tracking) s.Keys(t, where, { "type", "id", "start", "end", "note", "tracking", "reach", "warpGain", "maxStep" });
+			else if (track.kind == Kind::Param) s.Keys(t, where, { "type", "id", "start", "end", "note", "param" });
 			else s.Keys(t, where, { "type", "id", "start", "end", "note", "speed" });
 			s.Int(t, "start", track.start, 0, length - 1, where);
 			s.Int(t, "end", track.end, track.start + 1, length, where);
@@ -212,6 +242,7 @@ bool TimelineFile::Parse(const std::string& text, Doc& doc, std::vector<std::str
 				s.Num(t, "warpGain", track.reach.warpGain, kWarpGainMin, kWarpGainMax, where);
 				s.Num(t, "maxStep", track.reach.maxStep, kMaxStepMin, kMaxStepMax, where);
 			}
+			else if (track.kind == Kind::Param) Str(s, t, "param", track.param, where);
 			else s.Num(t, "speed", track.speed, kSpeedMin, kSpeedMax, where);
 			for (const Track& other : doc.tracks)
 				if (!track.id.empty() && other.id == track.id) problems.push_back(where + ": the id \"" + track.id + "\" is used twice");
@@ -269,6 +300,7 @@ std::string TimelineFile::ToText(const Doc& doc)
 		out += std::string(k == 0 ? "\n" : ",\n") + "    { \"type\": " + Text(KindName(t.kind)) + ", \"id\": " + Text(t.id);
 		if (t.kind == Kind::Hitbox) out += ", \"hitbox\": " + Text(t.hitbox);
 		if (t.kind == Kind::Tracking) out += ", \"tracking\": " + Text(t.tracking);
+		if (t.kind == Kind::Param) out += ", \"param\": " + Text(t.param);
 		out += ", \"start\": " + i(t.start) + ", \"end\": " + i(t.end);
 		if (t.kind == Kind::Hitbox) out += std::string(", \"swipe\": ") + (t.swipe ? "true" : "false");
 		if (t.kind == Kind::Tracking)
@@ -282,27 +314,29 @@ std::string TimelineFile::ToText(const Doc& doc)
 	return out;
 }
 
-Timeline* TimelineFile::Load(const std::string& path, const Bindings& bindings, Doc& doc)
+Timeline* TimelineFile::Build(const std::string& path, const Bindings& bindings, Doc& doc, std::vector<std::string>& problems)
 {
 	Offer offer;
 	for (const auto& [name, collider] : bindings.hitboxes) offer.hitboxes.push_back(name);
-	if (bindings.motions != nullptr) offer.tracking = MotionRegistry::Ids();
+	if (bindings.motions != nullptr) offer.tracking = MotionRegistry::IdsFor(bindings.motions->Turner() != nullptr);
+	for (const auto& [name, write] : bindings.params) offer.params.push_back(name);
 	offer.clipFrames = [](const std::string& clip)
 		{
 			const AnimationData* data = ResourceManager::GetInstance().FindAnimationData(clip);
 			return data == nullptr || data->IsEmpty() ? -1 : (int)data->duration;
 		};
-	std::vector<std::string> problems;
+	const size_t before = problems.size();
 	Check(path, offer, doc, problems);
 	if (!doc.clips.empty() && bindings.animator == nullptr) problems.push_back("clips: this owner has no animator to play them");
 	// the names passed the check against the registry's list; the lookups that build the tracks are guarded too, so a
 	// registry that changed in between refuses the file instead of building a track with no motion
-	for (size_t i = 0; i < doc.tracks.size() && problems.empty(); ++i)
+	for (size_t i = 0; i < doc.tracks.size() && problems.size() == before; ++i)
 		if (doc.tracks[i].kind == Kind::Tracking && (bindings.motions == nullptr || MotionRegistry::Find(doc.tracks[i].tracking) == nullptr))
 			problems.push_back(TrackWhere(i, doc.tracks[i]) + ": no registered motion \"" + doc.tracks[i].tracking + "\" for this owner");
-	if (!problems.empty()) { Refuse(path, problems); return nullptr; }
+	if (problems.size() != before) return nullptr;
 
 	auto hitbox = [&](const std::string& name) { for (const auto& [n, c] : bindings.hitboxes) if (n == name) return c; return (BaseCollider*)nullptr; };
+	auto param = [&](const std::string& name) { for (const auto& [n, w] : bindings.params) if (n == name) return w; return std::function<void(bool)>(); };
 	Timeline* timeline = new Timeline(doc.length);
 	timeline->isLooping = doc.loop;
 	for (const Track& t : doc.tracks)
@@ -312,6 +346,7 @@ Timeline* TimelineFile::Load(const std::string& path, const Bindings& bindings, 
 			BaseCollider* box = hitbox(t.hitbox);
 			timeline->AddTrack(new StateTimelineTrack<bool>(t.start, t.end, true, false, [box](const bool& enabled) { box->SetEnable(enabled); }));
 		}
+		else if (t.kind == Kind::Param) timeline->AddTrack(new StateTimelineTrack<bool>(t.start, t.end, true, false, param(t.param)));
 		else if (t.kind == Kind::Tracking)
 		{
 			// found above; it gets the window's own numbers and its state on this owner (shared by its memory key)
@@ -321,8 +356,10 @@ Timeline* TimelineFile::Load(const std::string& path, const Bindings& bindings, 
 			const Reach reach = t.reach;
 			auto apply = motion->apply;
 			auto reset = motion->reset;
-			timeline->AddTrack(new InterpolationTimelineTrack(t.start, t.end, [apply, owner, state, reach](float x) { apply(*owner, *state, x, reach); },
-				[reset, owner, state] { reset(*owner, *state); }));
+			auto run = [apply, owner, state, reach](float x) { apply(*owner, *state, x, reach); };
+			auto forget = [reset, owner, state] { reset(*owner, *state); };
+			if (motion->held) timeline->AddTrack(new HeldMotionTrack(t.start, t.end, run, forget));
+			else timeline->AddTrack(new InterpolationTimelineTrack(t.start, t.end, run, forget));
 		}
 		else timeline->AddTrack(new PlaySpeedTrack(timeline, t.start, t.end, t.speed));
 	}
@@ -345,5 +382,13 @@ Timeline* TimelineFile::Load(const std::string& path, const Bindings& bindings, 
 		log += L" " + Debug::ToWideString((t.id + "[" + KindName(t.kind) + " " + Range(t.start, t.end) +
 			(t.kind == Kind::PlaySpeed ? " x" + Fmt(t.speed) : "") + "]").c_str());
 	Debug::Log(log + L"\n  clips" + clipsLog + L"\n");
+	return timeline;
+}
+
+Timeline* TimelineFile::Load(const std::string& path, const Bindings& bindings, Doc& doc)
+{
+	std::vector<std::string> problems;
+	Timeline* timeline = Build(path, bindings, doc, problems);
+	if (timeline == nullptr) Refuse(path, problems);
 	return timeline;
 }

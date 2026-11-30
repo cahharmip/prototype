@@ -18,15 +18,17 @@ class BaseCollider;
 //              (InterpolationTimelineTrack); the window carries how far from the target it ends (reach) and how
 //              fast it may slide there
 //   "playSpeed" the timeline plays `speed` timeline frames per tick in [start, end) (PlaySpeedTrack)
+//   "param"    a state param (an on / off value the state declares) is on in [start, end) and off outside it
+//              (StateTimelineTrack<bool>): what the state's rows read, e.g. its cancel window or its armor
 // Clock: every frame number is a 60 Hz TIMELINE frame. A play-speed window (and the time scale) changes how many
 // world ticks a frame lasts, never which frame a window opens on.
-// The file names a hitbox (one of the owner's attack colliders) or a motion (by its registered id); the owner binds
-// the hitbox names to its colliders, the registry runs the motions on the owner, so the file can never reach what
-// neither offers. Tracks are added in file order, the animation last.
+// The file names a hitbox (one of the owner's attack colliders), a motion (by its registered id) or a param (one the
+// states that play the file declare); the owner binds the hitbox and param names, the registry runs the motions on
+// the owner, so the file can never reach what none of them offers. Tracks are added in file order, the animation last.
 // The editor writes the same format (ToText) and checks it with the same functions before it saves.
 namespace TimelineFile
 {
-	enum class Kind { Hitbox, Tracking, PlaySpeed };
+	enum class Kind { Hitbox, Tracking, PlaySpeed, Param };
 
 	// what the check accepts (the editor's fields are held to the same ranges)
 	namespace Limits
@@ -66,6 +68,7 @@ namespace TimelineFile
 		std::string tracking; // tracking: which motion (its registered id)
 		Reach reach;          // tracking: its numbers
 		float speed = 1.0f;   // playSpeed: timeline frames per tick
+		std::string param;    // param: which state param it turns on
 		std::string note;     // free text for the people reading the file
 	};
 	struct Doc
@@ -89,7 +92,8 @@ namespace TimelineFile
 	struct Offer
 	{
 		std::vector<std::string> hitboxes; // its attack colliders
-		std::vector<std::string> tracking; // the registered motions
+		std::vector<std::string> tracking; // the registered motions this owner's body can run
+		std::vector<std::string> params;   // the bool params of the states that play the file (none: no param track)
 		std::function<int(const std::string& clip)> clipFrames;
 	};
 	// Read, then every name and clip range checked against the offer; the problems of both kinds in one list, so one
@@ -102,10 +106,13 @@ namespace TimelineFile
 		Animator* animator = nullptr;
 		std::vector<std::pair<std::string, BaseCollider*>> hitboxes; // attack collider id -> its box
 		MotionOwner* motions = nullptr; // the body the registered motions move; null = no tracking track is offered
+		std::vector<std::pair<std::string, std::function<void(bool)>>> params; // state param id -> its writer
 	};
 
 	// Check against the bindings' names, the registered motions and the loaded clips, then the built Timeline (the
-	// caller owns it).
-	// nullptr = refused: ONE log message with the file and every problem.
+	// caller owns it). nullptr = refused: every problem in `problems`, nothing logged (the caller says whose file
+	// it is: a Task's refusal joins its actor's).
+	Timeline* Build(const std::string& path, const Bindings& bindings, Doc& doc, std::vector<std::string>& problems);
+	// Build; nullptr = refused: ONE log message with the file and every problem.
 	Timeline* Load(const std::string& path, const Bindings& bindings, Doc& doc);
 }
