@@ -51,7 +51,7 @@ public:
 
 	// it shows the workspace's selected actor (its id names its timeline folder; its file holds its body)
 	void Init(ID3D11Device* device, ID3D11DeviceContext* context, Renderer* renderer, ActorWorkspace* workspace);
-	// picks the editor's one selected actor (ActorWorkspace::Select): every tab shows it ("" = the first actor)
+	// picks the editor's one selected actor (ActorWorkspace::Select): every tab shows it ("" = none)
 	void SelectActor(const std::string& actorId);
 	void Reload();               // every file again, from disk; an attack with unsaved changes keeps them
 	void Tick(float seconds);    // playback, on the editor's fixed 60 Hz tick

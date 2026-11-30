@@ -21,7 +21,7 @@ public:
 	// draws the tab in the given rectangle (window pixels) and the 3D viewport into its right part
 	Goto Draw(ImVec2 origin, ImVec2 size);
 
-	// picks the editor's one selected actor (ActorWorkspace::Select): every tab shows it ("" = the first actor)
+	// picks the editor's one selected actor (ActorWorkspace::Select): every tab shows it ("" = none)
 	void Select(const std::string& actorId);
 	std::string SelectedId() const { return m_ws->SelectedId(); }
 	void ScrollTo(Section section) { m_scrollTo = section; }

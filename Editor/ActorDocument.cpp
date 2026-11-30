@@ -237,7 +237,8 @@ int ActorWorkspace::Find(const std::string& id) const
 
 void ActorWorkspace::KeepSelection()
 {
-	if (Find(m_selectedId) < 0) m_selectedId = m_docs.empty() ? std::string() : m_docs.front().Id();
+	// an actor that went away (Reload, the undo of an add) leaves no selection: every tab asks to pick one
+	if (Find(m_selectedId) < 0) m_selectedId.clear();
 }
 
 void ActorWorkspace::Edit(int actor, const std::function<void(OrderedJson&)>& change)
@@ -282,7 +283,7 @@ int ActorWorkspace::AddActor(const std::string& displayName)
 	d.doc["behavior"] = OrderedJson{ { "isReadInput", false }, { "layers", OrderedJson::array() } };
 	Refresh(d);
 	m_docs.push_back(std::move(d));
-	KeepSelection(); // the first actor of an empty folder becomes the selection
+	KeepSelection();
 	return (int)m_docs.size() - 1;
 }
 

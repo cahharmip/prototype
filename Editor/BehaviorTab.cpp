@@ -356,7 +356,8 @@ void BehaviorTab::Draw(ImVec2 origin, ImVec2 size)
 	ImGui::SetNextWindowSize(ImVec2(sheetW, bodyH));
 	ImGui::PushStyleColor(ImGuiCol_WindowBg, EditorStyle::kBackground);
 	ImGui::Begin("##behavior_sheet", nullptr, flags);
-	if (a < 0) EditorStyle::Hint("No actors yet. Add one in the Actor Editor first: the actor supplies the words a behavior uses.");
+	if (a < 0 && m_ws->Count() > 0) EditorStyle::Hint("Please select an actor (the box above, or the Actor Editor's list).");
+	else if (a < 0) EditorStyle::Hint("No actors yet. Add one in the Actor Editor first: the actor supplies the words a behavior uses.");
 	else if (m_ws->At(a).refused)
 	{
 		const ActorDocument& d = m_ws->At(a);

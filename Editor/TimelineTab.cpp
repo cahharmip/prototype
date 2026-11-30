@@ -773,6 +773,7 @@ void TimelineTab::Draw(ImVec2 origin, ImVec2 size)
 
 std::string TimelineTab::NoTimelinesHint() const
 {
+	if (m_actorId.empty() && m_ws->Count() > 0) return "Please select an actor (the box above, or the Actor Editor's list).";
 	if (m_actorId.empty()) return "No actors yet. Add one in the Actor Editor first.";
 	return "No timelines yet: nothing in " + ActorTimelines::FolderOf(m_actorId) + ". Moves still built in code show up here once they are "
 		+ ActorTimelines::kExtension + " files.";

@@ -321,6 +321,7 @@ ActorTab::Goto ActorTab::Draw(ImVec2 origin, ImVec2 size)
 	if (BeginPanel("##actor_parts", ImVec2(origin.x + kListWidth + kPanelGap, origin.y), ImVec2(partsWidth, size.y), true))
 	{
 		if (a >= 0) DrawParts(a, ImGui::GetContentRegionAvail(), go);
+		else if (m_ws->Count() > 0) EditorStyle::Hint("Please select an actor in the list on the left.");
 		else EditorStyle::Hint("No actors yet. Press \"+ Add Actor\" on the left.");
 	}
 	ImGui::End();

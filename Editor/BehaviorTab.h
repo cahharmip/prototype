@@ -12,7 +12,7 @@ public:
 	void Init(ActorWorkspace* workspace) { m_ws = workspace; }
 	void Draw(ImVec2 origin, ImVec2 size);
 
-	// picks the editor's one selected actor (ActorWorkspace::Select): every tab shows it ("" = the first actor)
+	// picks the editor's one selected actor (ActorWorkspace::Select): every tab shows it ("" = none)
 	void SelectActor(const std::string& actorId);
 	std::string SelectedActor() const { return m_ws->SelectedId(); }
 	void SelectRow(int layer, int state);          // state -1 = the layer itself

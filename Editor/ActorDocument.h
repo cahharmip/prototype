@@ -65,7 +65,7 @@ public:
 	// The actor every tab shows: one selection for the whole editor, so picking it in one tab picks it in all.
 	// Kept by stable id, so it survives Reload / Undo; when that actor is gone the first one becomes the selection
 	// (an actor that comes back later, e.g. by an undo, does not take it back).
-	void Select(const std::string& actorId) { m_selectedId = actorId; KeepSelection(); } // "" = the first actor
+	void Select(const std::string& actorId) { m_selectedId = actorId; KeepSelection(); } // "" = none (the editor starts with none)
 	int Selected() const { return Find(m_selectedId); }                                 // its index, -1 = no actors
 	std::string SelectedId() const { return Selected() >= 0 ? At(Selected()).Id() : std::string(); }
 
