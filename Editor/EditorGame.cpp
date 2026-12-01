@@ -30,6 +30,8 @@ namespace
 
 	enum Tab { kActor, kTimeline, kBehavior, kScenario, kPlayground, kTabCount };
 	const char* kTabNames[kTabCount] = { "Actor Editor", "Timeline Editor", "Behavior Editor", "Scenario Editor", "Playground (For Test)" };
+	// hidden for now (the Director's call for the montage): their code stays, only the tab bar leaves them out
+	constexpr bool kTabShown[kTabCount] = { true, true, false, false, false };
 	// what an unbuilt tab says it will do (D-50 lists the tabs; S7 builds Scenario + Playground)
 	const char* kTabTodo[kTabCount] = {
 		"",
@@ -110,7 +112,8 @@ public:
 
 	void Dispose() override {}
 
-	void Open(int tab) { m_requestTab = tab; } // selected on the next frame (ImGui's tab bar takes it there)
+	// selected on the next frame (ImGui's tab bar takes it there); a hidden tab can't be selected, so asking for one does nothing
+	void Open(int tab) { if (kTabShown[tab]) m_requestTab = tab; }
 
 private:
 	void Shortcuts()
@@ -159,6 +162,7 @@ private:
 		{
 			for (int t = 0; t < kTabCount; ++t)
 			{
+				if (!kTabShown[t]) continue;
 				const ImGuiTabItemFlags flags = m_requestTab == t ? ImGuiTabItemFlags_SetSelected : 0;
 				if (ImGui::BeginTabItem(kTabNames[t], nullptr, flags)) { m_tab = t; ImGui::EndTabItem(); }
 			}
