@@ -95,7 +95,7 @@ void InputManager::ApplyCursorState()
     const bool hold = m_cursorLocked && m_focused;
     if (hold != m_cursorHeld)
     {
-        ShowCursor(hold ? FALSE : TRUE); // a display counter: called once per change, so it stays balanced
+        // The cursor stays visible while held (the Director's call): only the clip keeps it in the window.
         // Released once, on the change only: clearing the clip every frame would undo the clip of the app he is in.
         if (!hold) ClipCursor(nullptr);
         m_cursorHeld = hold;
