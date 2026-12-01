@@ -607,8 +607,15 @@ void TimelineTab::DeleteClip(int index)
 {
 	Entry* e = Current();
 	if (e == nullptr || !e->Editable() || index < 0 || index >= (int)e->doc.clips.size()) return;
+	m_status = "Deleted clip " + std::to_string(index + 1) + " (" + e->doc.clips[index].clip + ")";
 	e->doc.clips.erase(e->doc.clips.begin() + index);
 	m_clip = -1;
+}
+
+void TimelineTab::DeleteSelected()
+{
+	if (SelectedTrack() != nullptr) DeleteTrack(m_track);
+	else if (SelectedClip() != nullptr) DeleteClip(m_clip);
 }
 
 void TimelineTab::Undo()
@@ -750,6 +757,7 @@ void TimelineTab::HandleKeys()
 	if (ImGui::IsKeyPressed(ImGuiKey_Space)) m_playing = !m_playing;
 	if (ImGui::IsKeyPressed(ImGuiKey_RightArrow)) { m_playing = false; m_frame = (m_frame + 1) % length; }
 	if (ImGui::IsKeyPressed(ImGuiKey_LeftArrow)) { m_playing = false; m_frame = (m_frame - 1 + length) % length; }
+	if (ImGui::IsKeyPressed(ImGuiKey_Delete) || ImGui::IsKeyPressed(ImGuiKey_Backspace)) DeleteSelected();
 	if (Track* t = SelectedTrack(); t != nullptr && e->Editable())
 	{
 		if (ImGui::IsKeyPressed(ImGuiKey_LeftBracket)) t->start = (std::min)(m_frame, t->end - 1);       // [ : starts here
@@ -882,8 +890,13 @@ void TimelineTab::DrawBody(Entry& e, ImVec2 size)
 	ImGui::TextUnformatted(e.Editable() ? e.doc.displayName.c_str() : e.name.c_str());
 	ImGui::PopFont();
 	if (e.Dirty()) { ImGui::SameLine(0, 12); EditorStyle::Chip("unsaved", EditorStyle::kWarn); }
-	const float buttons = 3 * 86.0f + 2 * ImGui::GetStyle().ItemSpacing.x;
+	const float buttons = 4 * 86.0f + 3 * ImGui::GetStyle().ItemSpacing.x;
 	ImGui::SameLine(size.x - buttons);
+	// the selected bar or clip (the Delete key does the same); up here so it is found without scrolling the inspector
+	ImGui::BeginDisabled(!e.Editable() || (SelectedTrack() == nullptr && SelectedClip() == nullptr));
+	if (ImGui::Button("Delete", ImVec2(86, 0))) DeleteSelected();
+	ImGui::EndDisabled();
+	ImGui::SameLine();
 	ImGui::BeginDisabled(e.undo.empty());
 	if (ImGui::Button("Undo", ImVec2(86, 0))) Undo();
 	ImGui::EndDisabled();
@@ -1272,8 +1285,8 @@ void TimelineTab::DrawInspector(Entry& e)
 			if (ImGui::Selectable(c.id.c_str())) AddClip(c.id);
 		ImGui::EndCombo();
 	}
-	EditorStyle::Hint(m_slow.covers ? "A new bar starts at the playhead. A new hitbox also needs its line in enemy_attacks.json (Save says so)."
-		: "A new bar starts at the playhead.");
+	// Save writes a listed attack's hit lines in enemy_attacks.json itself, so there is nothing more to tell
+	EditorStyle::Hint("A new bar starts at the playhead.");
 
 	ImGui::Dummy(ImVec2(0, 10));
 	EditorStyle::SectionTitle("Timeline");

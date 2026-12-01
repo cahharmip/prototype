@@ -83,6 +83,7 @@ public:
 	void DeleteTrack(int index);
 	void AddClip(const std::string& clip);
 	void DeleteClip(int index);
+	void DeleteSelected(); // the selected bar, else the selected clip (Delete button / Delete key)
 	void Undo();
 	void Revert();               // drop the selected attack's changes
 	bool Save();                 // false = refused: the problems are in Selected()->problems (and the log)
