@@ -1,16 +1,17 @@
 {
   "version": 1,
   "displayName": "Counter (stance + knee)",
-  "length": 61,
+  "length": 120,
   "loop": false,
   "clips": [
-    { "clip": "counter_prepare", "start": 0, "clipIn": 0, "clipOut": 16 },
-    { "clip": "counter_knee", "start": 16, "clipIn": 0, "clipOut": 45 }
+    { "clip": "player_counter_attack_kick", "start": 0, "clipIn": 32, "clipOut": 152 }
   ],
   "tracks": [
-    { "type": "hitbox", "id": "knee", "hitbox": "rightKnee", "start": 28, "end": 34, "swipe": false,
+    { "type": "hitbox", "id": "knee", "hitbox": "leftLeg", "start": 70, "end": 78, "swipe": false,
       "note": "the knee's contact is at frame 30" },
-    { "type": "param", "id": "armor", "param": "armor", "start": 28, "end": 34,
-      "note": "a hit on the body around the knee's contact is absorbed" }
+    { "type": "param", "id": "armor", "param": "armor", "start": 69, "end": 75,
+      "note": "a hit on the body around the knee's contact is absorbed" },
+    { "type": "playSpeed", "id": "speed1", "start": 0, "end": 68, "speed": 2.0 },
+    { "type": "tracking", "id": "track1", "tracking": "leapPull", "start": 40, "end": 71, "reach": 2.4, "warpGain": 0.0, "maxStep": 0.0 }
   ]
 }
