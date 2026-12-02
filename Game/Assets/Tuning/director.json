@@ -39,6 +39,15 @@
       ]
     },
     {
+      "id": "enemy_down", "name": "The enemy's HP hits 0 (its phase break, or its death): a long freeze and a heavy shake, on top of that hit's own cue",
+      "also": true,
+      "when": { "victimActor": "enemy", "verdict": "died" },
+      "do": [
+        { "verb": "time.HitStop", "frames": 18 },
+        { "verb": "camera.Shake", "seconds": 0.4, "amplitude": 0.3 }
+      ]
+    },
+    {
       "id": "absorbed", "name": "Armor takes the hit",
       "when": { "hitType": "Absorbed" },
       "do": [

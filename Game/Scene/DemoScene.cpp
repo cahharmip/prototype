@@ -304,13 +304,26 @@ void DemoScene::UpdateFlow(float deltaTime) //TODO: Change it into coroutine/seq
 	switch (m_flow)
 	{
 	case Flow::Intro:
-		UpdateIntro(deltaTime);
+		if (SkipPressed() && m_introStep != IntroStep::Release)
+		{
+			WarpToSpots();
+			FinishIntro(kSkipReleaseSeconds);
+		}
+		else UpdateIntro(deltaTime);
+		break;
+	case Flow::PhaseChange:
+		if (SkipPressed() && m_phaseStep != PhaseStep::Release) FinishPhaseChange(kSkipReleaseSeconds);
+		else UpdatePhaseChange(deltaTime);
 		break;
 	case Flow::Playing:
 		if (PlayerDead())
 		{
 			ChangeFlow(Flow::PlayerDown);
 			if (m_enemyPtr != nullptr) m_enemyPtr->SetTarget(nullptr);
+		}
+		else if (m_enemyPtr != nullptr && m_enemyPtr->AtPhaseLine())
+		{
+			StartPhaseChange();
 		}
 		else if (m_enemyPtr != nullptr && m_enemyPtr->IsDead())
 		{
@@ -434,21 +447,119 @@ void DemoScene::UpdateIntro(float deltaTime)
 		}
 		break;
 	case IntroStep::Roar:
-		if (m_enemyPtr->IsTimelineFinished())
-		{
-			// back to the normal camera, behind the player facing the enemy; the fight starts
-			m_main_camera->BlendFov(m_main_camera->BaseFov(), m_releaseSeconds);
-			DirectX::XMFLOAT3 e = m_enemyPtr->transform->GetPosition();
-			m_main_camera->EndCinematic(m_releaseSeconds, DirectX::XMConvertToDegrees(atan2f(e.x - p.x, e.z - p.z)));
-			if (m_playerScript) m_playerScript(false, { 0.0f, 0.0f, 0.0f });
-			m_enemyPtr->SetTarget(m_playerBody);
-			SetIntroStep(IntroStep::Release);
-		}
+		if (m_enemyPtr->IsTimelineFinished()) FinishIntro(m_releaseSeconds);
 		break;
 	case IntroStep::Release:
 		if (m_introTime >= m_releaseSeconds) ChangeFlow(Flow::Playing);
 		break;
 	}
+}
+
+// back to the normal camera, behind the player facing the enemy; the fight starts
+void DemoScene::FinishIntro(float releaseSeconds)
+{
+	DirectX::XMFLOAT3 p = m_playerBody->transform->GetPosition();
+	DirectX::XMFLOAT3 e = m_enemyPtr->transform->GetPosition();
+	m_main_camera->BlendFov(m_main_camera->BaseFov(), releaseSeconds);
+	m_main_camera->EndCinematic(releaseSeconds, DirectX::XMConvertToDegrees(atan2f(e.x - p.x, e.z - p.z)));
+	if (m_playerScript) m_playerScript(false, { 0.0f, 0.0f, 0.0f });
+	m_enemyPtr->SetTarget(m_playerBody);
+	SetIntroStep(IntroStep::Release);
+}
+
+bool DemoScene::SkipPressed()
+{
+	return InputManager::Get().IsKeyPressed(VK_RETURN) || InputManager::Get().GetPad().IsPressed(PadButton::Options);
+}
+
+void DemoScene::WarpToSpots()
+{
+	float dx = m_enemySpot.x - m_playerSpot.x, dz = m_enemySpot.z - m_playerSpot.z;
+	float len = sqrtf(dx * dx + dz * dz);
+	float nx = len > 0.001f ? dx / len : 0.0f, nz = len > 0.001f ? dz / len : 1.0f;
+	m_playerBody->transform->SetPosition(m_playerSpot.x, 0.0f, m_playerSpot.z);
+	m_playerBody->transform->SetRotation(0.0f, DirectX::XMConvertToDegrees(atan2f(nx, nz)), 0.0f);
+	m_enemyPtr->transform->SetPosition(m_enemySpot.x, 0.0f, m_enemySpot.z);
+	m_enemyPtr->transform->SetRotation(0.0f, DirectX::XMConvertToDegrees(atan2f(-nx, -nz)), 0.0f);
+}
+
+// ------------------------------------------------------------------------------------------------
+// Phase change (the phase 2 mockup). The enemy's own PhaseBreak state holds its hurt pose and ignores hits; the
+// scene drives the rest with the intro's pieces: cinematic shots, FOV, shake, the roar, plus the rage aura.
+// ------------------------------------------------------------------------------------------------
+void DemoScene::StartPhaseChange()
+{
+	ChangeFlow(Flow::PhaseChange);
+	SetPhaseStep(PhaseStep::Finisher);
+	if (m_playerScript) m_playerScript(true, { 0.0f, 0.0f, 0.0f }); // his input is off until the release
+}
+
+void DemoScene::EnterPhaseBreak()
+{
+	WarpToSpots(); // hidden by the cut
+	float dx = m_enemySpot.x - m_playerSpot.x, dz = m_enemySpot.z - m_playerSpot.z;
+	float len = sqrtf(dx * dx + dz * dz);
+	float nx = len > 0.001f ? dx / len : 0.0f, nz = len > 0.001f ? dz / len : 1.0f;
+	// behind the player, low, looking at the boss (the intro's landing shot), as a cut
+	m_main_camera->BeginCinematic();
+	m_main_camera->SetCinematicShot({ m_playerSpot.x - nx * 3.0f - nz * 1.0f, 0.6f, m_playerSpot.z - nz * 3.0f + nx * 1.0f }, m_enemyPtr, 2.0f, 0.0f);
+	SetPhaseStep(PhaseStep::Break);
+}
+
+void DemoScene::UpdatePhaseChange(float deltaTime)
+{
+	m_phaseTime += deltaTime;
+	switch (m_phaseStep)
+	{
+	case PhaseStep::Finisher:
+		if (m_phaseTime >= kPhaseFinisherSeconds) EnterPhaseBreak();
+		break;
+	case PhaseStep::Break:
+		if (m_phaseTime >= kPhaseBreakSeconds)
+		{
+			// it rises in a red burst; the rage aura stays on through the next phase
+			m_aura.Show("rage", m_enemyPtr, 3);
+			m_vfx.Play("rage_burst", VfxLibrary::AtFeet(*m_enemyPtr, 1.0f, 2.0f));
+			m_enemyPtr->EmitLandingDust();
+			float dx = m_enemySpot.x - m_playerSpot.x, dz = m_enemySpot.z - m_playerSpot.z;
+			float len = sqrtf(dx * dx + dz * dz);
+			float nx = len > 0.001f ? dx / len : 0.0f, nz = len > 0.001f ? dz / len : 1.0f;
+			// low, in front of it on the player's side, a little off to the side
+			m_main_camera->SetCinematicShot({ m_enemySpot.x - nx * 4.5f + nz * 1.8f, 0.4f, m_enemySpot.z - nz * 4.5f - nx * 1.8f }, m_enemyPtr, 2.2f, 0.35f);
+			SetPhaseStep(PhaseStep::Burst);
+		}
+		break;
+	case PhaseStep::Burst:
+		if (m_phaseTime >= kPhaseBurstSeconds)
+		{
+			m_enemyPtr->PlayPhaseRoar();
+			m_main_camera->BlendFov(m_roarFov, m_roarFovSeconds);
+			m_main_camera->Shake(2.0f, m_roarShakeAmplitude, 0.75f, m_roarShakeRampIn);
+			SetPhaseStep(PhaseStep::Roar);
+		}
+		break;
+	case PhaseStep::Roar:
+		if (m_enemyPtr->IsTimelineFinished()) FinishPhaseChange(m_releaseSeconds);
+		break;
+	case PhaseStep::Release:
+		if (m_phaseTime >= m_releaseSeconds) ChangeFlow(Flow::Playing);
+		break;
+	}
+}
+
+void DemoScene::FinishPhaseChange(float releaseSeconds)
+{
+	if (m_phaseStep == PhaseStep::Finisher) EnterPhaseBreak(); // a skip before the cut still warps
+	m_aura.Show("rage", m_enemyPtr, 3);
+	m_status.RefillHp(m_enemyPtr);
+	m_enemyPtr->StartNextPhase();
+	m_enemyPtr->SetTarget(m_playerBody);
+	DirectX::XMFLOAT3 p = m_playerBody->transform->GetPosition();
+	DirectX::XMFLOAT3 e = m_enemyPtr->transform->GetPosition();
+	m_main_camera->BlendFov(m_main_camera->BaseFov(), releaseSeconds);
+	m_main_camera->EndCinematic(releaseSeconds, DirectX::XMConvertToDegrees(atan2f(e.x - p.x, e.z - p.z)));
+	if (m_playerScript) m_playerScript(false, { 0.0f, 0.0f, 0.0f });
+	SetPhaseStep(PhaseStep::Release);
 }
 
 void DemoScene::Draw(uint64_t deltaTime)
@@ -726,7 +837,8 @@ void DemoScene::DrawHud()
 
 	// HP bars (hidden on the black screens). TUNE: colors and layout.
 	bool introReleased = m_flow == Flow::Intro && m_introStep == IntroStep::Release;
-	if (m_flow == Flow::Playing || m_flow == Flow::Victory || m_flow == Flow::PlayerDown || introReleased)
+	bool phaseReleased = m_flow == Flow::PhaseChange && m_phaseStep == PhaseStep::Release;
+	if (m_flow == Flow::Playing || m_flow == Flow::Victory || m_flow == Flow::PlayerDown || introReleased || phaseReleased)
 	{
 		if (m_enemyPtr != nullptr) bar(W * 0.2f, 40.0f, W * 0.6f, 14.0f, m_enemyPtr->GetHpRatio(), IM_COL32(170, 30, 40, 255));  // enemy: wide, top
 		//bar(W * 0.2f, 60.0f, W * 0.6f, 5.0f, m_enemyPtr->GetStaggerRatio(), IM_COL32(235, 175, 50, 255)); // enemy stagger: full = Hurt

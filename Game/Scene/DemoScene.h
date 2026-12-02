@@ -37,7 +37,8 @@ protected: // LookDevScene is a DemoScene in look-dev mode
 		PlayerDown,
 		Continue,
 		Victory,
-		FadeToTitle
+		FadeToTitle,
+		PhaseChange // the boss's HP hit 0 before its last phase: the cutscene between phases
 	};
 
 	void UpdateFlow(float deltaTime);
@@ -47,6 +48,22 @@ protected: // LookDevScene is a DemoScene in look-dev mode
 	void StartIntro();
 	void UpdateIntro(float deltaTime);
 	void SetIntroStep(IntroStep step) { m_introStep = step; m_introTime = 0.0f; }
+	void FinishIntro(float releaseSeconds); // the intro's end state, also what a skip jumps to
+	// Phase change (the phase 2 mockup; to become a cutscene file): the enemy's HP hit 0 in phase 1. Finisher (that
+	// hit's own freeze), Break (cut; both warped to their spots, it holds its hurt pose), Burst (rage burst + aura, low
+	// front shot), Roar (push in + shake), Release (HP refilled, the next phase). Real seconds, like the intro.
+	enum class PhaseStep { Finisher, Break, Burst, Roar, Release };
+	void StartPhaseChange();
+	void UpdatePhaseChange(float deltaTime);
+	void EnterPhaseBreak();
+	void FinishPhaseChange(float releaseSeconds); // the end state, also what a skip jumps to
+	void SetPhaseStep(PhaseStep step) { m_phaseStep = step; m_phaseTime = 0.0f; }
+	void WarpToSpots(); // both fighters to their intro spots, facing each other
+	static bool SkipPressed(); // Enter / pad OPTIONS skips a cutscene
+	PhaseStep m_phaseStep = PhaseStep::Finisher;
+	float m_phaseTime = 0.0f;
+	static constexpr float kPhaseFinisherSeconds = 0.6f, kPhaseBreakSeconds = 1.0f, kPhaseBurstSeconds = 0.5f;
+	static constexpr float kSkipReleaseSeconds = 0.3f;
 	IntroStep m_introStep = IntroStep::PlayerEnter;
 	float m_introTime = 0.0f;
 	float m_enemyFallSpeed = 0.0f;

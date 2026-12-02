@@ -33,7 +33,8 @@ class Enemy : public GameObject, public IAttacker, public IHitReceiver, public M
 public:
 	// Strafing (cooldown) -> far: Approaching (run in) -> Attacking (the hooks)
 	//                     -> in range: Roaring -> Attacking (the cycle)
-	enum class State { Idle, Strafing, Approaching, Roaring, Attacking, Hurt, Countered, Dead };
+	// PhaseBreak: its HP hit 0 in a phase before the last one: it holds its hurt pose and waits for the scene
+	enum class State { Idle, Strafing, Approaching, Roaring, Attacking, Hurt, Countered, Dead, PhaseBreak };
 
 	// S2a: its starting attributes (the enemy is not an actor file yet; enemy tuning JSON is out of tonight's scope)
 
@@ -54,6 +55,12 @@ public:
 	void EmitLandingDust();   // the slam's dust ring at its feet
 	bool IsTimelineFinished() const;
 	bool IsRoaring() const { return m_stateMachine->GetCurrentState() == State::Roaring; }
+	// Phases (the phase 2 mockup; DemoScene drives the cutscene between them). HP 0 before the last phase is the
+	// phase break, not death: hits stop counting, it holds its hurt pose, the scene roars it and refills its HP.
+	bool AtPhaseLine() const { return IsDead() && m_phase < kPhases; }
+	void PlayPhaseRoar();  // the held hurt pose lets go into the roar
+	void StartNextPhase(); // after its HP was refilled: the next phase, back into the fight once it has a target
+	int Phase() const { return m_phase; }
 	// Countered: the enemy holds its attacking frame (timeline frozen, attack boxes off) through the hit stop and
 	// the slow motion; the Director tells it when the knockback starts, and it goes into Countered (hurt).
 	void ReleaseCounterHold() override;
@@ -88,7 +95,7 @@ public:
 	float GetStaggerRatio() const { return m_attributes.Value(m_staggerSlot) / m_attributes.Value(m_staggerMaxSlot); }
 	void DrawTuningUI();
 	// headless (Engine/Core/Headless.h): read-only view for the tick log, and the script's enemy_attack
-	const char* HeadlessStateName() const { static const char* k[] = { "Idle", "Strafing", "Approaching", "Roaring", "Attacking", "Hurt", "Countered", "Dead" }; return k[(int)m_stateMachine->GetCurrentState()]; }
+	const char* HeadlessStateName() const { static const char* k[] = { "Idle", "Strafing", "Approaching", "Roaring", "Attacking", "Hurt", "Countered", "Dead", "PhaseBreak" }; return k[(int)m_stateMachine->GetCurrentState()]; }
 	int HeadlessHp() const { return (int)m_attributes.Value(m_hpSlot); }
 	int HeadlessStagger() const { return (int)m_attributes.Value(m_staggerSlot); }
 	float HeadlessFrame() const { return m_timeline_playlist->CurrentFrame(); }
@@ -171,6 +178,10 @@ private:
 	int m_counterHoldFrames = 0;                  // safety: released by itself after kCounterHoldMaxFrames
 	static constexpr int kCounterHoldMaxFrames = 240;
 	static constexpr int kFuryHoldFreezeFrames = 2; // re-armed every held tick: only ReleaseFuryHold ends the hold
+	int m_phase = 1;
+	static constexpr int kPhases = 2;                  // debt: a mockup number, belongs in the enemy's actor file
+	static constexpr float kPhaseBreakHoldFrame = 10.0f; // the hurt clip's frame it holds in the phase break
+	static constexpr int kHeldForever = 1 << 30;       // a freeze only PlayPhaseRoar ends
 	// Counter box: its "counter" colliders (a bigger capsule round the body, hit only by counter moves, the knee) are
 	// on only while it attacks. Makes a counter land when the knee comes near, instead of having to touch the exact
 	// body-part hurtboxes. TUNE in F1 > Enemy > Counter box (the first one).

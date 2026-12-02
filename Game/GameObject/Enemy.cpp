@@ -106,7 +106,8 @@ void Enemy::Update(float deltaTime)
 	// held for a Fury: its states get no time (no strafe, no run-in, no cooldown), so it stands where it is. A Fury
 	// strike staggers it (status.json), and that reaction plays: in Hurt it gets its time (the world's slow-down
 	// still applies), so the blow shows; when the hurt ends it is held again until the next strike
-	const bool reacting = m_furyHold && m_stateMachine->GetCurrentState() == State::Hurt;
+	const State now = m_stateMachine->GetCurrentState();
+	const bool reacting = m_furyHold && (now == State::Hurt || now == State::PhaseBreak);
 	GameObject::Update(m_furyHold && !reacting ? 0.0f : deltaTime);
 	if (m_furyHold)
 	{
@@ -114,6 +115,8 @@ void Enemy::Update(float deltaTime)
 		if (!reacting && !m_timeline_playlist->IsFrozen()) m_timeline_playlist->Freeze(kFuryHoldFreezeFrames);
 		for (BaseCollider* box : m_attackBoxes) box->SetEnable(false);
 	}
+	if (now == State::PhaseBreak)
+		for (BaseCollider* box : m_attackBoxes) box->SetEnable(false);
 	if (m_counterHold)
 	{
 		// the frozen timeline still writes its frame's hitbox state: keep the attack boxes off while held
@@ -497,6 +500,21 @@ void Enemy::SetupStateMachine()
 	StateNode<State> dead(L"Dead");
 	dead.SetOnEnter([this] { m_timeline_playlist->Play("death", true); });
 
+	// PhaseBreak: the hurt clip up to its hold frame, then held until the scene's roar; out once its HP is back
+	StateNode<State> phaseBreak(L"PhaseBreak");
+	phaseBreak.SetOnEnter([this]
+		{
+			m_target = nullptr;
+			ReleaseFuryHold();
+			m_timeline_playlist->Play("hurt", true);
+		});
+	phaseBreak.SetOnUpdate([this](float)
+		{
+			if (m_timeline_playlist->IsCurrent("hurt") && !m_timeline_playlist->IsFrozen() && m_timeline_playlist->CurrentFrame() >= kPhaseBreakHoldFrame)
+				m_timeline_playlist->Freeze(kHeldForever);
+		});
+	phaseBreak.AddTransition(State::Strafing, [this] { return !IsDead() && m_target != nullptr; });
+
 	m_stateMachine->AddState(State::Idle, idle);
 	m_stateMachine->AddState(State::Strafing, strafing);
 	m_stateMachine->AddState(State::Approaching, approaching);
@@ -505,12 +523,14 @@ void Enemy::SetupStateMachine()
 	m_stateMachine->AddState(State::Hurt, hurt);
 	m_stateMachine->AddState(State::Dead, dead);
 	m_stateMachine->AddState(State::Countered, countered);
+	m_stateMachine->AddState(State::PhaseBreak, phaseBreak);
 
 	m_stateMachine->AddAnyTransition(State::Dead, [this]
 		{
-			return IsDead();
+			return IsDead() && m_phase >= kPhases;
 		}
 	);
+	m_stateMachine->AddAnyTransition(State::PhaseBreak, [this] { return AtPhaseLine(); });
 
 	m_stateMachine->AddAnyTransition(State::Countered, [this]
 		{
@@ -635,6 +655,8 @@ void Enemy::ReleaseFuryHold()
 
 void Enemy::PlayIntroHold() { m_timeline_playlist->Play("intro_hold", true); }
 void Enemy::PlayIntroRoar() { m_timeline_playlist->Play("roar_once", true); }
+void Enemy::PlayPhaseRoar() { m_timeline_playlist->Unfreeze(); m_timeline_playlist->Play("roar_once", true); }
+void Enemy::StartNextPhase() { ++m_phase; m_attackCooldown = m_attackCooldownTime; m_timeline_playlist->Unfreeze(); }
 void Enemy::EmitLandingDust() { EmitSlamRing(transform->GetPosition()); }
 bool Enemy::IsTimelineFinished() const { return m_timeline_playlist->IsCurrentFinished(); }
 
@@ -942,7 +964,7 @@ void Enemy::ApplyModelBend(float progress, HitReaction::Kind kind)
 
 const char* Enemy::StateName() const
 {
-	static const char* kNames[] = { "Idle", "Strafing", "Approaching", "Roaring", "Attacking", "Hurt", "Countered", "Dead" }; // State order
+	static const char* kNames[] = { "Idle", "Strafing", "Approaching", "Roaring", "Attacking", "Hurt", "Countered", "Dead", "PhaseBreak" }; // State order
 	return kNames[(int)m_stateMachine->GetCurrentState()];
 }
 

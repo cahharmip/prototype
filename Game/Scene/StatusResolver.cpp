@@ -260,6 +260,16 @@ void StatusResolver::DrainMeters(const std::vector<GameObject*>& bodies)
 	}
 }
 
+void StatusResolver::RefillHp(GameObject* body) const
+{
+	IHitReceiver* r = dynamic_cast<IHitReceiver*>(body);
+	AttributeSet* attrs = r != nullptr ? r->Attributes() : nullptr;
+	const int slot = attrs != nullptr ? attrs->Find(m_hp) : -1;
+	if (slot < 0) return;
+	attrs->SetBase(AttributeWriteKey(), slot, attrs->Max(slot));
+	Debug::Log(L"Status: " + Debug::ToWideString(r->ActorId()) + L" hp refilled to " + std::to_wstring((int)attrs->Max(slot)) + L"\n");
+}
+
 std::vector<StatusResult> StatusResolver::Resolve(const std::vector<HitResult>& hits)
 {
 	std::vector<StatusResult> results;

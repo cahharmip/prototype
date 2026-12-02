@@ -19,14 +19,42 @@ stateDiagram-v2
   Attacking --> Strafing : attack timeline done
   Hurt --> Strafing : hurt timeline done
   Countered --> Strafing : timeline done
+  PhaseBreak --> Strafing : hp refilled + target
   Dead --> [*]
   note right of Attacking
-    Any state: Dead (hp 0), Countered (a counter landed),
-    Hurt (stagger broke, or Rage Mode / Fury hit)
+    Any state: PhaseBreak (hp 0 before the last phase), Dead (hp 0 in the
+    last phase), Countered (a counter landed), Hurt (stagger broke, or
+    Rage Mode / Fury hit)
   end note
 ```
 
-Built with the engine's `StateMachine<State>` + `StateNode` and `AddAnyTransition` for Dead, Countered and Hurt.
+Built with the engine's `StateMachine<State>` + `StateNode` and `AddAnyTransition` for PhaseBreak, Dead, Countered
+and Hurt.
+
+## Phases (the phase 2 mockup)
+
+HP 0 before the last phase (`kPhases` = 2, a mockup number) is not death: the enemy enters `PhaseBreak` (hits stop
+counting, attack boxes off, the hurt clip held at frame 10) and `DemoScene` plays the phase change. It ends with
+`StatusResolver::RefillHp` (HP back to its max) and `Enemy::StartNextPhase`; HP 0 in the last phase is `Dead`.
+
+```mermaid
+sequenceDiagram
+  participant S as StatusResolver
+  participant E as Enemy
+  participant D as DemoScene
+  S->>E: hp 0 (the "enemy_down" Director row: freeze + shake)
+  E->>E: PhaseBreak (hurt clip, held)
+  D->>D: Flow PhaseChange: Finisher 0.6 s
+  D->>E: Break: warp both to their spots, cut to a cinematic shot (1.0 s)
+  D->>E: Burst: rage aura on, rage_burst, low front shot (0.5 s)
+  D->>E: Roar: PlayPhaseRoar, FOV push, shake (until the roar ends)
+  D->>S: RefillHp
+  D->>E: StartNextPhase, SetTarget(player)
+  D->>D: Release 0.9 s, then Playing
+```
+
+Enter / pad OPTIONS skips it (and the intro) to its end state. The steps are C++ (`DemoScene::UpdatePhaseChange`)
+for the mockup only: they become a cutscene file played by one cutscene player, the intro too.
 
 ## Attacks
 
