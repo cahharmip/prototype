@@ -236,22 +236,21 @@ private:
 	HitReaction::Lean m_lean[(int)HitReaction::Kind::Count];
 	std::unordered_map<const GameObject*, uint32_t> m_lastHitAttackId;
 
-	// its attacks: one per file in its timeline folder, sorted by name (ActorTimelines::NamesOf), so the slow wind-ups and
-	// the Director's beats are added in one stable order
+	// its attacks: one per file in its timeline folder, sorted by name (ActorTimelines::NamesOf), so the Director's
+	// beats are added in one stable order
 	std::string m_actorId;
 	std::vector<std::string> m_attackNames;
 	struct AttackFile
 	{
 		std::string path;
 		std::filesystem::file_time_type stamp{}; // the save time it was read at
-		TimelineFile::Doc doc;                   // what plays now: its play-speed windows place the slow wind-ups
+		TimelineFile::Doc doc;                   // what plays now
 		Timeline* reloaded = nullptr;            // a newer file, waiting for this attack's next start
 		TimelineFile::Doc reloadedDoc;
 	};
 	std::vector<AttackFile> m_attackFiles;
-	std::vector<EnemyAttackSlowdown::Attack> m_attacks; // the same order: the hits the slow wind-ups and beats were placed from
-	TimelineFile::Bindings m_attackBindings;           // kept: a reloaded file binds to the same colliders and functions
-	bool m_slowdownApplied = false;                    // enemy_attacks.json loaded: a reloaded attack gets its wind-ups too
+	std::vector<AttackHits::Attack> m_attacks; // the same order: the hits the Director's beats were placed from
+	TimelineFile::Bindings m_attackBindings;   // kept: a reloaded file binds to the same colliders and functions
 	EnemyAttackTest::Tuning m_test;
 	int m_fileCheckTick = 0;
 	int m_repeatAttack = -1;                           // index into m_attackNames, -1 = its own picks

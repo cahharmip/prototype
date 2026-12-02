@@ -56,7 +56,6 @@ namespace
 		}
 	}
 	const ImVec4& kClipColour = EditorStyle::kAccent;
-	const ImVec4& kAddedColour = EditorStyle::kWarn; // windows the game adds at load, not written in the file
 	const ImVec4& kPlayheadColour = EditorStyle::kBad;
 
 	const char* KindLabel(Kind kind)
@@ -289,7 +288,7 @@ void TimelineTab::Reload()
 			m_entries.push_back(o);
 	m_tuningTexts.clear();
 	std::error_code ec;
-	for (const auto& file : std::filesystem::directory_iterator(std::filesystem::path(EnemyAttackSlowdown::kPath).parent_path(), ec))
+	for (const auto& file : std::filesystem::directory_iterator(std::filesystem::path("Game/Assets/Tuning"), ec))
 	{
 		if (file.path().extension() != ".json") continue;
 		std::ifstream in(file.path());
@@ -304,39 +303,7 @@ void TimelineTab::Reload()
 	m_selected = 0;
 	if (!keep.empty()) Select(keep);
 	for (Entry& e : m_entries) Refresh(e);
-	// an actor with no timelines still gets its (empty) plan: none of another actor's wind-ups is left over
-	ReadSlowdownFile();
-	PlaceSlowWindows();
 	m_status = "Read " + std::to_string(m_entries.size()) + " timeline files of " + (m_actorId.empty() ? "no actor" : m_actorId) + (kept > 0 ? ", " + std::to_string(kept) + " with unsaved changes kept" : "");
-}
-
-void TimelineTab::ReadSlowdownFile()
-{
-	std::error_code ec;
-	const auto stamp = std::filesystem::last_write_time(EnemyAttackSlowdown::kPath, ec);
-	if (!ec && m_slowdownReadable && stamp == m_slowdownStamp) return;
-	std::ifstream in(EnemyAttackSlowdown::kPath, std::ios::binary);
-	std::ostringstream text;
-	if (in) text << in.rdbuf();
-	m_slowdownReadable = (bool)in;
-	m_slowdownText = text.str();
-	m_slowdownStamp = stamp;
-}
-
-void TimelineTab::PlaceSlowWindows()
-{
-	// the slow wind-ups, placed by the game's own rule from the docs' hitbox and play-speed windows
-	m_attacks.clear();
-	std::vector<std::vector<EnemyAttackSlowdown::Window>> own;
-	for (const Entry& e : m_entries)
-	{
-		const bool refused = !e.Editable();
-		m_attacks.push_back({ e.name, nullptr, refused ? std::vector<EnemyAttackSlowdown::Hit>{} : EnemyAttackSlowdown::HitsOf(e.doc), refused });
-		own.push_back(refused ? std::vector<EnemyAttackSlowdown::Window>{} : EnemyAttackSlowdown::OwnWindowsOf(e.doc));
-	}
-	std::vector<std::pair<std::string, const Doc*>> docs;
-	for (const Entry& e : m_entries) if (e.Editable()) docs.push_back({ e.name, &e.doc });
-	m_slow = EnemyAttackSlowdown::PlaceText(m_slowdownReadable, SyncedSlowdownText(docs), m_actorId, m_attacks, own);
 }
 
 std::vector<std::string> TimelineTab::ProblemsOf(const Entry& e) const
@@ -347,22 +314,7 @@ std::vector<std::string> TimelineTab::ProblemsOf(const Entry& e) const
 	TimelineFile::CheckText(TimelineFile::ToText(e.doc), OfferFor(e.name), read, problems);
 	if (!problems.empty()) return problems;
 
-	// 2. enemy_attacks.json against this doc and the OTHER attacks as the game will read them (their files on disk)
-	std::vector<EnemyAttackSlowdown::Attack> attacks;
-	std::vector<std::vector<EnemyAttackSlowdown::Window>> own;
-	for (const Entry& o : m_entries)
-	{
-		const Doc& d = &o == &e ? e.doc : o.disk;
-		const bool refused = &o != &e && !o.diskProblems.empty();
-		attacks.push_back({ o.name, nullptr, refused ? std::vector<EnemyAttackSlowdown::Hit>{} : EnemyAttackSlowdown::HitsOf(d), refused });
-		own.push_back(refused ? std::vector<EnemyAttackSlowdown::Window>{} : EnemyAttackSlowdown::OwnWindowsOf(d));
-	}
-	// with this doc's hit lines as Save will write them (its bars decide which lines exist)
-	const EnemyAttackSlowdown::Plan plan = EnemyAttackSlowdown::PlaceText(m_slowdownReadable, SyncedSlowdownText({ { e.name, &e.doc } }), m_actorId, attacks, own);
-	for (const std::string& p : plan.problems)
-		problems.push_back(std::string(EnemyAttackSlowdown::kPath) + ": " + p + " (every hit needs its line there)");
-
-	// 3. a hit other data names ("<attack>.<hit>": the Director's rows, the impacts) must still exist, or the game
+	// 2. a hit other data names ("<attack>.<hit>": the Director's rows, the impacts) must still exist, or the game
 	// refuses that file at its next start
 	const std::string prefix = e.name + ".";
 	for (const auto& [file, n] : m_tuningTexts)
@@ -378,10 +330,8 @@ std::vector<std::string> TimelineTab::ProblemsOf(const Entry& e) const
 
 void TimelineTab::Refresh(Entry& e)
 {
-	ReadSlowdownFile();
 	e.text = TimelineFile::ToText(e.doc);
 	e.problems = e.Editable() ? ProblemsOf(e) : e.diskProblems;
-	PlaceSlowWindows();
 }
 
 void TimelineTab::Commit()
@@ -414,13 +364,6 @@ TimelineTab::Entry* TimelineTab::Current()
 const TimelineTab::Entry* TimelineTab::Selected() const
 {
 	return m_selected >= 0 && m_selected < (int)m_entries.size() ? &m_entries[m_selected] : nullptr;
-}
-
-int TimelineTab::SlowWindowCount(const std::string& name) const
-{
-	int n = 0;
-	for (const EnemyAttackSlowdown::Placed& p : m_slow.windows) n += p.attack->timeline == name ? 1 : 0;
-	return n;
 }
 
 int TimelineTab::DirtyCount() const
@@ -682,31 +625,6 @@ bool TimelineTab::Save()
 	e->diskProblems.clear();
 	e->diskText = e->text;
 	m_status = "Saved " + e->path + ": the game uses it from this timeline's next start";
-	// its hit lines in enemy_attacks.json follow its bars (deleted ones go, new ones get a line): written the same way
-	const std::string slowdown = SyncedSlowdownText({ { e->name, &e->doc } });
-	if (slowdown != m_slowdownText)
-	{
-		const std::string path = EnemyAttackSlowdown::kPath, slowTmp = path + ".tmp";
-		bool written = false;
-		{
-			std::ofstream out(slowTmp, std::ios::binary | std::ios::trunc);
-			out << slowdown;
-			out.flush();
-			written = (bool)out;
-		}
-		if (written && MoveFileExW(Debug::ToWideString(slowTmp.c_str()).c_str(), Debug::ToWideString(path.c_str()).c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
-		{
-			m_slowdownText = slowdown;
-			std::error_code stampError;
-			m_slowdownStamp = std::filesystem::last_write_time(path, stampError);
-			m_status += "; its hit lines in " + path + " updated";
-		}
-		else
-		{
-			DeleteFileA(slowTmp.c_str());
-			m_status = "Saved " + e->path + ", but " + path + " could not be updated (in use?): press Save again";
-		}
-	}
 	Debug::Log(Debug::ToWideString(("Timeline tab: saved " + e->path + " (written to " + tmp + ", then put in its place)\n").c_str()));
 	return true;
 }
@@ -719,8 +637,6 @@ float TimelineTab::SpeedAt(const Entry& e, int frame) const
 	float speed = 1.0f;
 	for (const Track& t : e.doc.tracks)
 		if (t.kind == Kind::PlaySpeed && frame >= t.start && frame < t.end) speed = t.speed;
-	for (const EnemyAttackSlowdown::Placed& p : m_slow.windows)
-		if (p.attack->timeline == e.name && frame >= p.window.start && frame < p.window.end) speed = p.window.speed;
 	return speed;
 }
 
@@ -840,12 +756,11 @@ void TimelineTab::DrawList(ImVec2 size)
 		const bool readable = e.Editable();
 		const std::string title = (readable ? e.doc.displayName : e.name) + (e.Dirty() ? "  *" : "");
 		dl->AddText(ImVec2(p.x + 8, p.y + 5), ImGui::GetColorU32(EditorStyle::kText), title.c_str());
-		const int slow = SlowWindowCount(e.name);
 		std::string sub;
 		ImVec4 colour = EditorStyle::kTextMuted;
 		if (!readable) { sub = "refused (" + std::to_string(e.diskProblems.size()) + " problems)"; colour = EditorStyle::kBad; }
 		else if (e.Dirty()) { sub = "unsaved changes" + (e.problems.empty() ? std::string() : ", " + std::to_string(e.problems.size()) + " problems"); colour = e.problems.empty() ? EditorStyle::kWarn : EditorStyle::kBad; }
-		else sub = e.name + ActorTimelines::kExtension + ", " + std::to_string(e.doc.length) + " f" + (slow > 0 ? ", " + std::to_string(slow) + " slow" : "");
+		else sub = e.name + ActorTimelines::kExtension + ", " + std::to_string(e.doc.length) + " f";
 		dl->AddText(ImVec2(p.x + 8, p.y + 7 + ImGui::GetTextLineHeight()), ImGui::GetColorU32(colour), sub.c_str());
 		ImGui::PopID();
 	}
@@ -916,19 +831,6 @@ void TimelineTab::DrawBody(Entry& e, ImVec2 size)
 
 	DrawProblems(e);
 	if (!e.Editable()) return;
-	if (!m_slow.problems.empty())
-	{
-		ImGui::PushStyleColor(ImGuiCol_ChildBg, EditorStyle::kWarningCard);
-		ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(16, 12));
-		ImGui::BeginChild("##slow_refused", ImVec2(0, 0), ImGuiChildFlags_Border | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysUseWindowPadding);
-		ImGui::TextColored(EditorStyle::kWarn, "%s is refused for these timelines, so no attack would get a slow wind-up:", EnemyAttackSlowdown::kPath);
-		for (const std::string& p : m_slow.problems) ImGui::BulletText("%s", p.c_str());
-		ImGui::EndChild();
-		ImGui::PopStyleVar();
-		ImGui::PopStyleColor();
-		ImGui::Dummy(ImVec2(0, 4));
-	}
-
 	DrawTransport(e);
 	EditorStyle::BeginCard("##lanes");
 	DrawLanes(e);
@@ -959,7 +861,7 @@ void TimelineTab::DrawLanes(Entry& e)
 	const int length = (std::max)(d.length, 1);
 	if (m_drag == Drag::None) m_laneFrames = LaneFrames(e);
 
-	// the rows: a heading, the clips (file order), a heading, the tracks (file order), the windows added at load
+	// the rows: a heading, the clips (file order), a heading, the tracks (file order)
 	struct Row { bool section = false; std::string label, sub; bool clip = false; int index = -1; };
 	std::vector<Row> rows;
 	rows.push_back({ true, "Animation", "clips in a row" });
@@ -968,15 +870,10 @@ void TimelineTab::DrawLanes(Entry& e)
 	for (int i = 0; i < (int)d.tracks.size(); ++i)
 	{
 		const Track& t = d.tracks[i];
-		std::string sub = t.kind == Kind::Hitbox ? t.hitbox + (t.swipe ? ", swipe" : "")
+		std::string sub = t.kind == Kind::Hitbox ? t.hitbox
 			: t.kind == Kind::Tracking ? t.tracking + ", " + Metres(t.reach.reach)
 			: t.kind == Kind::Param ? t.param + " on" : "play speed " + Speed(t.speed);
 		rows.push_back({ false, t.id, sub, false, i });
-	}
-	if (m_slow.covers) // only the actor whose timelines enemy_attacks.json covers gets slow wind-ups
-	{
-		rows.push_back({ true, "Added when the game loads", "" });
-		rows.push_back({ false, "slow wind-ups", "enemy_attacks.json", false, -1 });
 	}
 
 	ImDrawList* dl = ImGui::GetWindowDrawList();
@@ -1097,27 +994,14 @@ void TimelineTab::DrawLanes(Entry& e)
 			if (selected) dl->AddRect(a, b, ImGui::GetColorU32(EditorStyle::kText), kRounding, 0, 2.0f);
 			if (rowHovered && mouse.x >= a.x && mouse.x <= b.x)
 			{
-				tip = t.kind == Kind::Hitbox ? "hitbox \"" + t.hitbox + "\" is on, " + Frames(s, en) + (t.swipe ? "\nthe swipe clip: no slow wind-up" : "")
+				tip = t.kind == Kind::Hitbox ? "hitbox \"" + t.hitbox + "\" is on, " + Frames(s, en)
 					: t.kind == Kind::Tracking ? "moves toward the target (" + t.tracking + "), " + Frames(s, en) + "\nends " + Metres(t.reach.reach) + " from it"
 					: t.kind == Kind::Param ? "the state value \"" + t.param + "\" is on, " + Frames(s, en) + "\noff before and after"
 					: "plays " + Speed(t.speed) + ", " + Frames(s, en);
 				if (!t.note.empty()) tip += "\n" + t.note;
 			}
 		}
-		else
-		{
-			for (const EnemyAttackSlowdown::Placed& p : m_slow.windows)
-			{
-				if (p.attack->timeline != e.name) continue;
-				const ImVec2 a(X((float)p.window.start), y + kBarInset), b(X((float)p.window.end), y + h - kBarInset);
-				dl->AddRectFilled(a, b, ImGui::GetColorU32(EditorStyle::WithAlpha(kAddedColour, kBarAlpha)), kRounding);
-				barText(a, b, a.x, Speed(p.window.speed), y, h);
-				if (rowHovered && mouse.x >= a.x && mouse.x <= b.x)
-					tip = "slow wind-up before hit \"" + p.hit + "\": " + Frames(p.window.start, p.window.end) + " at " + Speed(p.window.speed) + p.note +
-					"\nplaced by the game from the hit's frames: move the hit and it moves along";
-			}
-		}
-		// the mouse: an edge resizes, the middle moves, the empty lane scrubs (the slow wind-ups are the game's, not editable)
+		// the mouse: an edge resizes, the middle moves, the empty lane scrubs
 		if (rowHovered && mouse.x >= x0 - kEdgeGrab)
 		{
 			hoverMode = Drag::Scrub;
@@ -1175,7 +1059,6 @@ void TimelineTab::DrawLanes(Entry& e)
 	key("tracking", ColourOf(Kind::Tracking));
 	key("play speed", ColourOf(Kind::PlaySpeed));
 	key("state value", ColourOf(Kind::Param));
-	if (m_slow.covers) key("added at load", kAddedColour); // only the actor the slow wind-ups file covers has them
 	ImGui::NewLine();
 }
 
@@ -1285,7 +1168,6 @@ void TimelineTab::DrawInspector(Entry& e)
 			if (ImGui::Selectable(c.id.c_str())) AddClip(c.id);
 		ImGui::EndCombo();
 	}
-	// Save writes a listed attack's hit lines in enemy_attacks.json itself, so there is nothing more to tell
 	EditorStyle::Hint("A new bar starts at the playhead.");
 
 	ImGui::Dummy(ImVec2(0, 10));
@@ -1326,7 +1208,6 @@ void TimelineTab::DrawTrackInspector(Entry& e, Track& t)
 	if (t.kind == Kind::Hitbox)
 	{
 		pick("Attack box", t.hitbox, m_offer.hitboxes);
-		ImGui::Checkbox("The swipe (gets no slow wind-up)", &t.swipe);
 	}
 	else if (t.kind == Kind::Param)
 	{
@@ -1469,84 +1350,4 @@ void TimelineTab::DrawNewTimeline()
 	ImGui::SameLine();
 	if (ImGui::Button("Cancel", ImVec2(110, 0))) ImGui::CloseCurrentPopup();
 	ImGui::EndPopup();
-}
-
-namespace
-{
-	// a small value on one line, the way enemy_attacks.json is written by hand: { "a": 1, "b": true }
-	std::string OneLine(const nlohmann::ordered_json& v)
-	{
-		if (!v.is_object()) return v.dump();
-		std::string s = "{";
-		bool first = true;
-		for (auto it = v.begin(); it != v.end(); ++it) { s += (first ? " " : ", ") + nlohmann::json(it.key()).dump() + ": " + OneLine(it.value()); first = false; }
-		return s + (first ? "}" : " }");
-	}
-	// the file's own layout: top keys one per line, every attack a block, every hit one line
-	std::string SlowdownToText(const nlohmann::ordered_json& j)
-	{
-		std::string s = "{\n";
-		size_t i = 0;
-		for (auto it = j.begin(); it != j.end(); ++it, ++i)
-		{
-			s += "  " + nlohmann::json(it.key()).dump() + ": ";
-			if (it.key() == "attacks" && it->is_object())
-			{
-				s += "{\n";
-				size_t a = 0;
-				for (auto at = it->begin(); at != it->end(); ++at, ++a)
-				{
-					if (at->empty()) { s += "    " + nlohmann::json(at.key()).dump() + ": {}" + (a + 1 < it->size() ? ",\n" : "\n"); continue; }
-					s += "    " + nlohmann::json(at.key()).dump() + ": {\n";
-					size_t h = 0;
-					for (auto hit = at->begin(); hit != at->end(); ++hit, ++h)
-						s += "      " + nlohmann::json(hit.key()).dump() + ": " + OneLine(hit.value()) + (h + 1 < at->size() ? ",\n" : "\n");
-					s += std::string("    }") + (a + 1 < it->size() ? ",\n" : "\n");
-				}
-				s += "  }";
-			}
-			else s += OneLine(it.value());
-			s += i + 1 < j.size() ? ",\n" : "\n";
-		}
-		return s + "}\n";
-	}
-}
-
-std::string TimelineTab::SyncedSlowdownText(const std::vector<std::pair<std::string, const Doc*>>& docs) const
-{
-	if (!m_slowdownReadable) return m_slowdownText;
-	nlohmann::ordered_json j = nlohmann::ordered_json::parse(m_slowdownText, nullptr, false);
-	// a file about another actor, or one the game refuses anyway: left exactly as it is (its own check reports it)
-	if (j.is_discarded() || !j.is_object() || !j.contains("actor") || !j["actor"].is_string() || j["actor"].get<std::string>() != m_actorId ||
-		!j.contains("attacks") || !j["attacks"].is_object())
-		return m_slowdownText;
-	nlohmann::ordered_json& attacks = j["attacks"];
-	bool changed = false;
-	for (const auto& [name, doc] : docs)
-	{
-		const std::vector<EnemyAttackSlowdown::Hit> hits = EnemyAttackSlowdown::HitsOf(*doc);
-		nlohmann::ordered_json before = attacks.contains(name) ? attacks[name] : nlohmann::ordered_json::object();
-		nlohmann::ordered_json after = nlohmann::ordered_json::object();
-		for (const EnemyAttackSlowdown::Hit& hit : hits)
-		{
-			// a line it already had keeps its settings; the swipe flag always follows the bar (the game checks they match)
-			nlohmann::ordered_json line = before.contains(hit.id) && before[hit.id].is_object() ? before[hit.id] : nlohmann::ordered_json::object();
-			line["swipe"] = hit.swipe;
-			after[hit.id] = line;
-		}
-		// only attacks the file already lists: the game takes its attacks from the actor file, and refuses a name here that
-		// the actor doesn't attack with, so a timeline not listed yet is left for its own "is missing" problem to name
-		if (!attacks.contains(name)) continue;
-		if (after != before) { attacks[name] = after; changed = true; }
-	}
-	if (!changed) return m_slowdownText;
-	// the file keeps its own line endings, so a diff shows only the lines that changed
-	std::string text = SlowdownToText(j);
-	if (m_slowdownText.find("\r\n") != std::string::npos)
-	{
-		std::string crlf;
-		for (char c : text) { if (c == '\n') crlf += '\r'; crlf += c; }
-		text = crlf;
-	}
-	return text;
 }

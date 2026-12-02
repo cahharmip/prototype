@@ -223,7 +223,7 @@ bool TimelineFile::Parse(const std::string& text, Doc& doc, std::vector<std::str
 			}
 			Str(s, t, "id", track.id, where);
 			where = TrackWhere(i, track);
-			if (track.kind == Kind::Hitbox) s.Keys(t, where, { "type", "id", "start", "end", "note", "hitbox", "swipe" });
+			if (track.kind == Kind::Hitbox) s.Keys(t, where, { "type", "id", "start", "end", "note", "hitbox" });
 			else if (track.kind == Kind::Tracking) s.Keys(t, where, { "type", "id", "start", "end", "note", "tracking", "reach", "warpGain", "maxStep" });
 			else if (track.kind == Kind::Param) s.Keys(t, where, { "type", "id", "start", "end", "note", "param" });
 			else s.Keys(t, where, { "type", "id", "start", "end", "note", "speed" });
@@ -231,10 +231,7 @@ bool TimelineFile::Parse(const std::string& text, Doc& doc, std::vector<std::str
 			s.Int(t, "end", track.end, track.start + 1, length, where);
 			if (t.contains("note")) Str(s, t, "note", track.note, where);
 			if (track.kind == Kind::Hitbox)
-			{
-				Str(s, t, "hitbox", track.hitbox, where);
-				JsonStrict::Bool(s, t, "swipe", track.swipe, where);
-			}
+			Str(s, t, "hitbox", track.hitbox, where);
 			else if (track.kind == Kind::Tracking)
 			{
 				Str(s, t, "tracking", track.tracking, where);
@@ -302,7 +299,6 @@ std::string TimelineFile::ToText(const Doc& doc)
 		if (t.kind == Kind::Tracking) out += ", \"tracking\": " + Text(t.tracking);
 		if (t.kind == Kind::Param) out += ", \"param\": " + Text(t.param);
 		out += ", \"start\": " + i(t.start) + ", \"end\": " + i(t.end);
-		if (t.kind == Kind::Hitbox) out += std::string(", \"swipe\": ") + (t.swipe ? "true" : "false");
 		if (t.kind == Kind::Tracking)
 			out += ", \"reach\": " + Number(t.reach.reach) + ", \"warpGain\": " + Number(t.reach.warpGain) + ", \"maxStep\": " + Number(t.reach.maxStep);
 		if (t.kind == Kind::PlaySpeed) out += ", \"speed\": " + Number(t.speed);

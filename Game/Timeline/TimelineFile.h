@@ -64,7 +64,6 @@ namespace TimelineFile
 		int start = 0;        // [start, end) in timeline frames
 		int end = 0;
 		std::string hitbox;   // hitbox: which attack box
-		bool swipe = false;   // hitbox: this hit is the swipe clip (it gets no slow wind-up)
 		std::string tracking; // tracking: which motion (its registered id)
 		Reach reach;          // tracking: its numbers
 		float speed = 1.0f;   // playSpeed: timeline frames per tick

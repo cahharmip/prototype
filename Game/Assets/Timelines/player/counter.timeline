@@ -7,7 +7,7 @@
     { "clip": "player_counter_attack_kick", "start": 0, "clipIn": 32, "clipOut": 152 }
   ],
   "tracks": [
-    { "type": "hitbox", "id": "knee", "hitbox": "leftLeg", "start": 70, "end": 78, "swipe": false,
+    { "type": "hitbox", "id": "knee", "hitbox": "leftLeg", "start": 70, "end": 78,
       "note": "the knee's contact is at frame 30" },
     { "type": "param", "id": "armor", "param": "armor", "start": 69, "end": 75,
       "note": "a hit on the body around the knee's contact is absorbed" },

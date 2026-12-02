@@ -9,7 +9,7 @@
   "tracks": [
     { "type": "param", "id": "cancel", "param": "cancelWindow", "start": 22, "end": 45,
       "note": "from here to the end: dodge, move or the next hit may cut it" },
-    { "type": "hitbox", "id": "hit", "hitbox": "leftFist", "start": 10, "end": 17, "swipe": false },
+    { "type": "hitbox", "id": "hit", "hitbox": "leftFist", "start": 10, "end": 17 },
     { "type": "playSpeed", "id": "slow", "start": 0, "end": 45, "speed": 0.75,
       "note": "the heavy hits play slower than the light ones" }
   ]

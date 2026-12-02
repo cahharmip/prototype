@@ -349,7 +349,7 @@ void Enemy::SetupAnimation()
 	for (size_t i = 0; i < m_body.colliders.size(); ++i)
 		if (m_body.colliders[i].role == ActorBody::ColliderRole::Attack) bindings.hitboxes.push_back({ m_body.colliders[i].id, m_colliders[i] });
 	bindings.motions = this;
-	std::vector<EnemyAttackSlowdown::Attack>& attacks = m_attacks;
+	std::vector<AttackHits::Attack>& attacks = m_attacks;
 	for (const std::string& name : m_attackNames)
 	{
 		TimelineFile::Doc doc;
@@ -368,17 +368,15 @@ void Enemy::SetupAnimation()
 		}
 		m_timeline_playlist->AddTimeline(timeline, name);
 		if (refused) m_refusedAttacks.push_back(name);
-		attacks.push_back({ name, timeline, refused ? std::vector<EnemyAttackSlowdown::Hit>{} : EnemyAttackSlowdown::HitsOf(doc), refused });
+		attacks.push_back({ name, timeline, refused ? std::vector<AttackHits::Hit>{} : AttackHits::HitsOf(doc), refused });
 		if (!refused) file.doc = doc;
 		m_attackFiles.push_back(file);
 	}
 
-	// every hit's wind-up plays slower (enemy_attacks.json), placed from each hit's collider window
-	m_slowdownApplied = EnemyAttackSlowdown::Apply(EnemyAttackSlowdown::kPath, m_actorId, attacks);
 	m_directorEventNames = EnemyAttackEvents::Attach(EnemyAttackEvents::kPath, m_actorId, attacks,
 		[this](const char* id, const std::string& name) { PostToDirector(id, name); });
 	m_directorEventNames.push_back({ "EnemyRoar", "" });
-	for (const EnemyAttackSlowdown::Attack& a : attacks) m_directorEventNames.push_back({ "EnemyAttackEnded", a.timeline });
+	for (const AttackHits::Attack& a : attacks) m_directorEventNames.push_back({ "EnemyAttackEnded", a.timeline });
 
 	// Between attacks. Run / strafe loop until the state leaves; the roar is cut to its loud part.
 	Timeline* run = new OneShotTimeline(m_animator, "monster_run");
@@ -717,9 +715,8 @@ void Enemy::WatchAttackFiles()
 	}
 }
 
-// The same load as at start (the file's check against the names this enemy offers), then the slow wind-ups placed
-// with enemy_attacks.json checked whole again, then the Director's beats. Anything refused: the attack keeps the
-// timeline it plays now.
+// The same load as at start (the file's check against the names this enemy offers), then the Director's beats.
+// A refused file: the attack keeps the timeline it plays now.
 void Enemy::ReloadAttack(size_t index)
 {
 	AttackFile& file = m_attackFiles[index];
@@ -732,24 +729,8 @@ void Enemy::ReloadAttack(size_t index)
 		Debug::Log(L"Enemy: the changed \"" + wname + L"\" file is refused (problems above), the attack keeps the timeline it had\n");
 		return;
 	}
-	std::vector<EnemyAttackSlowdown::Attack> attacks = m_attacks;
-	attacks[index] = { name, timeline, EnemyAttackSlowdown::HitsOf(doc), false };
-	if (m_slowdownApplied)
-	{
-		std::vector<std::vector<EnemyAttackSlowdown::Window>> own;
-		for (size_t i = 0; i < m_attackFiles.size(); ++i)
-			own.push_back(attacks[i].refused ? std::vector<EnemyAttackSlowdown::Window>{} : EnemyAttackSlowdown::OwnWindowsOf(i == index ? doc : m_attackFiles[i].doc));
-		std::vector<std::string> problems;
-		if (!EnemyAttackSlowdown::ApplyOne(EnemyAttackSlowdown::kPath, m_actorId, attacks, own, index, problems))
-		{
-			std::wstring msg = L"Enemy: the changed \"" + wname + L"\" file is refused, " + Debug::ToWideString(EnemyAttackSlowdown::kPath) +
-				L" does not fit it (" + std::to_wstring(problems.size()) + L" problems), the attack keeps the timeline it had:\n";
-			for (const std::string& p : problems) msg += L"  - " + Debug::ToWideString(p.c_str()) + L"\n";
-			Debug::Log(msg);
-			delete timeline;
-			return;
-		}
-	}
+	std::vector<AttackHits::Attack> attacks = m_attacks;
+	attacks[index] = { name, timeline, AttackHits::HitsOf(doc), false };
 	EnemyAttackEvents::Attach(EnemyAttackEvents::kPath, m_actorId, attacks, [this](const char* id, const std::string& n) { PostToDirector(id, n); }, name);
 	delete file.reloaded; // saved twice before its next start: the newer one wins
 	file.reloaded = timeline;
@@ -765,7 +746,7 @@ void Enemy::UseReloadedAttack(const std::string& name)
 		if (name != m_attackNames[i] || file.reloaded == nullptr) continue;
 		if (!m_timeline_playlist->Replace(name, file.reloaded)) { file.reloaded = nullptr; return; } // deleted, logged by the playlist
 		m_attacks[i].target = file.reloaded;
-		m_attacks[i].hits = EnemyAttackSlowdown::HitsOf(file.reloadedDoc);
+		m_attacks[i].hits = AttackHits::HitsOf(file.reloadedDoc);
 		m_attacks[i].refused = false;
 		file.doc = file.reloadedDoc;
 		file.reloaded = nullptr;

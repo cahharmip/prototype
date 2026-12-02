@@ -49,13 +49,13 @@ namespace
 }
 
 EnemyAttackEvents::Names EnemyAttackEvents::Attach(const std::string& path, const std::string& actorId,
-	const std::vector<EnemyAttackSlowdown::Attack>& attacks, const Post& post, const std::string& only)
+	const std::vector<AttackHits::Attack>& attacks, const Post& post, const std::string& only)
 {
 	std::vector<std::string> hitNames, refused;
-	for (const EnemyAttackSlowdown::Attack& a : attacks)
+	for (const AttackHits::Attack& a : attacks)
 	{
 		if (a.refused) refused.push_back(a.timeline);
-		for (const EnemyAttackSlowdown::Hit& h : a.hits) hitNames.push_back(a.timeline + "." + h.id);
+		for (const AttackHits::Hit& h : a.hits) hitNames.push_back(a.timeline + "." + h.id);
 	}
 	std::vector<std::string> problems;
 	const std::vector<std::string> impacts = ReadImpacts(path, actorId, hitNames, refused, problems);
@@ -68,17 +68,17 @@ EnemyAttackEvents::Names EnemyAttackEvents::Attach(const std::string& path, cons
 	}
 
 	Names names;
-	for (const EnemyAttackSlowdown::Attack& attack : attacks)
+	for (const AttackHits::Attack& attack : attacks)
 	{
 		if (attack.refused) continue; // it never plays an attack, so it has no beats
 		if (!only.empty() && attack.timeline != only) continue;
 		const std::string timeline = attack.timeline;
 		attack.target->AddTrack(new EventTimelineTrack(0, 0, [post, timeline] { post("EnemyAttackStarted", timeline); }, nullptr));
 		names.push_back({ "EnemyAttackStarted", timeline });
-		std::vector<EnemyAttackSlowdown::Hit> hits = attack.hits;
+		std::vector<AttackHits::Hit> hits = attack.hits;
 		std::sort(hits.begin(), hits.end(), [](const auto& a, const auto& b) { return a.colliderStart < b.colliderStart; });
 		int windupStart = 0;
-		for (const EnemyAttackSlowdown::Hit& hit : hits)
+		for (const AttackHits::Hit& hit : hits)
 		{
 			const std::string name = timeline + "." + hit.id;
 			const bool impact = std::find(impacts.begin(), impacts.end(), name) != impacts.end();

@@ -1,5 +1,5 @@
 #pragma once
-#include "EnemyAttackSlowdown.h"
+#include "AttackHits.h"
 #include <functional>
 #include <string>
 #include <utility>
@@ -24,6 +24,6 @@ namespace EnemyAttackEvents
 	// Adds the tracks. A refused file (every problem in one message) adds the timing beats but no impact.
 	// Returns every (event id, name) the tracks can post, so the Director can refuse a row naming none of them.
 	// `only` = add the tracks to that attack alone (a reloaded file); the impacts are still checked against every attack.
-	Names Attach(const std::string& path, const std::string& actorId, const std::vector<EnemyAttackSlowdown::Attack>& attacks,
+	Names Attach(const std::string& path, const std::string& actorId, const std::vector<AttackHits::Attack>& attacks,
 		const Post& post, const std::string& only = "");
 }

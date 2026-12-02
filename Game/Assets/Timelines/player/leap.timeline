@@ -11,6 +11,6 @@
       "note": "the clip leaps in place: the body is pulled to the target over the flight, landing at strike range" },
     { "type": "param", "id": "cancel", "param": "cancelWindow", "start": 44, "end": 77,
       "note": "from here to the end: dodge, move or the next hit may cut it" },
-    { "type": "hitbox", "id": "hit", "hitbox": "rightFist", "start": 23, "end": 30, "swipe": false }
+    { "type": "hitbox", "id": "hit", "hitbox": "rightFist", "start": 23, "end": 30 }
   ]
 }

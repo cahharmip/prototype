@@ -9,6 +9,6 @@
   "tracks": [
     { "type": "param", "id": "next", "param": "handOver", "start": 44, "end": 77,
       "note": "the next Fury strike takes over here" },
-    { "type": "hitbox", "id": "hit", "hitbox": "rightFist", "start": 23, "end": 30, "swipe": false }
+    { "type": "hitbox", "id": "hit", "hitbox": "rightFist", "start": 23, "end": 30 }
   ]
 }

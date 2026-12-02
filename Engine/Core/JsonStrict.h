@@ -1,7 +1,7 @@
 #pragma once
 // Q-13 strict reading of a settings file: every key known, present, the right type and in range, or the problem is
 // listed; the caller refuses the whole file with every problem in one message (never a silent default). Shared by
-// the files that are read strictly (fight.json's screen sections, enemy_attacks.json). Include only from .cpp files
+// the files that are read strictly (fight.json's screen sections, the .timeline files). Include only from .cpp files
 // (JsonUtil.h pulls in the full nlohmann/json header).
 #include "JsonUtil.h"
 #include <cstdio>
