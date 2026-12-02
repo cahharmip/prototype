@@ -19,6 +19,9 @@
     { "type": "playSpeed", "id": "thrustSnap", "start": 80, "end": 106, "speed": 2.0 },
     { "type": "playSpeed", "id": "punchWindup", "start": 0, "end": 18, "speed": 0.4 },
     { "type": "playSpeed", "id": "hookLeftWindup", "start": 27, "end": 45, "speed": 0.5 },
-    { "type": "playSpeed", "id": "thrustWindup", "start": 70, "end": 80, "speed": 0.5 }
+    { "type": "playSpeed", "id": "thrustWindup", "start": 70, "end": 80, "speed": 0.5 },
+    { "type": "vfx", "id": "vfx1", "effect": "slam_dust", "start": 2, "end": 13, "offsetY": 0.0, "scale": 2.0 },
+    { "type": "vfx", "id": "vfx2", "effect": "slam_dust", "start": 32, "end": 42, "offsetY": 0.0, "scale": 2.0 },
+    { "type": "vfx", "id": "vfx3", "effect": "slam_dust", "start": 71, "end": 81, "offsetY": 0.0, "scale": 2.0 }
   ]
 }

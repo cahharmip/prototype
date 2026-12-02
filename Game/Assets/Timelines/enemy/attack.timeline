@@ -10,6 +10,7 @@
     { "type": "tracking", "id": "aim", "tracking": "swipe", "start": 0, "end": 67, "reach": 3.32, "warpGain": 0.15, "maxStep": 0.1,
       "note": "0-40% of the clip is the wind-up; turning stops at 42%, the direction is locked from there" },
     { "type": "hitbox", "id": "swipe", "hitbox": "leftHand", "start": 76, "end": 99,
-      "note": "the hand comes down in front at 48-62% of the clip; later it would still hit during the recovery" }
+      "note": "the hand comes down in front at 48-62% of the clip; later it would still hit during the recovery" },
+    { "type": "vfx", "id": "vfx1", "effect": "slam_dust", "start": 6, "end": 26, "offsetY": 0.0, "scale": 2.0 }
   ]
 }

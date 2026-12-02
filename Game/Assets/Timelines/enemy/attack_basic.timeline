@@ -11,6 +11,8 @@
     { "type": "hitbox", "id": "hookLeft", "hitbox": "leftHand", "start": 20, "end": 30 },
     { "type": "hitbox", "id": "hookRight", "hitbox": "rightHand", "start": 58, "end": 68 },
     { "type": "playSpeed", "id": "hookLeftWindup", "start": 0, "end": 12, "speed": 0.4 },
-    { "type": "playSpeed", "id": "hookRightWindup", "start": 48, "end": 58, "speed": 0.5 }
+    { "type": "playSpeed", "id": "hookRightWindup", "start": 48, "end": 58, "speed": 0.5 },
+    { "type": "vfx", "id": "vfx1", "effect": "slam_dust", "start": 3, "end": 9, "offsetY": 0.0, "scale": 2.0 },
+    { "type": "vfx", "id": "vfx2", "effect": "slam_dust", "start": 54, "end": 60, "offsetY": 0.0, "scale": 2.0 }
   ]
 }
