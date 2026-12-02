@@ -36,6 +36,7 @@ TimelineFile::Offer ActorTimelines::OfferOf(const ActorBody::BodyDef& body, cons
 	TimelineFile::Offer offer;
 	offer.hitboxes = HitboxNames(body);
 	offer.tracking = MotionRegistry::IdsFor(BodyTurnsForMotions(actorId));
+	offer.vfx = TimelineFile::VfxNames();
 	offer.clipFrames = [clips = body.clips](const std::string& clip)
 		{
 			for (const ActorBody::ClipDef& c : clips)

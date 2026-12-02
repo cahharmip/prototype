@@ -623,12 +623,7 @@ void ScenarioDirector::PlayVerb(const Verb& v, Context& ctx)
 	else if (name == "vfx.PlayAtSource")
 	{
 		if (m_vfx == nullptr || ctx.attacker == nullptr) return;
-		const DirectX::XMFLOAT3 p = ctx.attacker->transform->GetPosition();
-		const float yaw = DirectX::XMConvertToRadians(ctx.attacker->transform->GetRotation().y);
-		VfxContext vc;
-		vc.position = { p.x, p.y + v.Num("offsetY"), p.z };
-		vc.direction = { sinf(yaw), 0.0f, cosf(yaw) };
-		m_vfx->Play(v.Text("effect"), vc);
+		m_vfx->Play(v.Text("effect"), VfxLibrary::AtFeet(*ctx.attacker, v.Num("offsetY"), 1.0f));
 	}
 }
 

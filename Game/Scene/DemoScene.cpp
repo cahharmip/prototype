@@ -132,6 +132,7 @@ void DemoScene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Rendere
 		const float scale = body->DefaultScale();
 		body->transform->SetScale(scale, scale, scale);
 		body->Motor()->SetCamera(m_camera);
+		body->SetVfx(&m_vfx);
 		member.actor->behavior.Start();
 		if (member.actor->id == kPlayerActorId)
 		{
@@ -156,6 +157,7 @@ void DemoScene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Rendere
 	{
 		m_enemy = std::move(cast.enemy);
 		m_enemy->Init(device);
+		m_enemy->SetVfx(&m_vfx);
 		const float scale = m_enemy->DefaultScale();
 		m_enemy->transform->SetScale(scale, scale, scale);
 		m_enemy->transform->SetPosition(5.0f, 0.0f, 5.0f);

@@ -1,4 +1,5 @@
 #include "ActorBody.h"
+#include "../../../Engine/Core/VfxLibrary.h"
 #include "BodyMotor.h"
 #include "../Runtime/Actor.h"
 #include "../../../Engine/Library/nlohmann/json.hpp"
@@ -413,6 +414,10 @@ TimelineFile::Bindings ActorBody::FileBindings()
 	for (size_t i = 0; i < m_def.colliders.size() && i < m_colliders.size(); ++i)
 		if (m_def.colliders[i].role == ColliderRole::Attack) bindings.hitboxes.push_back({ m_def.colliders[i].id, m_colliders[i] });
 	bindings.motions = this;
+	bindings.vfx = [this](const std::string& effect, float offsetY, float scale)
+		{
+			if (m_vfx != nullptr) m_vfx->Play(effect, VfxLibrary::AtFeet(*this, offsetY, scale));
+		};
 	return bindings;
 }
 

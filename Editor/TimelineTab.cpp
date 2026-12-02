@@ -42,7 +42,7 @@ namespace
 	constexpr size_t kUndoSteps = 200;
 	constexpr int kNewBarFrames = 10;      // a new bar's length
 	// how much a number moves per pixel dragged on its field
-	constexpr float kReachDragStep = 0.01f, kGainDragStep = 0.005f, kStepDragStep = 0.005f, kSpeedDragStep = 0.01f;
+	constexpr float kReachDragStep = 0.01f, kGainDragStep = 0.005f, kStepDragStep = 0.005f, kSpeedDragStep = 0.01f, kVfxDragStep = 0.01f;
 
 	// one colour per kind of lane, from the editor palette, so a lane's kind reads before its name
 	const ImVec4& ColourOf(Kind kind)
@@ -52,6 +52,7 @@ namespace
 		case Kind::Hitbox: return EditorStyle::kChipMode; // not the error red: a hitbox is not a problem
 		case Kind::Tracking: return EditorStyle::kChipAttribute;
 		case Kind::Param: return EditorStyle::kChipCurrent; // a value of the current state, as in the Behavior tab
+		case Kind::Vfx: return EditorStyle::kChipEvent; // something that happens once, like an event chip
 		default: return EditorStyle::kChipEffect;
 		}
 	}
@@ -65,6 +66,7 @@ namespace
 		case Kind::Hitbox: return "Hitbox (attack box on)";
 		case Kind::Tracking: return "Tracking (moves toward the target)";
 		case Kind::Param: return "State value on";
+		case Kind::Vfx: return "VFX (plays an effect at its start)";
 		default: return "Play speed";
 		}
 	}
@@ -509,6 +511,12 @@ void TimelineTab::AddTrack(Kind kind)
 		const std::vector<std::string> params = OfferFor(e->name).params;
 		t.param = params.empty() ? std::string() : params.front(); // none: the check says no state plays this file
 	}
+	else if (kind == Kind::Vfx)
+	{
+		t.id = UniqueId(e->doc, "vfx");
+		const auto dust = std::find(m_offer.vfx.begin(), m_offer.vfx.end(), "slam_dust");
+		t.effect = dust != m_offer.vfx.end() ? *dust : m_offer.vfx.empty() ? std::string() : m_offer.vfx.front();
+	}
 	else { t.id = UniqueId(e->doc, "speed"); t.speed = 1.0f; }
 	e->doc.tracks.push_back(t);
 	SelectTrack((int)e->doc.tracks.size() - 1);
@@ -872,7 +880,8 @@ void TimelineTab::DrawLanes(Entry& e)
 		const Track& t = d.tracks[i];
 		std::string sub = t.kind == Kind::Hitbox ? t.hitbox
 			: t.kind == Kind::Tracking ? t.tracking + ", " + Metres(t.reach.reach)
-			: t.kind == Kind::Param ? t.param + " on" : "play speed " + Speed(t.speed);
+			: t.kind == Kind::Param ? t.param + " on"
+			: t.kind == Kind::Vfx ? "vfx " + t.effect : "play speed " + Speed(t.speed);
 		rows.push_back({ false, t.id, sub, false, i });
 	}
 
@@ -989,7 +998,8 @@ void TimelineTab::DrawLanes(Entry& e)
 			if (t.kind == Kind::Tracking) dl->AddLine(ImVec2(a.x, b.y - 1), ImVec2(b.x, a.y + 1), ImGui::GetColorU32(EditorStyle::WithAlpha(EditorStyle::kOnFill, 0.5f)), 1.5f); // t ramps 0 -> 1
 			const std::string text = t.kind == Kind::Hitbox ? "hit " + std::to_string(s) + "-" + std::to_string(en)
 				: t.kind == Kind::Tracking ? Metres(t.reach.reach) + "  " + std::to_string(s) + "-" + std::to_string(en)
-				: t.kind == Kind::Param ? t.param + " " + std::to_string(s) + "-" + std::to_string(en) : Speed(t.speed);
+				: t.kind == Kind::Param ? t.param + " " + std::to_string(s) + "-" + std::to_string(en)
+				: t.kind == Kind::Vfx ? t.effect + " @" + std::to_string(s) : Speed(t.speed);
 			barText(a, b, a.x, text, y, h);
 			if (selected) dl->AddRect(a, b, ImGui::GetColorU32(EditorStyle::kText), kRounding, 0, 2.0f);
 			if (rowHovered && mouse.x >= a.x && mouse.x <= b.x)
@@ -997,6 +1007,7 @@ void TimelineTab::DrawLanes(Entry& e)
 				tip = t.kind == Kind::Hitbox ? "hitbox \"" + t.hitbox + "\" is on, " + Frames(s, en)
 					: t.kind == Kind::Tracking ? "moves toward the target (" + t.tracking + "), " + Frames(s, en) + "\nends " + Metres(t.reach.reach) + " from it"
 					: t.kind == Kind::Param ? "the state value \"" + t.param + "\" is on, " + Frames(s, en) + "\noff before and after"
+					: t.kind == Kind::Vfx ? "plays \"" + t.effect + "\" at frame " + std::to_string(s) + " (the bar's start)"
 					: "plays " + Speed(t.speed) + ", " + Frames(s, en);
 				if (!t.note.empty()) tip += "\n" + t.note;
 			}
@@ -1059,6 +1070,7 @@ void TimelineTab::DrawLanes(Entry& e)
 	key("tracking", ColourOf(Kind::Tracking));
 	key("play speed", ColourOf(Kind::PlaySpeed));
 	key("state value", ColourOf(Kind::Param));
+	key("vfx", ColourOf(Kind::Vfx));
 	ImGui::NewLine();
 }
 
@@ -1161,6 +1173,8 @@ void TimelineTab::DrawInspector(Entry& e)
 	if (EditorStyle::QuietButton("+ Play speed")) AddTrack(Kind::PlaySpeed);
 	ImGui::SameLine();
 	if (EditorStyle::QuietButton("+ State value")) AddTrack(Kind::Param);
+	ImGui::SameLine();
+	if (EditorStyle::QuietButton("+ VFX")) AddTrack(Kind::Vfx);
 	ImGui::SetNextItemWidth(260);
 	if (ImGui::BeginCombo("##addclip", "+ Clip (after the last one)"))
 	{
@@ -1237,6 +1251,16 @@ void TimelineTab::DrawTrackInspector(Entry& e, Track& t)
 		number(MotionNumber::WarpGain, "Warp gain", &t.reach.warpGain, kGainDragStep, kWarpGainMin, kWarpGainMax, "%.3f", "Share of the gap closed per frame.");
 		number(MotionNumber::MaxStep, "Max step (m / frame)", &t.reach.maxStep, kStepDragStep, kMaxStepMin, kMaxStepMax, "%.3f",
 			"The most it slides in one frame.");
+	}
+	else if (t.kind == Kind::Vfx)
+	{
+		pick("Effect", t.effect, m_offer.vfx);
+		ImGui::SetNextItemWidth(200);
+		ImGui::DragFloat("Height (m)", &t.offsetY, kVfxDragStep, kVfxOffsetMin, kVfxOffsetMax, "%.2f");
+		ImGui::SetNextItemWidth(200);
+		ImGui::DragFloat("Size (x)", &t.scale, kVfxDragStep, kVfxScaleMin, kVfxScaleMax, "%.2f");
+		EditorStyle::Hint("Plays once when the playhead reaches the bar's start, at the actor's feet + height, facing its way. "
+			"The effects are the files in Game/Assets/Vfx/. The preview here doesn't draw effects; the game does.");
 	}
 	else
 	{

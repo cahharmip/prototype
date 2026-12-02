@@ -1,4 +1,5 @@
 #include "Enemy.h"
+#include "../../Engine/Core/VfxLibrary.h"
 #include "../../Engine/Core/MaterialFile.h"
 #include "../../Engine/Core/ResourceManager.h"
 #include "../Timeline/EnemyIdleTimeline.h"
@@ -349,6 +350,10 @@ void Enemy::SetupAnimation()
 	for (size_t i = 0; i < m_body.colliders.size(); ++i)
 		if (m_body.colliders[i].role == ActorBody::ColliderRole::Attack) bindings.hitboxes.push_back({ m_body.colliders[i].id, m_colliders[i] });
 	bindings.motions = this;
+	bindings.vfx = [this](const std::string& effect, float offsetY, float scale)
+		{
+			if (m_vfx != nullptr) m_vfx->Play(effect, VfxLibrary::AtFeet(*this, offsetY, scale));
+		};
 	std::vector<AttackHits::Attack>& attacks = m_attacks;
 	for (const std::string& name : m_attackNames)
 	{

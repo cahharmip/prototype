@@ -20,6 +20,7 @@ class Collider;
 class MeshRenderer;
 class Skeleton;
 class TimelinePlaylist;
+class VfxLibrary;
 
 // An actor's body (S2b): the GameObject that carries what the actor file's "body" section declares: the model and
 // its materials, the clips, the colliders (D-55), and the timeline it stands in when nothing else plays. It has NO
@@ -127,6 +128,8 @@ public:
 	// what a .timeline file played on this body may name: its attack colliders (by id, in the body section's order),
 	// its animator, the registered motions it can run (on itself); a Task adds its state's params
 	TimelineFile::Bindings FileBindings();
+	// the effects a vfx bar plays (the scene's library, set after the body is built; none set = the bar plays nothing)
+	void SetVfx(VfxLibrary* vfx) { m_vfx = vfx; }
 
 	// an attack starts (a strike, a counter): a new attack id (each victim takes one hit per id), the tag the status
 	// resolver and the Director's cue table key on, whether the enemy's counter box may take it, and the side the
@@ -166,6 +169,7 @@ public:
 	static constexpr const char* kHpAttribute = "hp";
 
 private:
+	VfxLibrary* m_vfx = nullptr;
 	void SetupColliders();
 	static void PlaceOnLimb(Skeleton& skeleton, BaseCollider* box, const ColliderDef& def);
 	HitResult ClassifyHit(const std::vector<HitInfo>& hits);

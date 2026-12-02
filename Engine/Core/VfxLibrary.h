@@ -8,6 +8,8 @@
 #include <string>
 #include <vector>
 
+class GameObject;
+
 // Where and how an effect plays (filled by the gameplay code at the moment it fires)
 struct VfxContext
 {
@@ -31,6 +33,8 @@ public:
 	bool Init(ID3D11Device* device, ParticleSystem* particles, const std::string& folder); // atlas + every *.vfx.json
 	void Update(float gameDeltaTime);                   // once per sim tick: delayed emitters, looped ones (world time), the file watch
 	void Play(const std::string& name, const VfxContext& ctx);
+	// at a body's feet + offsetY, facing its way, at `scale` (a timeline's vfx bar, the Director's vfx.PlayAtSource)
+	static VfxContext AtFeet(const GameObject& body, float offsetY, float scale);
 	int PlayLooped(const std::string& name, const VfxContext& ctx); // a handle; runs until Stop (fire, a torch)
 	void Stop(int handle);
 	// a looped effect's context from now on (its source moved: an aura on a body); live particles stay where they are

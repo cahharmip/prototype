@@ -26,6 +26,8 @@
 
 class ParticleSystem;
 
+class VfxLibrary;
+
 class Enemy : public GameObject, public IAttacker, public IHitReceiver, public MotionOwner, public MotionTurner
 {
 public:
@@ -91,6 +93,8 @@ public:
 	int HeadlessStagger() const { return (int)m_attributes.Value(m_staggerSlot); }
 	float HeadlessFrame() const { return m_timeline_playlist->CurrentFrame(); }
 	// the next attack (run-in or after a roar) is this timeline and the cooldown ends now; the enemy's own states bring it in
+	// the effects its attacks' vfx bars play (the scene's library); none set = they play nothing
+	void SetVfx(VfxLibrary* vfx) { m_vfx = vfx; }
 	void ForceNextAttack(const std::string& timeline) { m_headlessAttack = timeline; m_attackCooldown = 0.0f; }
 	// tuning help (enemy_attack_test.json): every attack is the same one, so a change can be watched again and again;
 	// each call moves to the next attack (its timeline files, by name), after the last one it is off
@@ -101,6 +105,7 @@ public:
 	bool MaterialFileLoaded() const { return m_materials != nullptr && m_materials->loaded; } // R09c: false = defaults shown
 
 private:
+	VfxLibrary* m_vfx = nullptr;
 	struct ActionStatus
 	{
 		uint32_t attackId = 0; // written ONLY by the Attacking state OnEnter

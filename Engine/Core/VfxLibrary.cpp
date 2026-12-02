@@ -1,4 +1,5 @@
 #include "VfxLibrary.h"
+#include "GameObject.h"
 #include "JsonUtil.h"
 #include "GameTime.h"
 #include "../Library/imgui/imgui.h"
@@ -419,4 +420,15 @@ void VfxLibrary::DrawDebugUI(const std::function<VfxContext()>& where)
 		ImGui::Text("%s (%zu emitters)", name.c_str(), effect.emitters.size());
 		ImGui::PopID();
 	}
+}
+
+VfxContext VfxLibrary::AtFeet(const GameObject& body, float offsetY, float scale)
+{
+	const DirectX::XMFLOAT3 p = body.transform->GetPosition();
+	const float yaw = DirectX::XMConvertToRadians(body.transform->GetRotation().y);
+	VfxContext ctx;
+	ctx.position = { p.x, p.y + offsetY, p.z };
+	ctx.direction = { sinf(yaw), 0.0f, cosf(yaw) };
+	ctx.scale = scale;
+	return ctx;
 }

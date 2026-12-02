@@ -20,6 +20,8 @@ class BaseCollider;
 //   "playSpeed" the timeline plays `speed` timeline frames per tick in [start, end) (PlaySpeedTrack)
 //   "param"    a state param (an on / off value the state declares) is on in [start, end) and off outside it
 //              (StateTimelineTrack<bool>): what the state's rows read, e.g. its cancel window or its armor
+//   "vfx"      an effect (Game/Assets/Vfx/<effect>.vfx.json) plays once when the playhead reaches `start`, at the
+//              owner's feet + offsetY, facing its way, at `scale` (EventTimelineTrack); `end` only sizes the bar
 // Clock: every frame number is a 60 Hz TIMELINE frame. A play-speed window (and the time scale) changes how many
 // world ticks a frame lasts, never which frame a window opens on.
 // The file names a hitbox (one of the owner's attack colliders), a motion (by its registered id) or a param (one the
@@ -28,7 +30,7 @@ class BaseCollider;
 // The editor writes the same format (ToText) and checks it with the same functions before it saves.
 namespace TimelineFile
 {
-	enum class Kind { Hitbox, Tracking, PlaySpeed, Param };
+	enum class Kind { Hitbox, Tracking, PlaySpeed, Param, Vfx };
 
 	// what the check accepts (the editor's fields are held to the same ranges)
 	namespace Limits
@@ -43,7 +45,13 @@ namespace TimelineFile
 		constexpr float kWarpGainMin = 0.0f, kWarpGainMax = 1.0f;
 		// a metre per frame (60 m/s) already reads as a teleport
 		constexpr float kMaxStepMin = 0.0f, kMaxStepMax = 1.0f;
+		// an effect placed from under the floor to above the enemy's head; shrunk to a speck or grown past the arena
+		constexpr float kVfxOffsetMin = -2.0f, kVfxOffsetMax = 8.0f;
+		constexpr float kVfxScaleMin = 0.1f, kVfxScaleMax = 10.0f;
 	}
+	constexpr const char* kVfxFolder = "Game/Assets/Vfx/";
+	// every effect a vfx bar may name: the <name>.vfx.json files in kVfxFolder (what VfxLibrary loads)
+	std::vector<std::string> VfxNames();
 	const char* KindName(Kind kind); // the file's word for it
 
 	// a tracking window's numbers, per window: the same motion can end at a different distance in another attack
@@ -68,6 +76,9 @@ namespace TimelineFile
 		Reach reach;          // tracking: its numbers
 		float speed = 1.0f;   // playSpeed: timeline frames per tick
 		std::string param;    // param: which state param it turns on
+		std::string effect;   // vfx: which effect
+		float offsetY = 0.0f; // vfx: metres above the owner's feet
+		float scale = 1.0f;   // vfx: the effect's size
 		std::string note;     // free text for the people reading the file
 	};
 	struct Doc
@@ -93,6 +104,7 @@ namespace TimelineFile
 		std::vector<std::string> hitboxes; // its attack colliders
 		std::vector<std::string> tracking; // the registered motions this owner's body can run
 		std::vector<std::string> params;   // the bool params of the states that play the file (none: no param track)
+		std::vector<std::string> vfx;      // the effects it can play (none: no vfx track)
 		std::function<int(const std::string& clip)> clipFrames;
 	};
 	// Read, then every name and clip range checked against the offer; the problems of both kinds in one list, so one
@@ -106,6 +118,8 @@ namespace TimelineFile
 		std::vector<std::pair<std::string, BaseCollider*>> hitboxes; // attack collider id -> its box
 		MotionOwner* motions = nullptr; // the body the registered motions move; null = no tracking track is offered
 		std::vector<std::pair<std::string, std::function<void(bool)>>> params; // state param id -> its writer
+		// plays an effect at the owner (effect, offsetY, scale); null = no vfx track is offered
+		std::function<void(const std::string&, float, float)> vfx;
 	};
 
 	// Check against the bindings' names, the registered motions and the loaded clips, then the built Timeline (the

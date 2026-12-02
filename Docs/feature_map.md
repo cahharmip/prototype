@@ -18,6 +18,7 @@ A feature as the player or the designer sees it → the files that make it.
 | Enemy AI and attacks | `Game/GameObject/Enemy.cpp`, `Timelines/enemy/*.timeline`, `Game/Actor/Motions/TargetTracking.cpp` |
 | Enemy hit reactions | `Game/GameObject/HitReaction.cpp`, `Enemy::ApplyModelBend`, `Tuning/enemy_reactions.json` |
 | Pushback | `Game/GameObject/HitMotion.h`, `motion.Pushback` rows |
+| VFX bar on a timeline (an attack's tell) | `Game/Timeline/TimelineFile.cpp` (`vfx` kind), `Engine/Core/VfxLibrary.h` (`AtFeet`), `ActorBody::SetVfx`, `Enemy::SetVfx`, Timeline tab **+ VFX** |
 | Stage collision | `Game/GameObject/StageMover.h`, `Engine/Core/StaticCollisionMesh.h`, `Game/GameObject/Arena.h` |
 | Camera | `Game/Camera/MainCamera.cpp`, `Game/Camera/FramingLayer.h`, `Game/Camera/CameraImpulses.h`, `Tuning/camera.json` |
 | Title screen, refused files | `Game/Scene/TitleScene.cpp`, `Game/Scene/FightCast.h` |

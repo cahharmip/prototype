@@ -32,6 +32,7 @@ int TaskTimelines::Add(ActorBody& body, const std::string& actorId, const std::s
 		m_bindings.animator = offer.animator;
 		m_bindings.hitboxes = offer.hitboxes;
 		m_bindings.motions = offer.motions;
+		m_bindings.vfx = offer.vfx;
 	}
 	const std::string where = "tuning \"" + key + "\": \"" + name + "\"";
 	if (body.Playlist()->Has(playlistName))
