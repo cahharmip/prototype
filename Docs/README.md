@@ -21,4 +21,11 @@ the same commit.
 | [editor.md](editor.md) | the Badass Editor and the asset converter |
 | [data_files.md](data_files.md) | every data file, who reads it, who writes it |
 | [feature_map.md](feature_map.md) | a feature → the files that make it |
-| [Skybox.md](Skybox.md), [FloorAndBlobShadow.md](FloorAndBlobShadow.md) | engine notes (rendering) |
+| [Skybox.md](Skybox.md) | engine note (rendering) |
+
+**Archive** (`Docs/archive/`): notes on parts that were removed, kept as knowledge. The document check skips
+them.
+
+| Page | What it covers |
+|---|---|
+| [archive/FloorAndBlobShadow.md](archive/FloorAndBlobShadow.md) | the transparent floor and the blob contact shadow (removed 12/02: shadow maps replaced them) |

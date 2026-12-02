@@ -8,7 +8,7 @@ dropped into `Game/Assets/Texture/sky_17_2k/`.
 
 ## Why `Skybox` isn't a `GameObject`
 
-Everything else (`Player`, `Floor`, `BlobShadow`) is a `GameObject` with a
+Everything else (the actors' bodies, the arena, the enemy) is a `GameObject` with a
 `MeshRenderer`, drawn generically by `DemoScene::Draw()`'s loop over
 `m_objects`. A skybox breaks several of that pipeline's assumptions at once:
 
@@ -115,7 +115,7 @@ before calling `Skybox::Draw()`.
 of `sky_17_2k.png` and uses that as the vertex color for the floor
 quad.~~ Removed once the skybox was in place — see
 **"Update: floor made fully transparent"** in
-[FloorAndBlobShadow.md](FloorAndBlobShadow.md) for why and what replaced
+[archive/FloorAndBlobShadow.md](archive/FloorAndBlobShadow.md) for why and what replaced
 it. Left this section in place so the reasoning trail isn't lost, in
 case tinting is ever wanted again for a different reason.
 

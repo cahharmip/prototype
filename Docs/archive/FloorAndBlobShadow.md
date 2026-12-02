@@ -1,5 +1,10 @@
 # Floor + Blob Shadow
 
+> **Archived 12/02.** The floor and the blob shadow were removed from the game: the shadow map draws real
+> shadows on the arena's own ground, so the transparent floor (whose only job was to receive the blob) and the
+> blob were never drawn any more. Kept here as knowledge: how a fake contact shadow works and why it was built
+> this way.
+
 Peripheral visual polish (not core gameplay) — added directly by AI per the
 "peripheral systems can be AI-written, core mechanic stays hand-typed" agreement.
 Kept as reference so the principles can be recalled later.

@@ -82,7 +82,6 @@ bool FightTuning::Save(const std::string& path) const
 		{ "player", { { "radius", stage.player.radius }, { "height", stage.player.height } } },
 		{ "enemy", { { "radius", stage.enemy.radius }, { "height", stage.enemy.height } } } };
 	j["sparkEmissive"] = sparkEmissive;
-	j["blobWithShadows"] = blobWithShadows;
 	for (int i = 0; i < HitWeight::kCount; ++i)
 		j["hitVfx"][kWeightKeys[i]] = { { "effect", hitVfx[i].effect }, { "scale", hitVfx[i].scale },
 			{ "splash", hitVfx[i].splash }, { "splashScale", hitVfx[i].splashScale } };
@@ -112,7 +111,7 @@ bool FightTuning::Load(const std::string& path)
 	if (problems.empty())
 	{
 		Strict s{ problems };
-		s.Keys(j, "file", { "screenProfiles", "hurtFlash", "stageCollision", "embers", "hitVfx", "sparkEmissive", "blobWithShadows" },
+		s.Keys(j, "file", { "screenProfiles", "hurtFlash", "stageCollision", "embers", "hitVfx", "sparkEmissive" },
 			{ { "slowMo", "it is screenProfiles.slowMo now (vignetteStrength / vignetteWidth / vignetteColor -> bandStrength / bandWidth / bandColor)" } });
 		// the file's profiles replace the code's: a profile the file leaves out is gone (the Director refuses a cue that
 		// names it), rather than playing a look nobody can see in the file
@@ -233,7 +232,6 @@ bool FightTuning::Load(const std::string& path)
 		Get(*e, "lifeMin", emberLifeMin); Get(*e, "lifeMax", emberLifeMax); Get(*e, "heightMax", emberHeightMax);
 	}
 	Get(j, "sparkEmissive", sparkEmissive);
-	Get(j, "blobWithShadows", blobWithShadows);
 	if (auto v = j.find("hitVfx"); v != j.end() && v->is_object())
 		for (int i = 0; i < HitWeight::kCount; ++i)
 			if (auto row = v->find(kWeightKeys[i]); row != v->end())
@@ -282,7 +280,6 @@ void FightTuning::DrawAtmosphereUI()
 	ImGui::ColorEdit3("Ember colour", &emberColor.x, ImGuiColorEditFlags_Float);
 	ImGui::SeparatorText("Sparks (R03)");
 	ImGui::SliderFloat("Spark brightness (HDR)", &sparkEmissive, 0.5f, 30.0f);
-	ImGui::Checkbox("Keep blob shadow with real shadows", &blobWithShadows);
 	ImGui::SeparatorText("Hit effects (VFX scale per hit weight)");
 	for (int i = 0; i < HitWeight::kCount; ++i)
 		ImGui::SliderFloat((std::string(kWeightKeys[i]) + ": " + hitVfx[i].effect).c_str(), &hitVfx[i].scale, 0.1f, 4.0f);

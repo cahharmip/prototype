@@ -117,11 +117,9 @@
     <ClInclude Include="Game\Scene\TesterModes.h" />
     <ClInclude Include="Game\GameObject\Arena.h" />
     <ClInclude Include="Game\GameObject\ArenaParts.h" />
-    <ClInclude Include="Game\GameObject\BlobShadow.h" />
     <ClInclude Include="Game\GameObject\Cube.h" />
     <ClInclude Include="Game\GameObject\DirectionalLight.h" />
     <ClInclude Include="Game\GameObject\Enemy.h" />
-    <ClInclude Include="Game\GameObject\Floor.h" />
     <ClInclude Include="Game\GameObject\HitWeight.h" />
     <ClInclude Include="Game\GameObject\IAttacker.h" />
     <ClInclude Include="Game\Scene\CombatResolver.h" />

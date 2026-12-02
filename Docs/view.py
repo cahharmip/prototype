@@ -17,10 +17,15 @@ def git(*args):
 def pages():
     names = sorted(n for n in os.listdir(DOCS) if n.endswith(".md"))
     names.sort(key=lambda n: (n != "README.md", n))  # the index first
+    archive = os.path.join(DOCS, "archive")
+    if os.path.isdir(archive):
+        names += sorted("archive/" + n for n in os.listdir(archive) if n.endswith(".md"))
     out = []
     for n in names:
         text = open(os.path.join(DOCS, n), encoding="utf-8").read()
         title = next((l[2:].strip() for l in text.splitlines() if l.startswith("# ")), n)
+        if n.startswith("archive/"):
+            title += " (archive)"
         last = git("log", "-1", "--format=%h|%ad|%s", "--date=short", "--", f"Docs/{n}").strip()
         dirty = bool(git("status", "--porcelain", "--", f"Docs/{n}").strip())
         out.append({"file": n, "title": title, "text": text, "last": last, "dirty": dirty})

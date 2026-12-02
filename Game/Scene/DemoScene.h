@@ -6,9 +6,7 @@
 #include "../GameObject/DirectionalLight.h"
 #include "../../Engine/Core/HitboxDebugRenderer.h"
 #include "../GameObject/Enemy.h"
-#include "../GameObject/Floor.h"
 #include "../GameObject/Arena.h"
-#include "../GameObject/BlobShadow.h"
 #include "../../Engine/Core/Skybox.h"
 #include "../../Engine/Component/Timeline.h"
 #include "../../Engine/Core/ParticleSystem.h"
@@ -78,9 +76,7 @@ protected: // LookDevScene is a DemoScene in look-dev mode
 
 	std::unique_ptr<MainCamera>				 m_main_camera = nullptr;
 	std::unique_ptr<Enemy>					 m_enemy = nullptr;
-	std::unique_ptr<Floor>					 m_floor = nullptr;
 	std::unique_ptr<Arena>					 m_arena = nullptr;
-	std::unique_ptr<BlobShadow>				 m_blobShadow = nullptr;
 	std::unique_ptr<Skybox>					 m_skybox = nullptr;
 
 	CameraComponent* m_camera = nullptr; //cache camera
@@ -129,7 +125,6 @@ protected: // LookDevScene is a DemoScene in look-dev mode
 	RageGauge m_rageGauge; // the HUD's rage bar look (data); the numbers it shows are the player's attributes
 	static constexpr const char* kRageGaugePath = "Game/Assets/Tuning/rage_gauge.json";
 	static constexpr const char* kSlowMoProfile = "slowMo"; // look-dev's slow-mo hold previews the fight's profile
-	GameObject* m_blobPtr = nullptr;
 	float m_emberDebt = 0.0f;
 	std::mt19937 m_emberRng{ 7 };
 	void UpdateEmbers(float gameDt);

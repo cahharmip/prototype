@@ -106,15 +106,10 @@ void DemoScene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Rendere
 		MessageBox(nullptr, L"Skybox: failed to load cubemap faces", L"Error", MB_OK);
 	}
 
-	// opaque arena BEFORE the alpha-blended floor + blob shadow: blended things must draw over what is already there
 	m_arena = std::make_unique<Arena>();
 	m_arena->Init(device);
 	m_arenaPtr = m_arena.get();
 	m_objects.push_back(std::move(m_arena));
-
-	m_floor = std::make_unique<Floor>();
-	m_floor->Init(device);
-	m_objects.push_back(std::move(m_floor));
 
 	//std::random_device rd;
 	//std::mt19937 gen(rd());
@@ -221,12 +216,6 @@ void DemoScene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Rendere
 	}
 	m_lookTick = 0;
 	if (m_lookDev && !ImGuiLayer::Get().IsDebugVisible()) ImGuiLayer::Get().ToggleDebug(); // the panel is the point
-
-	m_blobShadow = std::make_unique<BlobShadow>();
-	m_blobShadow->Init(device);
-	m_blobShadow->SetTarget(m_playerBody);
-	m_blobPtr = m_blobShadow.get();
-	m_objects.push_back(std::move(m_blobShadow)); // pushed last so alpha-blended shadow draws over the opaque floor/player
 
 	// R09: the look is data, shared with the look-dev scene through the renderer
 	m_look = &m_renderer->Look(kLookName);
@@ -488,12 +477,9 @@ void DemoScene::Draw(uint64_t deltaTime)
 	for (std::unique_ptr<GameObject>& obj : m_objects) casters.push_back(obj.get());
 
 	m_renderer->BeginView(view, casters);
-	const bool realShadows = m_look->shadow.enabled;
 	for (std::unique_ptr<GameObject>& obj : m_objects)
 	{
 		GameObject* o = obj.get();
-		// R02: the real shadow replaces the fake blob (unless kept on purpose)
-		if (o == m_blobPtr && realShadows && !m_tune.blobWithShadows) continue;
 		m_renderer->DrawObject(o);
 
 		bool isPlayer = o == m_playerBody;

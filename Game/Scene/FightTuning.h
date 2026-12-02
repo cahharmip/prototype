@@ -50,8 +50,6 @@ struct FightTuning
 	float emberHeightMax = 4.0f;          // metres above the floor they start at
 	// R03 sparks brighter than any lit surface (HDR), so they bloom
 	float sparkEmissive = 6.0f;
-	// R02 the fake blob under the player, kept or hidden when real shadows are on
-	bool blobWithShadows = false;
 	// VFX: the textured effect each hit weight plays at the contact point (Game/Assets/Vfx/<effect>.vfx.json).
 	// Rows = HitWeight::Index. Before F07 there is no per-strike weight: a normal hit uses Medium, a counter Counter;
 	// the other rows are kept so the data already has the shape the Director's cue table (S2a) will read.
@@ -74,7 +72,7 @@ struct FightTuning
 	bool Load(const std::string& path); // false = refused (every problem logged), nothing of the file is used
 	bool Save(const std::string& path) const;
 	void DrawFeedbackUI();   // screen profiles + hurt flash
-	void DrawAtmosphereUI(); // embers + sparks + blob
+	void DrawAtmosphereUI(); // embers + sparks
 	void DrawStageUI();      // stage collision + the bodies
 	void Validate();         // clamp to the slider ranges (called by Load)
 };

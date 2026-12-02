@@ -65,12 +65,6 @@
     <ClInclude Include="Game\GameObject\Enemy.h">
       <Filter>Source Files\Game\GameObject</Filter>
     </ClInclude>
-    <ClInclude Include="Game\GameObject\BlobShadow.h">
-      <Filter>Source Files\Game\GameObject</Filter>
-    </ClInclude>
-    <ClInclude Include="Game\GameObject\Floor.h">
-      <Filter>Source Files\Game\GameObject</Filter>
-    </ClInclude>
     <ClInclude Include="Game\Timeline\EnemyIdleTimeline.h">
       <Filter>Source Files\Game\Timeline</Filter>
     </ClInclude>
