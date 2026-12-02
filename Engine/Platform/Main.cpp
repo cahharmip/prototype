@@ -31,7 +31,7 @@ int WINAPI wWinMain(
     const int HEIGHT = 720;
 
     Window window;
-    if (!window.Create(L"My Engine", WIDTH, HEIGHT, nCmdShow))
+    if (!window.Create(L"My Engine", WIDTH, HEIGHT, Headless::Active() ? SW_HIDE : nCmdShow))
     {
         return -1;
     }

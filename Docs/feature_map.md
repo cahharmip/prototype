@@ -21,7 +21,7 @@ A feature as the player or the designer sees it → the files that make it.
 | Stage collision | `Game/GameObject/StageMover.h`, `Engine/Core/StaticCollisionMesh.h`, `Game/GameObject/Arena.h` |
 | Camera | `Game/Camera/MainCamera.cpp`, `Game/Camera/FramingLayer.h`, `Game/Camera/CameraImpulses.h`, `Tuning/camera.json` |
 | Title screen, refused files | `Game/Scene/TitleScene.cpp`, `Game/Scene/FightCast.h` |
-| Headless test runs | `Engine/Core/Headless.h` (`--script --seed --log`) |
+| Headless test runs | `Engine/Core/Headless.h` (`--script --seed --log`); the window stays hidden (`Engine/Platform/Main.cpp`); `checks/golden.py` runs them all |
 | Rendering look | `Engine/Core/Renderer.h`, `Engine/Core/PostProcess.h`, `Engine/Core/ShadowMap.h`, `Engine/Shader/` |
 | Editor | `Editor/` (see [editor.md](editor.md)) |
 | FBX import | `Editor/FbxImport.h`, `Tools/AssetConverter/main.cpp` |
