@@ -88,14 +88,20 @@ namespace
 		const std::string name = Str(e, "name");
 		return name.empty() ? Str(e, "id") : name;
 	}
-	// a field key may name a key of a sub-object ("limb.from")
+	// a field key may name a key of a sub-object ("limb.from") or an item of a list ("between.1")
 	const OrderedJson* Find(const OrderedJson& e, const std::string& key)
 	{
 		const size_t dot = key.find('.');
 		auto it = e.find(key.substr(0, dot));
 		if (it == e.end()) return nullptr;
 		if (dot == std::string::npos) return &*it;
-		return it->is_object() ? Find(*it, key.substr(dot + 1)) : nullptr;
+		const std::string rest = key.substr(dot + 1);
+		if (it->is_array())
+		{
+			const size_t i = rest.empty() || !std::all_of(rest.begin(), rest.end(), ::isdigit) ? SIZE_MAX : std::stoul(rest);
+			return i < it->size() ? &(*it)[i] : nullptr;
+		}
+		return it->is_object() ? Find(*it, rest) : nullptr;
 	}
 	std::string FieldText(const OrderedJson& e, const std::string& key)
 	{
@@ -145,8 +151,9 @@ struct ActorTab::Field
 {
 	// YesNo: true / false; Side: strikeSide (-1 / 1, no key = neither); Placement: on a bone or along a limb
 	enum class Kind { Id, Text, Number, Whole, Choice, Bone, Clip, Offset, Changes, YesNo, Side, Placement };
-	// which colliders a field belongs to (the game reads "bone" OR "limb", "halfHeight" only on a capsule)
-	enum class Show { Always, OnBone, OnBoneCapsule, OnLimb };
+	// which colliders a field belongs to (the game reads "bone" OR "limb" OR "between", "halfHeight" only on a capsule,
+	// and a "between" collider is always a sphere)
+	enum class Show { Always, OnBone, OnBoneCapsule, OnLimb, Between, NotBetween };
 	const char* key;
 	const char* label;
 	Kind kind;
@@ -188,7 +195,7 @@ const ActorTab::ListSpec& ActorTab::Spec(const std::string& list)
 		{ "role", "Does", K::Choice, { { "hurt", "Gets hit (where this actor can be hit)" }, { "attack", "Hits (an attack: it hits others)" },
 			{ "counter", "Gets hit by counters only (every other attack passes through)" } } },
 		{ "enabled", "On from the start", K::YesNo, {}, "a Task turns it on and off while it plays (a fist only during the punch)" },
-		{ "shape", "Shape", K::Choice, { { "capsule", "Capsule" }, { "sphere", "Sphere" } } },
+		{ "shape", "Shape", K::Choice, { { "capsule", "Capsule" }, { "sphere", "Sphere" } }, nullptr, S::NotBetween },
 		{ "radius", "Radius (m)", K::Number },
 		{ "placement", "Placed", K::Placement },
 		{ "bone", "Follows bone", K::Bone, {}, nullptr, S::OnBone },
@@ -198,6 +205,8 @@ const ActorTab::ListSpec& ActorTab::Spec(const std::string& list)
 		{ "limb.joint", "Past the joint", K::Bone, {}, "the capsule lies past this joint, pointing along the limb", S::OnLimb },
 		{ "limb.back", "Starts (m past it)", K::Number, {}, "a minus value starts it before the joint", S::OnLimb },
 		{ "limb.reach", "Ends (m past it)", K::Number, {}, nullptr, S::OnLimb },
+		{ "between.0", "Between bone", K::Bone, {}, "the sphere sits halfway between this bone and the next one", S::Between },
+		{ "between.1", "and bone", K::Bone, {}, nullptr, S::Between },
 		// "strikePoint" (where the counter knee's wind starts) stays in the file but is not set here
 		{ "strikeSide", "Camera kick side", K::Side, {}, "the camera kicks toward the side that strikes" } },
 		OrderedJson{ { "id", "" }, { "shape", "capsule" }, { "role", "hurt" }, { "enabled", true }, { "radius", 0.2 }, { "bone", "" }, { "halfHeight", 0.3 } } };
@@ -881,9 +890,12 @@ void ActorTab::DrawEntryWindow(int a)
 	{
 		const bool capsule = Str(e, "shape") != "sphere";
 		const bool onLimb = e.contains("limb");
-		if (f.show == Field::Show::OnBone && onLimb) continue;
-		if (f.show == Field::Show::OnBoneCapsule && (onLimb || !capsule)) continue;
+		const bool between = e.contains("between");
+		if (f.show == Field::Show::OnBone && (onLimb || between)) continue;
+		if (f.show == Field::Show::OnBoneCapsule && (onLimb || between || !capsule)) continue;
 		if (f.show == Field::Show::OnLimb && !onLimb) continue;
+		if (f.show == Field::Show::Between && !between) continue;
+		if (f.show == Field::Show::NotBetween && between) continue;
 		ImGui::PushID(f.key);
 		Label(f.label);
 		const std::string key = f.key;
@@ -893,6 +905,13 @@ void ActorTab::DrawEntryWindow(int a)
 			const size_t dot = key.find('.');
 			if (dot == std::string::npos) { ActorFormat::Set(e, key, std::move(v), order); return; }
 			const std::string head = key.substr(0, dot);
+			if (head == "between") // a pair of bones: item 0 or 1, the other kept
+			{
+				OrderedJson pair = e.contains(head) && e[head].is_array() && e[head].size() == 2 ? e[head] : OrderedJson::array({ "", "" });
+				pair[key.substr(dot + 1) == "1" ? 1 : 0] = std::move(v);
+				ActorFormat::Set(e, head, std::move(pair), order);
+				return;
+			}
 			OrderedJson sub = e.contains(head) && e[head].is_object() ? e[head] : OrderedJson::object();
 			ActorFormat::Set(sub, key.substr(dot + 1), std::move(v), ActorFormat::EntryOrder(head));
 			ActorFormat::Set(e, head, std::move(sub), order);
@@ -982,22 +1001,33 @@ void ActorTab::DrawEntryWindow(int a)
 		case Field::Kind::Placement:
 		{
 			ImGui::SetNextItemWidth(300);
-			if (ImGui::BeginCombo("##v", onLimb ? "Along a limb (past a joint)" : "On a bone"))
+			const char* kOnBone = "On a bone";
+			const char* kOnLimb = "Along a limb (past a joint)";
+			const char* kBetween = "Between two bones (a sphere)";
+			if (ImGui::BeginCombo("##v", onLimb ? kOnLimb : between ? kBetween : kOnBone))
 			{
-				if (ImGui::Selectable("On a bone", !onLimb) && onLimb)
+				// the bone it is on now, to carry into the new placement
+				const std::string bone = onLimb ? FieldText(e, "limb.joint") : between ? Between(e, 0) : Str(e, "bone");
+				if (ImGui::Selectable(kOnBone, !onLimb && !between) && (onLimb || between))
 				{
-					const std::string bone = FieldText(e, "limb.joint");
 					e.erase("limb");
+					e.erase("between");
 					ActorFormat::Set(e, "bone", bone, order);
 					if (capsule) ActorFormat::Set(e, "halfHeight", 0.3, order);
 				}
-				if (ImGui::Selectable("Along a limb (past a joint)", onLimb) && !onLimb)
+				if (ImGui::Selectable(kOnLimb, onLimb) && !onLimb)
 				{
 					// the game reads a limb capsule from the limb's bones only: the bone keys go
-					const std::string bone = Str(e, "bone");
-					for (const char* k : { "bone", "halfHeight", "offset" }) e.erase(std::string(k));
+					for (const char* k : { "bone", "halfHeight", "offset", "between" }) e.erase(std::string(k));
 					ActorFormat::Set(e, "shape", "capsule", order);
 					ActorFormat::Set(e, "limb", OrderedJson{ { "from", bone }, { "joint", bone }, { "reach", 0.2 }, { "back", 0 } }, order);
+				}
+				if (ImGui::Selectable(kBetween, between) && !between)
+				{
+					// the game reads only the two bones (and the radius) of a between sphere
+					for (const char* k : { "bone", "halfHeight", "offset", "limb" }) e.erase(std::string(k));
+					ActorFormat::Set(e, "shape", "sphere", order);
+					ActorFormat::Set(e, "between", OrderedJson::array({ bone, bone }), order);
 				}
 				ImGui::EndCombo();
 			}

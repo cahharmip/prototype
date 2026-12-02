@@ -27,6 +27,11 @@ flowchart LR
 | `EditorStyle` | the light-blue look |
 | `FbxImport` | picks an FBX, runs the converter, names the clip |
 
+A collider is placed one of three ways, the same three the game reads (`ActorBody`): **on a bone** (`bone`,
+`offset`, `halfHeight` for a capsule), **along a limb** (`limb`: from, joint, back, reach; always a capsule) or
+**between two bones** (`between`: [bone, bone]; always a sphere, e.g. the enemy's slam). The collider window
+shows only the fields of the current placement; switching keeps the bone it was on.
+
 Saving: every save writes `<file>.tmp`, then replaces the file in one step, so the game never reads half a file.
 A file the game would refuse is not written; the tab lists why.
 
