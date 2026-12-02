@@ -13,12 +13,12 @@
       "note": "the left hand's box ends 2.55 m out (measured 11/12); 0.3 m less, so the fist stops on the chest" },
     { "type": "tracking", "id": "toThrust", "tracking": "thrustReach", "start": 53, "end": 80, "reach": 5.45, "warpGain": 0.15, "maxStep": 0.2,
       "note": "the thrust clip lunges the hand from 2.5 to 5.8 m, so the enemy backs off first" },
-    { "type": "hitbox", "id": "punch", "hitbox": "rightHand", "start": 15, "end": 23 },
+    { "type": "hitbox", "id": "punch", "hitbox": "rightHand", "start": 18, "end": 26 },
     { "type": "hitbox", "id": "hookLeft", "hitbox": "leftHand", "start": 43, "end": 53 },
     { "type": "hitbox", "id": "thrust", "hitbox": "rightHand", "start": 85, "end": 106 },
     { "type": "playSpeed", "id": "thrustSnap", "start": 80, "end": 106, "speed": 2.0 },
-    { "type": "playSpeed", "id": "punchWindup", "start": 5, "end": 15, "speed": 0.5 },
-    { "type": "playSpeed", "id": "hookLeftWindup", "start": 33, "end": 43, "speed": 0.5 },
+    { "type": "playSpeed", "id": "punchWindup", "start": 0, "end": 18, "speed": 0.4 },
+    { "type": "playSpeed", "id": "hookLeftWindup", "start": 27, "end": 45, "speed": 0.5 },
     { "type": "playSpeed", "id": "thrustWindup", "start": 70, "end": 80, "speed": 0.5 }
   ]
 }

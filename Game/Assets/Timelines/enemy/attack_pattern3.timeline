@@ -16,9 +16,6 @@
       "note": "the hand ends 1.78 m out: inside the pushbox, so it stands at the pushbox edge; the 0.5 m box still reaches" },
     { "type": "tracking", "id": "toSlam", "tracking": "closeReach", "start": 103, "end": 122, "reach": 2.15, "warpGain": 0.15, "maxStep": 0.2,
       "note": "the slam ends 1.57 m out: inside the pushbox, so it stands at the pushbox edge; the 1.2 m box still reaches" },
-    { "type": "playSpeed", "id": "slamSnap", "start": 132, "end": 148, "speed": 2.3 },
-    { "type": "playSpeed", "id": "rightHandWindup", "start": 26, "end": 36, "speed": 0.5 },
-    { "type": "playSpeed", "id": "leftHandWindup", "start": 79, "end": 89, "speed": 0.5 },
-    { "type": "playSpeed", "id": "slamWindup", "start": 122, "end": 132, "speed": 0.5 }
+    { "type": "playSpeed", "id": "slamSnap", "start": 132, "end": 148, "speed": 2.3 }
   ]
 }

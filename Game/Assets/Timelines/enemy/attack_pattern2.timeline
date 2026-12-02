@@ -12,11 +12,11 @@
     { "type": "tracking", "id": "toHook", "tracking": "comboReach", "start": 23, "end": 40, "reach": 2.5, "warpGain": 0.15, "maxStep": 0.2 },
     { "type": "tracking", "id": "aimSwipe", "tracking": "swipeLand", "start": 54, "end": 111, "reach": 3.32, "warpGain": 0.15, "maxStep": 0.2,
       "note": "the swipe's hand reach at its lowest point (measured in-engine, 10/25)" },
-    { "type": "hitbox", "id": "punch", "hitbox": "rightHand", "start": 15, "end": 23 },
+    { "type": "hitbox", "id": "punch", "hitbox": "rightHand", "start": 18, "end": 26 },
     { "type": "hitbox", "id": "hookLeft", "hitbox": "leftHand", "start": 43, "end": 53 },
     { "type": "hitbox", "id": "swipe", "hitbox": "leftHand", "start": 128, "end": 149 },
     { "type": "playSpeed", "id": "swipeSnap", "start": 128, "end": 154, "speed": 2.0 },
-    { "type": "playSpeed", "id": "punchWindup", "start": 5, "end": 15, "speed": 0.5 },
-    { "type": "playSpeed", "id": "hookLeftWindup", "start": 33, "end": 43, "speed": 0.5 }
+    { "type": "playSpeed", "id": "punchWindup", "start": 0, "end": 18, "speed": 0.4 },
+    { "type": "playSpeed", "id": "hookLeftWindup", "start": 27, "end": 46, "speed": 0.5 }
   ]
 }
