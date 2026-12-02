@@ -1,0 +1,34 @@
+# Badass Editor and the asset converter
+
+The editor edits the files the game reads. It never changes the game in memory: a saved file is picked up by the
+running game (a timeline at its next start, an actor file on Retry).
+
+```mermaid
+flowchart LR
+  WS["ActorWorkspace<br/>the one selected actor"] --> AT["ActorTab<br/>body, colliders, attributes, clips"]
+  WS --> TT["TimelineTab<br/>clips + bars, preview, save"]
+  WS --> BT["BehaviorTab<br/>(hidden for now)"]
+  AT --> Files["*.actor.json"]
+  TT --> TFiles["*.timeline"]
+  AT -. "Import FBX" .-> FI["FbxImport"] -. runs .-> Conv["AssetConverter.exe"]
+  Conv --> Anim["Animations/Imported/&lt;actor&gt;/*.anim"]
+  AT --> MP["ModelPreview"]
+  TT --> MP
+```
+
+| Class | Role |
+|---|---|
+| `EditorGame` (`Editor/EditorGame.cpp`) | the editor's `IGame`: tab bar, the hidden tabs (Behavior, Scenario, Playground) |
+| `ActorWorkspace` / `ActorDocument` | every actor file, its unsaved edits, the shared selection |
+| `ActorTab` | the actor's body, colliders, attributes, clips, FBX import |
+| `TimelineTab` | the actor's timelines: drag bars, add / delete, undo, save through the game's own check |
+| `BehaviorTab` / `BehaviorDocument` | the actor's states and rows (built, hidden) |
+| `ModelPreview` | draws the actor's model, a clip at a frame, its colliders |
+| `EditorStyle` | the light-blue look |
+| `FbxImport` | picks an FBX, runs the converter, names the clip |
+
+Saving: every save writes `<file>.tmp`, then replaces the file in one step, so the game never reads half a file.
+A file the game would refuse is not written; the tab lists why.
+
+`Tools/AssetConverter/main.cpp`: `--anim <in.fbx> <out.anim> [--in-place]` converts the first animation;
+`--in-place <file.anim>` pins the hips' x / z (keeps the height) so the clip doesn't carry the body.

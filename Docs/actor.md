@@ -1,0 +1,137 @@
+# Actor runtime
+
+An actor is one `Game/Assets/Actors/<id>.actor.json` file. The player runs fully on it. The enemy uses its file for
+the body and timelines only; its states are still C++ (see [enemy.md](enemy.md)).
+
+## Loading
+
+`FightCast` reads every actor file, checks it the same way the title screen does, and builds what passes.
+A refused file is listed on the title screen with every problem (`TitleScene`, `FightCast::RefusedFiles`).
+
+```mermaid
+flowchart LR
+  File["*.actor.json"] --> Loader["ActorFile<br/>strict load, one refusal per file"]
+  Loader --> Runtime["ActorRuntime<br/>brain side: rows, states, numbers"]
+  Loader --> Body["ActorBody<br/>body side: model, colliders, clips"]
+  Body --> Tasks["each state's Task binds to the body"]
+  Cast["FightCast"] --> Loader
+  Cast --> Scene["DemoScene owns them"]
+```
+
+## Classes
+
+```mermaid
+classDiagram
+  class ActorRuntime {
+    id, name, file
+    AttributeSet attributes
+    EffectSet effects
+    EventBoard events
+    InputActionSet input
+    BehaviorDef behaviorDef
+    Behavior behavior
+    vector~HitRule~ hitRules
+    ModeSet modes
+    GameObject* body
+    EventBoard* directorInbox
+    Tick(input, frozen, steps, dt)
+  }
+  class Behavior {
+    selects one state per tick
+    runs its Task
+    ParamTable instance
+  }
+  class BehaviorDef {
+    isReadInput
+    vector~LayerDef~ layers
+  }
+  class LayerDef {
+    states (file order = priority)
+    initial, fallback
+  }
+  class StateDef {
+    id, name, parent, group
+    taskId, Task task
+    params
+    require, leaveWhen, exit
+    forced, restartable, final
+    onEnter, reactions
+  }
+  class Task {
+    <<interface>>
+    Configure(tuning, schema)
+    Bind(actor)
+    Enter(ctx) Update(ctx) Exit(ctx)
+    Done()
+  }
+  class TaskRegistry {
+    Register(id, factory)
+    Create(id)
+    Ids()
+  }
+  class ActorBody {
+    GameObject + IHitReceiver + IAttacker + MotionOwner
+    colliders, clips, timelines
+  }
+  ActorRuntime *-- Behavior
+  ActorRuntime *-- BehaviorDef
+  BehaviorDef *-- LayerDef
+  LayerDef *-- StateDef
+  StateDef o-- Task
+  TaskRegistry ..> Task : creates by id
+  ActorRuntime --> ActorBody : body
+  ActorRuntime *-- AttributeSet
+  ActorRuntime *-- EffectSet
+  ActorRuntime *-- EventBoard
+  ActorRuntime *-- InputActionSet
+```
+
+- **Rows** (`Row`: input, attribute, effect, event, current param, mode) are the only conditions. A state enters when
+  all its `require` rows hold and the current state may be left (`leaveWhen`, or `forced` for Hurt and Dead).
+- **Tasks** are the C++ part a state runs (`Game/Actor/Tasks/*Task.cpp`). One file per Task plus one line in
+  `TaskList.cpp`. A state whose Task isn't written yet is a TODO: the selector logs "would enter" and skips it.
+- **Params** are per-state instance data (`ParamTable`), copied on enter and dropped on exit. Timeline param bars
+  write them (`cancelWindow`, `armor`).
+- **Attributes** are numbers (hp, rage, moveSpeed, damageDealt); **effects** stack modifiers on them for a time
+  (Adrenaline Rush, Rage Mode). Only the Status resolver writes attributes.
+- **Events** have a lifetime and a clock; actors post to the Director's inbox and read verdict events next tick.
+- **Hierarchy:** `StateDef` has `parent` and `group`, and the file format has `layers[]`, but the runtime runs
+  `layers[0]` only and the player's states are one flat list. The layered HFSM is designed, not built.
+
+## The player's states (`player.actor.json`)
+
+```mermaid
+stateDiagram-v2
+  [*] --> neutral
+  neutral --> moving : move held
+  moving --> neutral : released
+  neutral --> attacking : attack
+  neutral --> heavyAttacking : heavy
+  neutral --> dodging : dodge
+  neutral --> countering : counter
+  neutral --> fury : attack with 3 Rush stacks
+  neutral --> rageActivating : rage, meter full
+  attacking --> neutral : Task done
+  dodging --> neutral : Task done
+  countering --> neutral : Task done
+  hurt --> neutral : Task done
+  dead --> [*]
+  note right of neutral
+    Any state can switch when the current one may be left
+    (its cancelWindow param is on). hurt and dead are forced:
+    they enter from anywhere. File order decides ties.
+  end note
+```
+
+| State | Task | Enters when |
+|---|---|---|
+| dead | Death | hp ≤ 0 (forced, final) |
+| hurt | Hurt | event Damaged (forced) |
+| countering | Counter | counter pressed |
+| rageActivating | Pose | rage pressed, rage ≥ max, no Rage Mode |
+| fury | FuryStrike | attack pressed with 3 Adrenaline Rush stacks |
+| attacking | Strike | attack pressed (combo jab → cross → hook, leap when far) |
+| heavyAttacking | Strike | heavy pressed |
+| dodging | Dodge | dodge pressed (Rush reactions on PerfectDodged) |
+| moving | Locomotion | move held |
+| neutral | Idle | otherwise |

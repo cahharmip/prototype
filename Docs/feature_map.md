@@ -1,0 +1,27 @@
+# Feature map
+
+A feature as the player or the designer sees it → the files that make it.
+
+| Feature | Files |
+|---|---|
+| Move, lock-on | `Game/Actor/Tasks/LocomotionTask.cpp`, `Game/Actor/Body/BodyMotor.h`, `Game/Camera/LockOnRig.h` |
+| Combo, leap, heavy | `Game/Actor/Tasks/StrikeTask.cpp`, `Timelines/player/{jab,cross,hook,leap,heavy1,heavy2}.timeline`, `Game/Actor/Motions/LeapPull.cpp` |
+| Counter (knee + armor) | `Game/Actor/Tasks/CounterTask.cpp`, `Timelines/player/counter.timeline`, hit rule in `player.actor.json` |
+| Dodge, perfect dodge | `Game/Actor/Tasks/DodgeTask.cpp`, the `dodging` state's reactions in `player.actor.json` |
+| Adrenaline Rush | `adrenalineRush` effect in `player.actor.json`, `Game/Actor/Runtime/Effects.h`, `Game/Scene/BodyAura.h` |
+| Fury Attack | `Game/Actor/Tasks/FuryStrikeTask.cpp`, `Timelines/player/fury_*.timeline`, `fury_started` row in `director.json` |
+| Rage Mode | `rageMode` effect + `rageActivating` state in `player.actor.json`, `Game/Actor/Tasks/PoseTask.cpp`, `Game/Scene/RageGauge.h`, rage rows in `status.json` |
+| Hurt, death | `Game/Actor/Tasks/HurtTask.cpp`, `Game/Actor/Tasks/DeathTask.cpp` |
+| Damage, stagger, verdicts | `Game/Scene/StatusResolver.cpp`, `Tuning/status.json` |
+| Hit stop, slow-mo, camera hits, VFX | `Game/Scene/ScenarioDirector.cpp`, `Tuning/director.json`, `Game/Scene/ScreenFx.cpp`, `Engine/Core/VfxLibrary.h` |
+| World slow (Time Channel) | `Engine/Core/GameTime.h`, `time.WorldSlow` in `ScenarioDirector.cpp` |
+| Enemy AI and attacks | `Game/GameObject/Enemy.cpp`, `Timelines/enemy/*.timeline`, `Game/Actor/Motions/TargetTracking.cpp` |
+| Enemy hit reactions | `Game/GameObject/HitReaction.cpp`, `Enemy::ApplyModelBend`, `Tuning/enemy_reactions.json` |
+| Pushback | `Game/GameObject/HitMotion.h`, `motion.Pushback` rows |
+| Stage collision | `Game/GameObject/StageMover.h`, `Engine/Core/StaticCollisionMesh.h`, `Game/GameObject/Arena.h` |
+| Camera | `Game/Camera/MainCamera.cpp`, `Game/Camera/FramingLayer.h`, `Game/Camera/CameraImpulses.h`, `Tuning/camera.json` |
+| Title screen, refused files | `Game/Scene/TitleScene.cpp`, `Game/Scene/FightCast.h` |
+| Headless test runs | `Engine/Core/Headless.h` (`--script --seed --log`) |
+| Rendering look | `Engine/Core/Renderer.h`, `Engine/Core/PostProcess.h`, `Engine/Core/ShadowMap.h`, `Engine/Shader/` |
+| Editor | `Editor/` (see [editor.md](editor.md)) |
+| FBX import | `Editor/FbxImport.h`, `Tools/AssetConverter/main.cpp` |
