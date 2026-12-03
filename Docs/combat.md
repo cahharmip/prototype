@@ -89,6 +89,7 @@ classDiagram
   class HudLayout {
     frame size, colour
     GaugeDecl list
+    read by DataFile: sections frame, gauges
   }
   IEventListener <|.. GaugeView
   EventBus *-- ListenerRegistry : shared

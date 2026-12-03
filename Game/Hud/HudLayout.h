@@ -31,7 +31,8 @@ public:
 	static constexpr const char* kLookBar = "bar";
 	static constexpr const char* kLookRage = "rage";
 
-	bool Load(const std::string& path); // false = refused with every problem logged; then no gauge is drawn
+	// false = the file could not be read (logged): no gauge is drawn. Warnings are logged and the rest is used
+	bool Load(const std::string& path);
 	bool IsLoaded() const { return m_isLoaded; }
 	const std::vector<GaugeDecl>& Gauges() const { return m_gauges; }
 	const GaugeDecl* Find(const std::string& id) const;

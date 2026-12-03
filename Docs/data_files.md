@@ -1,7 +1,68 @@
 # Data files (`Game/Assets/`)
 
-Every file is read strictly: an unknown key, a wrong type or a value out of range refuses the whole file with one
-message listing every problem.
+Most files are still read strictly: an unknown key, a wrong type or a value out of range refuses the whole file
+with one message listing every problem. The files moved to `DataFile` (below) are read the forgiving way instead;
+they are marked **DataFile** in the table. The rest move over file by file.
+
+## Reading a file: DataFile (`Game/Data/`)
+
+The game's part of BadassData: one reader every file kind uses. It knows a file's current version, the steps that
+convert older versions, and which reader fills which section.
+
+```mermaid
+classDiagram
+  class DataFile {
+    kind, currentVersion
+    AddConversion(fromVersion, conversion)
+    AddSection(name, reader)
+    SetRootReader(reader)
+    Load(path) bool
+    LoadText(text, source, problems) bool
+  }
+  class ISectionReader {
+    <<interface>>
+    Read(section)
+  }
+  class DataReader {
+    Number / Whole / Text / Flag / Color
+    Child(key) / Items(key) / Items()
+    Finish(): unknown keys
+  }
+  class DataProblems {
+    errors
+    warnings
+    Log(source)
+  }
+  DataFile --> ISectionReader : hands each section to its reader
+  ISectionReader ..> DataReader : reads with
+  DataReader --> DataProblems : adds to
+  DataFile --> DataProblems : logs
+```
+
+```mermaid
+flowchart TB
+  F[("a file")] --> P{"JSON object?"}
+  P -->|no| E["error: nothing in it is used"]
+  P -->|yes| V{"version (missing = 1)"}
+  V -->|older| C["convert one step per version<br/>(a missing step = error)"]
+  V -->|newer| W1["warning, read what this game knows"]
+  V -->|same| S
+  C --> S
+  W1 --> S
+  S["each section to its reader<br/>(missing section = read as empty)"] --> K{"each key"}
+  K -->|asked for| R["read it: wrong type = warning, default kept<br/>out of range = warning, clamped"]
+  K -->|missing| D["the field keeps its default"]
+  K -->|not asked for| U["warning: unknown key, ignored"]
+```
+
+- The keys a reader asks for are the known keys: there is no second list of keys to keep in step. A reader warns
+  about the rest when it goes out of scope.
+- A new section = a new reader + one `AddSection` line; a new version = one `AddConversion` line (never changed once
+  added). `DataFile` itself does not change.
+- A missing key keeps the field's default (its member initializer); file-side descriptors (name, unit, range,
+  default next to the value) come with the actors' stats.
+- Errors (the file is not used) only for: cannot open, not a JSON object, no conversion step. Everything else is a
+  warning and the rest of the file is read. Both go to the log in one block per file.
 
 | File | What it holds | Read by | Written by |
 |---|---|---|---|
@@ -15,8 +76,8 @@ message listing every problem.
 | `Tuning/enemy_attack_events.json` | the Director beats around enemy hits | `EnemyAttackEvents` | by hand |
 | `Tuning/enemy_attack_test.json` | the repeat-one-attack test key | `EnemyAttackTest` | by hand |
 | `Tuning/aura.json` | Rush and Rage aura looks | `BodyAura` | by hand |
-| `Tuning/rage_gauge.json` | the HUD Rage bar look | `RageGauge` | by hand |
-| `Tuning/hud.json` | the HUD gauges: which actor's stat, where, what colour, frame | `HudLayout` | by hand |
+| `Tuning/rage_gauge.json` | the HUD Rage bar look (**DataFile**) | `RageGauge` | by hand |
+| `Tuning/hud.json` | the HUD gauges: which actor's stat, where, what colour, frame (**DataFile**) | `HudLayout` | by hand |
 | `Tuning/arena.json` | arena parts hidden from render / collision | `Arena` | by hand |
 | `Tuning/test_modes.json` | tester switches | `TesterModes` | by hand |
 | `Look/*.look.json` | lighting, post-process, presets | `Renderer` (`LookProfile`) | look-dev panel |

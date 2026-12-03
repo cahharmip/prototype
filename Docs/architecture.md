@@ -33,6 +33,7 @@ flowchart TB
   Game --> Camera["Camera/<br/>MainCamera · LockOnRig · FramingLayer · CameraImpulses"]
   Game --> Events["Events/<br/>EventBus · Subscription · IEventListener · BusEvent"]
   Game --> Hud["Hud/<br/>HudGauges · GaugeView · HudLayout"]
+  Game --> Data["Data/<br/>DataFile · DataReader · ISectionReader · DataProblems"]
   Game --> Assets["Assets/<br/>Actors · Timelines · Tuning · Animations · Model · Vfx"]
 ```
 
