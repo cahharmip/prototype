@@ -113,10 +113,10 @@ namespace
 		bool ReadRow(const json& j, Row& row, const std::string& w)
 		{
 			if (!j.is_object()) { r.Bad(w, "a row must be an object"); return false; }
-			static const char* kGroups[] = { "input", "attribute", "effect", "current", "event", "taskDone", "mode" };
+			static const char* kGroups[] = { "input", "stat", "attribute", "effect", "current", "event", "taskDone", "mode" };
 			int groups = 0;
 			for (const char* g : kGroups) groups += j.contains(g) ? 1 : 0;
-			if (groups != 1) { r.Bad(w, "a row names exactly one of input / attribute / effect / current / event / taskDone / mode"); return false; }
+			if (groups != 1) { r.Bad(w, "a row names exactly one of input / stat / effect / current / event / taskDone / mode"); return false; }
 			bool negate = false;
 			r.Bool(j, "not", negate, w);
 			row.expect = !negate;
@@ -146,20 +146,20 @@ namespace
 				}
 				row.text = prefix + "input " + id + " is " + is;
 			}
-			else if (j.contains("attribute"))
+			else if (j.contains("stat") || j.contains("attribute"))
 			{
 				row.group = Row::Group::Stat;
-				if (!r.Str(j, "attribute", id, w)) return false;
+				if (!r.Str(j, j.contains("stat") ? "stat" : "attribute", id, w)) return false;
 				row.index = actor.stats.Find(id);
-				if (row.index < 0) { r.Bad(w, "unknown attribute \"" + id + "\""); return false; }
+				if (row.index < 0) { r.Bad(w, "unknown stat \"" + id + "\""); return false; }
 				if (auto v = j.find("value"); v != j.end() && v->is_string())
 				{
-					if (v->get<std::string>() != "max") { r.Bad(w, "\"value\" is a number or \"max\" (the attribute's max)"); return false; }
+					if (v->get<std::string>() != "max") { r.Bad(w, "\"value\" is a number or \"max\" (the stat's max)"); return false; }
 					row.valueIsMax = true;
 				}
 				else if (!r.Num(j, "value", row.value, w)) return false;
 				row.compare = true;
-				row.text = prefix + "attribute " + id + " " + opText + " " + (row.valueIsMax ? std::string("max") : Shown(row.value));
+				row.text = prefix + "stat " + id + " " + opText + " " + (row.valueIsMax ? std::string("max") : Shown(row.value));
 			}
 			else if (j.contains("effect"))
 			{
@@ -457,17 +457,26 @@ namespace
 			r.Str(root, "id", actor.id, "file");
 			r.Str(root, "name", actor.name, "file");
 
-			if (const json* list = r.Array(root, "attributes", "file"))
-				for (size_t i = 0; i < list->size(); ++i)
+			// files written before the rename say "attributes", and "base" for the default: still read
+			const char* statsKey = root.contains("stats") || !root.contains("attributes") ? "stats" : "attributes";
+			if (const json* list = r.Array(root, statsKey, "file"))
+				for (size_t index = 0; index < list->size(); ++index)
 				{
-					const std::string w = "attributes[" + std::to_string(i) + "]";
-					const json& a = (*list)[i];
-					StatDecl d;
-					if (!a.is_object()) { r.Bad(w, "must be an object"); continue; }
-					bool ok = r.Str(a, "id", d.id, w) & r.Str(a, "name", d.name, w) & r.Num(a, "base", d.defaultValue, w) & r.Num(a, "min", d.min, w) & r.Num(a, "max", d.max, w);
-					if (!ok) continue;
-					if (d.min > d.max || d.defaultValue < d.min || d.defaultValue > d.max) { r.Bad(w, "needs min <= base <= max"); continue; }
-					if (!actor.stats.Declare(d)) r.Bad(w, "attribute \"" + d.id + "\" is declared twice");
+					const std::string where = std::string(statsKey) + "[" + std::to_string(index) + "]";
+					const json& entry = (*list)[index];
+					StatDecl decl;
+					if (!entry.is_object()) { r.Bad(where, "must be an object"); continue; }
+					const char* defaultKey = entry.contains("default") || !entry.contains("base") ? "default" : "base";
+					const bool isValid = r.Str(entry, "id", decl.id, where) & r.Str(entry, "name", decl.name, where) &
+						r.Num(entry, defaultKey, decl.defaultValue, where) & r.Num(entry, "min", decl.min, where) & r.Num(entry, "max", decl.max, where);
+					if (const auto unit = entry.find("unit"); unit != entry.end())
+					{
+						if (unit->is_string()) decl.unit = unit->get<std::string>(); // empty = a plain count
+						else r.Bad(where, "\"unit\" must be text");
+					}
+					if (!isValid) continue;
+					if (decl.min > decl.max || decl.defaultValue < decl.min || decl.defaultValue > decl.max) { r.Bad(where, "needs min <= default <= max"); continue; }
+					if (!actor.stats.Declare(decl)) r.Bad(where, "stat \"" + decl.id + "\" is declared twice");
 				}
 
 			std::vector<InputActionDef> inputs;
@@ -540,9 +549,9 @@ namespace
 							const json& mj = (*mods)[m];
 							ModifierDef md;
 							std::string op;
-							if (!mj.is_object() || !r.Str(mj, "attribute", md.attribute, mw) || !r.Str(mj, "op", op, mw) || !r.Num(mj, "amount", md.amount, mw)) { ok = false; continue; }
+							if (!mj.is_object() || !r.Str(mj, mj.contains("stat") || !mj.contains("attribute") ? "stat" : "attribute", md.stat, mw) || !r.Str(mj, "op", op, mw) || !r.Num(mj, "amount", md.amount, mw)) { ok = false; continue; }
 							if (!ParseModifierOp(op, md.op)) { r.Bad(mw, "\"op\" must be add / multiply / multiplyPerStack"); ok = false; continue; }
-							if (actor.stats.Find(md.attribute) < 0) { r.Bad(mw, "unknown attribute \"" + md.attribute + "\""); ok = false; continue; }
+							if (actor.stats.Find(md.stat) < 0) { r.Bad(mw, "unknown stat \"" + md.stat + "\""); ok = false; continue; }
 							d.modifiers.push_back(md);
 						}
 					if (!ok) continue;

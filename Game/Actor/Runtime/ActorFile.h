@@ -5,16 +5,17 @@
 #include <string>
 #include <vector>
 
-// The actor file (Game/Assets/Actors/<id>.actor.json): attributes, input actions, effects, events, behavior.
+// The actor file (Game/Assets/Actors/<id>.actor.json): stats, input actions, effects, events, behavior.
 // Q-13: a broken file is REFUSED, with one message that lists every problem (never a silent fallback, never the
 // first problem only). References are by stable id and checked here: an unknown id is a problem, not a default.
 // Format (version 1):
 //   { "version": 1, "id": "player", "name": "Player",
-//     "attributes":   [ { "id": "hp", "name": "HP", "base": 10, "min": 0, "max": 10 } ],
+//     "stats":        [ { "id": "hp", "name": "HP", "unit": "", "min": 0, "max": 10, "default": 10 } ],
+//                     (files from before the rename: "attributes", "base" for "default", "attribute" in rows: still read)
 //     "inputActions": [ { "id": "counter", "name": "Counter", "buttons": ["L", "Circle"], "bufferFrames": 10 }, ... ]
 //                     (file order = which one wins two presses on the same tick)
 //     "effects":      [ { "id": "rush", "name": "Adrenaline Rush", "tag": "Rush", "durationFrames": 600, "clock": "world",
-//                         "maxStacks": 3, "modifiers": [ { "attribute": "moveSpeed", "op": "multiplyPerStack", "amount": 0.25 } ] } ],
+//                         "maxStacks": 3, "modifiers": [ { "stat": "moveSpeed", "op": "multiplyPerStack", "amount": 0.25 } ] } ],
 //                     an axis: { "id": "move", "name": "Move", "axis": { "up": ["W"], "down": ["S"], "left": ["A"], "right": ["D"],
 //                                "stick": "Left" }, "bufferFrames": 0 }   (rows ask only "held")
 //     "events":       [ { "id": "PerfectDodged", "name": "Perfect dodge", "lifetime": "tick", "clock": "world" } ],
@@ -27,7 +28,7 @@
 //         "states": [ { "id", "name", "parent", "group", "task", "tuning", "params": [ { "id", "name", "type", "default", "keepOnRestart" } ],
 //                       "require": [rows], "leaveWhen": [rows] | "always" | "never", "forced", "restartable", "final",
 //                       "exit": [rows], "onEnter": [actions], "reactions": [ { "when": [rows], "do": [actions] } ] } ] } ] } }
-//   rows:    { "input": "attack", "is": "pressed|held|released" }   { "attribute": "hp", "op": "<=", "value": 0 }
+//   rows:    { "input": "attack", "is": "pressed|held|released" }   { "stat": "hp", "op": "<=", "value": 0 }
 //            { "effect": "rush" }   { "effect": "rush", "op": ">=", "stacks": 3 }   { "current": "canAction", "value": true }
 //            { "event": "PerfectDodged" }   { "taskDone": true }   { "mode": "rushGain", "is": "store" }   any row: "not": true
 //   actions: { "do": "AddEffect|RemoveEffect", "effect": id }   { "do": "Post", "event": id, "to": "self|director" }

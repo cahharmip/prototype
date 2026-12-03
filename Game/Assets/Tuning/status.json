@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "attributes": { "hp": "hp", "stagger": "stagger", "staggerMax": "staggerMax", "damageDealt": "damageDealt", "damageTaken": "damageTaken" },
+  "stats": { "hp": "hp", "stagger": "stagger", "staggerMax": "staggerMax", "damageDealt": "damageDealt", "damageTaken": "damageTaken" },
   "attacks": [
     { "tag": "player.heavy", "damage": 2, "stagger": 3 },
     { "tag": "player.fury", "damage": 1, "stagger": 1, "breaksStagger": true },
@@ -12,7 +12,7 @@
     "Absorbed": { "damageScale": 0, "addsStagger": false },
     "PerfectDodge": { "damageScale": 0, "addsStagger": false }
   },
-  "rage": { "attribute": "rage", "modeEffectTag": "rage",
+  "rage": { "stat": "rage", "modeEffectTag": "rage",
     "onLanding": { "Normal": 1, "Counter": 25, "Absorbed": 0, "PerfectDodge": 0 },
     "onTaken": { "Normal": 5, "Counter": 5, "Absorbed": 0, "PerfectDodge": 10 },
     "onParry": 30,

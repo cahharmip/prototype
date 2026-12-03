@@ -25,7 +25,7 @@ public:
 	void Select(const std::string& actorId);
 	std::string SelectedId() const { return m_ws->SelectedId(); }
 	void ScrollTo(Section section) { m_scrollTo = section; }
-	// opens the entry window of a list ("attributes", "effects", and the body's "clips", "colliders")
+	// opens the entry window of a list ("stats", "effects", and the body's "clips", "colliders")
 	void OpenEntry(const std::string& list, int index);
 
 private:

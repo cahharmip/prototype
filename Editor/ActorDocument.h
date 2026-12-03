@@ -22,8 +22,12 @@ namespace ActorFormat
 {
 	// where a key goes when the editor adds it, so new keys land in the same place in every file (diff-friendly)
 	const std::vector<std::string>& TopLevelOrder();
-	// "body", "attributes", "effects", "modifiers", "clips", "colliders", "limb"
+	// "body", "stats", "effects", "modifiers", "clips", "colliders", "limb"
 	const std::vector<std::string>& EntryOrder(const std::string& list);
+
+	// a file written before the stats rename, read with today's keys: "attributes" -> "stats", "base" -> "default"
+	// (+ an empty "unit"), "attribute" -> "stat" in rows and effect changes. Saving then writes the new keys.
+	void UpgradeKeys(OrderedJson& doc);
 
 	// writes `value` at `key`: in place when the key exists, else at its canonical position
 	void Set(OrderedJson& object, const std::string& key, OrderedJson value, const std::vector<std::string>& order);

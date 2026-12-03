@@ -14,7 +14,7 @@ the same commit.
 | Page | What it covers |
 |---|---|
 | [architecture.md](architecture.md) | projects and libraries, folders, one frame from input to draw |
-| [actor.md](actor.md) | the actor runtime: files, body, behavior (states, Tasks), attributes, effects, events |
+| [actor.md](actor.md) | the actor runtime: files, body, behavior (states, Tasks), stats, effects, events |
 | [timeline.md](timeline.md) | `.timeline` files, the engine's tracks, registered motions |
 | [combat.md](combat.md) | Event resolver → Status resolver → Scenario Director, hit types, verbs, game time |
 | [enemy.md](enemy.md) | the enemy (still a C++ class): its states, attacks and reactions |

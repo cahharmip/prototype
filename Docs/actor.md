@@ -86,7 +86,7 @@ classDiagram
   ActorRuntime *-- InputActionSet
 ```
 
-- **Rows** (`Row`: input, attribute, effect, event, current param, mode) are the only conditions. A state enters when
+- **Rows** (`Row`: input, stat, effect, event, current param, mode) are the only conditions. A state enters when
   all its `require` rows hold and the current state may be left (`leaveWhen`, or `forced` for Hurt and Dead).
 - **Tasks** are the C++ part a state runs (`Game/Actor/Tasks/*Task.cpp`). One file per Task plus one line in
   `TaskList.cpp`. A state whose Task isn't written yet is a TODO: the selector logs "would enter" and skips it.
@@ -94,6 +94,38 @@ classDiagram
   write them (`cancelWindow`, `armor`).
 - **Stats** (`ActorStats`) are the character's numbers (hp, rage, moveSpeed, damageDealt); **effects** stack
   modifiers on them for a time (Adrenaline Rush, Rage Mode). Only the Status resolver writes stats.
+
+### Stats
+
+```mermaid
+classDiagram
+  class ActorStats {
+    Declare(decl) at load
+    GetValue(id) / ValueOr(id, fallback)
+    Value(slot), Base(slot), Min, Max
+    SetValue(key, id, value) / SetBase(key, slot, value)
+    GetStats() every descriptor
+  }
+  class StatDecl {
+    id, name, unit
+    min, max, default
+  }
+  class StatWriteKey {
+    only StatusResolver can make one
+  }
+  class EffectSet {
+    Modify(statId, value)
+  }
+  ActorStats *-- StatDecl
+  ActorStats ..> EffectSet : a read asks the effects
+  ActorStats ..> StatWriteKey : every write needs one
+```
+
+- One descriptor per number, in the actor file's `stats` list: `{ "id", "name", "unit", "min", "max", "default" }`.
+  Rows (`{ "stat": "hp", ... }`) and effect changes (`{ "stat": "moveSpeed", ... }`) name a stat by its id.
+- Files written before the rename (`attributes`, `base`, `attribute`) still load in the game; the editor upgrades
+  them to the new keys when it opens them (`ActorFormat::UpgradeKeys`), so the next save writes the new keys.
+- The editor's Actor tab shows every stat on one card (name, start value, unit, range).
 - **Events** have a lifetime and a clock; actors post to the Director's inbox and read verdict events next tick.
 - **Hierarchy:** `StateDef` has `parent` and `group`, and the file format has `layers[]`, but the runtime runs
   `layers[0]` only and the player's states are one flat list. The layered HFSM is designed, not built.

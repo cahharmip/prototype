@@ -5,7 +5,7 @@ running game (a timeline at its next start, an actor file on Retry).
 
 ```mermaid
 flowchart LR
-  WS["ActorWorkspace<br/>the one selected actor"] --> AT["ActorTab<br/>body, colliders, attributes, clips"]
+  WS["ActorWorkspace<br/>the one selected actor"] --> AT["ActorTab<br/>body, colliders, stats, clips"]
   WS --> TT["TimelineTab<br/>clips + bars, preview, save"]
   WS --> BT["BehaviorTab<br/>(hidden for now)"]
   AT --> Files["*.actor.json"]
@@ -20,7 +20,7 @@ flowchart LR
 |---|---|
 | `EditorGame` (`Editor/EditorGame.cpp`) | the editor's `IGame`: tab bar, the hidden tabs (Behavior, Scenario, Playground) |
 | `ActorWorkspace` / `ActorDocument` | every actor file, its unsaved edits, the shared selection |
-| `ActorTab` | the actor's body, colliders, attributes, clips, FBX import |
+| `ActorTab` | the actor's body, colliders, stats, clips, FBX import |
 | `TimelineTab` | the actor's timelines: drag bars, add / delete, undo, save through the game's own check |
 | `BehaviorTab` / `BehaviorDocument` | the actor's states and rows (built, hidden) |
 | `ModelPreview` | draws the actor's model, a clip at a frame, its colliders |

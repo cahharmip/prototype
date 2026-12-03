@@ -80,7 +80,7 @@ namespace BehaviorFormat
 		if (!doc.is_object()) return v;
 		if (auto b = doc.find("behavior"); b != doc.end() && b->is_object()) v.readInput = b->value("isReadInput", false);
 		AddPicks(doc, "inputActions", v.inputs);
-		AddPicks(doc, "attributes", v.stats);
+		AddPicks(doc, "stats", v.stats);
 		AddPicks(doc, "effects", v.effects);
 		AddPicks(doc, "events", v.events);
 		v.ownEvents = v.events.size();
@@ -296,7 +296,7 @@ namespace BehaviorFormat
 	{
 		if (!row.is_object()) return RowKind::Unknown;
 		if (row.contains("input")) return RowKind::Input;
-		if (row.contains("attribute")) return RowKind::Stat;
+		if (row.contains("stat")) return RowKind::Stat;
 		if (row.contains("effect")) return RowKind::Effect;
 		if (row.contains("current")) return RowKind::Current;
 		if (row.contains("event")) return RowKind::Event;
@@ -318,7 +318,7 @@ namespace BehaviorFormat
 			break;
 		}
 		case RowKind::Stat:
-			t = v.NameOf(v.stats, Text(row, "attribute")) + Compare(row, row.value("value", OrderedJson())) + Number(row.value("value", OrderedJson()));
+			t = v.NameOf(v.stats, Text(row, "stat")) + Compare(row, row.value("value", OrderedJson())) + Number(row.value("value", OrderedJson()));
 			break;
 		case RowKind::Effect:
 			t = v.NameOf(v.effects, Text(row, "effect"));
@@ -428,7 +428,7 @@ namespace BehaviorFormat
 		switch (KindOf(row))
 		{
 		case RowKind::Input: return v.readInput && has(v.inputs, Text(row, "input"));
-		case RowKind::Stat: return has(v.stats, Text(row, "attribute"));
+		case RowKind::Stat: return has(v.stats, Text(row, "stat"));
 		case RowKind::Effect: return has(v.effects, Text(row, "effect"));
 		case RowKind::Current: return has(v.params, Text(row, "current"));
 		case RowKind::Event: return has(v.events, Text(row, "event"));

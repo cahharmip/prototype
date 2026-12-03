@@ -60,5 +60,5 @@ sequenceDiagram
 ```
 
 Why this order: every hit of the tick is collected before anything is decided, so a trade or a counter never
-depends on which object updated first. Only the Status resolver writes attributes; the Director only tells
+depends on which object updated first. Only the Status resolver writes stats; the Director only tells
 receivers what to play. Events posted this tick (verdict events) are read by the actors' rows on the next tick.

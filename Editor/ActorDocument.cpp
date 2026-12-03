@@ -84,10 +84,54 @@ namespace
 
 namespace ActorFormat
 {
+	namespace
+	{
+		// a key renamed in place, so the object keeps its key order
+		void RenameKey(OrderedJson& object, const std::string& oldKey, const std::string& newKey)
+		{
+			if (!object.is_object() || !object.contains(oldKey) || object.contains(newKey)) return;
+			OrderedJson renamed = OrderedJson::object();
+			for (auto entry = object.begin(); entry != object.end(); ++entry)
+				renamed[entry.key() == oldKey ? newKey : entry.key()] = entry.value();
+			object = std::move(renamed);
+		}
+
+		// rows and effect changes named their stat with "attribute"
+		void RenameStatKeys(OrderedJson& value)
+		{
+			if (value.is_object())
+			{
+				if (value.contains("attribute") && value["attribute"].is_string()) RenameKey(value, "attribute", "stat");
+				for (auto entry = value.begin(); entry != value.end(); ++entry) RenameStatKeys(entry.value());
+			}
+			else if (value.is_array())
+				for (OrderedJson& item : value) RenameStatKeys(item);
+		}
+	}
+
+	void UpgradeKeys(OrderedJson& doc)
+	{
+		RenameKey(doc, "attributes", "stats");
+		if (doc.is_object() && doc.contains("stats") && doc["stats"].is_array())
+			for (OrderedJson& stat : doc["stats"])
+			{
+				if (!stat.is_object() || !stat.contains("base") || stat.contains("default")) continue;
+				OrderedJson upgraded = OrderedJson::object();
+				for (const std::string& key : EntryOrder("stats"))
+				{
+					if (key == "unit") upgraded["unit"] = stat.value("unit", std::string());
+					else if (key == "default") upgraded["default"] = stat["base"];
+					else if (stat.contains(key)) upgraded[key] = stat[key];
+				}
+				stat = std::move(upgraded);
+			}
+		RenameStatKeys(doc);
+	}
+
 	const std::vector<std::string>& TopLevelOrder()
 	{
 		// the order of Game/Assets/Actors/player.actor.json
-		static const std::vector<std::string> order = { "version", "id", "name", "body", "attributes", "inputActions",
+		static const std::vector<std::string> order = { "version", "id", "name", "body", "stats", "inputActions",
 			"effects", "events", "modes", "hitRules", "behavior" };
 		return order;
 	}
@@ -97,14 +141,14 @@ namespace ActorFormat
 		static const std::vector<std::string> body = { "model", "materials", "vertexShader", "scale", "yaw", "clips", "standClip",
 			"lockOnAction", "moveAction", "colliders" };
 		static const std::vector<std::string> clips = { "id", "file" };
-		static const std::vector<std::string> attributes = { "id", "name", "base", "min", "max" };
+		static const std::vector<std::string> stats = { "id", "name", "unit", "min", "max", "default" };
 		static const std::vector<std::string> effects = { "id", "name", "tag", "durationFrames", "clock", "maxStacks", "modifiers" };
-		static const std::vector<std::string> modifiers = { "attribute", "op", "amount" };
+		static const std::vector<std::string> modifiers = { "stat", "op", "amount" };
 		static const std::vector<std::string> colliders = { "id", "shape", "role", "enabled", "radius", "limb", "bone", "between", "halfHeight",
 			"axis", "offset", "strikeSide", "strikePoint" };
 		static const std::vector<std::string> limb = { "from", "joint", "reach", "back" };
 		if (list == "body") return body;
-		if (list == "attributes") return attributes;
+		if (list == "stats") return stats;
 		if (list == "effects") return effects;
 		if (list == "modifiers") return modifiers;
 		if (list == "colliders") return colliders;
@@ -193,6 +237,7 @@ bool ActorWorkspace::LoadOne(const std::string& path, ActorDocument& out) const
 	if (!ok) { out.refused = true; out.problems = { "cannot open the file" }; return false; }
 	OrderedJson j = OrderedJson::parse(out.diskText, nullptr, false);
 	if (j.is_discarded()) { out.refused = true; out.problems = { "not valid JSON (check commas and brackets)" }; return false; }
+	ActorFormat::UpgradeKeys(j);
 	out.doc = std::move(j);
 	out.savedText = ActorFormat::Write(out.doc);
 	out.problems = Validate(out.doc, path);
@@ -267,7 +312,7 @@ int ActorWorkspace::AddActor(const std::string& displayName)
 	m_undo.push_back(m_docs);
 	ActorDocument d;
 	d.path = m_folder + id + ".actor.json";
-	// no attributes, no actions, an empty behavior (D-34 starts from zero too). The body starts empty except the
+	// no stats, no actions, an empty behavior (a new actor starts from zero). The body starts empty except the
 	// shader every skinned body uses: its problems list what the designer still has to pick (model, clips ...)
 	d.doc = OrderedJson::object();
 	d.doc["version"] = 1;
@@ -276,7 +321,7 @@ int ActorWorkspace::AddActor(const std::string& displayName)
 	d.doc["body"] = OrderedJson{ { "model", "" }, { "materials", "" }, { "vertexShader", "Engine/Shader/SkinnedVertexShader.hlsl" },
 		{ "scale", 1 }, { "yaw", 0 }, { "clips", OrderedJson::array() }, { "standClip", "" }, { "lockOnAction", "" }, { "moveAction", "" },
 		{ "colliders", OrderedJson::array() } };
-	d.doc["attributes"] = OrderedJson::array();
+	d.doc["stats"] = OrderedJson::array();
 	d.doc["inputActions"] = OrderedJson::array();
 	d.doc["effects"] = OrderedJson::array();
 	d.doc["events"] = OrderedJson::array();

@@ -167,7 +167,7 @@ struct ActorTab::ListSpec
 	const char* key;
 	const char* singular;
 	const char* section; // "" = a top-level list, "body" = a list inside the body section
-	bool named;          // entries carry a "name" (attributes, effects); the body's lists have only the id
+	bool named;          // entries carry a "name" (stats, effects); the body's lists have only the id
 	std::vector<Field> fields;
 	OrderedJson defaults;
 };
@@ -176,11 +176,12 @@ const ActorTab::ListSpec& ActorTab::Spec(const std::string& list)
 {
 	using K = Field::Kind;
 	using S = Field::Show;
-	static const ListSpec attributes{ "attributes", "attribute", "", true, {
+	static const ListSpec stats{ "stats", "stat", "", true, {
 		{ "id", "ID", K::Id }, { "name", "Name", K::Text },
-		{ "base", "Value", K::Number, {}, "the start value" },
-		{ "min", "Lowest", K::Number }, { "max", "Highest", K::Number } },
-		OrderedJson{ { "id", "" }, { "name", "New attribute" }, { "base", 0 }, { "min", 0 }, { "max", 100 } } };
+		{ "unit", "Unit", K::Text, {}, "shown next to the value (m/s, x); empty for a plain count" },
+		{ "min", "Lowest", K::Number }, { "max", "Highest", K::Number },
+		{ "default", "Starts at", K::Number, {}, "the value when the fight starts" } },
+		OrderedJson{ { "id", "" }, { "name", "New stat" }, { "unit", "" }, { "min", 0 }, { "max", 100 }, { "default", 0 } } };
 	static const ListSpec effects{ "effects", "effect", "", true, {
 		{ "id", "ID", K::Id }, { "name", "Name", K::Text },
 		{ "tag", "Tag", K::Text, {}, "the group it belongs to (rules can ask for it)" },
@@ -213,7 +214,7 @@ const ActorTab::ListSpec& ActorTab::Spec(const std::string& list)
 	static const ListSpec clips{ "clips", "animation", "body", false, {
 		{ "id", "ID", K::Id, {}, "what states and Tasks play it by" }, { "file", "Clip file", K::Clip } },
 		OrderedJson{ { "id", "" }, { "file", "" } } };
-	if (list == "attributes") return attributes;
+	if (list == "stats") return stats;
 	if (list == "effects") return effects;
 	if (list == "colliders") return colliders;
 	return clips;
@@ -679,43 +680,44 @@ void ActorTab::DrawBehaviors(int a, Goto& go)
 	EditorStyle::EndCard();
 }
 
-void ActorTab::DrawStats(int a)
+void ActorTab::DrawStats(int actorIndex)
 {
-	const OrderedJson* list = List(m_ws->At(a).doc, "attributes");
-	EditorStyle::BeginCard("##card_attributes");
-	SectionStart(Section::Stats, "Attributes");
-	EditorStyle::Hint("Values the actor's effects and rules work with (HP, move speed ...).");
-	if (ImGui::BeginTable("##attributes", 4, ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH | ImGuiTableFlags_BordersOuterH))
+	const OrderedJson* list = List(m_ws->At(actorIndex).doc, "stats");
+	EditorStyle::BeginCard("##card_stats");
+	SectionStart(Section::Stats, "Stats");
+	EditorStyle::Hint("Every number this actor has (HP, move speed ...): effects change them for a while, rules read them.");
+	if (ImGui::BeginTable("##stats", 4, ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH | ImGuiTableFlags_BordersOuterH))
 	{
 		ImGui::TableSetupColumn("Name", ImGuiTableColumnFlags_WidthStretch);
-		ImGui::TableSetupColumn("Type", ImGuiTableColumnFlags_WidthFixed, 80);
-		ImGui::TableSetupColumn("Value", ImGuiTableColumnFlags_WidthFixed, 70);
+		ImGui::TableSetupColumn("Starts at", ImGuiTableColumnFlags_WidthFixed, 70);
+		ImGui::TableSetupColumn("Unit", ImGuiTableColumnFlags_WidthFixed, 60);
 		ImGui::TableSetupColumn("Range", ImGuiTableColumnFlags_WidthFixed, 110);
 		ImGui::PushFont(EditorStyle::GetFonts().heading);
 		ImGui::TableHeadersRow();
 		ImGui::PopFont();
-		for (int i = 0; list && i < (int)list->size(); ++i)
+		for (int row = 0; list && row < (int)list->size(); ++row)
 		{
-			const OrderedJson& e = (*list)[i];
+			const OrderedJson& stat = (*list)[row];
 			ImGui::TableNextRow();
 			ImGui::TableSetColumnIndex(0);
-			ImGui::PushID(i);
-			if (ImGui::Selectable(Str(e, "name").c_str(), m_statRow == i, ImGuiSelectableFlags_SpanAllColumns | ImGuiSelectableFlags_AllowDoubleClick))
+			ImGui::PushID(row);
+			if (ImGui::Selectable(Str(stat, "name").c_str(), m_statRow == row, ImGuiSelectableFlags_SpanAllColumns | ImGuiSelectableFlags_AllowDoubleClick))
 			{
-				m_statRow = i;
-				if (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) OpenEntry("attributes", i);
+				m_statRow = row;
+				if (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) OpenEntry("stats", row);
 			}
 			ImGui::PopID();
-			ImGui::TableSetColumnIndex(1); ImGui::TextUnformatted("Number"); // the runtime keeps every attribute as a number
-			ImGui::TableSetColumnIndex(2); ImGui::TextUnformatted(Shown(Num(e, "base", 0)).c_str());
-			ImGui::TableSetColumnIndex(3); ImGui::TextDisabled("%s to %s", Shown(Num(e, "min", 0)).c_str(), Shown(Num(e, "max", 0)).c_str());
+			const std::string unit = Str(stat, "unit");
+			ImGui::TableSetColumnIndex(1); ImGui::TextUnformatted(Shown(Num(stat, "default", 0)).c_str());
+			ImGui::TableSetColumnIndex(2); ImGui::TextDisabled("%s", unit.empty() ? "-" : unit.c_str());
+			ImGui::TableSetColumnIndex(3); ImGui::TextDisabled("%s to %s", Shown(Num(stat, "min", 0)).c_str(), Shown(Num(stat, "max", 0)).c_str());
 		}
 		ImGui::EndTable();
 	}
-	if (EditorStyle::QuietButton("+ Add entry##attr")) OpenEntry("attributes", -1);
+	if (EditorStyle::QuietButton("+ Add entry##stat")) OpenEntry("stats", -1);
 	ImGui::SameLine();
 	ImGui::BeginDisabled(m_statRow < 0);
-	if (EditorStyle::QuietButton("Edit entry##attr")) OpenEntry("attributes", m_statRow);
+	if (EditorStyle::QuietButton("Edit entry##stat")) OpenEntry("stats", m_statRow);
 	ImGui::EndDisabled();
 	EditorStyle::EndCard();
 }
@@ -757,7 +759,7 @@ void ActorTab::DrawEffects(int a)
 				{
 					const std::string op = Str(m, "op"), amount = Shown(Num(m, "amount", 0));
 					if (!changes.empty()) changes += ", ";
-					changes += Str(m, "attribute") + (op == "add" ? " +" + amount : op == "multiply" ? " x" + amount : " x(1 + " + amount + " per stack)");
+					changes += Str(m, "stat") + (op == "add" ? " +" + amount : op == "multiply" ? " x" + amount : " x(1 + " + amount + " per stack)");
 				}
 			ImGui::TextDisabled("%s", changes.empty() ? "-" : changes.c_str());
 		}
@@ -824,53 +826,53 @@ void ActorTab::DrawColliders(int a)
 	EditorStyle::EndCard();
 }
 
-void ActorTab::DrawModifiers(int a, OrderedJson& entry)
+void ActorTab::DrawModifiers(int actorIndex, OrderedJson& entry)
 {
 	if (!entry.contains("modifiers") || !entry["modifiers"].is_array()) entry["modifiers"] = OrderedJson::array();
-	OrderedJson& mods = entry["modifiers"];
-	const OrderedJson* attributes = List(m_ws->At(a).doc, "attributes");
+	OrderedJson& modifiers = entry["modifiers"];
+	const OrderedJson* stats = List(m_ws->At(actorIndex).doc, "stats");
 	static const std::pair<const char*, const char*> kOps[] = { { "add", "adds" }, { "multiply", "multiplies by" }, { "multiplyPerStack", "x (1 + amount per stack)" } };
-	int remove = -1;
-	for (int i = 0; i < (int)mods.size(); ++i)
+	int removeIndex = -1;
+	for (int index = 0; index < (int)modifiers.size(); ++index)
 	{
-		OrderedJson& m = mods[i];
-		ImGui::PushID(i);
-		const std::string attr = Str(m, "attribute"), op = Str(m, "op");
+		OrderedJson& modifier = modifiers[index];
+		ImGui::PushID(index);
+		const std::string statId = Str(modifier, "stat"), op = Str(modifier, "op");
 		ImGui::SetNextItemWidth(140);
-		if (ImGui::BeginCombo("##attr", attr.empty() ? "(attribute)" : attr.c_str()))
+		if (ImGui::BeginCombo("##stat", statId.empty() ? "(stat)" : statId.c_str()))
 		{
-			for (int k = 0; attributes && k < (int)attributes->size(); ++k)
+			for (int statIndex = 0; stats && statIndex < (int)stats->size(); ++statIndex)
 			{
-				const std::string id = Str((*attributes)[k], "id");
-				if (ImGui::Selectable((Str((*attributes)[k], "name") + "##" + id).c_str(), id == attr)) m["attribute"] = id;
+				const std::string id = Str((*stats)[statIndex], "id");
+				if (ImGui::Selectable((Str((*stats)[statIndex], "name") + "##" + id).c_str(), id == statId)) modifier["stat"] = id;
 			}
 			ImGui::EndCombo();
 		}
 		ImGui::SameLine();
 		const char* opLabel = "(how)";
-		for (const auto& o : kOps) if (op == o.first) opLabel = o.second;
+		for (const auto& option : kOps) if (op == option.first) opLabel = option.second;
 		ImGui::SetNextItemWidth(190);
 		if (ImGui::BeginCombo("##op", opLabel))
 		{
-			for (const auto& o : kOps) if (ImGui::Selectable(o.second, op == o.first)) m["op"] = o.first;
+			for (const auto& option : kOps) if (ImGui::Selectable(option.second, op == option.first)) modifier["op"] = option.first;
 			ImGui::EndCombo();
 		}
 		ImGui::SameLine();
-		double amount = Num(m, "amount", 0);
+		double amount = Num(modifier, "amount", 0);
 		ImGui::SetNextItemWidth(80);
-		if (ImGui::InputDouble("##amount", &amount, 0.0, 0.0, "%g")) m["amount"] = NumberValue(amount);
+		if (ImGui::InputDouble("##amount", &amount, 0.0, 0.0, "%g")) modifier["amount"] = NumberValue(amount);
 		ImGui::SameLine();
-		if (ImGui::SmallButton("Remove")) remove = i;
+		if (ImGui::SmallButton("Remove")) removeIndex = index;
 		ImGui::PopID();
 	}
-	if (remove >= 0) mods.erase(remove);
+	if (removeIndex >= 0) modifiers.erase(removeIndex);
 	if (EditorStyle::QuietButton("+ Add change"))
 	{
-		OrderedJson m = OrderedJson::object();
-		m["attribute"] = attributes && !attributes->empty() ? Str((*attributes)[0], "id") : "";
-		m["op"] = "add";
-		m["amount"] = 0;
-		mods.push_back(m);
+		OrderedJson modifier = OrderedJson::object();
+		modifier["stat"] = stats && !stats->empty() ? Str((*stats)[0], "id") : "";
+		modifier["op"] = "add";
+		modifier["amount"] = 0;
+		modifiers.push_back(modifier);
 	}
 }
 
@@ -1104,7 +1106,7 @@ void ActorTab::DrawEntryWindow(int a)
 				{
 					const int last = (int)Entries(m_ws->At(a).doc, spec)->size() - 1;
 					if (key == "clips") m_clip = last;
-					if (key == "attributes") m_statRow = last;
+					if (key == "stats") m_statRow = last;
 					if (key == "effects") m_effectRow = last;
 					if (key == "colliders") m_colliderRow = last;
 				}

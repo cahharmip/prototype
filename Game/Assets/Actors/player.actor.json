@@ -149,11 +149,11 @@
       }
     ]
   },
-  "attributes": [
-    { "id": "hp", "name": "HP", "base": 7, "min": 0, "max": 7 },
-    { "id": "moveSpeed", "name": "Move speed (m/s)", "base": 4, "min": 0, "max": 20 },
-    { "id": "rage", "name": "Rage", "base": 0, "min": 0, "max": 75 },
-    { "id": "damageDealt", "name": "Damage dealt (x)", "base": 1, "min": 0, "max": 10 }
+  "stats": [
+    { "id": "hp", "name": "HP", "unit": "", "min": 0, "max": 7, "default": 7 },
+    { "id": "moveSpeed", "name": "Move speed", "unit": "m/s", "min": 0, "max": 20, "default": 4 },
+    { "id": "rage", "name": "Rage", "unit": "", "min": 0, "max": 75, "default": 0 },
+    { "id": "damageDealt", "name": "Damage dealt", "unit": "x", "min": 0, "max": 10, "default": 1 }
   ],
   "inputActions": [
     { "id": "counter", "name": "Counter", "buttons": ["L", "Circle"], "bufferFrames": 10 },
@@ -184,7 +184,7 @@
       "durationFrames": 600,
       "clock": "owner",
       "announce": "RushStacksChanged",
-      "modifiers": [{ "attribute": "moveSpeed", "op": "multiplyPerStack", "amount": 0.25 }]
+      "modifiers": [{ "stat": "moveSpeed", "op": "multiplyPerStack", "amount": 0.25 }]
     },
     {
       "id": "rageMode",
@@ -195,8 +195,8 @@
       "clock": "owner",
       "announce": "RageModeChanged",
       "modifiers": [
-        { "attribute": "damageDealt", "op": "multiply", "amount": 1.5 },
-        { "attribute": "moveSpeed", "op": "multiply", "amount": 1.2 }
+        { "stat": "damageDealt", "op": "multiply", "amount": 1.5 },
+        { "stat": "moveSpeed", "op": "multiply", "amount": 1.2 }
       ]
     }
   ],
@@ -254,7 +254,7 @@
             "task": "Death",
             "forced": true,
             "final": true,
-            "require": [{ "attribute": "hp", "op": "<=", "value": 0 }],
+            "require": [{ "stat": "hp", "op": "<=", "value": 0 }],
             "tuning": { "clip": "death" }
           },
           {
@@ -291,7 +291,7 @@
             "params": [{ "id": "armor", "name": "Armor", "type": "bool", "default": false }],
             "require": [
               { "input": "rage", "is": "pressed" },
-              { "attribute": "rage", "op": ">=", "value": "max" },
+              { "stat": "rage", "op": ">=", "value": "max" },
               { "effect": "rageMode", "not": true }
             ],
             "onEnter": [{ "do": "AddEffect", "effect": "rageMode" }],

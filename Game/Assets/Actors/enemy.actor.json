@@ -41,9 +41,9 @@
       { "id": "slam", "shape": "sphere", "role": "attack", "enabled": false, "radius": 1.2, "between": ["mixamorig:LeftHand", "mixamorig:RightHand"] }
     ]
   },
-  "attributes": [
-    { "id": "hp", "name": "HP", "base": 80, "min": 0, "max": 80 },
-    { "id": "stagger", "name": "Stagger (max = staggering hits until Hurt)", "base": 0, "min": 0, "max": 50 }
+  "stats": [
+    { "id": "hp", "name": "HP", "unit": "", "min": 0, "max": 80, "default": 80 },
+    { "id": "stagger", "name": "Stagger (max = staggering hits until Hurt)", "unit": "hits", "min": 0, "max": 50, "default": 0 }
   ],
   "inputActions": [],
   "effects": [],

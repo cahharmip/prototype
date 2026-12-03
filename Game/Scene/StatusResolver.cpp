@@ -55,15 +55,17 @@ bool StatusResolver::Load(const std::string& path)
 			return true;
 		};
 		if (root.value("version", 0) != 1) problems.push_back("file: \"version\" must be 1");
-		auto attrs = root.find("attributes");
-		if (attrs == root.end() || !attrs->is_object()) problems.push_back("file: \"attributes\" (which attribute ids hold hp, stagger ...) is missing");
+		// "stats" names which stat ids hold hp, stagger ...; files written before the rename say "attributes"
+		const char* statsKey = root.contains("stats") || !root.contains("attributes") ? "stats" : "attributes";
+		auto statIds = root.find(statsKey);
+		if (statIds == root.end() || !statIds->is_object()) problems.push_back("file: \"stats\" (which stat ids hold hp, stagger ...) is missing");
 		else
 		{
-			text(*attrs, "hp", m_hp, "attributes");
-			text(*attrs, "stagger", m_stagger, "attributes");
-			text(*attrs, "staggerMax", m_staggerMax, "attributes");
-			text(*attrs, "damageDealt", m_damageDealt, "attributes");
-			text(*attrs, "damageTaken", m_damageTaken, "attributes");
+			text(*statIds, "hp", m_hp, statsKey);
+			text(*statIds, "stagger", m_stagger, statsKey);
+			text(*statIds, "staggerMax", m_staggerMax, statsKey);
+			text(*statIds, "damageDealt", m_damageDealt, statsKey);
+			text(*statIds, "damageTaken", m_damageTaken, statsKey);
 		}
 		auto list = root.find("attacks");
 		if (list == root.end() || !list->is_array() || list->empty()) problems.push_back("file: \"attacks\" needs at least one row (tag \"*\" = any attack)");
@@ -93,13 +95,13 @@ bool StatusResolver::Load(const std::string& path)
 				if (s == it->end() || !s->is_boolean()) problems.push_back(w + ": \"addsStagger\" must be true / false");
 				else hitTypes[t].addsStagger = s->get<bool>();
 			}
-		// "rage": { "attribute", "onLanding": { per hit type }, "onTaken": { per hit type }, "onParry", "modeEffectTag",
+		// "rage": { "stat", "onLanding": { per hit type }, "onTaken": { per hit type }, "onParry", "modeEffectTag",
 		//           "modeBreaksStagger" }
 		auto rj = root.find("rage");
 		if (rj == root.end() || !rj->is_object()) problems.push_back("file: \"rage\" (the meter's gains, D-61) is missing");
 		else
 		{
-			text(*rj, "attribute", rage.attribute, "rage");
+			text(*rj, rj->contains("stat") || !rj->contains("attribute") ? "stat" : "attribute", rage.stat, "rage");
 			text(*rj, "modeEffectTag", rage.modeEffectTag, "rage");
 			number(*rj, "onParry", rage.onParry, "rage");
 			auto breaks = rj->find("modeBreaksStagger");
@@ -163,7 +165,7 @@ bool StatusResolver::CheckActors(const std::vector<std::unique_ptr<ActorRuntime>
 	bool hasMeter = false, hasMode = false;
 	for (const auto& actor : actors)
 	{
-		hasMeter |= actor->stats.Find(m_rage.attribute) >= 0;
+		hasMeter |= actor->stats.Find(m_rage.stat) >= 0;
 		for (const EffectDef& d : actor->effectDefs)
 		{
 			if (d.tag != m_rage.modeEffectTag) continue;
@@ -173,7 +175,7 @@ bool StatusResolver::CheckActors(const std::vector<std::unique_ptr<ActorRuntime>
 					" has no durationFrames (the meter drains with the mode's time left, so the mode needs a timer)");
 		}
 	}
-	if (!hasMeter) problems.push_back("rage.attribute \"" + m_rage.attribute + "\" is no actor's attribute");
+	if (!hasMeter) problems.push_back("rage.stat \"" + m_rage.stat + "\" is no actor's stat");
 	if (!hasMode) problems.push_back("rage.modeEffectTag \"" + m_rage.modeEffectTag + "\" is no actor's effect tag");
 	if (problems.empty()) return true;
 	std::wstring msg = L"STATUS REFUSED (checked against the actors, " + std::to_wstring(problems.size()) + L" problems, no damage is applied):\n";
@@ -228,7 +230,7 @@ void StatusResolver::GainRage(GameObject* body, float amount, const StatWriteKey
 {
 	IHitReceiver* r = dynamic_cast<IHitReceiver*>(body);
 	ActorStats* attrs = r != nullptr ? r->Stats() : nullptr;
-	const int slot = attrs != nullptr ? attrs->Find(m_rage.attribute) : -1;
+	const int slot = attrs != nullptr ? attrs->Find(m_rage.stat) : -1;
 	// in the mode the meter is its timer (DrainMeters): a hit must not stretch the mode it is paying for
 	if (slot < 0 || amount <= 0.0f || InMode(body)) return;
 	const bool wasFull = attrs->Base(slot) >= attrs->Max(slot);
@@ -246,7 +248,7 @@ void StatusResolver::DrainMeters(const std::vector<GameObject*>& bodies)
 		IHitReceiver* r = dynamic_cast<IHitReceiver*>(body);
 		ActorStats* attrs = r != nullptr ? r->Stats() : nullptr;
 		const EffectSet* effects = r != nullptr ? r->Effects() : nullptr;
-		const int slot = attrs != nullptr ? attrs->Find(m_rage.attribute) : -1;
+		const int slot = attrs != nullptr ? attrs->Find(m_rage.stat) : -1;
 		if (slot < 0 || effects == nullptr) continue;
 		const auto was = std::find(m_draining.begin(), m_draining.end(), body);
 		// the mode's effect, if on: its time left is the meter (one rule, so the bar and the mode end on the same tick)

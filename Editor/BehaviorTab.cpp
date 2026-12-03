@@ -178,7 +178,7 @@ namespace
 	{
 		std::vector<Pick> k;
 		if (readInput) k.push_back({ "input", "Button" });
-		k.push_back({ "attribute", "Attribute" });
+		k.push_back({ "stat", "Stat" });
 		k.push_back({ "effect", "Effect" });
 		k.push_back({ "current", "State value" });
 		k.push_back({ "event", "Event" });
@@ -192,7 +192,7 @@ namespace
 		switch (k)
 		{
 		case RowKind::Input: return "input";
-		case RowKind::Stat: return "attribute";
+		case RowKind::Stat: return "stat";
 		case RowKind::Effect: return "effect";
 		case RowKind::Current: return "current";
 		case RowKind::Event: return "event";
@@ -207,7 +207,7 @@ namespace
 	{
 		auto first = [](const std::vector<Pick>& l) { return l.empty() ? std::string() : l.front().id; };
 		if (kind == "input") return OrderedJson{ { "input", first(v.inputs) }, { "is", "pressed" } };
-		if (kind == "attribute") return OrderedJson{ { "attribute", first(v.stats) }, { "op", "<=" }, { "value", 0 } };
+		if (kind == "stat") return OrderedJson{ { "stat", first(v.stats) }, { "op", "<=" }, { "value", 0 } };
 		if (kind == "effect") return OrderedJson{ { "effect", first(v.effects) } };
 		if (kind == "current") return OrderedJson{ { "current", first(v.params) }, { "value", true } };
 		if (kind == "event") return OrderedJson{ { "event", first(v.events) } };
@@ -1019,7 +1019,7 @@ void BehaviorTab::DrawRows(int a, Place place, const char* list, const char* add
 			std::string op = Text(row, "op");
 			if (op.empty()) op = "==";
 			ImGui::SameLine();
-			if (TextCombo("##op", Ops(), op, text, 60)) editRow(i, [&](OrderedJson& r) { ActorFormat::Set(r, "op", text, { "input", "attribute", "effect", "current", "op", key }); });
+			if (TextCombo("##op", Ops(), op, text, 60)) editRow(i, [&](OrderedJson& r) { ActorFormat::Set(r, "op", text, { "input", "stat", "effect", "current", "op", key }); });
 		};
 		auto valueField = [&](const char* key, bool asBool)
 		{
@@ -1050,7 +1050,7 @@ void BehaviorTab::DrawRows(int a, Place place, const char* list, const char* add
 		}
 		case RowKind::Stat:
 		{
-			if (PickCombo("##subject", m_words.stats, Text(row, "attribute"), text, 132)) editRow(i, [&](OrderedJson& r) { r["attribute"] = text; });
+			if (PickCombo("##subject", m_words.stats, Text(row, "stat"), text, 132)) editRow(i, [&](OrderedJson& r) { r["stat"] = text; });
 			opCombo("value");
 			// "max" = the attribute's own max (the game reads the word): shown as the word, never as a number box
 			// that reads 0, and a toggle switches between it and a number
@@ -1136,7 +1136,7 @@ void BehaviorTab::DrawRows(int a, Place place, const char* list, const char* add
 	ImGui::PopStyleVar();
 	if (EditorStyle::QuietButton(addLabel))
 	{
-		const std::string kind = m_words.readInput && !m_words.inputs.empty() ? "input" : !m_words.stats.empty() ? "attribute" : "event";
+		const std::string kind = m_words.readInput && !m_words.inputs.empty() ? "input" : !m_words.stats.empty() ? "stat" : "event";
 		m_ws->Edit(a, [&](OrderedJson& d) { if (OrderedJson* o = Owner(d, place)) BehaviorFormat::AddRow(*o, list, NewRow(kind, m_words)); });
 	}
 	ImGui::PopID();
@@ -1257,7 +1257,7 @@ void BehaviorTab::DrawReactions(int a, int l, int s)
 	}
 	if (EditorStyle::QuietButton("+ Add reaction"))
 	{
-		const std::string kind = !m_words.events.empty() ? "event" : "attribute";
+		const std::string kind = !m_words.events.empty() ? "event" : "stat";
 		const OrderedJson reaction{ { "when", OrderedJson::array({ NewRow(kind, m_words) }) },
 			{ "do", OrderedJson::array({ NewAction(!m_words.effects.empty() ? "AddEffect" : "ClearInputBuffer", m_words) }) } };
 		EditState(a, l, s, [&](OrderedJson& j) { BehaviorFormat::AddRow(j, "reactions", reaction); });

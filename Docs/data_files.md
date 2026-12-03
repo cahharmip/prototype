@@ -66,7 +66,7 @@ flowchart TB
 
 | File | What it holds | Read by | Written by |
 |---|---|---|---|
-| `Actors/*.actor.json` | body, attributes, effects, events, input actions, behavior states, hit rules | `ActorFile`, `FightCast` | Actor tab |
+| `Actors/*.actor.json` | body, stats, effects, events, input actions, behavior states, hit rules | `ActorFile`, `FightCast` | Actor tab |
 | `Timelines/<actor>/*.timeline` | clips + bars of one move | `TimelineFile` (Tasks, `Enemy`) | Timeline tab |
 | `Tuning/status.json` | attack rows, hit type rows, Rage gains, verdict events | `StatusResolver` | by hand |
 | `Tuning/director.json` | slow-motion numbers, contact, cue rows | `ScenarioDirector` | by hand |

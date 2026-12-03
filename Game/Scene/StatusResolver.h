@@ -57,7 +57,7 @@ public:
 	// a boss's next phase starts: its HP back to its max (the one HP write that isn't a hit's)
 	void RefillHp(GameObject* body) const;
 	// the meter's names from status.json, for whoever SHOWS it (the HUD gauge reads, it never writes)
-	const std::string& RageAttribute() const { return m_rage.attribute; }
+	const std::string& RageStat() const { return m_rage.stat; }
 	const std::string& ModeEffectTag() const { return m_rage.modeEffectTag; }
 
 	// the verdict events it posts, for the actor loader (rows may wait for them) and the Director's cue table
@@ -86,7 +86,7 @@ private:
 	// for later: no parry exists yet, so nothing reads it (the file still names it so the number has its home).
 	struct RageRow
 	{
-		std::string attribute = "rage";
+		std::string stat = "rage";
 		float onLanding[5] = {};
 		float onTaken[5] = {};
 		float onParry = 0.0f;

@@ -13,7 +13,7 @@ enum class ModifierOp { Add, Multiply, MultiplyPerStack };
 
 struct ModifierDef
 {
-	std::string attribute; // attribute id
+	std::string stat; // the stat's id
 	ModifierOp op = ModifierOp::Multiply;
 	float amount = 1.0f;
 };
@@ -47,7 +47,7 @@ public:
 	float FramesLeft(int def) const; // -1 = no timer
 
 	void Tick(const ClockSteps& steps); // timers on each effect's own clock; expired effects are removed
-	float Modify(const std::string& attribute, float value) const;
+	float Modify(const std::string& statId, float value) const;
 
 	struct Active { int def = -1; int stacks = 0; float age = 0.0f; };
 	const std::vector<Active>& ActiveEffects() const { return m_active; }

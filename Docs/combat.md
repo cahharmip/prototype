@@ -5,7 +5,7 @@ Three steps run once per tick, after every object has moved (see the frame in [a
 ```mermaid
 flowchart LR
   C["Colliders<br/>this tick's contacts"] --> ER["EventResolver<br/>HitResult per hit"]
-  ER --> SR["StatusResolver<br/>verdict: damage, stagger, Rage<br/>(the only writer of attributes)"]
+  ER --> SR["StatusResolver<br/>verdict: damage, stagger, Rage<br/>(the only writer of stats)"]
   SR --> SD["ScenarioDirector<br/>first matching cue row → verbs"]
   SD --> R["Receivers<br/>camera · GameTime · ScreenFx · VFX · sound · HitMotion · aura"]
   SR -. "verdict events (Damaged, PerfectDodged …)" .-> Actors["actors' rows, next tick"]
@@ -49,7 +49,7 @@ by the hit type row; Rage gains come from the rage rows. Verdict events go to bo
 ## Event bus and HUD gauges (`Tuning/hud.json`)
 
 Whoever knows something happened publishes it once; whoever cares subscribes. The StatusResolver is the only writer
-of attributes, so it is the one publisher of `StatChanged`: each write that changes a value publishes
+of stats, so it is the one publisher of `StatChanged`: each write that changes a value publishes
 `{ actor, stat, value, max }` (`Write`, the one place it calls `SetBase`). The publisher never knows who listens.
 
 ```mermaid

@@ -60,19 +60,19 @@ void EffectSet::Tick(const ClockSteps& steps)
 	}
 }
 
-float EffectSet::Modify(const std::string& attribute, float value) const
+float EffectSet::Modify(const std::string& statId, float value) const
 {
 	if (m_defs == nullptr) return value;
 	// adds first, then the multipliers: the order a designer expects from "+2, then x1.5"
-	for (const Active& a : m_active)
-		for (const ModifierDef& m : (*m_defs)[a.def].modifiers)
-			if (m.op == ModifierOp::Add && m.attribute == attribute) value += m.amount * (float)a.stacks;
-	for (const Active& a : m_active)
-		for (const ModifierDef& m : (*m_defs)[a.def].modifiers)
+	for (const Active& active : m_active)
+		for (const ModifierDef& modifier : (*m_defs)[active.def].modifiers)
+			if (modifier.op == ModifierOp::Add && modifier.stat == statId) value += modifier.amount * (float)active.stacks;
+	for (const Active& active : m_active)
+		for (const ModifierDef& modifier : (*m_defs)[active.def].modifiers)
 		{
-			if (m.attribute != attribute) continue;
-			if (m.op == ModifierOp::Multiply) value *= m.amount;
-			else if (m.op == ModifierOp::MultiplyPerStack) value *= 1.0f + m.amount * (float)a.stacks;
+			if (modifier.stat != statId) continue;
+			if (modifier.op == ModifierOp::Multiply) value *= modifier.amount;
+			else if (modifier.op == ModifierOp::MultiplyPerStack) value *= 1.0f + modifier.amount * (float)active.stacks;
 		}
 	return value;
 }

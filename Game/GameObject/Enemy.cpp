@@ -64,12 +64,12 @@ bool Enemy::Load(const std::string& actorId, const std::string& actorFile, const
 	for (const std::string& name : picked)
 		if (std::find(names.begin(), names.end(), name) == names.end())
 			problems.push_back("timelines: it picks the attack \"" + name + "\", there is no " + ActorTimelines::PathOf(actorId, name));
-	// its HP and stagger gauge are the actor file's attributes (the Actor tab edits them); the Status resolver is
+	// its HP and stagger gauge are the actor file's stats (the Actor tab edits them); the Status resolver is
 	// the only writer of them during the fight
 	const int hp = fileStats.Find("hp"), stagger = fileStats.Find("stagger");
-	if (hp < 0) problems.push_back("attributes: no \"hp\" (the enemy's health)");
-	if (stagger < 0) problems.push_back("attributes: no \"stagger\" (its max = how many staggering hits send it to Hurt)");
-	else if (fileStats.GetStats()[stagger].max < 1.0f) problems.push_back("attributes (stagger): \"max\" must be at least 1");
+	if (hp < 0) problems.push_back("stats: no \"hp\" (the enemy's health)");
+	if (stagger < 0) problems.push_back("stats: no \"stagger\" (its max = how many staggering hits send it to Hurt)");
+	else if (fileStats.GetStats()[stagger].max < 1.0f) problems.push_back("stats (stagger): \"max\" must be at least 1");
 	if (problems.size() != before) return false;
 	if (!ActorBody::LoadBodyFiles(def, *m_mesh, m_materials, problems)) return false;
 	const StatDecl& staggerDecl = fileStats.GetStats()[stagger];
