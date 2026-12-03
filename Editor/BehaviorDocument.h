@@ -22,7 +22,7 @@ namespace BehaviorFormat
 	{
 		bool readInput = false;     // D-53: input rows only when the behavior reads input
 		std::vector<Pick> inputs;   // the actor's input actions
-		std::vector<Pick> attributes;
+		std::vector<Pick> stats;
 		std::vector<Pick> effects;
 		std::vector<Pick> events;   // the actor's own, then the ones the Status resolver posts (verdicts)
 		size_t ownEvents = 0;       // how many of `events` the actor declares (only those can be sent: they carry a lifetime)
@@ -69,7 +69,7 @@ namespace BehaviorFormat
 	// rows and actions as the designer reads them (Q-41): "Attack pressed", "HP <= 0", "Add effect Adrenaline Rush"
 	std::string RowText(const OrderedJson& row, const Vocabulary& v);
 	std::string ActionText(const OrderedJson& action, const Vocabulary& v, const OrderedJson& state);
-	enum class RowKind { Input, Attribute, Effect, Current, Event, TaskDone, Mode, Unknown };
+	enum class RowKind { Input, Stat, Effect, Current, Event, TaskDone, Mode, Unknown };
 	RowKind KindOf(const OrderedJson& row);
 
 	// not problems (the game loads these), but things the designer should know before a run

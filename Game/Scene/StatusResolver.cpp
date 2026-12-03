@@ -2,7 +2,7 @@
 #include "../../Engine/Library/nlohmann/json.hpp"
 #include "../../Engine/Core/GameObject.h"
 #include "../Actor/Runtime/Actor.h"
-#include "../Actor/Runtime/Attributes.h"
+#include "../Actor/Runtime/ActorStats.h"
 #include "../Actor/Runtime/RenamedIds.h"
 #include "../GameObject/IAttacker.h"
 #include "../GameObject/IHitReceiver.h"
@@ -163,7 +163,7 @@ bool StatusResolver::CheckActors(const std::vector<std::unique_ptr<ActorRuntime>
 	bool hasMeter = false, hasMode = false;
 	for (const auto& actor : actors)
 	{
-		hasMeter |= actor->attributes.Find(m_rage.attribute) >= 0;
+		hasMeter |= actor->stats.Find(m_rage.attribute) >= 0;
 		for (const EffectDef& d : actor->effectDefs)
 		{
 			if (d.tag != m_rage.modeEffectTag) continue;
@@ -209,13 +209,13 @@ void StatusResolver::Post(GameObject* who, const char* eventId, const EventPaylo
 		if (d.id == eventId) { receiver->Events()->Post(d.Make(payload)); return; }
 }
 
-void StatusResolver::Write(GameObject* body, AttributeSet& attributes, int slot, float value, const AttributeWriteKey& key) const
+void StatusResolver::Write(GameObject* body, ActorStats& attributes, int slot, float value, const StatWriteKey& key) const
 {
 	const float valueBefore = attributes.Value(slot);
 	attributes.SetBase(key, slot, value);
 	const float valueAfter = attributes.Value(slot);
 	if (m_eventBus == nullptr || valueAfter == valueBefore) return;
-	m_eventBus->Publish(BusEvent::Of(StatChanged{ body, attributes.Decls()[slot].id, valueAfter, attributes.Max(slot) }));
+	m_eventBus->Publish(BusEvent::Of(StatChanged{ body, attributes.GetStats()[slot].id, valueAfter, attributes.Max(slot) }));
 }
 
 bool StatusResolver::InMode(GameObject* body) const
@@ -224,10 +224,10 @@ bool StatusResolver::InMode(GameObject* body) const
 	return r != nullptr && r->Effects() != nullptr && r->Effects()->HasTag(m_rage.modeEffectTag);
 }
 
-void StatusResolver::GainRage(GameObject* body, float amount, const AttributeWriteKey& key) const
+void StatusResolver::GainRage(GameObject* body, float amount, const StatWriteKey& key) const
 {
 	IHitReceiver* r = dynamic_cast<IHitReceiver*>(body);
-	AttributeSet* attrs = r != nullptr ? r->Attributes() : nullptr;
+	ActorStats* attrs = r != nullptr ? r->Stats() : nullptr;
 	const int slot = attrs != nullptr ? attrs->Find(m_rage.attribute) : -1;
 	// in the mode the meter is its timer (DrainMeters): a hit must not stretch the mode it is paying for
 	if (slot < 0 || amount <= 0.0f || InMode(body)) return;
@@ -240,11 +240,11 @@ void StatusResolver::GainRage(GameObject* body, float amount, const AttributeWri
 void StatusResolver::DrainMeters(const std::vector<GameObject*>& bodies)
 {
 	if (!m_loaded) return;
-	const AttributeWriteKey key;
+	const StatWriteKey key;
 	for (GameObject* body : bodies)
 	{
 		IHitReceiver* r = dynamic_cast<IHitReceiver*>(body);
-		AttributeSet* attrs = r != nullptr ? r->Attributes() : nullptr;
+		ActorStats* attrs = r != nullptr ? r->Stats() : nullptr;
 		const EffectSet* effects = r != nullptr ? r->Effects() : nullptr;
 		const int slot = attrs != nullptr ? attrs->Find(m_rage.attribute) : -1;
 		if (slot < 0 || effects == nullptr) continue;
@@ -273,10 +273,10 @@ void StatusResolver::DrainMeters(const std::vector<GameObject*>& bodies)
 void StatusResolver::RefillHp(GameObject* body) const
 {
 	IHitReceiver* r = dynamic_cast<IHitReceiver*>(body);
-	AttributeSet* attrs = r != nullptr ? r->Attributes() : nullptr;
+	ActorStats* attrs = r != nullptr ? r->Stats() : nullptr;
 	const int slot = attrs != nullptr ? attrs->Find(m_hp) : -1;
 	if (slot < 0) return;
-	Write(body, *attrs, slot, attrs->Max(slot), AttributeWriteKey());
+	Write(body, *attrs, slot, attrs->Max(slot), StatWriteKey());
 	Debug::Log(L"Status: " + Debug::ToWideString(r->ActorId()) + L" hp refilled to " + std::to_wstring((int)attrs->Max(slot)) + L"\n");
 }
 
@@ -284,25 +284,25 @@ std::vector<StatusResult> StatusResolver::Resolve(const std::vector<HitResult>& 
 {
 	std::vector<StatusResult> results;
 	if (!m_loaded) return results;
-	const AttributeWriteKey key;
+	const StatWriteKey key;
 
 	// 1. snapshot: hp before this tick, per victim (two hits on one victim: both computed from the same start)
-	struct Snapshot { AttributeSet* attrs; float hp; };
+	struct Snapshot { ActorStats* attrs; float hp; };
 	std::vector<std::pair<GameObject*, Snapshot>> snapshots;
 	for (const HitResult& hit : hits)
 	{
 		IHitReceiver* victim = dynamic_cast<IHitReceiver*>(hit.victim);
-		if (hit.type == HitType::None || victim == nullptr || victim->Attributes() == nullptr) continue;
+		if (hit.type == HitType::None || victim == nullptr || victim->Stats() == nullptr) continue;
 		bool known = false;
 		for (auto& s : snapshots) known |= s.first == hit.victim;
-		if (!known) snapshots.push_back({ hit.victim, { victim->Attributes(), victim->Attributes()->ValueOr(m_hp, 0.0f) } });
+		if (!known) snapshots.push_back({ hit.victim, { victim->Stats(), victim->Stats()->ValueOr(m_hp, 0.0f) } });
 	}
 
 	for (const HitResult& hit : hits)
 	{
 		IHitReceiver* victim = dynamic_cast<IHitReceiver*>(hit.victim);
-		if (hit.type == HitType::None || victim == nullptr || victim->Attributes() == nullptr) continue;
-		AttributeSet& attrs = *victim->Attributes();
+		if (hit.type == HitType::None || victim == nullptr || victim->Stats() == nullptr) continue;
+		ActorStats& attrs = *victim->Stats();
 		StatusResult result;
 		result.attacker = hit.attacker;
 		result.victim = hit.victim;
@@ -313,7 +313,7 @@ std::vector<StatusResult> StatusResolver::Resolve(const std::vector<HitResult>& 
 		const AttackRow* attack = FindAttack(attacker != nullptr ? attacker->AttackTag() : std::string("unknown"));
 		const HitTypeRow& type = m_hitTypes[(int)hit.type];
 		IHitReceiver* attackerBody = dynamic_cast<IHitReceiver*>(hit.attacker);
-		const float dealt = attackerBody != nullptr && attackerBody->Attributes() != nullptr ? attackerBody->Attributes()->ValueOr(m_damageDealt, 1.0f) : 1.0f;
+		const float dealt = attackerBody != nullptr && attackerBody->Stats() != nullptr ? attackerBody->Stats()->ValueOr(m_damageDealt, 1.0f) : 1.0f;
 		result.damage = attack != nullptr ? attack->damage * type.damageScale * dealt * attrs.ValueOr(m_damageTaken, 1.0f) : 0.0f;
 
 		// 4. apply

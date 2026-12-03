@@ -276,7 +276,7 @@ void ActorTab::FollowSelection()
 	m_viewOf = id;
 	m_clip = -1; // UpdatePreview picks the animation it stands in
 	m_layer = 0;
-	m_attributeRow = m_effectRow = m_colliderRow = -1;
+	m_statRow = m_effectRow = m_colliderRow = -1;
 	m_scaleEditing = m_yawEditing = false;
 	m_scrollTop = true; // another actor starts at its top
 	m_entry.open = false;
@@ -491,7 +491,7 @@ void ActorTab::DrawParts(int a, ImVec2, Goto& go)
 	DrawProblems(d);
 	ScrollMark(Section::Model); DrawModel(a);
 	ScrollMark(Section::Behaviors); DrawBehaviors(a, go);
-	ScrollMark(Section::Attributes); DrawAttributes(a);
+	ScrollMark(Section::Stats); DrawStats(a);
 	ScrollMark(Section::Effects); DrawEffects(a);
 	ScrollMark(Section::Colliders); DrawColliders(a);
 	if (m_scrollTop) { ImGui::SetScrollY(0.0f); m_scrollTop = false; }
@@ -679,11 +679,11 @@ void ActorTab::DrawBehaviors(int a, Goto& go)
 	EditorStyle::EndCard();
 }
 
-void ActorTab::DrawAttributes(int a)
+void ActorTab::DrawStats(int a)
 {
 	const OrderedJson* list = List(m_ws->At(a).doc, "attributes");
 	EditorStyle::BeginCard("##card_attributes");
-	SectionStart(Section::Attributes, "Attributes");
+	SectionStart(Section::Stats, "Attributes");
 	EditorStyle::Hint("Values the actor's effects and rules work with (HP, move speed ...).");
 	if (ImGui::BeginTable("##attributes", 4, ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH | ImGuiTableFlags_BordersOuterH))
 	{
@@ -700,9 +700,9 @@ void ActorTab::DrawAttributes(int a)
 			ImGui::TableNextRow();
 			ImGui::TableSetColumnIndex(0);
 			ImGui::PushID(i);
-			if (ImGui::Selectable(Str(e, "name").c_str(), m_attributeRow == i, ImGuiSelectableFlags_SpanAllColumns | ImGuiSelectableFlags_AllowDoubleClick))
+			if (ImGui::Selectable(Str(e, "name").c_str(), m_statRow == i, ImGuiSelectableFlags_SpanAllColumns | ImGuiSelectableFlags_AllowDoubleClick))
 			{
-				m_attributeRow = i;
+				m_statRow = i;
 				if (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) OpenEntry("attributes", i);
 			}
 			ImGui::PopID();
@@ -714,8 +714,8 @@ void ActorTab::DrawAttributes(int a)
 	}
 	if (EditorStyle::QuietButton("+ Add entry##attr")) OpenEntry("attributes", -1);
 	ImGui::SameLine();
-	ImGui::BeginDisabled(m_attributeRow < 0);
-	if (EditorStyle::QuietButton("Edit entry##attr")) OpenEntry("attributes", m_attributeRow);
+	ImGui::BeginDisabled(m_statRow < 0);
+	if (EditorStyle::QuietButton("Edit entry##attr")) OpenEntry("attributes", m_statRow);
 	ImGui::EndDisabled();
 	EditorStyle::EndCard();
 }
@@ -1104,7 +1104,7 @@ void ActorTab::DrawEntryWindow(int a)
 				{
 					const int last = (int)Entries(m_ws->At(a).doc, spec)->size() - 1;
 					if (key == "clips") m_clip = last;
-					if (key == "attributes") m_attributeRow = last;
+					if (key == "attributes") m_statRow = last;
 					if (key == "effects") m_effectRow = last;
 					if (key == "colliders") m_colliderRow = last;
 				}
@@ -1123,7 +1123,7 @@ void ActorTab::DrawEntryWindow(int a)
 		{
 			const int index = m_entry.index;
 			EditList(a, spec, [&](OrderedJson& list) { if (index < (int)list.size()) list.erase(index); });
-			m_attributeRow = m_effectRow = m_colliderRow = -1;
+			m_statRow = m_effectRow = m_colliderRow = -1;
 			m_entry.open = false;
 			ImGui::CloseCurrentPopup();
 		}

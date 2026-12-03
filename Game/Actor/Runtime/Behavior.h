@@ -22,7 +22,7 @@ class ActorRuntime;
 // Everything is bound to an index at load (Q-12: ids, never display names), so a typo is a load problem.
 struct Row
 {
-	enum class Group { Input, Attribute, Effect, Current, Event, TaskDone, Mode };
+	enum class Group { Input, Stat, Effect, Current, Event, TaskDone, Mode };
 	enum class InputIs { Pressed, Held, Released };
 	enum class Op { Eq, Ne, Lt, Le, Gt, Ge };
 	Group group = Group::TaskDone;

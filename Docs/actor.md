@@ -24,7 +24,7 @@ flowchart LR
 classDiagram
   class ActorRuntime {
     id, name, file
-    AttributeSet attributes
+    ActorStats stats
     EffectSet effects
     EventBoard events
     InputActionSet input
@@ -80,7 +80,7 @@ classDiagram
   StateDef o-- Task
   TaskRegistry ..> Task : creates by id
   ActorRuntime --> ActorBody : body
-  ActorRuntime *-- AttributeSet
+  ActorRuntime *-- ActorStats
   ActorRuntime *-- EffectSet
   ActorRuntime *-- EventBoard
   ActorRuntime *-- InputActionSet
@@ -92,8 +92,8 @@ classDiagram
   `TaskList.cpp`. A state whose Task isn't written yet is a TODO: the selector logs "would enter" and skips it.
 - **Params** are per-state instance data (`ParamTable`), copied on enter and dropped on exit. Timeline param bars
   write them (`cancelWindow`, `armor`).
-- **Attributes** are numbers (hp, rage, moveSpeed, damageDealt); **effects** stack modifiers on them for a time
-  (Adrenaline Rush, Rage Mode). Only the Status resolver writes attributes.
+- **Stats** (`ActorStats`) are the character's numbers (hp, rage, moveSpeed, damageDealt); **effects** stack
+  modifiers on them for a time (Adrenaline Rush, Rage Mode). Only the Status resolver writes stats.
 - **Events** have a lifetime and a clock; actors post to the Director's inbox and read verdict events next tick.
 - **Hierarchy:** `StateDef` has `parent` and `group`, and the file format has `layers[]`, but the runtime runs
   `layers[0]` only and the player's states are one flat list. The layered HFSM is designed, not built.

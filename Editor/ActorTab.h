@@ -13,7 +13,7 @@ class ActorTab
 {
 public:
 	enum class Goto { None, Timeline, Behavior }; // a button that opens another tab
-	enum class Section { Top, Model, Behaviors, Attributes, Effects, Colliders };
+	enum class Section { Top, Model, Behaviors, Stats, Effects, Colliders };
 
 	void Init(ActorWorkspace* workspace, ModelPreview* preview);
 	void RescanAssets(); // the .model / .mat.json / .anim lists (on start and on Reload)
@@ -51,7 +51,7 @@ private:
 	void ImportFbx(int actor); // pick an FBX, convert it (Tools/AssetConverter), add it to the clips, play it
 	int ClipIndex(int actor, const std::string& id) const;  // -1 = no clip with that id
 	void DrawBehaviors(int actor, Goto& go);
-	void DrawAttributes(int actor);
+	void DrawStats(int actor);
 	void DrawEffects(int actor);
 	void DrawColliders(int actor);
 	void DrawEntryWindow(int actor);
@@ -84,7 +84,7 @@ private:
 
 	// per actor view state (not saved): the clip playing, the selected rows
 	static constexpr int kNoClip = -2; // the viewport holds the model still (picked, not the -1 "not chosen yet")
-	int m_clip = -1, m_layer = 0, m_attributeRow = -1, m_effectRow = -1, m_colliderRow = -1;
+	int m_clip = -1, m_layer = 0, m_statRow = -1, m_effectRow = -1, m_colliderRow = -1;
 	double m_scaleEdit = 1.0, m_yawEdit = 0.0;
 	bool m_scaleEditing = false, m_yawEditing = false;
 	EntryWindow m_entry;

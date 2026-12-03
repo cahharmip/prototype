@@ -1,20 +1,20 @@
 #pragma once
 #include <DirectXMath.h>
 
-class AttributeSet;
+class ActorStats;
 class EffectSet;
 class EventBoard;
 
 // What the resolvers and the Director may ask of a body that can be hit (D-02). The legacy Enemy implements it
 // today; S2b's actor body implements the same thing, so neither resolver knows which kind of fighter it talks to.
-//   Status resolver: Attributes() (the only writer, Q-06), Effects() (damage modifiers), Events() (its verdicts)
+//   Status resolver: Stats() (it is the only writer), Effects() (damage modifiers), Events() (its verdicts)
 //   Director:        StateName() / ActorId() (the cue table's victim columns), the tell verbs below (D-04: it tells, the
 //                    receiver decides how)
 class IHitReceiver
 {
 public:
 	virtual ~IHitReceiver() = default;
-	virtual AttributeSet* Attributes() = 0;
+	virtual ActorStats* Stats() = 0;
 	virtual const EffectSet* Effects() const { return nullptr; }
 	virtual EventBoard* Events() = 0;
 	virtual const char* StateName() const = 0;

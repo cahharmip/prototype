@@ -124,7 +124,7 @@ namespace
 		switch (k)
 		{
 		case RowKind::Input: return EditorStyle::kChipInput;
-		case RowKind::Attribute: return EditorStyle::kChipAttribute;
+		case RowKind::Stat: return EditorStyle::kChipAttribute;
 		case RowKind::Effect: return EditorStyle::kChipEffect;
 		case RowKind::Current: return EditorStyle::kChipCurrent;
 		case RowKind::Event: return EditorStyle::kChipEvent;
@@ -192,7 +192,7 @@ namespace
 		switch (k)
 		{
 		case RowKind::Input: return "input";
-		case RowKind::Attribute: return "attribute";
+		case RowKind::Stat: return "attribute";
 		case RowKind::Effect: return "effect";
 		case RowKind::Current: return "current";
 		case RowKind::Event: return "event";
@@ -207,7 +207,7 @@ namespace
 	{
 		auto first = [](const std::vector<Pick>& l) { return l.empty() ? std::string() : l.front().id; };
 		if (kind == "input") return OrderedJson{ { "input", first(v.inputs) }, { "is", "pressed" } };
-		if (kind == "attribute") return OrderedJson{ { "attribute", first(v.attributes) }, { "op", "<=" }, { "value", 0 } };
+		if (kind == "attribute") return OrderedJson{ { "attribute", first(v.stats) }, { "op", "<=" }, { "value", 0 } };
 		if (kind == "effect") return OrderedJson{ { "effect", first(v.effects) } };
 		if (kind == "current") return OrderedJson{ { "current", first(v.params) }, { "value", true } };
 		if (kind == "event") return OrderedJson{ { "event", first(v.events) } };
@@ -1048,9 +1048,9 @@ void BehaviorTab::DrawRows(int a, Place place, const char* list, const char* add
 			if (TextCombo("##is", is, cur.empty() ? "pressed" : cur, text, 100)) editRow(i, [&](OrderedJson& r) { r["is"] = text; });
 			break;
 		}
-		case RowKind::Attribute:
+		case RowKind::Stat:
 		{
-			if (PickCombo("##subject", m_words.attributes, Text(row, "attribute"), text, 132)) editRow(i, [&](OrderedJson& r) { r["attribute"] = text; });
+			if (PickCombo("##subject", m_words.stats, Text(row, "attribute"), text, 132)) editRow(i, [&](OrderedJson& r) { r["attribute"] = text; });
 			opCombo("value");
 			// "max" = the attribute's own max (the game reads the word): shown as the word, never as a number box
 			// that reads 0, and a toggle switches between it and a number
@@ -1136,7 +1136,7 @@ void BehaviorTab::DrawRows(int a, Place place, const char* list, const char* add
 	ImGui::PopStyleVar();
 	if (EditorStyle::QuietButton(addLabel))
 	{
-		const std::string kind = m_words.readInput && !m_words.inputs.empty() ? "input" : !m_words.attributes.empty() ? "attribute" : "event";
+		const std::string kind = m_words.readInput && !m_words.inputs.empty() ? "input" : !m_words.stats.empty() ? "attribute" : "event";
 		m_ws->Edit(a, [&](OrderedJson& d) { if (OrderedJson* o = Owner(d, place)) BehaviorFormat::AddRow(*o, list, NewRow(kind, m_words)); });
 	}
 	ImGui::PopID();

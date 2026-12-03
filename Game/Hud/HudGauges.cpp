@@ -2,7 +2,7 @@
 #include "../../Engine/pch.h"
 #include "../../Engine/Library/imgui/imgui.h"
 #include "../../Engine/Core/GameObject.h"
-#include "../Actor/Runtime/Attributes.h"
+#include "../Actor/Runtime/ActorStats.h"
 #include "../GameObject/IHitReceiver.h"
 #include "../Scene/RageGauge.h"
 #include <algorithm>
@@ -31,7 +31,7 @@ void HudGauges::Build(EventBus& bus, const FindActor& findActor)
 		GameObject* actor = findActor(decl.actor);
 		if (actor == nullptr) continue; // that actor is not in this fight
 		IHitReceiver* receiver = dynamic_cast<IHitReceiver*>(actor);
-		AttributeSet* attributes = receiver != nullptr ? receiver->Attributes() : nullptr;
+		ActorStats* attributes = receiver != nullptr ? receiver->Stats() : nullptr;
 		const int slot = attributes != nullptr ? attributes->Find(decl.stat) : -1;
 		if (slot < 0)
 		{

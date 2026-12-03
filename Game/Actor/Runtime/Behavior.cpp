@@ -190,10 +190,10 @@ bool Behavior::RowTrue(const Row& row, std::string* value) const
 		if (value) *value = v ? "yes" : "no";
 		break;
 	}
-	case Row::Group::Attribute:
+	case Row::Group::Stat:
 	{
-		const float x = m_actor->attributes.Value(row.index);
-		v = Compare(x, row.op, row.valueIsMax ? m_actor->attributes.Max(row.index) : row.value);
+		const float x = m_actor->stats.Value(row.index);
+		v = Compare(x, row.op, row.valueIsMax ? m_actor->stats.Max(row.index) : row.value);
 		if (value) *value = Number(x);
 		break;
 	}

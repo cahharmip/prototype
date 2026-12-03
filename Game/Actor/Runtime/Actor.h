@@ -1,5 +1,5 @@
 #pragma once
-#include "Attributes.h"
+#include "ActorStats.h"
 #include "Behavior.h"
 #include "Effects.h"
 #include "Event.h"
@@ -94,7 +94,7 @@ public:
 
 	std::vector<EffectDef> effectDefs;
 	std::vector<EventDecl> eventDecls;
-	AttributeSet attributes;
+	ActorStats stats;
 	EffectSet effects;
 	EventBoard events;
 	InputActionSet input;
@@ -115,7 +115,7 @@ public:
 	void Wire()
 	{
 		effects.SetDefs(&effectDefs);
-		attributes.SetEffects(&effects);
+		stats.SetEffects(&effects);
 		behavior.Bind(this, &behaviorDef);
 	}
 	int FindEventDecl(const std::string& eventId) const

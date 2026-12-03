@@ -148,7 +148,7 @@ public:
 	bool StrikePoint(DirectX::XMFLOAT3& out) const override;
 
 	// IHitReceiver
-	AttributeSet* Attributes() override;
+	ActorStats* Stats() override;
 	const EffectSet* Effects() const override;
 	EventBoard* Events() override;
 	const char* StateName() const override; // the behavior's current state id, "-" with none
@@ -166,7 +166,7 @@ public:
 	bool MaterialFileLoaded() const { return m_materials != nullptr && m_materials->loaded; }
 
 	// the attribute the body asks "alive?" (status.json's hp id)
-	static constexpr const char* kHpAttribute = "hp";
+	static constexpr const char* kHpStat = "hp";
 
 private:
 	VfxLibrary* m_vfx = nullptr;

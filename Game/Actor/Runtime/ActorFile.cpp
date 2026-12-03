@@ -148,9 +148,9 @@ namespace
 			}
 			else if (j.contains("attribute"))
 			{
-				row.group = Row::Group::Attribute;
+				row.group = Row::Group::Stat;
 				if (!r.Str(j, "attribute", id, w)) return false;
-				row.index = actor.attributes.Find(id);
+				row.index = actor.stats.Find(id);
 				if (row.index < 0) { r.Bad(w, "unknown attribute \"" + id + "\""); return false; }
 				if (auto v = j.find("value"); v != j.end() && v->is_string())
 				{
@@ -462,12 +462,12 @@ namespace
 				{
 					const std::string w = "attributes[" + std::to_string(i) + "]";
 					const json& a = (*list)[i];
-					AttributeDecl d;
+					StatDecl d;
 					if (!a.is_object()) { r.Bad(w, "must be an object"); continue; }
-					bool ok = r.Str(a, "id", d.id, w) & r.Str(a, "name", d.name, w) & r.Num(a, "base", d.base, w) & r.Num(a, "min", d.min, w) & r.Num(a, "max", d.max, w);
+					bool ok = r.Str(a, "id", d.id, w) & r.Str(a, "name", d.name, w) & r.Num(a, "base", d.defaultValue, w) & r.Num(a, "min", d.min, w) & r.Num(a, "max", d.max, w);
 					if (!ok) continue;
-					if (d.min > d.max || d.base < d.min || d.base > d.max) { r.Bad(w, "needs min <= base <= max"); continue; }
-					if (!actor.attributes.Declare(d)) r.Bad(w, "attribute \"" + d.id + "\" is declared twice");
+					if (d.min > d.max || d.defaultValue < d.min || d.defaultValue > d.max) { r.Bad(w, "needs min <= base <= max"); continue; }
+					if (!actor.stats.Declare(d)) r.Bad(w, "attribute \"" + d.id + "\" is declared twice");
 				}
 
 			std::vector<InputActionDef> inputs;
@@ -542,7 +542,7 @@ namespace
 							std::string op;
 							if (!mj.is_object() || !r.Str(mj, "attribute", md.attribute, mw) || !r.Str(mj, "op", op, mw) || !r.Num(mj, "amount", md.amount, mw)) { ok = false; continue; }
 							if (!ParseModifierOp(op, md.op)) { r.Bad(mw, "\"op\" must be add / multiply / multiplyPerStack"); ok = false; continue; }
-							if (actor.attributes.Find(md.attribute) < 0) { r.Bad(mw, "unknown attribute \"" + md.attribute + "\""); ok = false; continue; }
+							if (actor.stats.Find(md.attribute) < 0) { r.Bad(mw, "unknown attribute \"" + md.attribute + "\""); ok = false; continue; }
 							d.modifiers.push_back(md);
 						}
 					if (!ok) continue;

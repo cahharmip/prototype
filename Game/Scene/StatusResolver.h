@@ -1,6 +1,6 @@
 #pragma once
 #include "../../Engine/Component/HitData.h"
-#include "../Actor/Runtime/Attributes.h"
+#include "../Actor/Runtime/ActorStats.h"
 #include "../Actor/Runtime/Event.h"
 #include <memory>
 #include <string>
@@ -10,7 +10,7 @@ class ActorRuntime;
 class EventBus;
 
 // D-02 / D-03: the Status resolver turns this tick's HitResults into the VERDICT, and is the ONLY writer of HP and
-// attributes (Q-06, compiler-enforced by AttributeWriteKey). Steps, in this order, every tick:
+// stats (compiler-enforced by StatWriteKey). Steps, in this order, every tick:
 //   1. snapshot   every victim's attributes before anything is applied (a same-tick trade reads the same numbers)
 //   2. classify   already done by the victim's hit lambda (pure: dodge window, armor, counter -> HitType)
 //   3. damage     attack data (tag -> damage, stagger) x the hit type's scale x the attacker's / victim's modifier
@@ -80,7 +80,7 @@ private:
 	struct HitTypeRow { float damageScale = 1.0f; bool addsStagger = false; };
 	const AttackRow* FindAttack(const std::string& tag) const;
 	void Post(GameObject* who, const char* eventId, const EventPayload& payload) const;
-	void Write(GameObject* body, AttributeSet& attributes, int slot, float value, const AttributeWriteKey& key) const;
+	void Write(GameObject* body, ActorStats& attributes, int slot, float value, const StatWriteKey& key) const;
 
 	// D-61 rage meter: gain per hit type (by HitType) for landing it / for taking it. D-60's parry gain is a row
 	// for later: no parry exists yet, so nothing reads it (the file still names it so the number has its home).
@@ -94,7 +94,7 @@ private:
 		bool modeBreaksStagger = false; // while the attacker is in that mode, every stagger-adding hit breaks the gauge
 	};
 	bool InMode(GameObject* body) const;
-	void GainRage(GameObject* body, float amount, const AttributeWriteKey& key) const;
+	void GainRage(GameObject* body, float amount, const StatWriteKey& key) const;
 
 	bool m_loaded = false;
 	EventBus* m_eventBus = nullptr;

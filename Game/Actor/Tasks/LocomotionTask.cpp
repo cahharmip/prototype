@@ -46,7 +46,7 @@ namespace
 		{
 			m_body = TaskTuning::BodyOf(actor);
 			m_actor = &actor;
-			m_speedSlot = actor.attributes.Find(m_tuning.speedAttribute);
+			m_speedSlot = actor.stats.Find(m_tuning.speedAttribute);
 			if (m_body == nullptr) return;
 			bool ok = m_speedSlot >= 0;
 			if (!ok) problems.push_back("tuning \"speedAttribute\": \"" + m_tuning.speedAttribute + "\" is not one of the actor's attributes");
@@ -96,7 +96,7 @@ namespace
 		static constexpr const char* kRunTimeline = "locomotion.run";
 		static constexpr const char* kStrafeTimeline = "locomotion.strafe";
 		void PlayGait() { if (m_body) m_body->Playlist()->Play(m_body->Motor()->UseStrafe() ? kStrafeTimeline : kRunTimeline); }
-		float Speed() const { return m_speedSlot >= 0 ? m_actor->attributes.Value(m_speedSlot) : 0.0f; }
+		float Speed() const { return m_speedSlot >= 0 ? m_actor->stats.Value(m_speedSlot) : 0.0f; }
 
 		struct Sample
 		{

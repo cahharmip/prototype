@@ -353,7 +353,7 @@ void ActorBody::BeforeBehavior(ActorRuntime& actor)
 
 bool ActorBody::IsDead() const
 {
-	return m_actor != nullptr && m_actor->attributes.ValueOr(kHpAttribute, 1.0f) <= 0.0f;
+	return m_actor != nullptr && m_actor->stats.ValueOr(kHpStat, 1.0f) <= 0.0f;
 }
 
 HitResult ActorBody::ClassifyHit(const std::vector<HitInfo>& hits)
@@ -462,7 +462,7 @@ bool ActorBody::StrikePoint(DirectX::XMFLOAT3& out) const
 	return false;
 }
 
-AttributeSet* ActorBody::Attributes() { return m_actor != nullptr ? &m_actor->attributes : nullptr; }
+ActorStats* ActorBody::Stats() { return m_actor != nullptr ? &m_actor->stats : nullptr; }
 const EffectSet* ActorBody::Effects() const { return m_actor != nullptr ? &m_actor->effects : nullptr; }
 EventBoard* ActorBody::Events() { return m_actor != nullptr ? &m_actor->events : nullptr; }
 

@@ -12,7 +12,7 @@
 #include "IHitReceiver.h"
 #include "HitReaction.h"
 #include "../Actor/Body/ActorBody.h"
-#include "../Actor/Runtime/Attributes.h"
+#include "../Actor/Runtime/ActorStats.h"
 #include "../Actor/Runtime/Event.h"
 #include "../Actor/Runtime/Motion.h"
 #include "../Timeline/EnemyAttackEvents.h"
@@ -69,7 +69,7 @@ public:
 	DirectX::XMFLOAT3 BodyCenter() const override; // the chest (Spine2), world
 
 	// IHitReceiver: only the Status resolver writes these attributes (Q-06); the enemy reads its verdicts from its board
-	AttributeSet* Attributes() override { return &m_attributes; }
+	ActorStats* Stats() override { return &m_stats; }
 	EventBoard* Events() override { return &m_events; }
 	const char* StateName() const override;
 	std::string AttackTag() const override { return std::string("enemy.") + m_pendingAttack; }
@@ -86,18 +86,18 @@ public:
 	// its body from the actor file's "body" section, by the same parser and loaders as any actor's body (ActorBody),
 	// and its attacks from its timeline folder (ActorTimelines): false = refused, every problem in `problems`, nothing
 	// of it may run. Call before Init.
-	bool Load(const std::string& actorId, const std::string& actorFile, const AttributeSet& fileAttributes, std::vector<std::string>& problems);
+	bool Load(const std::string& actorId, const std::string& actorFile, const ActorStats& fileStats, std::vector<std::string>& problems);
 	float DefaultScale() const { return m_body.scale; }
 	void Init(ID3D11Device* device) override;
 	void Update(float deltaTime) override;
-	bool IsDead() const { return m_attributes.Value(m_hpSlot) <= 0.0f; }
-	float GetHpRatio() const { return m_attributes.Value(m_hpSlot) / m_attributes.Max(m_hpSlot); }
-	float GetStaggerRatio() const { return m_attributes.Value(m_staggerSlot) / m_attributes.Value(m_staggerMaxSlot); }
+	bool IsDead() const { return m_stats.Value(m_hpSlot) <= 0.0f; }
+	float GetHpRatio() const { return m_stats.Value(m_hpSlot) / m_stats.Max(m_hpSlot); }
+	float GetStaggerRatio() const { return m_stats.Value(m_staggerSlot) / m_stats.Value(m_staggerMaxSlot); }
 	void DrawTuningUI();
 	// headless (Engine/Core/Headless.h): read-only view for the tick log, and the script's enemy_attack
 	const char* HeadlessStateName() const { static const char* k[] = { "Idle", "Strafing", "Approaching", "Roaring", "Attacking", "Hurt", "Countered", "Dead", "PhaseBreak" }; return k[(int)m_stateMachine->GetCurrentState()]; }
-	int HeadlessHp() const { return (int)m_attributes.Value(m_hpSlot); }
-	int HeadlessStagger() const { return (int)m_attributes.Value(m_staggerSlot); }
+	int HeadlessHp() const { return (int)m_stats.Value(m_hpSlot); }
+	int HeadlessStagger() const { return (int)m_stats.Value(m_staggerSlot); }
 	float HeadlessFrame() const { return m_timeline_playlist->CurrentFrame(); }
 	// the next attack (run-in or after a roar) is this timeline and the cooldown ends now; the enemy's own states bring it in
 	// the effects its attacks' vfx bars play (the scene's library); none set = they play nothing
@@ -195,7 +195,7 @@ private:
 
 	ActionStatus m_actionStatus;
 	CharacterStatus m_characterStatus;
-	AttributeSet m_attributes; // hp, stagger, staggerMax (declared in the constructor)
+	ActorStats m_stats; // hp, stagger, staggerMax (declared in the constructor)
 	int m_hpSlot = -1, m_staggerSlot = -1, m_staggerMaxSlot = -1;
 	EventBoard m_events;
 	EventBoard* m_directorInbox = nullptr;

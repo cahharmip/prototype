@@ -36,7 +36,7 @@ static std::string HeadlessPlayerJson(GameObject* body, const std::vector<std::u
 	const DirectX::XMFLOAT3 pp = body->transform->GetPosition();
 	const TimelinePlaylist* tl = body->GetComponent<TimelinePlaylist>();
 	const char* state = a != nullptr && a->behavior.Current() != nullptr ? a->behavior.Current()->name.c_str() : "-";
-	const int hp = a != nullptr ? (int)a->attributes.ValueOr("hp", 0.0f) : 0;
+	const int hp = a != nullptr ? (int)a->stats.ValueOr("hp", 0.0f) : 0;
 	const int slot = a != nullptr ? a->input.SlotAction() : -1;
 	const char* action = slot >= 0 ? a->input.Defs()[slot].id.c_str() : "none";
 	// effects only while one is on: a log with no effect is byte-identical to the logs from before this field
@@ -46,7 +46,7 @@ static std::string HeadlessPlayerJson(GameObject* body, const std::vector<std::u
 			if (e.stacks > 0) effects += std::string(effects.empty() ? "" : ",") + "\"" + (*a->effects.Defs())[e.def].id + "\":" + std::to_string(e.stacks);
 	// rage (S12) only while the meter is not empty, for the same reason: a fight with no hit logs as before
 	std::string rage;
-	if (const float r = a != nullptr ? a->attributes.ValueOr("rage", 0.0f) : 0.0f; r > 0.0f)
+	if (const float r = a != nullptr ? a->stats.ValueOr("rage", 0.0f) : 0.0f; r > 0.0f)
 	{
 		char rs[32];
 		snprintf(rs, sizeof(rs), ",\"rage\":%.4f", r);
@@ -1082,7 +1082,7 @@ void DemoScene::UpdateActors(float realDeltaTime)
 float DemoScene::PlayerHpRatio() const
 {
 	IHitReceiver* body = dynamic_cast<IHitReceiver*>(m_playerBody);
-	AttributeSet* attrs = body != nullptr ? body->Attributes() : nullptr;
+	ActorStats* attrs = body != nullptr ? body->Stats() : nullptr;
 	const int hp = attrs != nullptr ? attrs->Find("hp") : -1;
 	return hp >= 0 && attrs->Max(hp) > 0.0f ? attrs->Value(hp) / attrs->Max(hp) : 1.0f;
 }
