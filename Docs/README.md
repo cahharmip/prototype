@@ -19,6 +19,7 @@ the same commit.
 | [combat.md](combat.md) | Event resolver → Status resolver → Scenario Director, hit types, verbs, game time |
 | [enemy.md](enemy.md) | the enemy (still a C++ class): its states, attacks and reactions |
 | [editor.md](editor.md) | the Badass Editor and the asset converter |
+| [engine.md](engine.md) | the engine layer: components, timelines, rendering, services, platform |
 | [data_files.md](data_files.md) | every data file, who reads it, who writes it |
 | [feature_map.md](feature_map.md) | a feature → the files that make it |
 | [Skybox.md](Skybox.md) | engine note (rendering) |

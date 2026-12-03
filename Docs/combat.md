@@ -113,7 +113,7 @@ sequenceDiagram
   SR->>Bus: Publish StatChanged {enemy, hp, 62, 80}
   Bus->>G: OnEvent: its actor and stat → keep 62 / 80
   DS->>HG: DrawHud → Draw: each view's ratio, placed by hud.json
-  Note over DS,G: Dispose clears the views; each Subscription unsubscribes itself
+  Note over DS,G: Dispose clears the views, and each Subscription unsubscribes itself
 ```
 
 - Listeners are called in subscribe order (deterministic runs). A listener may unsubscribe while it is called:
@@ -148,3 +148,29 @@ matching row decides; rows marked `also` play on top and never decide. Row order
 One time curve for the world plus a per-actor channel table: an actor on the table runs at 1× while the world
 follows the curve. Fury uses it (`time.WorldSlow 0.25`: the world slows, the player doesn't). Every object updates
 inside a `GameTime::Scope` so its timelines read their own channel.
+
+## Receivers and helpers around the fight
+
+```mermaid
+classDiagram
+  class DemoScene
+  class LookDevScene
+  class ScenarioDirector
+  class HitSparks
+  class BodyAura
+  class RageGauge
+  class CombatResolver
+  class Cube
+  class DirectionalLight
+  DemoScene <|-- LookDevScene : arena + fighters, the enemy idle
+  ScenarioDirector *-- HitSparks : sparks.* verbs
+  DemoScene *-- BodyAura : aura.Follow
+  DemoScene *-- RageGauge : the rage bar's look
+```
+
+- `HitSparks`: the receiver of the Director's spark verbs; the recipe of how sparks fly lives here.
+- `BodyAura`: one shared effect that clings to a body (Rush stacks, Rage Mode), told by `aura.Follow`.
+- `RageGauge`: the rage bar's look (fill, full pulse, mode colour), drawn under the player's HP gauge.
+- `LookDevScene`: the look-dev / effects test scene (F2): the fight's arena and fighters, nothing ends the run.
+- Not used by the fight: `CombatResolver` (nothing calls it) and `Cube` / `DirectionalLight` (only included by
+  `DemoScene.h`). Kept until they are removed on purpose.

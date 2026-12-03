@@ -80,3 +80,28 @@ classDiagram
   (`EnemyAttackEvents`, `Tuning/enemy_attack_events.json`).
 - **Still C++ timelines:** Dodge, Pose and Locomotion build theirs in their Task; the enemy's hurt, counter-hurt and
   idle are classes in `Game/Timeline/`.
+
+## The timeline classes in C++
+
+```mermaid
+classDiagram
+  class Timeline
+  class ClipTimeline
+  class OneShotTimeline
+  class EnemyIdleTimeline
+  class EnemyHurtTimeline
+  class EnemyCounterHurtTimeline
+  class TaskTimelines
+  Timeline <|-- ClipTimeline
+  Timeline <|-- OneShotTimeline
+  Timeline <|-- EnemyIdleTimeline
+  Timeline <|-- EnemyHurtTimeline
+  Timeline <|-- EnemyCounterHurtTimeline
+  TaskTimelines ..> Timeline : builds from the actor's .timeline files
+```
+
+- `ClipTimeline`: one clip, the whole of it (idle and run loops; a hurt that holds its last frame). The Tasks use it.
+- `OneShotTimeline`: one clip once, held on its last frame (the enemy's death).
+- `EnemyHurtTimeline` / `EnemyCounterHurtTimeline`: the hurt clip with the body reactions' clip track over its first
+  frames; `EnemyIdleTimeline`: the enemy's idle. These three move to files with the enemy's port.
+- `TaskTimelines`: the `.timeline` files one Task plays, built from its actor's folder.

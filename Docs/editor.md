@@ -37,3 +37,20 @@ A file the game would refuse is not written; the tab lists why.
 
 `Tools/AssetConverter/main.cpp`: `--anim <in.fbx> <out.anim> [--in-place]` converts the first animation;
 `--in-place <file.anim>` pins the hips' x / z (keeps the height) so the clip doesn't carry the body.
+
+## The editor's entry point
+
+```mermaid
+classDiagram
+  class IGame {
+    <<interface>>
+  }
+  class EditorGame
+  IGame <|.. EditorGame
+  EditorGame *-- ActorWorkspace : the actor files
+  EditorGame *-- ActorTab
+  EditorGame *-- TimelineTab
+  EditorGame *-- BehaviorTab
+```
+
+`EditorGame` is the editor's `IGame`: it loads the actor folder into one `ActorWorkspace` and switches its tabs.

@@ -167,3 +167,24 @@ stateDiagram-v2
 | dodging | Dodge | dodge pressed (Rush reactions on PerfectDodged) |
 | moving | Locomotion | move held |
 | neutral | Idle | otherwise |
+
+## Body helpers
+
+```mermaid
+classDiagram
+  class Component
+  class ActorBody
+  class BodyMotor
+  class MotionMemory
+  class MotionTurner {
+    <<interface>>
+  }
+  Component <|-- BodyMotor
+  ActorBody *-- BodyMotor : Motor()
+  ActorBody *-- MotionMemory : one state per motion key
+  MotionTurner <|.. Enemy : its own turn, wind-up twist, neck
+```
+
+- `BodyMotor`: what a body can do in any state: read the stick on screen, hold a lock-on target, turn. Tasks call it.
+- `MotionMemory`: the state of every registered motion of one body (ids that share a key share a state).
+- `MotionTurner`: how a body turns for a motion; only a body with those numbers offers it (today the enemy).
