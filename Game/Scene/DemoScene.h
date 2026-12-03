@@ -1,9 +1,7 @@
 #pragma once
 #include "../../Engine/Core/BaseScene.h"
 #include "../../Engine/Component/LightComponent.h"
-#include "../GameObject/Cube.h"
 #include "../Camera/MainCamera.h"
-#include "../GameObject/DirectionalLight.h"
 #include "../../Engine/Core/HitboxDebugRenderer.h"
 #include "../GameObject/Enemy.h"
 #include "../GameObject/Arena.h"

@@ -159,9 +159,6 @@ classDiagram
   class HitSparks
   class BodyAura
   class RageGauge
-  class CombatResolver
-  class Cube
-  class DirectionalLight
   DemoScene <|-- LookDevScene : arena + fighters, the enemy idle
   ScenarioDirector *-- HitSparks : sparks.* verbs
   DemoScene *-- BodyAura : aura.Follow
@@ -172,5 +169,3 @@ classDiagram
 - `BodyAura`: one shared effect that clings to a body (Rush stacks, Rage Mode), told by `aura.Follow`.
 - `RageGauge`: the rage bar's look (fill, full pulse, mode colour), drawn under the player's HP gauge.
 - `LookDevScene`: the look-dev / effects test scene (F2): the fight's arena and fighters, nothing ends the run.
-- Not used by the fight: `CombatResolver` (nothing calls it) and `Cube` / `DirectionalLight` (only included by
-  `DemoScene.h`). Kept until they are removed on purpose.

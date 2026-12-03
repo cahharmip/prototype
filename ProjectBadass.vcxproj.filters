@@ -44,12 +44,6 @@
     <ClInclude Include="Game\Game.h">
       <Filter>Source Files\Game</Filter>
     </ClInclude>
-    <ClInclude Include="Game\GameObject\Cube.h">
-      <Filter>Source Files\Game\GameObject</Filter>
-    </ClInclude>
-    <ClInclude Include="Game\GameObject\DirectionalLight.h">
-      <Filter>Source Files\Game\GameObject</Filter>
-    </ClInclude>
     <ClInclude Include="Game\Camera\MainCamera.h">
       <Filter>Source Files\Game\Camera</Filter>
     </ClInclude>
@@ -162,9 +156,6 @@
       <Filter>Source Files\Game\Scene</Filter>
     </ClInclude>
     <ClInclude Include="Game\Scene\EventResolver.h">
-      <Filter>Source Files\Game\Scene</Filter>
-    </ClInclude>
-    <ClInclude Include="Game\Scene\CombatResolver.h">
       <Filter>Source Files\Game\Scene</Filter>
     </ClInclude>
     <ClInclude Include="Game\Timeline\OneShotTimeline.h">
