@@ -11,6 +11,7 @@
 #include "IAttacker.h"
 #include "IHitReceiver.h"
 #include "HitReaction.h"
+#include "../Actor/Body/BodyReactionSet.h"
 #include "../Actor/Body/ActorBody.h"
 #include "../Actor/Runtime/ActorStats.h"
 #include "../Actor/Runtime/Event.h"
@@ -156,9 +157,8 @@ private:
 	void MoveForward(float distance);
 	void OrbitTarget(float arcLength);
 	void StartFlinch();
-	void UpdateFlinch(float deltaTime);
-	void StartLean(HitReaction::Kind kind);
-	void ApplyModelBend(float progress, HitReaction::Kind kind);
+	void StartReaction(HitReaction::Kind kind); // every body reaction starts from the last blow
+	void ApplyBodyReactions(float deltaTime);
 	void ReadVerdicts(); // its board: what the Status resolver decided last tick -> its own reactions
 
 	MeshRenderer* m_mesh = nullptr;
@@ -227,7 +227,6 @@ private:
 
 	// Stagger: hits fill the gauge (the stagger attribute, written by the Status resolver); full -> Hurt state.
 	// Below that a hit only bends the spine (flinch).
-	float m_flinchTime = -1.0f;     // game seconds since the flinch started, not counting a hit stop; < 0 = none
 
 	// The swipe's wind-up turn (its reach and warp are its tracking window's numbers in the attack file)
 	float m_strikeYawOffset = 45.6f; // TUNE: the slam lands -45.6 deg off the facing (measured in-engine, 10/25), so the body aims +45.6
@@ -241,15 +240,13 @@ private:
 
 	// TODO: replace with the real bone name from the monster_model.fbx skeleton.
 	std::string m_neckBoneName = "mixamorig:Neck";
-	std::string m_bendBoneName = "mixamorig:Spine"; // hurt / countered / flinch bend (was mixamorig:LeftLeg)
-	std::string m_twistBoneName = "mixamorig:Spine2"; // the chest turn on a side blow
-	std::string m_headBoneName = "mixamorig:Head";    // the head snap (the neck carries the swipe's own twist)
 
-	// Directional reactions (enemy_reactions.json): the hit lambda reads which way each blow carries it (m_lastHit);
-	// a reaction that starts keeps that blow's lean until it is over, so a later hit never swings a bend mid-way
-	HitReaction::Tuning m_reactions;
-	HitReaction::Lean m_lastHit;
-	HitReaction::Lean m_lean[(int)HitReaction::Kind::Count];
+	// its actor file's "reactions": the push swing and the body reactions (the bone bend). The hit lambda keeps the
+	// last blow (which way it carries the body, which way the body faced); the verdict starts the reactions from it
+	std::string m_actorFile;
+	BodyReactionSet m_bodyReactions;
+	BodyBlow m_lastBlow{};
+	bool m_hasBlow = false;
 	std::unordered_map<const GameObject*, uint32_t> m_lastHitAttackId;
 
 	// its attacks: one per file in its timeline folder, sorted by name (ActorTimelines::NamesOf), so the Director's

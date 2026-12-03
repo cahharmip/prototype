@@ -45,6 +45,45 @@
     { "id": "hp", "name": "HP", "unit": "", "min": 0, "max": 80, "default": 80 },
     { "id": "stagger", "name": "Stagger (max = staggering hits until Hurt)", "unit": "hits", "min": 0, "max": 50, "default": 0 }
   ],
+  "reactions": {
+    "push": { "sideSwingDegrees": 80 },
+    "boneBend": {
+      "kinds": {
+        "flinch": { "seconds": 0.4 },
+        "hurt": { "frames": 30, "riseFrames": 3 },
+        "countered": { "frames": 120 }
+      },
+      "bones": [
+        {
+          "bone": "mixamorig:Spine", "role": "tip", "share": 1,
+          "degrees": {
+            "front": { "flinch": 10, "hurt": 35, "countered": 75 },
+            "back": { "flinch": 5, "hurt": 30, "countered": 50 },
+            "left": { "flinch": 10, "hurt": 55, "countered": 55 },
+            "right": { "flinch": 10, "hurt": 55, "countered": 55 }
+          }
+        },
+        {
+          "bone": "mixamorig:Spine2", "role": "twist", "share": 1,
+          "degrees": {
+            "front": { "flinch": 0, "hurt": 0, "countered": 0 },
+            "back": { "flinch": 0, "hurt": 0, "countered": 0 },
+            "left": { "flinch": 5, "hurt": 25, "countered": 30 },
+            "right": { "flinch": 5, "hurt": 25, "countered": 30 }
+          }
+        },
+        {
+          "bone": "mixamorig:Head", "role": "snap", "share": 1,
+          "degrees": {
+            "front": { "flinch": 0, "hurt": 25, "countered": 30 },
+            "back": { "flinch": 0, "hurt": 15, "countered": 20 },
+            "left": { "flinch": 10, "hurt": 40, "countered": 45 },
+            "right": { "flinch": 10, "hurt": 40, "countered": 45 }
+          }
+        }
+      ]
+    }
+  },
   "inputActions": [],
   "effects": [],
   "events": [],

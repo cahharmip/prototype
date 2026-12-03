@@ -16,7 +16,7 @@ A feature as the player or the designer sees it → the files that make it.
 | Hit stop, slow-mo, camera hits, VFX | `Game/Scene/ScenarioDirector.cpp`, `Tuning/director.json`, `Game/Scene/ScreenFx.cpp`, `Engine/Core/VfxLibrary.h` |
 | World slow (Time Channel) | `Engine/Core/GameTime.h`, `time.WorldSlow` in `ScenarioDirector.cpp` |
 | Enemy AI and attacks | `Game/GameObject/Enemy.cpp`, `Timelines/enemy/*.timeline`, `Game/Actor/Motions/TargetTracking.cpp` |
-| Enemy hit reactions | `Game/GameObject/HitReaction.cpp`, `Enemy::ApplyModelBend`, `Tuning/enemy_reactions.json` |
+| Enemy hit reactions | `Game/GameObject/HitReaction.cpp`, `Game/Actor/Body/BoneBend.cpp`, `Game/Actor/Body/BendRoles.cpp`, `Game/Actor/Body/BodyReactionSet.cpp`, `reactions` in `enemy.actor.json` |
 | Pushback | `Game/GameObject/HitMotion.h`, `motion.Pushback` rows |
 | HUD bars (hp, rage) | `Tuning/hud.json`, `Game/Hud/HudGauges.cpp`, `Game/Hud/GaugeView.h`, `Game/Events/EventBus.h`, `StatusResolver::Write` |
 | VFX bar on a timeline (an attack's tell) | `Game/Timeline/TimelineFile.cpp` (`vfx` kind), `Engine/Core/VfxLibrary.h` (`AtFeet`), `ActorBody::SetVfx`, `Enemy::SetVfx`, Timeline tab **+ VFX** |

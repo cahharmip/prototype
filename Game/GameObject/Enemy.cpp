@@ -82,13 +82,14 @@ bool Enemy::Load(const std::string& actorId, const std::string& actorFile, const
 	m_staggerMaxSlot = m_stats.Find("staggerMax");
 	m_body = std::move(def);
 	m_actorId = actorId;
+	m_actorFile = actorFile;
 	m_attackNames = names;
 	return true;
 }
 
 void Enemy::Init(ID3D11Device* device)
 {
-	HitReaction::Load(HitReaction::kPath, m_reactions);
+	m_bodyReactions.Load(m_actorFile);
 	EnemyAttackTest::Load(EnemyAttackTest::kPath, m_test);
 	transform->SetRotation(0.0f, m_body.yaw, 0.0f);
 	transform->SetPosition(3.0f, 0.0f, 5.0f);
@@ -126,7 +127,7 @@ void Enemy::Update(float deltaTime)
 	UpdateAttackIds();          // after the timeline switched the hitboxes this frame, before DemoScene checks the hits
 	UpdateCounterBox();         // same timing: on / off for this frame's state, before the hit checks
 	UpdateHeadTwist(deltaTime); // after the timeline ran this frame (it sets m_trackedThisFrame); the pose uses it next frame
-	UpdateFlinch(deltaTime);
+	ApplyBodyReactions(deltaTime);
 	m_characterStatus.isHurt = false;
 	WatchAttackFiles();
 }
@@ -173,14 +174,7 @@ void Enemy::DrawTuningUI()
 	ImGui::SeparatorText("Stagger");
 	// read-only: the gauge is an attribute, and only the Status resolver writes attributes (Q-06)
 	ImGui::Text("Points %.0f / %.0f", m_stats.Value(m_staggerSlot), m_stats.Value(m_staggerMaxSlot));
-	ImGui::SliderFloat("Flinch seconds", &m_reactions.flinchSeconds, 0.05f, 1.0f);
-	// the reaction file's numbers, live (the next hit uses them; the file stays as it is)
-	ImGui::SliderFloat("Side blow swing deg", &m_reactions.sideSwingDegrees, 0.0f, 90.0f);
-	for (int d = 0; d < (int)HitReaction::From::Count; ++d)
-	{
-		const std::string label = std::string("Lean deg, hit from ") + HitReaction::FromName((HitReaction::From)d) + " (flinch / hurt / countered)";
-		ImGui::SliderFloat3(label.c_str(), m_reactions.leanDegrees[d], 0.0f, 90.0f);
-	}
+	m_bodyReactions.DrawTuningUI();
 	if (ImGui::Button("Test flinch")) StartFlinch();
 
 	if (ImGui::TreeNode("Hurtboxes"))
@@ -287,12 +281,14 @@ void Enemy::SetupCollider()
 			result.victim = this;
 			// which way the blow carries it, read here where the attacker stands and its attack runs: the reaction
 			// that follows from the verdict leans this way, and the Director's push follows result.direction
-			const DirectX::XMFLOAT3 push = HitReaction::Push(hitBy->transform->GetPosition(), transform->GetPosition(), hitBySwing, m_reactions.sideSwingDegrees);
-			m_lastHit = HitReaction::Read(push, transform->GetRotation().y, m_reactions);
+			const DirectX::XMFLOAT3 push = HitReaction::Push(hitBy->transform->GetPosition(), transform->GetPosition(), hitBySwing, m_bodyReactions.sideSwingDegrees);
+			m_lastBlow = { push, transform->GetRotation().y };
+			m_hasBlow = true;
 			result.direction = push;
-			Debug::Log(L"Enemy : hit from " + Debug::ToWideString(HitReaction::FromName(m_lastHit.from)) + L" (side " +
-				Debug::ToWideString(SwingSideName(hitBySwing)) + L"), pushed toward its right " + Fixed2(m_lastHit.towardRight) +
-				L", back " + Fixed2(m_lastHit.towardBack) + L"\n");
+			const HitReaction::Lean seen = HitReaction::Read(push, m_lastBlow.victimYawDegrees);
+			Debug::Log(L"Enemy : hit from " + Debug::ToWideString(HitReaction::FromName(seen.from)) + L" (side " +
+				Debug::ToWideString(SwingSideName(hitBySwing)) + L"), pushed toward its right " + Fixed2(seen.towardRight) +
+				L", back " + Fixed2(seen.towardBack) + L"\n");
 
 			// pure classification (S2a): what KIND of hit this is for this body. The damage, the stagger gauge and
 			// what follows are the Status resolver's verdict, read back in ReadVerdicts.
@@ -335,12 +331,12 @@ void Enemy::SetupAnimation()
 	m_skeleton->BindMesh(m_mesh->GetMeshData());
 	m_timeline_playlist->AddTimeline(new EnemyIdleTimeline(m_animator), "idle");
 	m_timeline_playlist->AddTimeline(new OneShotTimeline(m_animator, "monster_death"), "death");
-	m_timeline_playlist->AddTimeline(new EnemyHurtTimeline(m_animator, m_reactions.hurtBendFrames,
-		[this](float t) { ApplyModelBend(t, HitReaction::Kind::Hurt); },
+	m_timeline_playlist->AddTimeline(new EnemyHurtTimeline(m_animator, m_bodyReactions.ClipFrames(HitReaction::Kind::Hurt),
+		[this](float progress) { m_bodyReactions.ApplyClip(*m_skeleton, HitReaction::Kind::Hurt, progress); },
 		[this] { m_skeleton->ClearBoneOffsets(); }),
 		"hurt");
-	m_timeline_playlist->AddTimeline(new EnemyCounterHurtTimeline(m_animator, m_reactions.counteredBendFrames,
-		[this](float t) { ApplyModelBend(t, HitReaction::Kind::Countered); },
+	m_timeline_playlist->AddTimeline(new EnemyCounterHurtTimeline(m_animator, m_bodyReactions.ClipFrames(HitReaction::Kind::Countered),
+		[this](float progress) { m_bodyReactions.ApplyClip(*m_skeleton, HitReaction::Kind::Countered, progress); },
 		[this] { m_skeleton->ClearBoneOffsets();}),
 		"countered"
 	);
@@ -821,54 +817,33 @@ void Enemy::OrbitTarget(float arcLength)
 
 void Enemy::StartFlinch()
 {
-	m_flinchTime = 0.0f;
-	StartLean(HitReaction::Kind::Flinch);
+	StartReaction(HitReaction::Kind::Flinch);
 }
 
-void Enemy::StartLean(HitReaction::Kind kind)
+void Enemy::StartReaction(HitReaction::Kind kind)
 {
-	HitReaction::Lean lean = m_lastHit;
-	if (lean.push.x == 0.0f && lean.push.z == 0.0f)
+	BodyBlow blow = m_lastBlow;
+	if (!m_hasBlow)
 	{
 		// no blow yet (F1's test button): as if hit straight from the front
-		const float yaw = DirectX::XMConvertToRadians(transform->GetRotation().y);
-		lean = HitReaction::Read({ -sinf(yaw), 0.0f, -cosf(yaw) }, transform->GetRotation().y, m_reactions);
+		const float yawDegrees = transform->GetRotation().y;
+		const float yaw = DirectX::XMConvertToRadians(yawDegrees);
+		blow = { { -sinf(yaw), 0.0f, -cosf(yaw) }, yawDegrees };
 	}
-	m_lean[(int)kind] = lean;
-	Debug::Log(L"Enemy : " + Debug::ToWideString(HitReaction::KindName(kind)) + L" leans " +
-		Fixed2(lean.degrees[(int)kind]) + L" deg away from the hit from " +
-		Debug::ToWideString(HitReaction::FromName(lean.from)) + L"\n");
+	m_bodyReactions.Start(blow, kind);
 }
 
-// A hit that didn't stagger: a short spine bend on top of whatever is playing (the attack keeps going).
-void Enemy::UpdateFlinch(float deltaTime)
+// after the animation blend (this frame's clip ran in GameObject::Update), before skinning
+void Enemy::ApplyBodyReactions(float deltaTime)
 {
-	if (m_flinchTime < 0.0f) return;
-
-	// Hurt / Countered bend the same bone with their own track: let them have it
-	State current = m_stateMachine->GetCurrentState();
-	if (current == State::Hurt || current == State::Countered || current == State::Dead)
-	{
-		m_flinchTime = -1.0f;
-		return;
-	}
-
-	// a hit stop holds the clip on its frame, and the hurt / countered bends (timeline tracks) hold with it: the flinch
-	// holds too, so the frozen moment shows the full lean and it eases off once time runs again. The Fury and counter
-	// holds also freeze the timeline but are not that moment: there the flinch keeps easing off as it did
-	const bool hitStop = m_timeline_playlist->IsFrozen() && !m_furyHold && !m_counterHold;
-	if (!hitStop) m_flinchTime += deltaTime;
-	float t = m_flinchTime / m_reactions.flinchSeconds;
-	if (t >= 1.0f)
-	{
-		m_flinchTime = -1.0f;
-		// ONLY the reaction's bones: the neck twist may still be on
-		m_skeleton->RemoveBoneOffset(m_bendBoneName);
-		m_skeleton->RemoveBoneOffset(m_twistBoneName);
-		m_skeleton->RemoveBoneOffset(m_headBoneName);
-		return;
-	}
-	ApplyModelBend(t, HitReaction::Kind::Flinch);
+	const State current = m_stateMachine->GetCurrentState();
+	BodyReactionFrame frame;
+	frame.skeleton = m_skeleton;
+	frame.deltaTime = deltaTime;
+	// the Fury and counter holds also freeze the timeline but are not a hit stop: there a reaction keeps easing off
+	frame.isHeld = m_timeline_playlist->IsFrozen() && !m_furyHold && !m_counterHold;
+	frame.isReactionClipPlaying = current == State::Hurt || current == State::Countered || current == State::Dead;
+	m_bodyReactions.Apply(frame);
 }
 
 // Neck counter-twist. Tracking sets it; after the lock it returns to 0, so the head follows the slam.
@@ -919,49 +894,6 @@ void Enemy::TurnTowardTarget(float maxDegrees, float yawOffset)
 	transform->SetRotation(rot);
 }
 
-void Enemy::ApplyModelBend(float progress, HitReaction::Kind kind)
-{
-	const HitReaction::Lean& lean = m_lean[(int)kind];
-	// the stagger rises to full over its first frames (a push, not a pose that is just there); the others snap in.
-	// Then ease-out: settle back to neutral
-	const float rise = kind == HitReaction::Kind::Hurt && m_reactions.hurtBendFrames > 0
-		? (float)m_reactions.hurtBendRiseFrames / (float)m_reactions.hurtBendFrames : 0.0f;
-	const float settle = progress < rise ? 0.0f : (progress - rise) / (1.0f - rise);
-	float easedOut = progress < rise ? progress / rise : (1.0f - settle) * (1.0f - settle);
-	const int k = (int)kind;
-
-	// tip the spine's top the way the blow carries it: the world axis up x push, brought into the space the offset
-	// rotates in (the bone's parent), so it leans away from the hit whatever the clip's pose
-	const DirectX::XMVECTOR worldAxis = DirectX::XMVectorSet(lean.push.z, 0.0f, -lean.push.x, 0.0f);
-	if (DirectX::XMVectorGetX(DirectX::XMVector3LengthSq(worldAxis)) < FLT_EPSILON) return;
-	const DirectX::XMVECTOR worldUp = DirectX::XMVectorSet(0.0f, 1.0f, 0.0f, 0.0f);
-	// a world axis turned by `degrees`, as a rotation in the bone's parent space (the space its offset rotates in)
-	auto turn = [&](const std::string& bone, DirectX::XMVECTOR axisWorld, float degrees)
-	{
-		const DirectX::XMMATRIX toParent = DirectX::XMMatrixInverse(nullptr, m_skeleton->GetParentWorldTransform(bone));
-		const DirectX::XMVECTOR axis = DirectX::XMVector3Normalize(DirectX::XMVector3TransformNormal(axisWorld, toParent));
-		return DirectX::XMQuaternionRotationAxis(axis, DirectX::XMConvertToRadians(degrees * easedOut));
-	};
-	auto set = [&](const std::string& bone, DirectX::XMVECTOR quat)
-	{
-		BoneTransform offset{};
-		offset.position = { 0.0f, 0.0f, 0.0f };
-		offset.scale = { 1.0f, 1.0f, 1.0f };
-		DirectX::XMStoreFloat4(&offset.rotation, quat);
-		m_skeleton->SetBoneOffset(bone, offset);
-	};
-
-	set(m_bendBoneName, turn(m_bendBoneName, worldAxis, lean.degrees[k]));
-	// turning about +y takes +z toward +x, the body's LEFT: a push toward its right (towardRight > 0) turns it the
-	// other way, so the face and shoulders go with the blow
-	// the chest turns with a side blow only (towardRight is ~0 for a straight one)
-	set(m_twistBoneName, turn(m_twistBoneName, worldUp, -lean.twistDegrees[k] * lean.towardRight));
-	// the head: turned away by the side share, its chin tipped the way of the push by the front / back share
-	set(m_headBoneName, DirectX::XMQuaternionMultiply(
-		turn(m_headBoneName, worldAxis, lean.headDegrees[k] * fabsf(lean.towardBack)),
-		turn(m_headBoneName, worldUp, -lean.headDegrees[k] * lean.towardRight)));
-}
-
 const char* Enemy::StateName() const
 {
 	static const char* kNames[] = { "Idle", "Strafing", "Approaching", "Roaring", "Attacking", "Hurt", "Countered", "Dead", "PhaseBreak" }; // State order
@@ -980,7 +912,7 @@ void Enemy::ReadVerdicts()
 	if (m_events.Has(StatusResolver::kDied)) Debug::Log(L"Enemy : dead\n");
 	if (m_events.Has(StatusResolver::kCountered))
 	{
-		StartLean(HitReaction::Kind::Countered);
+		StartReaction(HitReaction::Kind::Countered);
 		// not Countered yet: hold the attacking frame until the knockback starts (ReleaseCounterHold)
 		m_counterHold = true;
 		m_counterHoldFrames = 0;
@@ -991,7 +923,7 @@ void Enemy::ReadVerdicts()
 	if (m_events.Has(StatusResolver::kStaggerBroke) && m_stateMachine->GetCurrentState() != State::Countered)
 	{
 		m_characterStatus.isHurt = true;
-		StartLean(HitReaction::Kind::Hurt);
+		StartReaction(HitReaction::Kind::Hurt);
 		Debug::Log(L"Enemy : staggered\n");
 		// already in Hurt, the state machine does not re-enter it: start the clip (and its bend) again from frame 0
 		if (m_stateMachine->GetCurrentState() == State::Hurt && !IsDead())

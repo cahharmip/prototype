@@ -66,13 +66,12 @@ flowchart TB
 
 | File | What it holds | Read by | Written by |
 |---|---|---|---|
-| `Actors/*.actor.json` | body, stats, effects, events, input actions, behavior states, hit rules | `ActorFile`, `FightCast` | Actor tab |
+| `Actors/*.actor.json` | body, stats, reactions (push, bone bend), effects, events, input actions, behavior states, hit rules | `ActorFile`, `FightCast` | Actor tab |
 | `Timelines/<actor>/*.timeline` | clips + bars of one move | `TimelineFile` (Tasks, `Enemy`) | Timeline tab |
 | `Tuning/status.json` | attack rows, hit type rows, Rage gains, verdict events | `StatusResolver` | by hand |
 | `Tuning/director.json` | slow-motion numbers, contact, cue rows | `ScenarioDirector` | by hand |
 | `Tuning/fight.json` | stage sizes, screen profiles, hit VFX, sparks | `FightTuning` | F1 panel save |
 | `Tuning/camera.json` | lock-on composer, framing, springs, kicks | `CameraTuning` | by hand |
-| `Tuning/enemy_reactions.json` | flinch time, bend frames, lean / head / twist tables | `HitReaction`, `Enemy` | by hand |
 | `Tuning/enemy_attack_events.json` | the Director beats around enemy hits | `EnemyAttackEvents` | by hand |
 | `Tuning/enemy_attack_test.json` | the repeat-one-attack test key | `EnemyAttackTest` | by hand |
 | `Tuning/aura.json` | Rush and Rage aura looks | `BodyAura` | by hand |

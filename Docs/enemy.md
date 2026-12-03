@@ -73,9 +73,63 @@ for the mockup only: they become a cutscene file played by one cutscene player, 
 - Director beats (`EnemyHitWindup`, `EnemyHitActive`, `EnemyImpact`, `EnemyAttackEnded`, `EnemyRoar`) are placed
   from the hits (`EnemyAttackEvents`, `Tuning/enemy_attack_events.json`).
 
-## Reactions (`Tuning/enemy_reactions.json`)
+## Reactions (the actor file's `reactions` section)
 
 `HitReaction::Push` turns the attacker → enemy direction toward the attack's side (left / right / straight, set per
-attack) by `sideSwingDegrees`; `HitReaction::Read` splits that push into front / back / left / right weights and
-blends the angle tables. `Enemy::ApplyModelBend` adds the rotation to the spine, chest and head after the animation
-blend: it peaks in `hurtBendRiseFrames` and settles by `hurtBendFrames`.
+attack) by `reactions.push.sideSwingDegrees`; that push is also the hit's `direction` (the Director's knockback). The
+enemy keeps the last blow (push + the way it faced) and, when the verdict says how it takes it (flinch, hurt,
+countered), starts its body reactions from it (`BodyReactionSet`). Today the only one is the bone bend.
+
+```mermaid
+classDiagram
+  class IActorBodyReaction {
+    <<interface>>
+    Read(section)
+    Start(blow, kind)
+    Apply(frame)
+    ApplyClip(skeleton, kind, progress)
+    ClipFrames(kind)
+  }
+  class BodyReactionSet {
+    sideSwingDegrees
+    reactions (file order)
+    Load(actorFile)
+    CreateReaction(id)$
+  }
+  class BoneBend {
+    kinds: flinch seconds, hurt frames + riseFrames, countered frames
+    bones: bone, role, share, degrees by direction
+  }
+  class BendRoles {
+    tip, twist, snap
+    Find(id)
+  }
+  ISectionReader <|-- IActorBodyReaction
+  IActorBodyReaction <|.. BoneBend
+  BodyReactionSet *-- IActorBodyReaction
+  BoneBend --> BendRoles : each bone's role
+  Enemy *-- BodyReactionSet
+```
+
+```mermaid
+sequenceDiagram
+  participant E as Enemy
+  participant S as BodyReactionSet
+  participant B as BoneBend
+  participant T as hurt / countered clip track
+  E->>E: hit lambda: push (sideSwingDegrees), keep the blow
+  E->>S: verdict read: Start(blow, flinch / hurt / countered)
+  S->>B: Start: HitReaction::Read → the lean for that kind
+  T->>S: ApplyClip(kind, progress) at the clip's frame (holds with the clip)
+  S->>B: Pose the listed bones, in file order
+  E->>S: every update: Apply(frame) (flinch: its own clock, held by a hit stop)
+```
+
+- **A bone's role** is the kind of turn it does: `tip` (lean the way the blow carries it), `twist` (turn about the
+  vertical with a side blow), `snap` (both, by the side and front / back shares). Each bone has its own degree table
+  (front / back / left / right × flinch / hurt / countered), blended by the blow's direction weights, times its `share`.
+- The flinch runs on its own clock (game seconds, held by a hit stop, not by the Fury or counter holds) and stops as
+  soon as a reaction clip (hurt, countered, death) owns the bones. Hurt and countered are driven by their clip's track,
+  so they hold with the clip; when the clip ends its track clears every offset.
+- **A new reaction** (a physical hit reaction) is a class that implements `IActorBodyReaction`, one line in
+  `BodyReactionSet.cpp`'s list and a key in the actor file's `reactions`. A key nobody registered is a warning.
