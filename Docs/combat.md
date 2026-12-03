@@ -9,6 +9,8 @@ flowchart LR
   SR --> SD["ScenarioDirector<br/>first matching cue row → verbs"]
   SD --> R["Receivers<br/>camera · GameTime · ScreenFx · VFX · sound · HitMotion · aura"]
   SR -. "verdict events (Damaged, PerfectDodged …)" .-> Actors["actors' rows, next tick"]
+  SR -->|"StatChanged (every value it writes)"| Bus["EventBus"]
+  Bus --> HUD["HudGauges<br/>one GaugeView per hud.json gauge"]
 ```
 
 ## Hit types and priority
@@ -43,6 +45,87 @@ classDiagram
 
 An attack row is picked by the attacker's attack tag (`player.strike`, `player.fury`, `*`); its damage is scaled
 by the hit type row; Rage gains come from the rage rows. Verdict events go to both sides' event boards.
+
+## Event bus and HUD gauges (`Tuning/hud.json`)
+
+Whoever knows something happened publishes it once; whoever cares subscribes. The StatusResolver is the only writer
+of attributes, so it is the one publisher of `StatChanged`: each write that changes a value publishes
+`{ actor, stat, value, max }` (`Write`, the one place it calls `SetBase`). The publisher never knows who listens.
+
+```mermaid
+classDiagram
+  class IEventListener {
+    <<interface>>
+    OnEvent(event)
+  }
+  class EventBus {
+    Subscribe(eventId, listener) Subscription
+    Publish(event)
+  }
+  class ListenerRegistry {
+    entries: token, eventId, listener
+  }
+  class Subscription {
+    Cancel()
+    unsubscribes when destroyed
+  }
+  class BusEvent {
+    id
+    data: StatChanged
+  }
+  class StatChanged {
+    actor, stat, value, max
+  }
+  class GaugeView {
+    decl, actor, value, max
+    OnEvent(event)
+    Ratio()
+  }
+  class HudGauges {
+    Load(hud.json)
+    Build(bus, findActor)
+    Draw(...)
+  }
+  class HudLayout {
+    frame size, colour
+    GaugeDecl list
+  }
+  IEventListener <|.. GaugeView
+  EventBus *-- ListenerRegistry : shared
+  Subscription ..> ListenerRegistry : weak
+  EventBus ..> BusEvent : carries
+  BusEvent *-- StatChanged
+  GaugeView *-- Subscription
+  HudGauges *-- HudLayout
+  HudGauges *-- GaugeView
+```
+
+```mermaid
+sequenceDiagram
+  participant DS as DemoScene.Init
+  participant HG as HudGauges
+  participant G as GaugeView (enemy hp)
+  participant SR as StatusResolver
+  participant Bus as EventBus
+  DS->>HG: Build(bus, actor id → body)
+  HG->>G: made with the stat's value + max read once, subscribes to StatChanged
+  SR->>Bus: Publish StatChanged {enemy, hp, 62, 80}
+  Bus->>G: OnEvent: its actor and stat → keep 62 / 80
+  DS->>HG: DrawHud → Draw: each view's ratio, placed by hud.json
+  Note over DS,G: Dispose clears the views; each Subscription unsubscribes itself
+```
+
+- Listeners are called in subscribe order (deterministic runs). A listener may unsubscribe while it is called:
+  `Publish` walks the tokens it took before the first call and skips the ones gone.
+- The bus owns its `ListenerRegistry` through a `shared_ptr`; a `Subscription` holds a `weak_ptr`, so whichever is
+  destroyed first, nothing dangles.
+- A gauge's look is `bar` (left / top / width as a share of the screen plus pixels, height, colour) or `rage` (the
+  rage gauge's own look from `rage_gauge.json`, under a `bar` gauge). A new bar (stagger, a second enemy) is one
+  more entry in `hud.json`.
+- The scene still decides when the HUD shows (not on the black screens) and maps an actor id to its body
+  (`FindActorBody`: the enemy's body is still the C++ Enemy).
+- Still read directly, not through the bus: whether the rage mode is on (the rage look's mode colour reads the
+  actor's effects). An effect that modifies a shown stat would also not publish; none does today.
 
 ## ScenarioDirector (`Tuning/director.json`)
 

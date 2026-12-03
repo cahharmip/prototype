@@ -20,6 +20,8 @@
 #include "StatusResolver.h"
 #include "BodyAura.h"
 #include "RageGauge.h"
+#include "../Events/EventBus.h"
+#include "../Hud/HudGauges.h"
 #include "../Actor/Runtime/Actor.h"
 
 class DemoScene : public BaseScene {
@@ -101,6 +103,7 @@ protected: // LookDevScene is a DemoScene in look-dev mode
 	ParticleSystem m_particles;
 	VfxLibrary m_vfx; // VFX: textured effects by name (Game/Assets/Vfx/*.vfx.json), drawn by m_particles
 	// D-02 frame flow after the actors moved: Event resolver (hits) -> Status resolver (verdict) -> Director (cues)
+	EventBus m_eventBus; // before everything that subscribes: StatChanged from the Status resolver to the HUD gauges
 	StatusResolver m_status;
 	ScenarioDirector m_director;
 	static constexpr const char* kDirectorPath = "Game/Assets/Tuning/director.json";
@@ -141,6 +144,9 @@ protected: // LookDevScene is a DemoScene in look-dev mode
 	static constexpr const char* kAuraPath = "Game/Assets/Tuning/aura.json";
 	RageGauge m_rageGauge; // the HUD's rage bar look (data); the numbers it shows are the player's attributes
 	static constexpr const char* kRageGaugePath = "Game/Assets/Tuning/rage_gauge.json";
+	HudGauges m_hudGauges; // which actor's stat each bar shows, where, in what colour (data); they listen to m_eventBus
+	static constexpr const char* kHudPath = "Game/Assets/Tuning/hud.json";
+	GameObject* FindActorBody(const std::string& actorId) const;
 	static constexpr const char* kSlowMoProfile = "slowMo"; // look-dev's slow-mo hold previews the fight's profile
 	float m_emberDebt = 0.0f;
 	std::mt19937 m_emberRng{ 7 };

@@ -205,6 +205,9 @@ void DemoScene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Rendere
 		for (auto& actor : m_actors) { actor->behavior.SetTrace(true); actor->behavior.SetTraceSink(&s_headlessWhyNot); }
 
 	m_enemyPtr = enemyPtr;
+	m_status.SetEventBus(&m_eventBus);
+	m_hudGauges.Load(kHudPath);
+	m_hudGauges.Build(m_eventBus, [this](const std::string& actorId) { return FindActorBody(actorId); });
 	m_flow = Flow::Playing;
 	m_flowTime = 0.0f;
 	m_pendingScene.clear();
@@ -828,33 +831,19 @@ void DemoScene::DrawHud()
 			ImVec2 ts = font->CalcTextSizeA(size, FLT_MAX, 0.0f, text);
 			dl->AddText(font, size, ImVec2((W - ts.x) * 0.5f, centerY - ts.y * 0.5f), color, text);
 		};
-	constexpr float kBarFrame = 2.0f; // px of dark frame round every HUD bar
-	auto bar = [&](float x, float y, float w, float h, float ratio, ImU32 fill)
-		{
-			dl->AddRectFilled(ImVec2(x - kBarFrame, y - kBarFrame), ImVec2(x + w + kBarFrame, y + h + kBarFrame), IM_COL32(10, 8, 12, 200)); // frame
-			dl->AddRectFilled(ImVec2(x, y), ImVec2(x + w * std::clamp(ratio, 0.0f, 1.0f), y + h), fill);
-		};
 
-	// HP bars (hidden on the black screens). TUNE: colors and layout.
+	// the gauges (hud.json), hidden on the black screens
 	bool introReleased = m_flow == Flow::Intro && m_introStep == IntroStep::Release;
 	bool phaseReleased = m_flow == Flow::PhaseChange && m_phaseStep == PhaseStep::Release;
 	if (m_flow == Flow::Playing || m_flow == Flow::Victory || m_flow == Flow::PlayerDown || introReleased || phaseReleased)
 	{
-		if (m_enemyPtr != nullptr) bar(W * 0.2f, 40.0f, W * 0.6f, 14.0f, m_enemyPtr->GetHpRatio(), IM_COL32(170, 30, 40, 255));  // enemy: wide, top
-		//bar(W * 0.2f, 60.0f, W * 0.6f, 5.0f, m_enemyPtr->GetStaggerRatio(), IM_COL32(235, 175, 50, 255)); // enemy stagger: full = Hurt
-		const ImVec2 playerBar(40.0f, H - 60.0f); // bottom-left; the test-mode label stands on it
-		const float playerBarWidth = W * 0.3f, playerBarHeight = 12.0f; // the rage gauge lines up under it
-		if (m_playerBody != nullptr) bar(playerBar.x, playerBar.y, playerBarWidth, playerBarHeight, PlayerHpRatio(), IM_COL32(150, 90, 220, 255));
-		// S12 rage gauge, under the HP bar: the player's meter and whether its mode is on; RageGauge draws it
-		IHitReceiver* player = dynamic_cast<IHitReceiver*>(m_playerBody);
-		AttributeSet* attrs = player != nullptr ? player->Attributes() : nullptr;
-		const int rage = attrs != nullptr ? attrs->Find(m_status.RageAttribute()) : -1;
-		if (rage >= 0 && attrs->Max(rage) > 0.0f)
-		{
-			const bool inMode = player->Effects() != nullptr && player->Effects()->HasTag(m_status.ModeEffectTag());
-			m_rageGauge.Draw(dl, bar, playerBar.x, playerBar.y + playerBarHeight + kBarFrame, playerBarWidth, attrs->Value(rage) / attrs->Max(rage), inMode);
-		}
-		//TesterModes::DrawLabel(dl, font, playerBar, m_actors);
+		const std::string& modeTag = m_status.ModeEffectTag();
+		auto isInMode = [&modeTag](const GameObject* actor)
+			{
+				const IHitReceiver* receiver = dynamic_cast<const IHitReceiver*>(actor);
+				return receiver != nullptr && receiver->Effects() != nullptr && receiver->Effects()->HasTag(modeTag);
+			};
+		m_hudGauges.Draw(dl, W, H, m_rageGauge, isInMode);
 	}
 
 	switch (m_flow)
@@ -1057,6 +1046,7 @@ void DemoScene::Dispose()
 	m_camera = nullptr;
 	m_playerBody = nullptr;
 	m_playerScript = nullptr;
+	m_hudGauges.Clear();
 	m_actors.clear();
 	m_enemyPtr = nullptr;
 	m_arenaPtr = nullptr;
@@ -1095,6 +1085,14 @@ float DemoScene::PlayerHpRatio() const
 	AttributeSet* attrs = body != nullptr ? body->Attributes() : nullptr;
 	const int hp = attrs != nullptr ? attrs->Find("hp") : -1;
 	return hp >= 0 && attrs->Max(hp) > 0.0f ? attrs->Value(hp) / attrs->Max(hp) : 1.0f;
+}
+
+// an actor id from the data (hud.json) to its body in this fight; the enemy's body is still the C++ Enemy
+GameObject* DemoScene::FindActorBody(const std::string& actorId) const
+{
+	if (actorId == FightCast::kEnemyActorId) return m_enemyPtr;
+	for (const std::unique_ptr<ActorRuntime>& actor : m_actors) if (actor->id == actorId) return actor->body;
+	return nullptr;
 }
 
 bool DemoScene::PlayerDead() const

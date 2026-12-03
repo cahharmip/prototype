@@ -31,6 +31,8 @@ flowchart TB
   Game --> Scene["Scene/<br/>DemoScene · TitleScene · resolvers · Director · ScreenFx"]
   Game --> Timeline["Timeline/<br/>TimelineFile · ActorTimelines · AttackHits · C++ timelines"]
   Game --> Camera["Camera/<br/>MainCamera · LockOnRig · FramingLayer · CameraImpulses"]
+  Game --> Events["Events/<br/>EventBus · Subscription · IEventListener · BusEvent"]
+  Game --> Hud["Hud/<br/>HudGauges · GaugeView · HudLayout"]
   Game --> Assets["Assets/<br/>Actors · Timelines · Tuning · Animations · Model · Vfx"]
 ```
 

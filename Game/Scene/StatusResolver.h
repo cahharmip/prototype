@@ -7,6 +7,7 @@
 #include <vector>
 
 class ActorRuntime;
+class EventBus;
 
 // D-02 / D-03: the Status resolver turns this tick's HitResults into the VERDICT, and is the ONLY writer of HP and
 // attributes (Q-06, compiler-enforced by AttributeWriteKey). Steps, in this order, every tick:
@@ -42,6 +43,8 @@ class StatusResolver
 public:
 	bool Load(const std::string& path); // false = refused (logged with every problem); it then resolves nothing
 	bool IsLoaded() const { return m_loaded; }
+	// every write that changes a value publishes StatChanged here (the HUD gauges listen); null = nobody is told
+	void SetEventBus(EventBus* bus) { m_eventBus = bus; }
 	// once the actors are loaded (Q-13): the rage names in status.json must exist on them (a typo would silently
 	// give no meter), and every mode effect (rage.modeEffectTag) needs a timer, because its time left IS the drain.
 	// false = refused with every problem listed, like a broken file: it then resolves nothing
@@ -77,6 +80,7 @@ private:
 	struct HitTypeRow { float damageScale = 1.0f; bool addsStagger = false; };
 	const AttackRow* FindAttack(const std::string& tag) const;
 	void Post(GameObject* who, const char* eventId, const EventPayload& payload) const;
+	void Write(GameObject* body, AttributeSet& attributes, int slot, float value, const AttributeWriteKey& key) const;
 
 	// D-61 rage meter: gain per hit type (by HitType) for landing it / for taking it. D-60's parry gain is a row
 	// for later: no parry exists yet, so nothing reads it (the file still names it so the number has its home).
@@ -93,6 +97,7 @@ private:
 	void GainRage(GameObject* body, float amount, const AttributeWriteKey& key) const;
 
 	bool m_loaded = false;
+	EventBus* m_eventBus = nullptr;
 	RageRow m_rage;
 	std::vector<GameObject*> m_draining; // bodies whose mode was on last tick: the tick it is gone, their meter is 0
 	std::string m_hp = "hp", m_stagger = "stagger", m_staggerMax = "staggerMax";

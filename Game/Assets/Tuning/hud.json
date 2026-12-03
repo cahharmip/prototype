@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "frame": { "size": 2, "color": [0.0392, 0.0314, 0.0471, 0.7843] },
+  "gauges": [
+    {
+      "id": "enemyHp", "actor": "enemy", "stat": "hp", "look": "bar",
+      "left": { "screen": 0.2, "px": 0 }, "top": { "screen": 0, "px": 40 }, "width": { "screen": 0.6, "px": 0 },
+      "height": 14, "color": [0.6667, 0.1176, 0.1569, 1.0]
+    },
+    {
+      "id": "playerHp", "actor": "player", "stat": "hp", "look": "bar",
+      "left": { "screen": 0, "px": 40 }, "top": { "screen": 1, "px": -60 }, "width": { "screen": 0.3, "px": 0 },
+      "height": 12, "color": [0.5882, 0.3529, 0.8627, 1.0]
+    },
+    { "id": "playerRage", "actor": "player", "stat": "rage", "look": "rage", "under": "playerHp" }
+  ]
+}

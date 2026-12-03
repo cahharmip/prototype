@@ -16,6 +16,7 @@ message listing every problem.
 | `Tuning/enemy_attack_test.json` | the repeat-one-attack test key | `EnemyAttackTest` | by hand |
 | `Tuning/aura.json` | Rush and Rage aura looks | `BodyAura` | by hand |
 | `Tuning/rage_gauge.json` | the HUD Rage bar look | `RageGauge` | by hand |
+| `Tuning/hud.json` | the HUD gauges: which actor's stat, where, what colour, frame | `HudLayout` | by hand |
 | `Tuning/arena.json` | arena parts hidden from render / collision | `Arena` | by hand |
 | `Tuning/test_modes.json` | tester switches | `TesterModes` | by hand |
 | `Look/*.look.json` | lighting, post-process, presets | `Renderer` (`LookProfile`) | look-dev panel |

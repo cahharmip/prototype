@@ -6,6 +6,7 @@
 #include "../Actor/Runtime/RenamedIds.h"
 #include "../GameObject/IAttacker.h"
 #include "../GameObject/IHitReceiver.h"
+#include "../Events/EventBus.h"
 #include <algorithm>
 #include <fstream>
 #include <sstream>
@@ -208,6 +209,15 @@ void StatusResolver::Post(GameObject* who, const char* eventId, const EventPaylo
 		if (d.id == eventId) { receiver->Events()->Post(d.Make(payload)); return; }
 }
 
+void StatusResolver::Write(GameObject* body, AttributeSet& attributes, int slot, float value, const AttributeWriteKey& key) const
+{
+	const float valueBefore = attributes.Value(slot);
+	attributes.SetBase(key, slot, value);
+	const float valueAfter = attributes.Value(slot);
+	if (m_eventBus == nullptr || valueAfter == valueBefore) return;
+	m_eventBus->Publish(BusEvent::Of(StatChanged{ body, attributes.Decls()[slot].id, valueAfter, attributes.Max(slot) }));
+}
+
 bool StatusResolver::InMode(GameObject* body) const
 {
 	const IHitReceiver* r = dynamic_cast<const IHitReceiver*>(body);
@@ -222,7 +232,7 @@ void StatusResolver::GainRage(GameObject* body, float amount, const AttributeWri
 	// in the mode the meter is its timer (DrainMeters): a hit must not stretch the mode it is paying for
 	if (slot < 0 || amount <= 0.0f || InMode(body)) return;
 	const bool wasFull = attrs->Base(slot) >= attrs->Max(slot);
-	attrs->SetBase(key, slot, attrs->Base(slot) + amount);
+	Write(body, *attrs, slot, attrs->Base(slot) + amount, key);
 	if (!wasFull && attrs->Base(slot) >= attrs->Max(slot))
 		Debug::Log(L"Status: " + Debug::ToWideString(r->ActorId()) + L" rage full (" + std::to_wstring((int)attrs->Max(slot)) + L")\n");
 }
@@ -248,12 +258,12 @@ void StatusResolver::DrainMeters(const std::vector<GameObject*>& bodies)
 		}
 		if (share >= 0.0f)
 		{
-			attrs->SetBase(key, slot, attrs->Max(slot) * share);
+			Write(body, *attrs, slot, attrs->Max(slot) * share, key);
 			if (was == m_draining.end()) m_draining.push_back(body);
 		}
 		else if (was != m_draining.end())
 		{
-			attrs->SetBase(key, slot, 0.0f);
+			Write(body, *attrs, slot, 0.0f, key);
 			m_draining.erase(was);
 			Debug::Log(L"Status: " + Debug::ToWideString(r->ActorId()) + L" mode over (" + Debug::ToWideString(m_rage.modeEffectTag.c_str()) + L"), rage -> 0\n");
 		}
@@ -266,7 +276,7 @@ void StatusResolver::RefillHp(GameObject* body) const
 	AttributeSet* attrs = r != nullptr ? r->Attributes() : nullptr;
 	const int slot = attrs != nullptr ? attrs->Find(m_hp) : -1;
 	if (slot < 0) return;
-	attrs->SetBase(AttributeWriteKey(), slot, attrs->Max(slot));
+	Write(body, *attrs, slot, attrs->Max(slot), AttributeWriteKey());
 	Debug::Log(L"Status: " + Debug::ToWideString(r->ActorId()) + L" hp refilled to " + std::to_wstring((int)attrs->Max(slot)) + L"\n");
 }
 
@@ -293,10 +303,10 @@ std::vector<StatusResult> StatusResolver::Resolve(const std::vector<HitResult>& 
 		IHitReceiver* victim = dynamic_cast<IHitReceiver*>(hit.victim);
 		if (hit.type == HitType::None || victim == nullptr || victim->Attributes() == nullptr) continue;
 		AttributeSet& attrs = *victim->Attributes();
-		StatusResult r;
-		r.attacker = hit.attacker;
-		r.victim = hit.victim;
-		r.type = hit.type;
+		StatusResult result;
+		result.attacker = hit.attacker;
+		result.victim = hit.victim;
+		result.type = hit.type;
 
 		// 3. damage: attack data x hit type x modifiers (attributes with the effects on them; missing = 1)
 		const IAttacker* attacker = dynamic_cast<const IAttacker*>(hit.attacker);
@@ -304,14 +314,14 @@ std::vector<StatusResult> StatusResolver::Resolve(const std::vector<HitResult>& 
 		const HitTypeRow& type = m_hitTypes[(int)hit.type];
 		IHitReceiver* attackerBody = dynamic_cast<IHitReceiver*>(hit.attacker);
 		const float dealt = attackerBody != nullptr && attackerBody->Attributes() != nullptr ? attackerBody->Attributes()->ValueOr(m_damageDealt, 1.0f) : 1.0f;
-		r.damage = attack != nullptr ? attack->damage * type.damageScale * dealt * attrs.ValueOr(m_damageTaken, 1.0f) : 0.0f;
+		result.damage = attack != nullptr ? attack->damage * type.damageScale * dealt * attrs.ValueOr(m_damageTaken, 1.0f) : 0.0f;
 
 		// 4. apply
-		for (auto& s : snapshots) if (s.first == hit.victim) r.hpBefore = s.second.hp;
+		for (auto& s : snapshots) if (s.first == hit.victim) result.hpBefore = s.second.hp;
 		const int hpSlot = attrs.Find(m_hp);
 		const float hpJustBefore = hpSlot >= 0 ? attrs.Value(hpSlot) : 0.0f; // a second hit on a dead victim is no second death
-		if (hpSlot >= 0 && r.damage > 0.0f) attrs.SetBase(key, hpSlot, attrs.Base(hpSlot) - r.damage);
-		r.hpAfter = hpSlot >= 0 ? attrs.Value(hpSlot) : 0.0f;
+		if (hpSlot >= 0 && result.damage > 0.0f) Write(hit.victim, attrs, hpSlot, attrs.Base(hpSlot) - result.damage, key);
+		result.hpAfter = hpSlot >= 0 ? attrs.Value(hpSlot) : 0.0f;
 
 		// stagger: only a hit type that adds it, only on a victim not already reacting (its classification); an
 		// attacker in the mode breaks it even then, because in the mode every blow is meant to hurt again
@@ -323,18 +333,18 @@ std::vector<StatusResult> StatusResolver::Resolve(const std::vector<HitResult>& 
 			const float next = attrs.Base(staggerSlot) + attack->stagger;
 			const float limit = attrs.ValueOr(m_staggerMax, attrs.Max(staggerSlot));
 			// 5. flags
-			if (next >= limit || modeBreaks) { r.staggerBroke = true; attrs.SetBase(key, staggerSlot, 0.0f); }
-			else { r.flinched = true; attrs.SetBase(key, staggerSlot, next); }
+			if (next >= limit || modeBreaks) { result.staggerBroke = true; Write(hit.victim, attrs, staggerSlot, 0.0f, key); }
+			else { result.flinched = true; Write(hit.victim, attrs, staggerSlot, next, key); }
 		}
-		r.died = hpSlot >= 0 && hpJustBefore > 0.0f && r.hpAfter <= 0.0f;
+		result.died = hpSlot >= 0 && hpJustBefore > 0.0f && result.hpAfter <= 0.0f;
 
 		// 6. verdict events
-		const EventPayload toVictim{ hit.attacker, hit.victim, victim->BodyCenter(), r.damage };
-		const EventPayload toAttacker{ hit.victim, hit.attacker, victim->BodyCenter(), r.damage };
-		if (r.damage > 0.0f) Post(hit.victim, kDamaged, toVictim);
-		if (r.died) Post(hit.victim, kDied, toVictim);
-		if (r.staggerBroke) Post(hit.victim, kStaggerBroke, toVictim);
-		if (r.flinched) Post(hit.victim, kFlinched, toVictim);
+		const EventPayload toVictim{ hit.attacker, hit.victim, victim->BodyCenter(), result.damage };
+		const EventPayload toAttacker{ hit.victim, hit.attacker, victim->BodyCenter(), result.damage };
+		if (result.damage > 0.0f) Post(hit.victim, kDamaged, toVictim);
+		if (result.died) Post(hit.victim, kDied, toVictim);
+		if (result.staggerBroke) Post(hit.victim, kStaggerBroke, toVictim);
+		if (result.flinched) Post(hit.victim, kFlinched, toVictim);
 		switch (hit.type)
 		{
 		case HitType::Counter: Post(hit.victim, kCountered, toVictim); Post(hit.attacker, kCounterLanded, toAttacker); break;
@@ -347,7 +357,7 @@ std::vector<StatusResult> StatusResolver::Resolve(const std::vector<HitResult>& 
 		// 7. rage (D-61): landing it and taking it both fill the meter; a body without the attribute gains nothing
 		GainRage(hit.attacker, m_rage.onLanding[(int)hit.type], key);
 		GainRage(hit.victim, m_rage.onTaken[(int)hit.type], key);
-		results.push_back(r);
+		results.push_back(result);
 	}
 	return results;
 }
