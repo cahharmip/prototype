@@ -153,7 +153,9 @@
     { "id": "hp", "name": "HP", "unit": "", "min": 0, "max": 7, "default": 7 },
     { "id": "moveSpeed", "name": "Move speed", "unit": "m/s", "min": 0, "max": 20, "default": 4 },
     { "id": "rage", "name": "Rage", "unit": "", "min": 0, "max": 75, "default": 0 },
-    { "id": "damageDealt", "name": "Damage dealt", "unit": "x", "min": 0, "max": 10, "default": 1 }
+    { "id": "damageDealt", "name": "Damage dealt", "unit": "x", "min": 0, "max": 10, "default": 1 },
+    { "id": "bodyRadius", "name": "Body radius", "unit": "m", "min": 0.1, "max": 3, "default": 0.7 },
+    { "id": "bodyHeight", "name": "Body height", "unit": "m", "min": 0.5, "max": 6, "default": 1.8 }
   ],
   "inputActions": [
     { "id": "counter", "name": "Counter", "buttons": ["L", "Circle"], "bufferFrames": 10 },

@@ -4,6 +4,39 @@ Most files are still read strictly: an unknown key, a wrong type or a value out 
 with one message listing every problem. The files moved to `DataFile` (below) are read the forgiving way instead;
 they are marked **DataFile** in the table. The rest move over file by file.
 
+## The fight's tuning, one file per owner
+
+`FightTuning` is the one shared object the fight and the look-dev scene hold (what you tune in one, the other
+shows); it holds four parts and each reads and saves its own file. A body's size is not one of them: it is each
+actor's `bodyRadius` / `bodyHeight` stats (the stage, the pushbox and the camera fade all use it).
+
+```mermaid
+classDiagram
+  class FightTuning {
+    Load()
+    Save()
+  }
+  class ScreenFxTuning { screen profiles, hurt flash }
+  class HitVfxTuning { rows by hit weight, sparkEmissive }
+  class EmberTuning { embers }
+  class StageCollisionTuning { isOn, stepHeight, skin, maxSlides }
+  FightTuning *-- ScreenFxTuning : screen_fx.json
+  FightTuning *-- HitVfxTuning : hit_vfx.json
+  FightTuning *-- EmberTuning : arena.json embers
+  FightTuning *-- StageCollisionTuning : stage.json
+  ScreenFx ..> ScreenFxTuning : plays
+  ScenarioDirector ..> HitVfxTuning : VFX verbs
+  StageMover ..> StageCollisionTuning : sweeps
+  DemoScene ..> EmberTuning : UpdateEmbers
+```
+
+- Each part is an `ISectionReader`: its own file through `DataFile` (a wrong value is a warning, the rest is used).
+- The four were one `fight.json`. A part whose own file is missing is read from an old `fight.json` once (logged per
+  part), and the next Save writes its own file; the old file's `player` / `enemy` body sizes are not read (actor stats).
+- Save writes `arena.json` back with only its `embers` replaced, its hidden parts kept.
+- `DemoScene::StageBodyOf` builds each fighter's body cylinder from its stats; a height that doesn't stand 0.1 m clear
+  of the stage's step is raised (logged), or the walls would not stop that body.
+
 ## Reading a file: DataFile (`Game/Data/`)
 
 The game's part of BadassData: one reader every file kind uses. It knows a file's current version, the steps that
@@ -70,14 +103,16 @@ flowchart TB
 | `Timelines/<actor>/*.timeline` | clips + bars of one move | `TimelineFile` (Tasks, `Enemy`) | Timeline tab |
 | `Tuning/status.json` | attack rows, hit type rows, Rage gains, verdict events | `StatusResolver` | by hand |
 | `Tuning/director.json` | slow-motion numbers, contact, cue rows | `ScenarioDirector` | by hand |
-| `Tuning/fight.json` | stage sizes, screen profiles, hit VFX, sparks | `FightTuning` | F1 panel save |
+| `Tuning/screen_fx.json` | screen profiles (slow-mo look), hurt flash (**DataFile**) | `ScreenFxTuning` | F1 panel save |
+| `Tuning/hit_vfx.json` | hit VFX and splash per hit weight, spark brightness (**DataFile**) | `HitVfxTuning` | F1 panel save |
+| `Tuning/stage.json` | how bodies meet the arena: on, step height, skin, slides (**DataFile**) | `StageCollisionTuning` | F1 panel save |
 | `Tuning/camera.json` | lock-on composer, framing, springs, kicks | `CameraTuning` | by hand |
 | `Tuning/enemy_attack_events.json` | the Director beats around enemy hits | `EnemyAttackEvents` | by hand |
 | `Tuning/enemy_attack_test.json` | the repeat-one-attack test key | `EnemyAttackTest` | by hand |
 | `Tuning/aura.json` | Rush and Rage aura looks | `BodyAura` | by hand |
 | `Tuning/rage_gauge.json` | the HUD Rage bar look (**DataFile**) | `RageGauge` | by hand |
 | `Tuning/hud.json` | the HUD gauges: which actor's stat, where, what colour, frame (**DataFile**) | `HudLayout` | by hand |
-| `Tuning/arena.json` | arena parts hidden from render / collision | `Arena` | by hand |
+| `Tuning/arena.json` | arena parts hidden from render / collision; `embers` (**DataFile**) | `Arena`, `EmberTuning` | by hand; F1 panel save (`embers` only) |
 | `Tuning/test_modes.json` | tester switches | `TesterModes` | by hand |
 | `Look/*.look.json` | lighting, post-process, presets | `Renderer` (`LookProfile`) | look-dev panel |
 | `Materials/*.mat.json` | per-model materials | `MaterialFile` | look-dev panel |

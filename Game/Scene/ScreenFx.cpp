@@ -2,7 +2,7 @@
 #include "../../Engine/Library/imgui/imgui.h"
 #include <algorithm>
 
-using ScreenProfile = FightTuning::ScreenProfile;
+using ScreenProfile = ScreenFxTuning::ScreenProfile;
 
 namespace
 {

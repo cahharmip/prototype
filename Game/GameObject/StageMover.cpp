@@ -11,7 +11,7 @@ bool StageMover::Move(GameObject* who, const DirectX::XMFLOAT3& wanted)
 
 bool StageMover::MoveTo(const DirectX::XMFLOAT3& wanted)
 {
-	if (m_stage == nullptr || m_tuning == nullptr || m_body == nullptr || !m_tuning->on)
+	if (m_stage == nullptr || m_tuning == nullptr || m_body == nullptr || !m_tuning->isOn)
 	{
 		owner->transform->SetPosition(wanted);
 		return false;

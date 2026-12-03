@@ -18,6 +18,8 @@ A feature as the player or the designer sees it → the files that make it.
 | Enemy AI and attacks | `Game/GameObject/Enemy.cpp`, `Timelines/enemy/*.timeline`, `Game/Actor/Motions/TargetTracking.cpp` |
 | Enemy hit reactions | `Game/GameObject/HitReaction.cpp`, `Game/Actor/Body/BoneBend.cpp`, `Game/Actor/Body/BendRoles.cpp`, `Game/Actor/Body/BodyReactionSet.cpp`, `reactions` in `enemy.actor.json` |
 | Pushback | `Game/GameObject/HitMotion.h`, `motion.Pushback` rows |
+| Body sizes, walls, body push | `bodyRadius` / `bodyHeight` stats in each actor file, `Tuning/stage.json`, `Game/GameObject/StageMover.h`, `DemoScene::StageBodyOf`, `DemoScene::ResolveBodyPush` |
+| Slow-mo look, hurt flash, hit VFX, embers | `Tuning/screen_fx.json` + `Game/Scene/ScreenFxTuning.h`, `Tuning/hit_vfx.json` + `Game/Scene/HitVfxTuning.h`, `arena.json` embers + `Game/Scene/EmberTuning.h` |
 | HUD bars (hp, rage) | `Tuning/hud.json`, `Game/Hud/HudGauges.cpp`, `Game/Hud/GaugeView.h`, `Game/Events/EventBus.h`, `StatusResolver::Write` |
 | VFX bar on a timeline (an attack's tell) | `Game/Timeline/TimelineFile.cpp` (`vfx` kind), `Engine/Core/VfxLibrary.h` (`AtFeet`), `ActorBody::SetVfx`, `Enemy::SetVfx`, Timeline tab **+ VFX** |
 | Stage collision | `Game/GameObject/StageMover.h`, `Engine/Core/StaticCollisionMesh.h`, `Game/GameObject/Arena.h` |

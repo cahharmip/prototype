@@ -111,6 +111,37 @@ void DataReader::Color(const std::string& key, DirectX::XMFLOAT4& out)
 	if (wasClamped) m_problems.Warn(PathOf(key) + " = " + value->dump() + ": each channel is 0 .. 1, clamped");
 }
 
+void DataReader::Color3(const std::string& key, DirectX::XMFLOAT3& out, float min, float max)
+{
+	const json* value = Find(key);
+	if (value == nullptr) return;
+	bool isColor = value->is_array() && value->size() == 3;
+	if (isColor) for (const json& channel : *value) isColor &= channel.is_number();
+	if (!isColor) { m_problems.Warn(PathOf(key) + " = " + value->dump() + " is not [r, g, b]: kept the default"); return; }
+	float channels[3] = {};
+	bool wasClamped = false;
+	for (size_t index = 0; index < 3; ++index)
+	{
+		const float channel = (*value)[index].get<float>();
+		channels[index] = std::clamp(channel, min, max);
+		wasClamped |= channels[index] != channel;
+	}
+	out = { channels[0], channels[1], channels[2] };
+	if (wasClamped) m_problems.Warn(PathOf(key) + " = " + value->dump() + ": each channel is " + Format(min) + " .. " + Format(max) + ", clamped");
+}
+
+std::vector<std::string> DataReader::Keys()
+{
+	std::vector<std::string> keys;
+	if (!m_value->is_object()) return keys;
+	for (auto entry = m_value->begin(); entry != m_value->end(); ++entry)
+	{
+		keys.push_back(entry.key());
+		MarkRead(entry.key());
+	}
+	return keys;
+}
+
 DataReader DataReader::Child(const std::string& key)
 {
 	const json* value = Find(key);

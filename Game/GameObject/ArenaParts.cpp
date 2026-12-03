@@ -13,7 +13,7 @@ std::vector<std::string> LoadArenaHiddenParts(const std::string& path, std::vect
 	else
 	{
 		for (auto it = j.begin(); it != j.end(); ++it)
-			if (it.key() != "hiddenParts") problems.push_back("unknown key \"" + it.key() + "\"");
+			if (it.key() != "hiddenParts" && it.key() != "embers") problems.push_back("unknown key \"" + it.key() + "\""); // embers: EmberTuning reads them
 		auto list = j.find("hiddenParts");
 		if (list == j.end() || !list->is_array()) problems.push_back("hiddenParts must be a list");
 		else for (size_t i = 0; i < list->size(); ++i)

@@ -13,6 +13,7 @@
 #include "../../Engine/Core/VfxLibrary.h"
 #include "../../Engine/Core/LookProfile.h"
 #include "FightTuning.h"
+#include "../GameObject/StageMover.h"
 #include <functional>
 #include <random>
 #include "ScenarioDirector.h"
@@ -155,7 +156,6 @@ protected: // LookDevScene is a DemoScene in look-dev mode
 	FightTuning& m_tune;
 	LookProfile* m_look = nullptr;                    // the renderer's "arena" profile
 	static constexpr const char* kLookName = "arena"; // Game/Assets/Look/arena.look.json
-	static constexpr const char* kTuningPath = "Game/Assets/Tuning/fight.json";
 	std::vector<std::string> m_presetFiles;           // the presets folder listing (UI)
 	std::string m_fileStatus;                         // the last save / load result, shown in the panels
 	bool m_lookSlowWasHolding = false;
@@ -189,8 +189,11 @@ protected: // LookDevScene is a DemoScene in look-dev mode
 	bool m_showPlayerBoxes = true;
 	bool m_showEnemyBoxes = true;
 
-	// Pushbox (body circles on the floor), see ResolveBodyPush. The circles are the bodies of fight.json's
-	// "stageCollision" (m_tune.stage): the same radius meets the arena walls (S9a) and sizes the camera fade.
+	// Pushbox (body circles on the floor), see ResolveBodyPush. The circles are each fighter's body (its actor's
+	// bodyRadius / bodyHeight stats): the same radius meets the arena walls and sizes the camera fade.
+	StageBody m_playerStageBody;
+	StageBody m_enemyStageBody;
+	StageBody StageBodyOf(const ActorRuntime& actor) const;
 	// who the stage stopped, turned or pushed out while being pushed (StageMover::Move's answer for each)
 	struct PushTouchedStage { bool player = false, enemy = false; };
 	PushTouchedStage ResolveBodyPush(float playerShare);

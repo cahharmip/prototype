@@ -1,5 +1,5 @@
 #pragma once
-#include "FightTuning.h"
+#include "ScreenFxTuning.h"
 #include "SlowWindow.h"
 #include <string>
 #include <vector>
@@ -17,7 +17,7 @@ struct ImDrawList;
 class ScreenFx
 {
 public:
-	void SetTuning(const FightTuning* tuning) { m_tune = tuning; }
+	void SetTuning(const ScreenFxTuning* tuning) { m_tune = tuning; }
 	bool HasProfile(const std::string& id) const { return m_tune != nullptr && m_tune->FindScreenProfile(id) != nullptr; }
 
 	// tell verbs (an unknown profile is refused with a log line: nothing plays)
@@ -48,7 +48,7 @@ private:
 	};
 	static void DrawEdgeBands(ImDrawList* dl, float width, float height, DirectX::XMFLOAT3 color, float alpha, float bandShare);
 
-	const FightTuning* m_tune = nullptr;
+	const ScreenFxTuning* m_tune = nullptr;
 	std::vector<Running> m_running;
 	int m_hurtAge = -1;          // ticks since the hurt tell, -1 = none
 	bool m_hurtFresh = false;    // told this tick: the flash shows its peak on this tick's frame

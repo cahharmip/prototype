@@ -306,7 +306,7 @@ bool ScenarioDirector::Load(const std::string& path)
 						while (weight < HitWeight::kCount && verb.Text("weight") != kWeightNames[weight]) ++weight;
 						if (weight < HitWeight::kCount && m_tune != nullptr && m_vfx != nullptr)
 						{
-							const std::string& effect = m_tune->hitVfx[weight].splash;
+							const std::string& effect = m_tune->rows[weight].splash;
 							if (!effect.empty() && !m_vfx->Has(effect))
 								problems.push_back(vw + ": no effect \"" + effect + "\" (fight.json hitVfx." + kWeightNames[weight] + ".splash names it; Game/Assets/Vfx/<name>.vfx.json)");
 						}
@@ -564,7 +564,7 @@ void ScenarioDirector::PlayVerb(const Verb& v, Context& ctx)
 		if (m_vfx == nullptr || m_tune == nullptr || !hasPair) return;
 		int weight = 0;
 		while (weight < HitWeight::kCount && v.Text("weight") != kWeightNames[weight]) ++weight;
-		const FightTuning::HitVfx& row = m_tune->hitVfx[std::clamp(weight, 0, HitWeight::kCount - 1)];
+		const HitVfxTuning::Row& row = m_tune->rows[std::clamp(weight, 0, HitWeight::kCount - 1)];
 		const bool splash = name == "vfx.PlaySplash";
 		const std::string& effect = splash ? row.splash : row.effect;
 		if (!HasWeightEffect(effect)) return;

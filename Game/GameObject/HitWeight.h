@@ -1,5 +1,5 @@
 #pragma once
-// Hit weight: which row of FightTuning::hitVfx a hit uses (today its VFX; F07 later adds hit stop, shake, sound).
+// Hit weight: which row of HitVfxTuning::rows a hit uses (today its VFX; later it can add hit stop, shake, sound).
 // Its own header so an attacker can name its weight without the tuning struct.
 namespace HitWeight
 {

@@ -1,7 +1,7 @@
 #pragma once
 #include "../../Engine/Component/HitData.h"
 #include "../Actor/Runtime/Event.h"
-#include "FightTuning.h"
+#include "HitVfxTuning.h"
 #include "HitSparks.h"
 #include "ScreenFx.h"
 #include "SlowWindow.h"
@@ -42,7 +42,7 @@ public:
 	bool Save(const std::string& path) const;
 	void SetCamera(MainCamera* camera) { m_camera = camera; }
 	void SetParticles(ParticleSystem* particles) { m_sparks.SetParticles(particles); }
-	void SetVfx(VfxLibrary* vfx, const FightTuning* tuning) { m_vfx = vfx; m_tune = tuning; }
+	void SetVfx(VfxLibrary* vfx, const HitVfxTuning* tuning) { m_vfx = vfx; m_tune = tuning; }
 	void SetScreenFx(ScreenFx* screen) { m_screen = screen; } // before Load: the loader checks the profile names
 	void SetAura(BodyAura* aura) { m_aura = aura; }           // before Load: the loader checks the profile names
 	// before Load: every (event id, name) actors can post; a row's when.name must match one of its event's names
@@ -152,7 +152,7 @@ private:
 	MainCamera* m_camera = nullptr;
 	HitSparks m_sparks;
 	VfxLibrary* m_vfx = nullptr;
-	const FightTuning* m_tune = nullptr;
+	const HitVfxTuning* m_tune = nullptr;
 	ScreenFx* m_screen = nullptr;
 	BodyAura* m_aura = nullptr;
 	std::vector<std::pair<std::string, std::string>> m_eventNames;

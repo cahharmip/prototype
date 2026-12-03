@@ -137,7 +137,8 @@ void DemoScene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Rendere
 		if (member.actor->id == kPlayerActorId)
 		{
 			playerBody = body;
-			body->GetComponent<StageMover>()->SetStage(&m_arenaPtr->GetCollision(), &m_tune.stage, &m_tune.stage.player);
+			m_playerStageBody = StageBodyOf(*member.actor);
+			body->GetComponent<StageMover>()->SetStage(&m_arenaPtr->GetCollision(), &m_tune.stage, &m_playerStageBody);
 		}
 		m_actors.push_back(std::move(member.actor));
 		m_objects.push_back(std::move(member.body)); // before the enemy: the legacy update and hit-check order
@@ -161,14 +162,15 @@ void DemoScene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Rendere
 		const float scale = m_enemy->DefaultScale();
 		m_enemy->transform->SetScale(scale, scale, scale);
 		m_enemy->transform->SetPosition(5.0f, 0.0f, 5.0f);
-		m_enemy->GetComponent<StageMover>()->SetStage(&m_arenaPtr->GetCollision(), &m_tune.stage, &m_tune.stage.enemy);
+		m_enemyStageBody = StageBodyOf(*cast.enemyActor);
+		m_enemy->GetComponent<StageMover>()->SetStage(&m_arenaPtr->GetCollision(), &m_tune.stage, &m_enemyStageBody);
 		enemyPtr = m_enemy.get();
 		m_objects.push_back(std::move(m_enemy));
 	}
 
 	m_main_camera->SetTargets(m_playerBody, enemyPtr);
 	m_main_camera->SetCollisionWorld(&m_arenaPtr->GetCollision()); // R11 spring arm
-	m_main_camera->SetEnemyBody(m_tune.stage.enemy.radius, m_tune.stage.enemy.height);
+	m_main_camera->SetEnemyBody(m_enemyStageBody.radius, m_enemyStageBody.height);
 	if (playerBody != nullptr)
 	{
 		BodyMotor* motor = playerBody->Motor();
@@ -185,8 +187,8 @@ void DemoScene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Rendere
 
 	m_director.SetCamera(m_main_camera.get());
 	m_director.SetParticles(&m_particles);
-	m_director.SetVfx(&m_vfx, &m_tune);
-	m_screenFx.SetTuning(&m_tune);
+	m_director.SetVfx(&m_vfx, &m_tune.hitVfx);
+	m_screenFx.SetTuning(&m_tune.screen);
 	m_screenFx.Reset();
 	m_director.SetScreenFx(&m_screenFx);
 	m_aura.SetVfx(&m_vfx);
@@ -217,7 +219,7 @@ void DemoScene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Rendere
 	{
 		// no player to follow: the camera stands where the player would and watches the enemy
 		m_main_camera->BeginCinematic();
-		m_main_camera->SetCinematicShot({ m_playerSpot.x, m_playerSpot.y + m_tune.stage.player.height, m_playerSpot.z }, enemyPtr, m_tune.stage.enemy.height * 0.5f, 0.0f);
+		m_main_camera->SetCinematicShot({ m_playerSpot.x, m_playerSpot.y + m_playerStageBody.height, m_playerSpot.z }, enemyPtr, m_enemyStageBody.height * 0.5f, 0.0f);
 	}
 	m_lookTick = 0;
 	if (m_lookDev && !ImGuiLayer::Get().IsDebugVisible()) ImGuiLayer::Get().ToggleDebug(); // the panel is the point
@@ -246,13 +248,13 @@ void DemoScene::Update(uint64_t deltaTime)
 	if (roaring && !m_enemyWasRoaring && m_flow == Flow::Playing)
 		m_main_camera->Shake(2.0f, m_fightRoarShakeAmplitude, 0.6f, m_roarShakeRampIn); // the roar is cut to 2 s
 	m_enemyWasRoaring = roaring;
-	m_main_camera->SetEnemyBody(m_tune.stage.enemy.radius, m_tune.stage.enemy.height); // every frame: the sliders can change them
+	m_main_camera->SetEnemyBody(m_enemyStageBody.radius, m_enemyStageBody.height);
 	m_main_camera->SetAspect(m_height > 0 ? (float)m_width / (float)m_height : 1.0f); // every frame: the window can be resized
 	m_main_camera->Update(dT_f); // must run after UpdateObjects so it orbits the player's position for THIS frame, not last frame's
 	// R11b: a body the camera is nearly inside is dithered away, not drawn over the whole screen
 	if (MeshRenderer* mesh = m_playerBody != nullptr ? m_playerBody->GetComponent<MeshRenderer>() : nullptr)
-		mesh->SetFade(m_main_camera->OcclusionFade(m_playerBody->transform->GetPosition(), m_tune.stage.player.radius, m_tune.stage.player.height));
-	if (m_enemyPtr != nullptr && m_enemyPtr->GetLookMesh()) m_enemyPtr->GetLookMesh()->SetFade(m_main_camera->OcclusionFade(m_enemyPtr->transform->GetPosition(), m_tune.stage.enemy.radius, m_tune.stage.enemy.height));
+		mesh->SetFade(m_main_camera->OcclusionFade(m_playerBody->transform->GetPosition(), m_playerStageBody.radius, m_playerStageBody.height));
+	if (m_enemyPtr != nullptr && m_enemyPtr->GetLookMesh()) m_enemyPtr->GetLookMesh()->SetFade(m_main_camera->OcclusionFade(m_enemyPtr->transform->GetPosition(), m_enemyStageBody.radius, m_enemyStageBody.height));
 
 	// D-02: Event resolver (collisions -> HitResult) -> Status resolver (the verdict, the only HP writer) ->
 	// Director (cues, with the verdict as context, then its inbox)
@@ -279,7 +281,7 @@ void DemoScene::Update(uint64_t deltaTime)
 	// the bodies the Director told to move (pushback / knockback) move now, the moment the old resolver moved them
 	for (std::unique_ptr<GameObject>& obj : m_objects)
 		if (HitMotion* motion = obj->GetComponent<HitMotion>()) motion->Advance(dT_f, dT_f * GameTime::ScaleOf(obj.get()));
-	m_particles.emissive = m_tune.sparkEmissive;
+	m_particles.emissive = m_tune.hitVfx.sparkEmissive;
 	UpdateEmbers(gameDt); // R08
 	m_aura.Update(); // the auras' loops to where their bodies are now, before they spawn
 	m_vfx.Update(gameDt); // delayed / looped emitters + its file watch, before the particles move
@@ -771,7 +773,7 @@ void DemoScene::DrawLookFilesUI()
 	if (ImGui::Button("Save look (arena.look.json)")) m_fileStatus = m_renderer->SaveLook(kLookName) ? "look saved" : "look save FAILED";
 	ImGui::SameLine();
 	if (ImGui::Button("Reload look")) m_fileStatus = m_renderer->ReloadLook(kLookName) ? "look reloaded" : "look file missing / broken: edits kept";
-	if (ImGui::Button("Save fight tuning (fight.json)")) m_fileStatus = m_tune.Save(kTuningPath) ? "tuning saved" : "tuning save FAILED";
+	if (ImGui::Button("Save fight tuning (screen_fx, hit_vfx, stage, arena embers)")) m_fileStatus = m_tune.Save() ? "tuning saved" : "tuning save FAILED";
 	ImGui::SameLine();
 	if (ImGui::Button("Reload tuning")) m_fileStatus = ReloadTuning();
 	if (!m_fileStatus.empty()) ImGui::TextDisabled("%s", m_fileStatus.c_str());
@@ -779,7 +781,7 @@ void DemoScene::DrawLookFilesUI()
 
 std::string DemoScene::ReloadTuning()
 {
-	if (!m_tune.Load(kTuningPath)) return "tuning file missing / broken: kept (see the log)";
+	m_tune.Load(); // a file's problems are in the log; what could be read is used
 	// the cue table was checked against the profiles at load: a reload that drops one is said here, by cue
 	const std::vector<std::string> missing = m_director.MissingScreenProfiles();
 	if (missing.empty()) return "tuning reloaded";
@@ -795,26 +797,26 @@ void DemoScene::UpdateEmbers(float gameDt)
 	// streak rising slowly with a little sideways drift. The particle system's own spark shader + HDR + bloom
 	// make them glow; their own random generator keeps the fight's (replayed) randomness untouched.
 	DirectX::XMFLOAT3 center{};
-	if (!m_tune.embersOn || !FightCenter(center)) return;
-	m_emberDebt += m_tune.embersPerSecond * gameDt;
-	std::uniform_real_distribution<float> u(0.0f, 1.0f);
+	if (!m_tune.embers.isOn || !FightCenter(center)) return;
+	m_emberDebt += m_tune.embers.perSecond * gameDt;
+	std::uniform_real_distribution<float> random01(0.0f, 1.0f);
 	while (m_emberDebt >= 1.0f)
 	{
 		m_emberDebt -= 1.0f;
-		const float ang = u(m_emberRng) * 6.2831853f, r = sqrtf(u(m_emberRng)) * m_tune.embersRadius;
-		SparkBurst e;
-		e.position = { center.x + cosf(ang) * r, 0.2f + u(m_emberRng) * m_tune.emberHeightMax, center.z + sinf(ang) * r };
-		e.direction = { u(m_emberRng) - 0.5f, 1.0f, u(m_emberRng) - 0.5f };
-		e.count = 1;
-		e.spread = 0.6f;
-		e.speedMin = m_tune.embersRise * 0.5f; e.speedMax = m_tune.embersRise * 1.5f;
-		e.lifeMin = m_tune.emberLifeMin; e.lifeMax = m_tune.emberLifeMax;
-		e.length = m_tune.emberLength;
-		e.width = m_tune.emberWidth;
-		e.color = { m_tune.emberColor.x, m_tune.emberColor.y, m_tune.emberColor.z, 0.8f };
-		e.drag = 0.1f;
-		e.gravityScale = -0.02f; // hot: they rise, barely
-		m_particles.Emit(e);
+		const float angle = random01(m_emberRng) * 6.2831853f, distance = sqrtf(random01(m_emberRng)) * m_tune.embers.radius;
+		SparkBurst ember;
+		ember.position = { center.x + cosf(angle) * distance, 0.2f + random01(m_emberRng) * m_tune.embers.heightMax, center.z + sinf(angle) * distance };
+		ember.direction = { random01(m_emberRng) - 0.5f, 1.0f, random01(m_emberRng) - 0.5f };
+		ember.count = 1;
+		ember.spread = 0.6f;
+		ember.speedMin = m_tune.embers.rise * 0.5f; ember.speedMax = m_tune.embers.rise * 1.5f;
+		ember.lifeMin = m_tune.embers.lifeMin; ember.lifeMax = m_tune.embers.lifeMax;
+		ember.length = m_tune.embers.length;
+		ember.width = m_tune.embers.width;
+		ember.color = { m_tune.embers.color.x, m_tune.embers.color.y, m_tune.embers.color.z, 0.8f };
+		ember.drag = 0.1f;
+		ember.gravityScale = -0.02f; // hot: they rise, barely
+		m_particles.Emit(ember);
 	}
 }
 
@@ -919,7 +921,7 @@ DemoScene::PushTouchedStage DemoScene::ResolveBodyPush(float playerShare)
 	float dx = p.x - e.x; // enemy -> player
 	float dz = p.z - e.z;
 	float distance = sqrtf(dx * dx + dz * dz);
-	float overlap = m_tune.stage.player.radius + m_tune.stage.enemy.radius - distance;
+	float overlap = m_playerStageBody.radius + m_enemyStageBody.radius - distance;
 	if (overlap <= 0.0f) return {};
 
 	// exactly on top of each other: no direction to push along, use the enemy's facing
@@ -971,7 +973,11 @@ void DemoScene::DrawDebugUI()
 		DrawLookFilesUI();
 		m_look->DrawTuningUI(m_renderer->GetShadowMapSize());
 	}
-	if (ImGui::CollapsingHeader("Atmosphere: embers, sparks (fight.json)")) m_tune.DrawAtmosphereUI();
+	if (ImGui::CollapsingHeader("Atmosphere: embers (arena.json), sparks and hit VFX (hit_vfx.json)"))
+	{
+		m_tune.embers.DrawUI();
+		m_tune.hitVfx.DrawUI();
+	}
 	if (ImGui::CollapsingHeader("Intro"))
 	{
 		ImGui::Checkbox("Play intro (next restart)", &m_playIntro);
@@ -989,15 +995,15 @@ void DemoScene::DrawDebugUI()
 		ImGui::SliderFloat("Back to normal seconds", &m_releaseSeconds, 0.1f, 3.0f);
 		if (ImGui::Button("Replay intro")) m_pendingScene = "DemoScene";
 	}
-	if (ImGui::CollapsingHeader("Feedback layers: slow-mo, hurt flash (fight.json)"))
+	if (ImGui::CollapsingHeader("Feedback layers: slow-mo, hurt flash (screen_fx.json)"))
 	{
 		m_screenFx.DrawDebugUI();
-		m_tune.DrawFeedbackUI();
+		m_tune.screen.DrawUI();
 	}
 	if (ImGui::CollapsingHeader("Body push"))
 	{
 		ImGui::SliderFloat("Player share of the push", &m_playerPushShare, 0.0f, 1.0f); // 1 = the enemy never moves
-		m_tune.DrawStageUI(); // fight.json "stageCollision": the bodies and how they meet the arena
+		m_tune.stage.DrawUI((std::min)(m_playerStageBody.height, m_enemyStageBody.height)); // stage.json: how the bodies meet the arena
 	}
 	if (ImGui::CollapsingHeader("VFX effects") && m_playerBody && m_enemyPtr)
 	{
@@ -1093,6 +1099,27 @@ GameObject* DemoScene::FindActorBody(const std::string& actorId) const
 	if (actorId == FightCast::kEnemyActorId) return m_enemyPtr;
 	for (const std::unique_ptr<ActorRuntime>& actor : m_actors) if (actor->id == actorId) return actor->body;
 	return nullptr;
+}
+
+// an actor's body cylinder from its stats; a height that doesn't stand clear of the stage's step would switch the
+// walls off for that body, so it is raised to the least that works (logged)
+StageBody DemoScene::StageBodyOf(const ActorRuntime& actor) const
+{
+	StageBody body;
+	const int radius = actor.stats.Find("bodyRadius"), height = actor.stats.Find("bodyHeight");
+	if (radius < 0 || height < 0)
+		Debug::Log(Debug::ToWideString(("DemoScene: actor \"" + actor.id + "\" has no bodyRadius / bodyHeight stats: its body is " +
+			std::to_string(body.radius) + " x " + std::to_string(body.height) + " m\n").c_str()));
+	if (radius >= 0) body.radius = actor.stats.Value(radius);
+	if (height >= 0) body.height = actor.stats.Value(height);
+	const float lowest = m_tune.stage.stepHeight + StageCollisionTuning::kMinBodyAboveStep;
+	if (body.height < lowest)
+	{
+		Debug::Log(Debug::ToWideString(("DemoScene: actor \"" + actor.id + "\" bodyHeight is below the stage's step + 0.1 m: raised to " +
+			std::to_string(lowest) + " m so walls still stop it\n").c_str()));
+		body.height = lowest;
+	}
+	return body;
 }
 
 bool DemoScene::PlayerDead() const

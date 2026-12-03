@@ -32,9 +32,11 @@ public:
 	void Text(const std::string& key, std::string& out);
 	void Flag(const std::string& key, bool& out);
 	void Color(const std::string& key, DirectX::XMFLOAT4& out); // [r, g, b, a], each 0..1
+	void Color3(const std::string& key, DirectX::XMFLOAT3& out, float min, float max); // [r, g, b]
 	DataReader Child(const std::string& key);                    // an object; missing = an empty one
 	std::vector<DataReader> Items(const std::string& key);       // a list's items; missing = none
 	std::vector<DataReader> Items();                             // this value's items, when it is a list (a list section)
+	std::vector<std::string> Keys();                             // an object's keys, in file order (each counts as read)
 
 	void MarkRead(const std::string& key);
 	void Finish(); // the unknown-key warnings, once

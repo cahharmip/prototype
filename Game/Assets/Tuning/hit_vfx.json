@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "sparkEmissive": 6.0,
+  "hitVfx": {
+    "counter": {
+      "effect": "hit_counter",
+      "scale": 1.0,
+      "splash": "splash_counter",
+      "splashScale": 1.0
+    },
+    "finisher": {
+      "effect": "hit_finisher",
+      "scale": 1.0,
+      "splash": "splash_fury",
+      "splashScale": 1.0
+    },
+    "heavy": {
+      "effect": "hit_heavy",
+      "scale": 1.0,
+      "splash": "splash_heavy",
+      "splashScale": 1.0
+    },
+    "light": {
+      "effect": "hit_light",
+      "scale": 1.0,
+      "splash": "splash_light",
+      "splashScale": 1.3
+    },
+    "medium": {
+      "effect": "hit_medium",
+      "scale": 1.0,
+      "splash": "splash_light",
+      "splashScale": 1.5
+    }
+  }
+}

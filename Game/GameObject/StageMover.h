@@ -1,27 +1,18 @@
 #pragma once
 #include "../../Engine/Component/Component.h"
 #include "../../Engine/Core/StaticCollisionMesh.h"
+#include "StageCollisionTuning.h"
 #include <DirectXMath.h>
 
 class GameObject;
 
-// S9a (D-81) fight.json "stageCollision": how the fighters' bodies meet the arena. A body is an upright cylinder;
-// its radius is also its pushbox circle and the camera's fade size, so the three can never disagree.
-// The numbers here only stand in while fight.json is refused (its refusal is logged); the file's are the real ones.
+// How a fighter's body meets the arena. A body is an upright cylinder; its radius is also its pushbox circle and the
+// camera's fade size, so the three can never disagree. Its size is the actor's bodyRadius / bodyHeight stats; the
+// numbers here only stand in when an actor has none (logged).
 struct StageBody
 {
 	float radius = 0.7f; // m
 	float height = 1.8f; // m above the feet: higher geometry (an arch) doesn't block it
-};
-
-struct StageCollisionTuning
-{
-	bool on = true;
-	float stepHeight = 0.3f; // m above the feet: lower geometry (the sand's bumps, a kerb) is walked over
-	float skin = 0.01f;      // m kept between a body and the wall it stops at
-	int maxSlides = 3;       // walls one step may slide along (a corner = 2)
-	StageBody player{ 0.7f, 1.8f };
-	StageBody enemy{ 1.4f, 3.0f };
 };
 
 // The ONE way a fighter's feet move on the ground: every Task step, the enemy's steps, the Director's pushback /
