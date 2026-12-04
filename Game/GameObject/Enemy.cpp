@@ -123,6 +123,7 @@ bool Enemy::Load(const std::string& actorId, const std::string& actorFile, const
 	m_actorId = actorId;
 	m_actorFile = actorFile;
 	ReadPhases(actorFile, m_phaseCount, m_phaseBreakHoldFrame);
+	m_neck.Read(actorFile);
 	m_attackNames = names;
 	return true;
 }
@@ -166,7 +167,7 @@ void Enemy::Update(float deltaTime)
 	}
 	UpdateAttackIds();          // after the timeline switched the hitboxes this frame, before DemoScene checks the hits
 	UpdateCounterBox();         // same timing: on / off for this frame's state, before the hit checks
-	UpdateHeadTwist(deltaTime); // after the timeline ran this frame (it sets m_trackedThisFrame); the pose uses it next frame
+	m_neck.Update(*m_skeleton, deltaTime); // after the timeline ran this frame (its tracking keeps the twist); the pose uses it next frame
 	ApplyBodyReactions(deltaTime);
 	m_characterStatus.isHurt = false;
 	WatchAttackFiles();
@@ -176,9 +177,10 @@ void Enemy::DrawTuningUI()
 {
 	ImGui::SliderFloat("Blend between timelines (f)", &m_timeline_playlist->BlendFrames(), 0.0f, 20.0f, "%.0f"); // 0 = snap
 	ImGui::SliderFloat("Strike yaw offset", &m_strikeYawOffset, -90.0f, 90.0f);
-	ImGui::SliderFloat("Head twist share", &m_headTwistShare, -1.5f, 1.5f); // 1 = face fully on target; flip sign if it turns the wrong way
-	ImGui::SliderFloat("Head return deg/s", &m_headReturnDegPerSec, 30.0f, 1000.0f);
-	ImGui::SliderFloat3("Neck twist axis", &m_headTwistAxis.x, -1.0f, 1.0f);
+	NeckTwist::Tuning& neck = m_neck.GetTuning();
+	ImGui::SliderFloat("Head twist share", &neck.share, -1.5f, 1.5f); // 1 = face fully on target; flip sign if it turns the wrong way
+	ImGui::SliderFloat("Head return deg/s", &neck.returnDegreesPerSecond, 30.0f, 1000.0f);
+	ImGui::SliderFloat3("Neck twist axis", &neck.axis.x, -1.0f, 1.0f);
 	ImGui::SliderFloat("Track deg/frame", &m_trackDegPerFrame, 0.0f, 20.0f);
 	EnemyAIController::Tuning& aiTuning = m_ai.GetTuning();
 	ImGui::SliderFloat("Attack range", &aiTuning.attackRange, 1.0f, 10.0f);
@@ -799,33 +801,6 @@ void Enemy::ApplyBodyReactions(float deltaTime)
 	frame.isHeld = m_timeline_playlist->IsFrozen() && !m_furyHold && !m_counterHold;
 	frame.isReactionClipPlaying = current == State::Hurt || current == State::Countered || current == State::Dead;
 	m_bodyReactions.Apply(frame);
-}
-
-// Neck counter-twist. Tracking sets it; after the lock it returns to 0, so the head follows the slam.
-void Enemy::UpdateHeadTwist(float deltaTime)
-{
-	if (!m_trackedThisFrame && m_headTwistDeg != 0.0f)
-	{
-		float back = m_headReturnDegPerSec * deltaTime;
-		if (fabsf(m_headTwistDeg) <= back) m_headTwistDeg = 0.0f;
-		else m_headTwistDeg -= (m_headTwistDeg > 0.0f ? back : -back);
-	}
-	m_trackedThisFrame = false;
-
-	if (m_headTwistDeg == 0.0f)
-	{
-		// Done: drop ONLY the neck offset (a hurt / countered leg bend may still be running)
-		if (m_headTwistApplied) { m_skeleton->RemoveBoneOffset(m_neckBoneName); m_headTwistApplied = false; }
-		return;
-	}
-
-	DirectX::XMVECTOR quat = DirectX::XMQuaternionRotationAxis(DirectX::XMLoadFloat3(&m_headTwistAxis), DirectX::XMConvertToRadians(m_headTwistDeg));
-	BoneTransform offset{};
-	offset.position = { 0.0f, 0.0f, 0.0f };
-	offset.scale = { 1.0f, 1.0f, 1.0f };
-	DirectX::XMStoreFloat4(&offset.rotation, quat);
-	m_skeleton->SetBoneOffset(m_neckBoneName, offset); // rotation is applied after the clip's, around an axis of the parent (Spine2) space
-	m_headTwistApplied = true;
 }
 
 void Enemy::TurnTowardTarget(float maxDegrees, float yawOffset)

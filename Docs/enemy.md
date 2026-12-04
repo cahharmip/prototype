@@ -60,6 +60,9 @@ state's rows ask for (`current: canRoar` …); the four reactions take it from a
 - The Attacking state is two leaves (an OR is two states): after a run-in, or after a roar. Both are named Attacking.
 - **Its moves** (run forward, strafe round the target, turn toward it at most `Track deg/frame`) are `TargetMoves`
   (`Game/Actor/Body/TargetMoves.h`): body moves any actor's Tasks can use, every step through the one StageMover.
+- **Its neck** turns back while a tracking window turns its body, so its face stays on the target, then eases back
+  after the lock: `NeckTwist`, numbers in its file's `neckTwist` section (bone, axis, share, return speed; F1 edits
+  them in memory).
 
 ```mermaid
 classDiagram
@@ -85,7 +88,15 @@ classDiagram
   class EnemyHurtTask
   class EnemyDeathTask
   class EnemyPhaseBreakTask
+  class NeckTwist {
+    Tuning: bone, axis, share, returnDegreesPerSecond
+    Read(actorFile)
+    Keep()
+    Twist(degrees)
+    Update(skeleton, deltaTime)
+  }
   Enemy *-- EnemyBehaviorDriver : component
+  Enemy *-- NeckTwist : its face stays on the target
   Enemy --> ActorRuntime : its behavior, input actions, board
   EnemyBehaviorDriver ..> Enemy : TickBehavior
   Task <|-- EnemyTask

@@ -93,6 +93,7 @@
       { "id": "phase2", "name": "Phase 2: back at full HP; HP 0 is its death" }
     ]
   },
+  "neckTwist": { "bone": "mixamorig:Neck", "axis": [0, 1, 0], "share": 1, "returnDegreesPerSecond": 300 },
   "inputActions": [
     {
       "id": "engage",

@@ -20,6 +20,7 @@
 #include "../Timeline/EnemyAttackTest.h"
 #include "../Timeline/TimelineFile.h"
 #include "EnemyAIController.h"
+#include "../Actor/Body/NeckTwist.h"
 #include <filesystem>
 #include <unordered_map>
 #include "../../Engine/Core/Headless.h"
@@ -153,7 +154,6 @@ private:
 	void SetupAnimation();
 	float DistanceToTarget() const;
 	void TurnTowardTarget(float maxDegrees, float yawOffset = 0.0f);
-	void UpdateHeadTwist(float deltaTime);
 	// MotionOwner: what its attack files' tracking windows (registered motions) move and turn
 	GameObject& MovedBody() override { return *this; }
 	const GameObject* MotionTarget() const override { return m_target; }
@@ -161,8 +161,8 @@ private:
 	MotionTurner* Turner() override { return this; } // it has its own turn per frame, wind-up twist and neck
 	void AimAtTarget(float yawOffsetDegrees) override { TurnTowardTarget(m_trackDegPerFrame, yawOffsetDegrees); }
 	float WindUpYawOffset() const override { return m_strikeYawOffset; }
-	void KeepHeadTwist() override { m_trackedThisFrame = true; }
-	void TwistHead(float degrees) override { m_headTwistDeg = degrees * m_headTwistShare; }
+	void KeepHeadTwist() override { m_neck.Keep(); }
+	void TwistHead(float degrees) override { m_neck.Twist(degrees); }
 	// The attack files while the game runs: a saved file is read again (its save time is checked every
 	// m_test.fileCheckTicks) and plays from that attack's next start; a refused one leaves the old one playing
 	void WatchAttackFiles();
@@ -241,16 +241,7 @@ private:
 
 	// The swipe's wind-up turn (its reach and warp are its tracking window's numbers in the attack file)
 	float m_strikeYawOffset = 45.6f; // TUNE: the slam lands -45.6 deg off the facing (measured in-engine, 10/25), so the body aims +45.6
-	// Face stays on the target while the body twists (neck counter-rotation, wind-up only)
-	DirectX::XMFLOAT3 m_headTwistAxis{ 0.0f, 1.0f, 0.0f }; // TUNE by eye: neck-local axis that turns the head left/right
-	float m_headTwistShare = 1.0f;       // 1 = cancel the whole body offset; flip the sign if the head turns the wrong way
-	float m_headReturnDegPerSec = 300.0f; // after the lock: how fast the head follows the body into the slam
-	float m_headTwistDeg = 0.0f;
-	bool m_trackedThisFrame = false;
-	bool m_headTwistApplied = false;
-
-	// TODO: replace with the real bone name from the monster_model.fbx skeleton.
-	std::string m_neckBoneName = "mixamorig:Neck";
+	NeckTwist m_neck; // its face stays on the target while the body twists in a wind-up (its actor file's "neckTwist")
 
 	// its actor file's "reactions": the push swing and the body reactions (the bone bend). The hit lambda keeps the
 	// last blow (which way it carries the body, which way the body faced); the verdict starts the reactions from it
