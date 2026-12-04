@@ -86,6 +86,13 @@
       ]
     }
   },
+  "phases": {
+    "breakHoldFrame": 10,
+    "list": [
+      { "id": "phase1", "name": "Phase 1: HP 0 is its phase line (the phase2 cutscene), not death" },
+      { "id": "phase2", "name": "Phase 2: back at full HP; HP 0 is its death" }
+    ]
+  },
   "inputActions": [],
   "effects": [],
   "events": [],

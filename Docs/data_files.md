@@ -143,8 +143,9 @@ flowchart TB
 
 | File | What it holds | Read by | Written by |
 |---|---|---|---|
-| `Actors/*.actor.json` | body, stats, reactions (push, bone bend), effects, events, input actions, behavior states, hit rules | `ActorFile`, `FightCast` | Actor tab |
+| `Actors/*.actor.json` | body, stats, reactions (push, bone bend), phases (the enemy), effects, events, input actions, behavior states, hit rules | `ActorFile`, `FightCast`, `Enemy` (phases) | Actor tab (keeps `phases` as it is) |
 | `Timelines/<actor>/*.timeline` | clips + bars of one move | `TimelineFile` (Tasks, `Enemy`) | Timeline tab |
+| `Cutscenes/*.cutscene` | beats + bars, end state, release, skip (the intro, the phase change) (**DataFile**) | `CutscenePlayer` | by hand |
 | `Tuning/status.json` | attack rows, hit type rows, Rage gains, verdict events | `StatusResolver` | by hand |
 | `Tuning/director.json` | slow-motion numbers, contact, cue rows | `ScenarioDirector` | by hand |
 | `Tuning/screen_fx.json` | screen profiles (slow-mo look), hurt flash (**DataFile**) | `ScreenFxTuning` | F1 panel save |

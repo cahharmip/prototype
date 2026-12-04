@@ -9,6 +9,11 @@
 #include "../Scene/StatusResolver.h"
 #include "HitMotion.h"
 #include "StageMover.h"
+#include "../Data/DataProblems.h"
+#include "../Data/DataReader.h"
+#include "../../Engine/Library/nlohmann/json.hpp"
+#include <fstream>
+#include <sstream>
 #include <algorithm>
 #include <cassert>
 #include <iterator>
@@ -23,6 +28,34 @@ namespace
 	const char* kRunInAttacks[] = { "attack_basic", "attack_pattern1" };
 	// the timelines its own states play by name: every other file in its timeline folder is an attack
 	const char* kStateTimelines[] = { "idle", "death", "hurt", "countered", "run", "strafe_left", "strafe_right", "roar_once" };
+
+	// the actor file's "phases": its list (each phase but the last ends at a phase line, not death) and the hurt clip
+	// frame its phase break holds. No section: one phase
+	void ReadPhases(const std::string& actorFile, int& count, float& breakHoldFrame)
+	{
+		count = 1;
+		std::ifstream file(actorFile, std::ios::binary);
+		std::stringstream text;
+		if (file) text << file.rdbuf();
+		const nlohmann::json root = nlohmann::json::parse(text.str(), nullptr, false);
+		if (!root.is_object() || !root.contains("phases")) return;
+		DataProblems problems;
+		{
+			DataReader section(root["phases"], "phases", problems);
+			section.Number("breakHoldFrame", breakHoldFrame, 0.0f, 600.0f);
+			int listed = 0;
+			for (DataReader& phase : section.Items("list"))
+			{
+				std::string id, name;
+				phase.Text("id", id);
+				phase.Text("name", name);
+				++listed;
+			}
+			if (listed == 0) problems.Warn("phases.list has no phase: read as one");
+			count = (std::max)(1, listed);
+		}
+		problems.Log(actorFile + " (phases)");
+	}
 
 	// a bodyReaction track's word -> the reaction kind (the track check already holds it to ActorTimelines::ReactionNames)
 	HitReaction::Kind ReactionKind(const std::string& name)
@@ -93,6 +126,7 @@ bool Enemy::Load(const std::string& actorId, const std::string& actorFile, const
 	m_body = std::move(def);
 	m_actorId = actorId;
 	m_actorFile = actorFile;
+	ReadPhases(actorFile, m_phaseCount, m_phaseBreakHoldFrame);
 	m_attackNames = names;
 	return true;
 }
@@ -528,7 +562,7 @@ void Enemy::SetupStateMachine()
 		});
 	phaseBreak.SetOnUpdate([this](float)
 		{
-			if (m_timeline_playlist->IsCurrent("hurt") && !m_timeline_playlist->IsFrozen() && m_timeline_playlist->CurrentFrame() >= kPhaseBreakHoldFrame)
+			if (m_timeline_playlist->IsCurrent("hurt") && !m_timeline_playlist->IsFrozen() && m_timeline_playlist->CurrentFrame() >= m_phaseBreakHoldFrame)
 				m_timeline_playlist->Freeze(kHeldForever);
 		});
 	phaseBreak.AddTransition(State::Strafing, [this] { return !IsDead() && m_target != nullptr; });
@@ -545,7 +579,7 @@ void Enemy::SetupStateMachine()
 
 	m_stateMachine->AddAnyTransition(State::Dead, [this]
 		{
-			return IsDead() && m_phase >= kPhases;
+			return IsDead() && m_phase >= m_phaseCount;
 		}
 	);
 	m_stateMachine->AddAnyTransition(State::PhaseBreak, [this] { return AtPhaseLine(); });
@@ -671,9 +705,11 @@ void Enemy::ReleaseFuryHold()
 	m_timeline_playlist->Unfreeze();
 }
 
-void Enemy::PlayIntroHold() { m_timeline_playlist->Play("intro_hold", true); }
-void Enemy::PlayIntroRoar() { m_timeline_playlist->Play("roar_once", true); }
-void Enemy::PlayPhaseRoar() { m_timeline_playlist->Unfreeze(); m_timeline_playlist->Play("roar_once", true); }
+void Enemy::PlayCutsceneTimeline(const std::string& name, bool letGo)
+{
+	if (letGo) m_timeline_playlist->Unfreeze();
+	m_timeline_playlist->Play(name, true);
+}
 void Enemy::StartNextPhase() { ++m_phase; m_attackCooldown = m_attackCooldownTime; m_timeline_playlist->Unfreeze(); }
 void Enemy::EmitLandingDust() { EmitSlamRing(transform->GetPosition()); }
 bool Enemy::IsTimelineFinished() const { return m_timeline_playlist->IsCurrentFinished(); }

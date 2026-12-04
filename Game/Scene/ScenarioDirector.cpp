@@ -1,4 +1,5 @@
 #include "ScenarioDirector.h"
+#include "../Cutscene/CutscenePlayer.h"
 #include "../../Engine/Core/JsonUtil.h"
 #include "../../Engine/Library/imgui/imgui.h"
 #include "../../Engine/Core/GameObject.h"
@@ -70,6 +71,7 @@ namespace
 		// an event source's body (Rage Mode, the Rush stacks)
 		{ "aura.Follow", {}, { "profile" }, false, true },          // level = the event's value (an effect's stacks), 0 = off
 		{ "vfx.PlayAtSource", { "offsetY" }, { "effect" }, false, true }, // at the source's feet + offsetY, facing its way
+		{ "cutscene.Play", {}, { "cutscene" }, true, true }, // a .cutscene from Game/Assets/Cutscenes/ (the phase line's)
 	};
 	const VerbSpec* FindSpec(const std::string& verb)
 	{
@@ -195,7 +197,8 @@ bool ScenarioDirector::Load(const std::string& path)
 					else if (k == "victimActor") cue.victimActor = v;
 					else if (k == "verdict")
 					{
-						if (v != "died" && v != "staggerBroke" && v != "flinched" && v != "hpLost") problems.push_back(where + ": verdict must be died / staggerBroke / flinched / hpLost");
+						if (v != "died" && v != "phaseEnded" && v != "staggerBroke" && v != "flinched" && v != "hpLost")
+							problems.push_back(where + ": verdict must be died / phaseEnded / staggerBroke / flinched / hpLost");
 						cue.verdict = v;
 					}
 					else if (k == "event") cue.event = v;
@@ -276,6 +279,11 @@ bool ScenarioDirector::Load(const std::string& path)
 					{
 						if (m_aura == nullptr) problems.push_back(vw + ": \"aura.Follow\" needs the aura receiver, and none is attached (SetAura before Load)");
 						else if (!m_aura->HasProfile(verb.Text("profile"))) problems.push_back(vw + ": no aura profile \"" + verb.Text("profile") + "\" (aura.json)");
+					}
+					if (verb.verb == "cutscene.Play")
+					{
+						if (m_cutscenes == nullptr) problems.push_back(vw + ": \"cutscene.Play\" needs the cutscene player, and none is attached (SetCutscenes before Load)");
+						else if (!m_cutscenes->Has(verb.Text("cutscene"))) problems.push_back(vw + ": no cutscene \"" + verb.Text("cutscene") + "\" (Game/Assets/Cutscenes/)");
 					}
 					if (verb.verb == "vfx.PlayAtSource" && m_vfx != nullptr && !m_vfx->Has(verb.Text("effect")))
 						problems.push_back(vw + ": no VFX effect \"" + verb.Text("effect") + "\"");
@@ -411,6 +419,7 @@ bool ScenarioDirector::Matches(const Cue& cue, const HitResult& hit, const Statu
 	{
 		if (verdict == nullptr) return false;
 		if (cue.verdict == "died" && !verdict->died) return false;
+		if (cue.verdict == "phaseEnded" && !verdict->phaseEnded) return false;
 		if (cue.verdict == "staggerBroke" && !verdict->staggerBroke) return false;
 		if (cue.verdict == "flinched" && !verdict->flinched) return false;
 		if (cue.verdict == "hpLost" && !(verdict->hpAfter < verdict->hpBefore)) return false;
@@ -540,6 +549,7 @@ void ScenarioDirector::PlayVerb(const Verb& v, Context& ctx)
 	else if (name == "camera.Kick") { if (m_camera) m_camera->Kick(v.Text("kick")); }
 	else if (name == "camera.Frame") { if (m_camera) m_camera->Frame(v.Text("profile"), ctx.attacker); }
 	else if (name == "camera.Release") { if (m_camera) m_camera->ReleaseFraming(v.Text("profile")); }
+	else if (name == "cutscene.Play") { if (m_cutscenes) m_cutscenes->Play(v.Text("cutscene")); }
 	else if (name == "camera.KickSideways")
 	{
 		const IAttacker* attacker = dynamic_cast<const IAttacker*>(ctx.attacker);

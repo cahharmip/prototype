@@ -339,6 +339,7 @@ std::vector<StatusResult> StatusResolver::Resolve(const std::vector<HitResult>& 
 			else { result.flinched = true; Write(hit.victim, attrs, staggerSlot, next, key); }
 		}
 		result.died = hpSlot >= 0 && hpJustBefore > 0.0f && result.hpAfter <= 0.0f;
+		result.phaseEnded = result.died && victim->PhasesLeft() > 0;
 
 		// 6. verdict events
 		const EventPayload toVictim{ hit.attacker, hit.victim, victim->BodyCenter(), result.damage };

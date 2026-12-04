@@ -48,6 +48,14 @@
       ]
     },
     {
+      "id": "phase_line", "name": "The boss's HP hits 0 before its last phase: the phase change cutscene (only an actor with a phase left ends one)",
+      "also": true,
+      "when": { "verdict": "phaseEnded" },
+      "do": [
+        { "verb": "cutscene.Play", "cutscene": "phase2" }
+      ]
+    },
+    {
       "id": "absorbed", "name": "Armor takes the hit",
       "when": { "hitType": "Absorbed" },
       "do": [

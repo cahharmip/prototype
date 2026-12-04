@@ -34,6 +34,7 @@ struct StatusResult
 	float hpBefore = 0.0f;
 	float hpAfter = 0.0f;
 	bool died = false;
+	bool phaseEnded = false; // died with a phase left (a boss's phase line): its cutscene, not its death
 	bool staggerBroke = false;
 	bool flinched = false;
 };

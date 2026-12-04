@@ -26,4 +26,6 @@ public:
 	// tell verbs: someone's Fury starts on it / is over (how it stands still is its own business)
 	virtual void HoldForFury() {}
 	virtual void ReleaseFuryHold() {}
+	// phases after the one it is in (a boss): its HP reaching 0 with some left is a phase line, not its death
+	virtual int PhasesLeft() const { return 0; }
 };

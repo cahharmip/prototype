@@ -34,7 +34,8 @@ flowchart TB
   Game --> Events["Events/<br/>EventBus · Subscription · IEventListener · BusEvent"]
   Game --> Hud["Hud/<br/>HudGauges · GaugeView · HudLayout"]
   Game --> Data["Data/<br/>DataFile · DataReader · ISectionReader · DataProblems"]
-  Game --> Assets["Assets/<br/>Actors · Timelines · Tuning · Animations · Model · Vfx"]
+  Game --> Cutscene["Cutscene/<br/>CutscenePlayer · CutsceneBars · CutsceneStage"]
+  Game --> Assets["Assets/<br/>Actors · Timelines · Cutscenes · Tuning · Animations · Model · Vfx"]
 ```
 
 ## One frame (`DemoScene::Update`)

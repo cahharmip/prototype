@@ -11,6 +11,7 @@
 #include <vector>
 
 class BodyAura;
+class CutscenePlayer;
 class MainCamera;
 class ParticleSystem;
 class VfxLibrary;
@@ -45,6 +46,7 @@ public:
 	void SetVfx(VfxLibrary* vfx, const HitVfxTuning* tuning) { m_vfx = vfx; m_tune = tuning; }
 	void SetScreenFx(ScreenFx* screen) { m_screen = screen; } // before Load: the loader checks the profile names
 	void SetAura(BodyAura* aura) { m_aura = aura; }           // before Load: the loader checks the profile names
+	void SetCutscenes(CutscenePlayer* cutscenes) { m_cutscenes = cutscenes; } // before Load: the loader checks the names
 	// before Load: every (event id, name) actors can post; a row's when.name must match one of its event's names
 	void SetEventNames(std::vector<std::pair<std::string, std::string>> names) { m_eventNames = std::move(names); }
 	// before Load: sources whose data was refused (an enemy attack's timeline file). A row naming "<source>" or
@@ -155,6 +157,7 @@ private:
 	const HitVfxTuning* m_tune = nullptr;
 	ScreenFx* m_screen = nullptr;
 	BodyAura* m_aura = nullptr;
+	CutscenePlayer* m_cutscenes = nullptr;
 	std::vector<std::pair<std::string, std::string>> m_eventNames;
 	std::vector<std::string> m_refusedSources;
 	std::string m_path;

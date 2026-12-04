@@ -33,30 +33,30 @@ stateDiagram-v2
 Built with the engine's `StateMachine<State>` + `StateNode` and `AddAnyTransition` for PhaseBreak, Dead, Countered
 and Hurt.
 
-## Phases (the phase 2 mockup)
+## Phases (its actor file's `phases`)
 
-HP 0 before the last phase (`kPhases` = 2, a mockup number) is not death: the enemy enters `PhaseBreak` (hits stop
-counting, attack boxes off, the hurt clip held at frame 10) and `DemoScene` plays the phase change. It ends with
-`StatusResolver::RefillHp` (HP back to its max) and `Enemy::StartNextPhase`; HP 0 in the last phase is `Dead`.
+HP 0 before the last phase is not death: the enemy enters `PhaseBreak` (hits stop counting, attack boxes off, the hurt
+clip held at `phases.breakHoldFrame`). The Director's `phase_line` row plays `phase2.cutscene`
+([cutscene.md](cutscene.md)), whose end state refills its HP (`StatusResolver::RefillHp`) and calls
+`Enemy::StartNextPhase`; HP 0 in the last phase is `Dead`. `phases.list` holds one entry per phase (2 today).
 
 ```mermaid
 sequenceDiagram
   participant S as StatusResolver
   participant E as Enemy
-  participant D as DemoScene
-  S->>E: hp 0 (the "enemy_down" Director row: freeze + shake)
+  participant D as ScenarioDirector
+  participant C as CutscenePlayer
+  S->>D: verdict died + phaseEnded (PhasesLeft() > 0)
+  D->>D: enemy_down row: freeze + shake
+  D->>C: phase_line row: cutscene.Play("phase2")
   E->>E: PhaseBreak (hurt clip, held)
-  D->>D: Flow PhaseChange: Finisher 0.6 s
-  D->>E: Break: warp both to their spots, cut to a cinematic shot (1.0 s)
-  D->>E: Burst: rage aura on, rage_burst, low front shot (0.5 s)
-  D->>E: Roar: PlayPhaseRoar, FOV push, shake (until the roar ends)
-  D->>S: RefillHp
-  D->>E: StartNextPhase, SetTarget(player)
-  D->>D: Release 0.9 s, then Playing
+  C->>E: break: both placed on their spots, a cut (1.0 s)
+  C->>E: burst: rage aura, rage_burst, dust, low front shot (0.5 s)
+  C->>E: roar: actorClip roar_once letGo, FOV push, shake (until the roar ends)
+  C->>S: end: nextPhase (RefillHp, then StartNextPhase), target the player, camera back
 ```
 
-Enter / pad OPTIONS skips it (and the intro) to its end state. The steps are C++ (`DemoScene::UpdatePhaseChange`)
-for the mockup only: they become a cutscene file played by one cutscene player, the intro too.
+Enter / pad OPTIONS skips it (and the intro) to its end state.
 
 ## Attacks
 

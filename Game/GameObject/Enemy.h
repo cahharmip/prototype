@@ -52,16 +52,16 @@ public:
 	const std::vector<std::string>& RefusedAttacks() const { return m_refusedAttacks; }
 	// its attacks: the files in its timeline folder except the ones its own states play (idle, hurt, run ...)
 	static std::vector<std::string> AttackNames(const std::string& actorId);
-	// Intro (DemoScene drives it; the enemy has no target yet, so its state machine stays in Idle):
-	void PlayIntroHold();     // the roar's first loud frame, held: the pose while it falls
-	void PlayIntroRoar();     // the roar cut to its loud part (its roar_once timeline)
+	// Cutscenes (CutscenePlayer's bars; with no target its state machine stays in Idle or holds its phase break):
+	// one of its timelines from the start (letGo: first let go of a held pose, as its phase break holds one)
+	void PlayCutsceneTimeline(const std::string& name, bool letGo);
 	void EmitLandingDust();   // the slam's dust ring at its feet
 	bool IsTimelineFinished() const;
 	bool IsRoaring() const { return m_stateMachine->GetCurrentState() == State::Roaring; }
-	// Phases (the phase 2 mockup; DemoScene drives the cutscene between them). HP 0 before the last phase is the
-	// phase break, not death: hits stop counting, it holds its hurt pose, the scene roars it and refills its HP.
-	bool AtPhaseLine() const { return IsDead() && m_phase < kPhases; }
-	void PlayPhaseRoar();  // the held hurt pose lets go into the roar
+	// Phases (its actor file's "phases"). HP 0 before the last phase is the phase break, not death: hits stop
+	// counting, it holds its hurt pose; a cutscene roars it, refills its HP and starts the next phase.
+	bool AtPhaseLine() const { return IsDead() && m_phase < m_phaseCount; }
+	int PhasesLeft() const override { return m_phaseCount > m_phase ? m_phaseCount - m_phase : 0; }
 	void StartNextPhase(); // after its HP was refilled: the next phase, back into the fight once it has a target
 	int Phase() const { return m_phase; }
 	// Countered: the enemy holds its attacking frame (timeline frozen, attack boxes off) through the hit stop and
@@ -182,9 +182,9 @@ private:
 	static constexpr int kCounterHoldMaxFrames = 240;
 	static constexpr int kFuryHoldFreezeFrames = 2; // re-armed every held tick: only ReleaseFuryHold ends the hold
 	int m_phase = 1;
-	static constexpr int kPhases = 2;                  // debt: a mockup number, belongs in the enemy's actor file
-	static constexpr float kPhaseBreakHoldFrame = 10.0f; // the hurt clip's frame it holds in the phase break
-	static constexpr int kHeldForever = 1 << 30;       // a freeze only PlayPhaseRoar ends
+	int m_phaseCount = 1;                   // the actor file's phases (none listed: one, its HP 0 is its death)
+	float m_phaseBreakHoldFrame = 10.0f;    // the hurt clip's frame it holds in a phase break (the actor file's)
+	static constexpr int kHeldForever = 1 << 30; // a freeze only a cutscene's letGo ends
 	// Counter box: its "counter" colliders (a bigger capsule round the body, hit only by counter moves, the knee) are
 	// on only while it attacks. Makes a counter land when the knee comes near, instead of having to touch the exact
 	// body-part hurtboxes. TUNE in F1 > Enemy > Counter box (the first one).

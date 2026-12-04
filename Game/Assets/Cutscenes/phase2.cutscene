@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "displayName": "Phase 2: the boss's HP hit 0, it rises in a red burst and roars, back at full HP",
+  "beats": [
+    { "id": "finisher", "until": { "seconds": 0.6 }, "bars": [
+      { "type": "playerControl", "control": "script", "move": "stand" }
+    ] },
+    { "id": "break", "until": { "seconds": 1.0 }, "bars": [
+      { "type": "place", "actor": "player", "spot": "playerSpot", "forward": 0.0, "height": 0.0, "face": "enemySpot" },
+      { "type": "place", "actor": "enemy", "spot": "enemySpot", "forward": 0.0, "height": 0.0, "face": "playerSpot" },
+      { "type": "cameraShot", "anchor": "playerSpot", "forward": -3.0, "right": -1.0, "height": 0.6, "look": "enemy", "lookHeight": 2.0, "blendSeconds": 0.0 }
+    ] },
+    { "id": "burst", "until": { "seconds": 0.5 }, "bars": [
+      { "type": "aura", "actor": "enemy", "profile": "rage", "level": 3 },
+      { "type": "vfx", "actor": "enemy", "effect": "rage_burst", "offsetY": 1.0, "scale": 2.0 },
+      { "type": "dust", "actor": "enemy" },
+      { "type": "cameraShot", "anchor": "enemySpot", "forward": -4.5, "right": 1.8, "height": 0.4, "look": "enemy", "lookHeight": 2.2, "blendSeconds": 0.35 }
+    ] },
+    { "id": "roar", "until": { "clipDone": "enemy" }, "bars": [
+      { "type": "actorClip", "actor": "enemy", "timeline": "roar_once", "letGo": true },
+      { "type": "fov", "degrees": 42.0, "seconds": 0.5 },
+      { "type": "shake", "seconds": 2.0, "amplitude": 0.12, "sustain": 0.75, "rampIn": 0.25 }
+    ] }
+  ],
+  "end": [
+    { "type": "aura", "actor": "enemy", "profile": "rage", "level": 3 },
+    { "type": "nextPhase", "actor": "enemy" },
+    { "type": "target", "actor": "enemy", "target": "player" },
+    { "type": "cameraRelease" },
+    { "type": "playerControl", "control": "player" }
+  ],
+  "release": { "seconds": 0.9, "skipSeconds": 0.3 }
+}

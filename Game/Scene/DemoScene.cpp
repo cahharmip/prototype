@@ -198,6 +198,8 @@ void DemoScene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Rendere
 	// no enemy: none of its attacks posts, so the Director skips its rows naming them (as for one refused attack file)
 	m_director.SetEventNames(enemyPtr != nullptr ? enemyPtr->DirectorEventNames() : EnemyAttackEvents::Names{});
 	m_director.SetRefusedSources(enemyPtr != nullptr ? enemyPtr->RefusedAttacks() : Enemy::AttackNames(FightCast::kEnemyActorId));
+	SetUpCutscenes(enemyPtr);
+	m_director.SetCutscenes(&m_cutscenes);
 	m_director.Load(kDirectorPath);
 	m_director.Reset();
 	for (auto& actor : m_actors) actor->directorInbox = &m_director.Inbox();
@@ -214,7 +216,12 @@ void DemoScene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Rendere
 	m_flowTime = 0.0f;
 	m_pendingScene.clear();
 	m_enemyWasRoaring = false;
-	if (!Headless::Active() && m_playIntro && !m_lookDev && m_playerBody != nullptr && enemyPtr != nullptr) StartIntro(); // the intro is the player's run-in
+	if (!Headless::Active() && m_playIntro && !m_lookDev && m_playerBody != nullptr && enemyPtr != nullptr && m_cutscenes.Has("intro"))
+	{
+		// the intro is the player's run-in
+		m_cutscenes.Play("intro");
+		ChangeFlow(Flow::Cutscene);
+	}
 	else if (m_playerBody == nullptr && enemyPtr != nullptr)
 	{
 		// no player to follow: the camera stands where the player would and watches the enemy
@@ -308,27 +315,24 @@ void DemoScene::UpdateFlow(float deltaTime) //TODO: Change it into coroutine/seq
 
 	switch (m_flow)
 	{
-	case Flow::Intro:
-		if (SkipPressed() && m_introStep != IntroStep::Release)
-		{
-			WarpToSpots();
-			FinishIntro(kSkipReleaseSeconds);
-		}
-		else UpdateIntro(deltaTime);
-		break;
-	case Flow::PhaseChange:
-		if (SkipPressed() && m_phaseStep != PhaseStep::Release) FinishPhaseChange(kSkipReleaseSeconds);
-		else UpdatePhaseChange(deltaTime);
+	case Flow::Cutscene:
+		if (SkipPressed() && !m_cutscenes.InRelease()) m_cutscenes.Skip();
+		else if (m_cutscenes.Update(deltaTime)) ChangeFlow(Flow::Playing);
 		break;
 	case Flow::Playing:
 		if (PlayerDead())
 		{
+			m_cutscenes.Stop(); // a phase line's cutscene the Director started this same tick doesn't play
 			ChangeFlow(Flow::PlayerDown);
 			if (m_enemyPtr != nullptr) m_enemyPtr->SetTarget(nullptr);
 		}
+		else if (m_cutscenes.IsPlaying())
+		{
+			ChangeFlow(Flow::Cutscene); // the Director's phase_line row started the phase change this tick
+		}
 		else if (m_enemyPtr != nullptr && m_enemyPtr->AtPhaseLine())
 		{
-			StartPhaseChange();
+			// its phase break holds until a cutscene's next phase (none played: no phase_line row in director.json)
 		}
 		else if (m_enemyPtr != nullptr && m_enemyPtr->IsDead())
 		{
@@ -366,205 +370,29 @@ void DemoScene::UpdateFlow(float deltaTime) //TODO: Change it into coroutine/seq
 }
 
 // ------------------------------------------------------------------------------------------------
-// Intro. The scene drives it with what's already there: the player in scripted mode (his own states run,
-// so he runs, turns and stops as with the keys), the enemy without a target (stays in Idle), and the camera's
-// cinematic state + shake + FOV layers. Real seconds (the intro isn't slowed by the game's time scale).
+// Cutscenes (Game/Assets/Cutscenes/). Their bars drive what's already there: the player in scripted mode (his own
+// states run, so he runs, turns and stops as with the keys), the enemy without a target, and the camera's cinematic
+// state + shake + FOV layers. Real seconds (a cutscene isn't slowed by the game's time scale).
 // ------------------------------------------------------------------------------------------------
-void DemoScene::StartIntro()
-{
-	ChangeFlow(Flow::Intro);
-	SetIntroStep(IntroStep::PlayerEnter);
-
-	// player: behind his spot, on the far side from the enemy, facing it
-	float dx = m_enemySpot.x - m_playerSpot.x, dz = m_enemySpot.z - m_playerSpot.z;
-	float len = sqrtf(dx * dx + dz * dz);
-	float nx = len > 0.001f ? dx / len : 0.0f, nz = len > 0.001f ? dz / len : 1.0f;
-	m_playerBody->transform->SetPosition(m_playerSpot.x - nx * m_playerEnterDistance, 0.0f, m_playerSpot.z - nz * m_playerEnterDistance);
-	m_playerBody->transform->SetRotation(0.0f, DirectX::XMConvertToDegrees(atan2f(nx, nz)), 0.0f);
-	if (m_playerScript) m_playerScript(true, { nx, 0.0f, nz });
-
-	// enemy: high above its spot, no target, held pose, hidden until it drops (far out of view up there)
-	m_enemyPtr->SetTarget(nullptr);
-	m_enemyPtr->transform->SetPosition(m_enemySpot.x, m_dropHeight, m_enemySpot.z);
-	m_enemyPtr->transform->SetRotation(0.0f, DirectX::XMConvertToDegrees(atan2f(-nx, -nz)), 0.0f); // facing the player
-	m_enemyPtr->PlayIntroHold();
-	m_enemyFallSpeed = 0.0f;
-
-	// camera: low, in front of the player's spot and off to the side, watching him run in
-	m_main_camera->BeginCinematic();
-	float sx = -nz, sz = nx; // the side, perpendicular to the player -> enemy line
-	m_main_camera->SetCinematicShot({ m_playerSpot.x + nx * 2.5f + sx * 2.0f, 0.8f, m_playerSpot.z + nz * 2.5f + sz * 2.0f },
-		m_playerBody, 1.1f, 0.0f);
-}
-
-void DemoScene::UpdateIntro(float deltaTime)
-{
-	m_introTime += deltaTime;
-	DirectX::XMFLOAT3 p = m_playerBody->transform->GetPosition();
-	float dx = m_enemySpot.x - m_playerSpot.x, dz = m_enemySpot.z - m_playerSpot.z;
-	float len = sqrtf(dx * dx + dz * dz);
-	float nx = len > 0.001f ? dx / len : 0.0f, nz = len > 0.001f ? dz / len : 1.0f;
-
-	switch (m_introStep)
-	{
-	case IntroStep::PlayerEnter:
-	{
-		// stop when he reaches (or passes) his spot
-		float along = (p.x - m_playerSpot.x) * nx + (p.z - m_playerSpot.z) * nz;
-		if (along >= 0.0f || m_introTime > 4.0f)
-		{
-			if (m_playerScript) m_playerScript(true, { 0.0f, 0.0f, 0.0f });
-			SetIntroStep(IntroStep::PlayerSettle);
-		}
-		break;
-	}
-	case IntroStep::PlayerSettle:
-		if (m_introTime >= m_settleSeconds)
-		{
-			// camera: behind the player, low, looking up at where the enemy will land
-			m_main_camera->SetCinematicShot({ p.x - nx * 3.0f - nz * 1.0f, 0.6f, p.z - nz * 3.0f + nx * 1.0f }, m_enemyPtr, 2.0f, 0.5f);
-			SetIntroStep(IntroStep::EnemyFall);
-		}
-		break;
-	case IntroStep::EnemyFall:
-	{
-		m_enemyFallSpeed += m_dropGravity * deltaTime;
-		DirectX::XMFLOAT3 e = m_enemyPtr->transform->GetPosition();
-		e.y -= m_enemyFallSpeed * deltaTime;
-		if (e.y <= 0.0f)
-		{
-			e.y = 0.0f;
-			m_main_camera->Shake(m_landShakeSeconds, m_landShakeAmplitude);
-			m_enemyPtr->EmitLandingDust();
-			SetIntroStep(IntroStep::Landed);
-		}
-		m_enemyPtr->transform->SetPosition(e);
-		break;
-	}
-	case IntroStep::Landed:
-		if (m_introTime >= m_landHoldSeconds)
-		{
-			// push in on it (FOV) and shake for as long as it roars
-			m_enemyPtr->PlayIntroRoar();
-			m_main_camera->BlendFov(m_roarFov, m_roarFovSeconds);
-			m_main_camera->Shake(2.0f, m_roarShakeAmplitude, 0.75f, m_roarShakeRampIn);
-			SetIntroStep(IntroStep::Roar);
-		}
-		break;
-	case IntroStep::Roar:
-		if (m_enemyPtr->IsTimelineFinished()) FinishIntro(m_releaseSeconds);
-		break;
-	case IntroStep::Release:
-		if (m_introTime >= m_releaseSeconds) ChangeFlow(Flow::Playing);
-		break;
-	}
-}
-
-// back to the normal camera, behind the player facing the enemy; the fight starts
-void DemoScene::FinishIntro(float releaseSeconds)
-{
-	DirectX::XMFLOAT3 p = m_playerBody->transform->GetPosition();
-	DirectX::XMFLOAT3 e = m_enemyPtr->transform->GetPosition();
-	m_main_camera->BlendFov(m_main_camera->BaseFov(), releaseSeconds);
-	m_main_camera->EndCinematic(releaseSeconds, DirectX::XMConvertToDegrees(atan2f(e.x - p.x, e.z - p.z)));
-	if (m_playerScript) m_playerScript(false, { 0.0f, 0.0f, 0.0f });
-	m_enemyPtr->SetTarget(m_playerBody);
-	SetIntroStep(IntroStep::Release);
-}
-
 bool DemoScene::SkipPressed()
 {
 	return InputManager::Get().IsKeyPressed(VK_RETURN) || InputManager::Get().GetPad().IsPressed(PadButton::Options);
 }
 
-void DemoScene::WarpToSpots()
+void DemoScene::SetUpCutscenes(Enemy* enemy)
 {
-	float dx = m_enemySpot.x - m_playerSpot.x, dz = m_enemySpot.z - m_playerSpot.z;
-	float len = sqrtf(dx * dx + dz * dz);
-	float nx = len > 0.001f ? dx / len : 0.0f, nz = len > 0.001f ? dz / len : 1.0f;
-	m_playerBody->transform->SetPosition(m_playerSpot.x, 0.0f, m_playerSpot.z);
-	m_playerBody->transform->SetRotation(0.0f, DirectX::XMConvertToDegrees(atan2f(nx, nz)), 0.0f);
-	m_enemyPtr->transform->SetPosition(m_enemySpot.x, 0.0f, m_enemySpot.z);
-	m_enemyPtr->transform->SetRotation(0.0f, DirectX::XMConvertToDegrees(atan2f(-nx, -nz)), 0.0f);
-}
-
-// ------------------------------------------------------------------------------------------------
-// Phase change (the phase 2 mockup). The enemy's own PhaseBreak state holds its hurt pose and ignores hits; the
-// scene drives the rest with the intro's pieces: cinematic shots, FOV, shake, the roar, plus the rage aura.
-// ------------------------------------------------------------------------------------------------
-void DemoScene::StartPhaseChange()
-{
-	ChangeFlow(Flow::PhaseChange);
-	SetPhaseStep(PhaseStep::Finisher);
-	if (m_playerScript) m_playerScript(true, { 0.0f, 0.0f, 0.0f }); // his input is off until the release
-}
-
-void DemoScene::EnterPhaseBreak()
-{
-	WarpToSpots(); // hidden by the cut
-	float dx = m_enemySpot.x - m_playerSpot.x, dz = m_enemySpot.z - m_playerSpot.z;
-	float len = sqrtf(dx * dx + dz * dz);
-	float nx = len > 0.001f ? dx / len : 0.0f, nz = len > 0.001f ? dz / len : 1.0f;
-	// behind the player, low, looking at the boss (the intro's landing shot), as a cut
-	m_main_camera->BeginCinematic();
-	m_main_camera->SetCinematicShot({ m_playerSpot.x - nx * 3.0f - nz * 1.0f, 0.6f, m_playerSpot.z - nz * 3.0f + nx * 1.0f }, m_enemyPtr, 2.0f, 0.0f);
-	SetPhaseStep(PhaseStep::Break);
-}
-
-void DemoScene::UpdatePhaseChange(float deltaTime)
-{
-	m_phaseTime += deltaTime;
-	switch (m_phaseStep)
-	{
-	case PhaseStep::Finisher:
-		if (m_phaseTime >= kPhaseFinisherSeconds) EnterPhaseBreak();
-		break;
-	case PhaseStep::Break:
-		if (m_phaseTime >= kPhaseBreakSeconds)
-		{
-			// it rises in a red burst; the rage aura stays on through the next phase
-			m_aura.Show("rage", m_enemyPtr, 3);
-			m_vfx.Play("rage_burst", VfxLibrary::AtFeet(*m_enemyPtr, 1.0f, 2.0f));
-			m_enemyPtr->EmitLandingDust();
-			float dx = m_enemySpot.x - m_playerSpot.x, dz = m_enemySpot.z - m_playerSpot.z;
-			float len = sqrtf(dx * dx + dz * dz);
-			float nx = len > 0.001f ? dx / len : 0.0f, nz = len > 0.001f ? dz / len : 1.0f;
-			// low, in front of it on the player's side, a little off to the side
-			m_main_camera->SetCinematicShot({ m_enemySpot.x - nx * 4.5f + nz * 1.8f, 0.4f, m_enemySpot.z - nz * 4.5f - nx * 1.8f }, m_enemyPtr, 2.2f, 0.35f);
-			SetPhaseStep(PhaseStep::Burst);
-		}
-		break;
-	case PhaseStep::Burst:
-		if (m_phaseTime >= kPhaseBurstSeconds)
-		{
-			m_enemyPtr->PlayPhaseRoar();
-			m_main_camera->BlendFov(m_roarFov, m_roarFovSeconds);
-			m_main_camera->Shake(2.0f, m_roarShakeAmplitude, 0.75f, m_roarShakeRampIn);
-			SetPhaseStep(PhaseStep::Roar);
-		}
-		break;
-	case PhaseStep::Roar:
-		if (m_enemyPtr->IsTimelineFinished()) FinishPhaseChange(m_releaseSeconds);
-		break;
-	case PhaseStep::Release:
-		if (m_phaseTime >= m_releaseSeconds) ChangeFlow(Flow::Playing);
-		break;
-	}
-}
-
-void DemoScene::FinishPhaseChange(float releaseSeconds)
-{
-	if (m_phaseStep == PhaseStep::Finisher) EnterPhaseBreak(); // a skip before the cut still warps
-	m_aura.Show("rage", m_enemyPtr, 3);
-	m_status.RefillHp(m_enemyPtr);
-	m_enemyPtr->StartNextPhase();
-	m_enemyPtr->SetTarget(m_playerBody);
-	DirectX::XMFLOAT3 p = m_playerBody->transform->GetPosition();
-	DirectX::XMFLOAT3 e = m_enemyPtr->transform->GetPosition();
-	m_main_camera->BlendFov(m_main_camera->BaseFov(), releaseSeconds);
-	m_main_camera->EndCinematic(releaseSeconds, DirectX::XMConvertToDegrees(atan2f(e.x - p.x, e.z - p.z)));
-	if (m_playerScript) m_playerScript(false, { 0.0f, 0.0f, 0.0f });
-	SetPhaseStep(PhaseStep::Release);
+	CutsceneStage stage;
+	stage.camera = m_main_camera.get();
+	stage.player = m_playerBody;
+	stage.enemy = enemy;
+	stage.aura = &m_aura;
+	stage.vfx = &m_vfx;
+	stage.status = &m_status;
+	stage.playerScript = m_playerScript;
+	stage.playerSpot = m_playerSpot;
+	stage.enemySpot = m_enemySpot;
+	m_cutscenes.SetStage(stage);
+	m_cutscenes.Load();
 }
 
 void DemoScene::Draw(uint64_t deltaTime)
@@ -835,9 +663,8 @@ void DemoScene::DrawHud()
 		};
 
 	// the gauges (hud.json), hidden on the black screens
-	bool introReleased = m_flow == Flow::Intro && m_introStep == IntroStep::Release;
-	bool phaseReleased = m_flow == Flow::PhaseChange && m_phaseStep == PhaseStep::Release;
-	if (m_flow == Flow::Playing || m_flow == Flow::Victory || m_flow == Flow::PlayerDown || introReleased || phaseReleased)
+	const bool cutsceneReleased = m_flow == Flow::Cutscene && m_cutscenes.InRelease();
+	if (m_flow == Flow::Playing || m_flow == Flow::Victory || m_flow == Flow::PlayerDown || cutsceneReleased)
 	{
 		const std::string& modeTag = m_status.ModeEffectTag();
 		auto isInMode = [&modeTag](const GameObject* actor)
@@ -981,19 +808,12 @@ void DemoScene::DrawDebugUI()
 	if (ImGui::CollapsingHeader("Intro"))
 	{
 		ImGui::Checkbox("Play intro (next restart)", &m_playIntro);
-		ImGui::SliderFloat("Run-in distance", &m_playerEnterDistance, 1.0f, 15.0f);
-		ImGui::SliderFloat("Drop height", &m_dropHeight, 3.0f, 40.0f);
-		ImGui::SliderFloat("Drop gravity", &m_dropGravity, 5.0f, 120.0f);
-		ImGui::SliderFloat("Land shake seconds", &m_landShakeSeconds, 0.0f, 2.0f);
-		ImGui::SliderFloat("Land shake amplitude", &m_landShakeAmplitude, 0.0f, 1.5f);
-		ImGui::SliderFloat("Hold before roar", &m_landHoldSeconds, 0.0f, 2.0f);
-		ImGui::SliderFloat("Roar FOV", &m_roarFov, 20.0f, 70.0f);
-		ImGui::SliderFloat("Roar FOV seconds", &m_roarFovSeconds, 0.05f, 2.0f);
-		ImGui::SliderFloat("Roar shake amplitude", &m_roarShakeAmplitude, 0.0f, 1.0f);
-		ImGui::SliderFloat("Roar shake ramp-in", &m_roarShakeRampIn, 0.0f, 1.0f);
-		ImGui::SliderFloat("Fight roar shake amplitude", &m_fightRoarShakeAmplitude, 0.0f, 0.5f);
-		ImGui::SliderFloat("Back to normal seconds", &m_releaseSeconds, 0.1f, 3.0f);
+		ImGui::TextDisabled("its beats and numbers: Game/Assets/Cutscenes/intro.cutscene (phase2.cutscene: the phase change)");
+		if (ImGui::Button("Reload cutscenes")) m_cutscenes.Load(); // a cutscene playing now is dropped (read again from its start next time)
+		ImGui::SameLine();
 		if (ImGui::Button("Replay intro")) m_pendingScene = "DemoScene";
+		ImGui::SliderFloat("Fight roar shake amplitude", &m_fightRoarShakeAmplitude, 0.0f, 0.5f);
+		ImGui::SliderFloat("Fight roar shake ramp-in", &m_roarShakeRampIn, 0.0f, 1.0f);
 	}
 	if (ImGui::CollapsingHeader("Feedback layers: slow-mo, hurt flash (screen_fx.json)"))
 	{

@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "displayName": "Intro: the player runs in, the boss drops from the sky and roars",
+  "beats": [
+    { "id": "runIn", "until": { "reached": "player", "timeoutSeconds": 4.0 }, "bars": [
+      { "type": "place", "actor": "player", "spot": "playerSpot", "forward": -6.0, "height": 0.0, "face": "enemySpot" },
+      { "type": "playerControl", "control": "script", "move": "towardEnemySpot" },
+      { "type": "target", "actor": "enemy", "target": "none" },
+      { "type": "place", "actor": "enemy", "spot": "enemySpot", "forward": 0.0, "height": 18.0, "face": "playerSpot" },
+      { "type": "actorClip", "actor": "enemy", "timeline": "intro_hold", "letGo": false },
+      { "type": "cameraShot", "anchor": "playerSpot", "forward": 2.5, "right": -2.0, "height": 0.8, "look": "player", "lookHeight": 1.1, "blendSeconds": 0.0 }
+    ] },
+    { "id": "settle", "until": { "seconds": 0.4 }, "bars": [
+      { "type": "playerControl", "control": "script", "move": "stand" }
+    ] },
+    { "id": "drop", "until": { "barsDone": true }, "bars": [
+      { "type": "cameraShot", "anchor": "player", "forward": -3.0, "right": -1.0, "height": 0.6, "look": "enemy", "lookHeight": 2.0, "blendSeconds": 0.5 },
+      { "type": "fall", "actor": "enemy", "gravity": 45.0, "landShakeSeconds": 0.6, "landShakeAmplitude": 0.35, "landDust": true }
+    ] },
+    { "id": "landed", "until": { "seconds": 0.5 }, "bars": [] },
+    { "id": "roar", "until": { "clipDone": "enemy" }, "bars": [
+      { "type": "actorClip", "actor": "enemy", "timeline": "roar_once", "letGo": false },
+      { "type": "fov", "degrees": 42.0, "seconds": 0.5 },
+      { "type": "shake", "seconds": 2.0, "amplitude": 0.12, "sustain": 0.75, "rampIn": 0.25 }
+    ] }
+  ],
+  "end": [
+    { "type": "cameraRelease" },
+    { "type": "playerControl", "control": "player" },
+    { "type": "target", "actor": "enemy", "target": "player" }
+  ],
+  "skip": [
+    { "type": "place", "actor": "player", "spot": "playerSpot", "forward": 0.0, "height": 0.0, "face": "enemySpot" },
+    { "type": "place", "actor": "enemy", "spot": "enemySpot", "forward": 0.0, "height": 0.0, "face": "playerSpot" }
+  ],
+  "release": { "seconds": 0.9, "skipSeconds": 0.3 }
+}

@@ -131,7 +131,7 @@ namespace ActorFormat
 	const std::vector<std::string>& TopLevelOrder()
 	{
 		// the order of Game/Assets/Actors/player.actor.json
-		static const std::vector<std::string> order = { "version", "id", "name", "body", "stats", "reactions", "inputActions",
+		static const std::vector<std::string> order = { "version", "id", "name", "body", "stats", "reactions", "phases", "inputActions",
 			"effects", "events", "modes", "hitRules", "behavior" };
 		return order;
 	}

@@ -24,6 +24,7 @@ A feature as the player or the designer sees it → the files that make it.
 | VFX bar on a timeline (an attack's tell) | `Game/Timeline/TimelineFile.cpp` (`vfx` kind), `Engine/Core/VfxLibrary.h` (`AtFeet`), `ActorBody::SetVfx`, `Enemy::SetVfx`, Timeline tab **+ VFX** |
 | Stage collision | `Game/GameObject/StageMover.h`, `Engine/Core/StaticCollisionMesh.h`, `Game/GameObject/Arena.h` |
 | Camera | `Game/Camera/MainCamera.cpp`, `Game/Camera/FramingLayer.h`, `Game/Camera/CameraImpulses.h`, `Tuning/camera.json` |
+| Intro, phase change (cutscenes) | `Game/Cutscene/CutscenePlayer.cpp`, `Game/Cutscene/CutsceneBars.cpp`, `Cutscenes/intro.cutscene`, `Cutscenes/phase2.cutscene`, the `phase_line` row in `Tuning/director.json` |
 | Title screen, refused files | `Game/Scene/TitleScene.cpp`, `Game/Scene/FightCast.h` |
 | Headless test runs | `Engine/Core/Headless.h` (`--script --seed --log`); the window stays hidden (`Engine/Platform/Main.cpp`); `checks/golden.py` runs them all |
 | Rendering look | `Engine/Core/Renderer.h`, `Engine/Core/PostProcess.h`, `Engine/Core/ShadowMap.h`, `Engine/Shader/` |

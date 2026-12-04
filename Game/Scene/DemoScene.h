@@ -22,6 +22,7 @@
 #include "../Events/EventBus.h"
 #include "../Hud/HudGauges.h"
 #include "../Actor/Runtime/Actor.h"
+#include "../Cutscene/CutscenePlayer.h"
 
 class DemoScene : public BaseScene {
 public:
@@ -33,60 +34,27 @@ public:
 protected: // LookDevScene is a DemoScene in look-dev mode
 	enum class Flow
 	{
-		Intro,
+		Cutscene, // a .cutscene plays (the intro; the phase change, started by the Director's phase_line row)
 		Playing,
 		PlayerDown,
 		Continue,
 		Victory,
-		FadeToTitle,
-		PhaseChange // the boss's HP hit 0 before its last phase: the cutscene between phases
+		FadeToTitle
 	};
 
 	void UpdateFlow(float deltaTime);
-	// Intro: the player runs in, the enemy drops from the sky (shake), the camera pushes in (FOV) while it roars
-	// (shake), then the camera goes back to normal and the fight starts. Steps in order:
-	enum class IntroStep { PlayerEnter, PlayerSettle, EnemyFall, Landed, Roar, Release };
-	void StartIntro();
-	void UpdateIntro(float deltaTime);
-	void SetIntroStep(IntroStep step) { m_introStep = step; m_introTime = 0.0f; }
-	void FinishIntro(float releaseSeconds); // the intro's end state, also what a skip jumps to
-	// Phase change (the phase 2 mockup; to become a cutscene file): the enemy's HP hit 0 in phase 1. Finisher (that
-	// hit's own freeze), Break (cut; both warped to their spots, it holds its hurt pose), Burst (rage burst + aura, low
-	// front shot), Roar (push in + shake), Release (HP refilled, the next phase). Real seconds, like the intro.
-	enum class PhaseStep { Finisher, Break, Burst, Roar, Release };
-	void StartPhaseChange();
-	void UpdatePhaseChange(float deltaTime);
-	void EnterPhaseBreak();
-	void FinishPhaseChange(float releaseSeconds); // the end state, also what a skip jumps to
-	void SetPhaseStep(PhaseStep step) { m_phaseStep = step; m_phaseTime = 0.0f; }
-	void WarpToSpots(); // both fighters to their intro spots, facing each other
+	// the cutscenes (intro, phase change): their bars act on this scene's receivers and fighters
+	CutscenePlayer m_cutscenes;
+	void SetUpCutscenes(Enemy* enemy); // the stage (receivers, fighters, spots) and every .cutscene, before the Director loads
 	static bool SkipPressed(); // Enter / pad OPTIONS skips a cutscene
-	PhaseStep m_phaseStep = PhaseStep::Finisher;
-	float m_phaseTime = 0.0f;
-	static constexpr float kPhaseFinisherSeconds = 0.6f, kPhaseBreakSeconds = 1.0f, kPhaseBurstSeconds = 0.5f;
-	static constexpr float kSkipReleaseSeconds = 0.3f;
-	IntroStep m_introStep = IntroStep::PlayerEnter;
-	float m_introTime = 0.0f;
-	float m_enemyFallSpeed = 0.0f;
 	bool m_playIntro = true;              // F1 > Intro: off = straight into the fight
-	// TUNE (F1 > Intro)
+	// where the fighters start a fight (the cutscenes place them here too)
 	DirectX::XMFLOAT3 m_playerSpot{ 0.0f, 0.0f, 0.0f };
 	DirectX::XMFLOAT3 m_enemySpot{ 5.0f, 0.0f, 5.0f };
-	float m_playerEnterDistance = 6.0f;   // starts this far behind his spot (away from the enemy) and runs in
-	float m_settleSeconds = 0.4f;
-	float m_dropHeight = 18.0f;
-	float m_dropGravity = 45.0f;          // m/s^2: 18 m takes ~0.9 s
-	float m_landShakeSeconds = 0.6f;
-	float m_landShakeAmplitude = 0.35f;
-	float m_landHoldSeconds = 0.5f;       // after the landing, before the roar
-	float m_roarFov = 42.0f;              // the push-in during the roar (normal 70)
-	float m_roarFovSeconds = 0.5f;
-	float m_roarShakeAmplitude = 0.12f;
-	float m_releaseSeconds = 0.9f;        // camera back to normal
 	// the roar before each attack in the fight shakes the camera too (lighter than the intro's)
 	bool m_enemyWasRoaring = false;
 	float m_fightRoarShakeAmplitude = 0.07f;
-	float m_roarShakeRampIn = 0.25f;      // seconds to full: the roar swells, the shake follows (intro too)
+	float m_roarShakeRampIn = 0.25f;      // seconds to full: the roar swells, the shake follows
 	void ChangeFlow(Flow next) { m_flow = next; m_flowTime = 0.0f; }
 	void DrawHud();
 	void DrawDebugUI();
