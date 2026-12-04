@@ -37,6 +37,50 @@ classDiagram
 - `DemoScene::StageBodyOf` builds each fighter's body cylinder from its stats; a height that doesn't stand 0.1 m clear
   of the stage's step is raised (logged), or the walls would not stop that body.
 
+## Camera numbers: camera.json (`Game/Camera/`)
+
+```mermaid
+classDiagram
+  class CameraTuning {
+    <<ISectionReader>>
+    +Load(path) bool
+    +Read(file)
+    view : fov, start pitch, enter blend
+    freeOrbit : look speeds, distance, pitch limits
+    followDamping : pivot, angle, distance springs
+    collision : spring arm
+    occlusionFade : body dither distances
+    counterImpact · counterShot
+    eventFocus · dodgeZoom
+    shake : noise · sideKick : spring
+    framing · composer · springs · drift
+    kicks · framingProfiles
+  }
+  class MainCamera {
+    +LoadTuning(path) bool
+    -ApplyStartView()
+    runtime state only: timers, velocities, targets
+  }
+  class LockOnRig
+  class FramingLayer
+  class CameraImpulses
+  ISectionReader <|-- CameraTuning
+  DataFile ..> CameraTuning : root reader
+  MainCamera *-- CameraTuning : m_tuning
+  MainCamera ..> LockOnRig : framing, composer
+  MainCamera ..> FramingLayer : framingProfiles
+  MainCamera ..> CameraImpulses : kicks, drift
+```
+
+- Every camera number is in `camera.json`; `MainCamera` keeps only what changes while it runs (timers, spring
+  velocities, the arm's cap, who to look at). The struct defaults in `CameraTuning` are the shipped values, so a key the
+  file leaves out changes nothing.
+- A file that can't be read at all keeps the last good numbers (a reload while tuning never swaps the camera under
+  the player); a value outside its range is clamped with a warning. A framing key list that isn't in gap order, or
+  composer zones that don't nest (dead < soft <= hard), fall back to the shipped ones with a warning.
+- The first successful load sets the start view (pitch, lens); a reload never turns the running camera.
+- The F1 camera sliders edit this run's `CameraTuning`; "Reload camera.json" drops them.
+
 ## Reading a file: DataFile (`Game/Data/`)
 
 The game's part of BadassData: one reader every file kind uses. It knows a file's current version, the steps that
@@ -106,7 +150,7 @@ flowchart TB
 | `Tuning/screen_fx.json` | screen profiles (slow-mo look), hurt flash (**DataFile**) | `ScreenFxTuning` | F1 panel save |
 | `Tuning/hit_vfx.json` | hit VFX and splash per hit weight, spark brightness (**DataFile**) | `HitVfxTuning` | F1 panel save |
 | `Tuning/stage.json` | how bodies meet the arena: on, step height, skin, slides (**DataFile**) | `StageCollisionTuning` | F1 panel save |
-| `Tuning/camera.json` | lock-on composer, framing, springs, kicks | `CameraTuning` | by hand |
+| `Tuning/camera.json` | every camera number: start view, free orbit, follow springs, spring arm, fade, counter, focus, dodge zoom, shake, kicks, lock-on framing / composer (**DataFile**) | `CameraTuning` | by hand |
 | `Tuning/enemy_attack_events.json` | the Director beats around enemy hits | `EnemyAttackEvents` | by hand |
 | `Tuning/enemy_attack_test.json` | the repeat-one-attack test key | `EnemyAttackTest` | by hand |
 | `Tuning/aura.json` | Rush and Rage aura looks | `BodyAura` | by hand |

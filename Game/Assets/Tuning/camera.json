@@ -1,6 +1,19 @@
 {
   "version": 1,
   "clock": "real",
+  "view": { "fovDeg": 70.0, "startPitchDeg": 15.0, "enterBlendSeconds": 0.2 },
+  "freeOrbit": { "mouseDegPerCount": 0.15, "padDegPerSec": 150.0, "distance": 3.0, "pivotHeight": 1.0, "maxPitchDeg": 15.0, "minPitchDeg": -70.0 },
+  "followDamping": { "pivotGroundSeconds": 0.12, "pivotHeightSeconds": 0.25, "angleSeconds": 0.0, "distanceSeconds": 0.2 },
+  "collision": { "enabled": true, "probeRadius": 0.25, "chestHeight": 1.0, "growBackSeconds": 0.35, "enemyBlocks": false, "rootJumpReset": 1.0 },
+  "occlusionFade": { "goneAt": 0.15, "solidFrom": 0.6 },
+  "counter": {
+    "impact": { "shakeSeconds": 0.5, "shakeAmplitude": 1.0, "shakeFrequency": 8.0, "shakeOctaves": 2, "zoomSeconds": 0.6, "zoomAmount": 1.2, "yawDeg": 0.0 },
+    "shot": { "yawOffsetDeg": 90.0, "pitchDeg": 8.0, "distance": 3.5, "height": 1.0, "blendInSeconds": 0.25, "blendOutSeconds": 0.5 }
+  },
+  "eventFocus": { "distance": 5.0, "blendSeconds": 0.8, "height": 2.0, "pitchDeg": 5.0, "orbitDegPerSec": 12.0 },
+  "dodgeZoom": { "inSeconds": 0.12, "outSeconds": 0.35, "amount": 0.2, "minDistance": 0.1 },
+  "shake": { "frequency": 12.0, "octaves": 2 },
+  "sideKick": { "frequencyHz": 7.0, "damping": 0.35 },
   "lockOn": {
     "framing": {
       "keys": [

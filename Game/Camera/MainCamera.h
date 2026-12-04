@@ -55,8 +55,8 @@ public:
 	void KickSideways(float side, float peak);
 	float BaseFov() const { return m_baseFov; }
 
-	// S9b (D-82): the lock-on framing / composer / impulse numbers (camera.json). A refused file keeps the last good one;
-	// with none ever loaded, lock-on is a plain follow camera on the player -> enemy axis.
+	// every camera number (camera.json). A file that can't be read keeps the last good one; with none ever loaded,
+	// lock-on is a plain follow camera on the player -> enemy axis. The first load also sets the start view (pitch, FOV).
 	bool LoadTuning(const std::string& path);
 	bool TuningLoaded() const { return m_tuning.loaded; }
 	bool HasKick(const std::string& id) const { return m_tuning.FindKick(id) != nullptr; }
@@ -85,27 +85,6 @@ private:
 		float distance = 3.0f;      // pivot -> camera
 	};
 
-	struct FreeCameraProperties
-	{
-		float lookSpeed = 0.15f;
-		float padLookSpeed = 150.0f; // degrees per second at full right-stick tilt
-		float orbitDistance = 3.0f;  // base distance from pivot when not locked / not separated
-		float pivotHeight = 1.0f;    // look slightly above ground (roughly chest height), not at the feet
-		float maxPitch = 15.0f;      // "peak point" - stop just short of the pole where yaw becomes degenerate and the camera flips
-		float minPitch = -70.0f;     // don't dip below this (avoids an awkward up-from-underground angle)
-	};
-
-	// R10 follow damping (スムースダンプ / critically damped spring, like Unity's SmoothDamp, from Game Programming
-	// Gems 4 "Critically Damped Ease-In/Ease-Out Smoothing"). The free + lock-on cameras chase their target with a
-	// spring instead of sitting on it: it starts and stops gently, keeps its speed when the target turns, and works
-	// the same at any frame time. Values = seconds to (about) catch up; 0 = rigid (the old behaviour).
-	struct FollowDampingProperties
-	{
-		float pivotSmoothXZ = 0.12f;   // ground plane: short, so the player never drifts far off centre
-		float pivotSmoothY = 0.25f;    // height: slower, so jumps and hit bounces don't jerk the view
-		float angleSmooth = 0.0f;      // free camera yaw / pitch: 0 = mouse 1:1 (R10b: aim must match the move direction)
-		float distanceSmooth = 0.2f;
-	};
 	// S9b: the R10-style springs the lock-on rig rides on (their times are camera.json lockOn.springs): the player
 	// point it orbits, the B framing values, the pitch. The composer reads the damped rig.
 	struct LockFollow
@@ -126,11 +105,6 @@ private:
 	// CAP on the arm length, not "metres shorter": a zoom inside the cap plays 1:1, a blocked one stops at the wall.
 	struct CollisionProperties
 	{
-		bool enabled = true;
-		float probeRadius = 0.25f;   // the camera's size: keeps the near plane (corner 0.18 m at FOV 70) off the wall
-		float anchorHeight = 1.0f;   // the player's chest: lock-on root, and the start of the ray that checks the look point
-		float outSmooth = 0.35f;     // seconds to grow back (SmoothDamp)
-		bool enemyBlocks = false;    // review 6 N4: characters don't block the arm (they pop it); they fade instead
 		float enemyRadius = 0.8f;    // set by the scene every frame (its body-push radius)
 		float enemyHeight = 3.0f;
 		float cap = 1e9f;            // the longest arm allowed now
@@ -138,16 +112,8 @@ private:
 		float lastLength = 0.0f;     // last frame's wanted arm (was the cap limiting it?)
 		DirectX::XMFLOAT3 lastRoot{};  // R11c: the cap is metres FROM the root: a new root needs a fresh cap
 		bool lastRootAtPlayer = false;
-		float rootJumpReset = 1.0f;  // m in one tick (= 60 m/s): a state switch, not a leap punch (~0.5 m/tick), restarts the cap
 		float lastFreeLength = 0.0f; // debug: how far the probe got
 		float probeMs = 0.0f;        // debug: the probe's cost this frame
-	};
-	// R11b occlusion fade (遮蔽フェード): a body the camera is nearly inside is dithered, from solid at fadeFar to
-	// gone at fadeNear (metres from the eye to the body's surface)
-	struct FadeProperties
-	{
-		float fadeNear = 0.15f;
-		float fadeFar = 0.6f;
 	};
 	struct OrbitDamper
 	{
@@ -161,35 +127,18 @@ private:
 		Orbit base;                      // the framing on screen when the counter started; never changed during the counter
 		// Counter beats 1
 		float impactTime = -1.0f;        // real seconds since the impact; < 0 = not playing
-		float shakeSeconds = 0.5f;
-		float shakeAmplitude = 1.0f;    // world units
 		Perlin1D shakeNoise;             // GP11 trauma-shake noise (smooth, never repeats)
-		PerlinConfig shakeConfig{ 8.0f, 1.0f, 2 }; // TUNE: frequency 10, 2 octaves, same as GP11
-		float zoomSeconds = 0.6f;
-		float zoomAmount = 1.2f;
-		float impactYawDegrees = 0.0f;   // TUNE: extra yaw at the peak of the zoom (0 -> peak -> 0, so it never snaps)
 		// Counter beats 2-3
 		GameObject* shotA = nullptr;
 		GameObject* shotB = nullptr;
 		float shotTime = -1.0f;
 		float shotHoldSeconds = 0.0f;
-		float shotBlendInSeconds = 0.25f;
-		float shotBlendOutSeconds = 0.5f;
-		float shotYawOffset = 90.0f;
-		float shotPitch = 8.0f;
-		float shotDistance = 3.5f;
-		float shotHeight = 1.0f;
 	};
 
 	struct EventFocusProperties
 	{
 		Orbit base;                  // the framing on screen when the focus started
-		float orbitDistance = 5.0f;  // distance at the end of the blend
 		float focusTime = 0.0f;
-		float focusBlendSeconds = 0.8f;
-		float focusHeight = 2.0f;
-		float focusPitch = 5.0f;
-		float focusOrbitDegPerSec = 12.0f;
 		GameObject* focusTarget = nullptr;
 	};
 
@@ -197,10 +146,6 @@ private:
 	{
 		float time = -1.0f;         // real seconds since the perfect dodge; < 0 = not playing
 		float holdSeconds = 0.6f;   // set by PlayDodgeZoom (the slow-mo length)
-		float inSeconds = 0.12f;
-		float outSeconds = 0.35f;
-		float zoomAmount = 0.2f;    // world units closer at full zoom
-		float minDistance = 0.1f;   // never closer than this to the pivot
 		float weight = 0.5f;        // 0 = normal, 1 = full zoom (written by UpdateDodgeZoom)
 	};
 
@@ -223,14 +168,11 @@ private:
 		float sustain = 0.0f;      // 0..1 of the time at full strength before it fades
 		float rampIn = 0.0f;       // seconds from 0 to full strength
 		Perlin1D noise{ 777 };
-		PerlinConfig config{ 12.0f, 1.0f, 2 };
 	};
 	struct KickProperties
 	{
 		DirectX::XMFLOAT3 offset{};
 		DirectX::XMFLOAT3 velocity{};
-		float frequency = 7.0f;    // Hz of the spring
-		float damping = 0.35f;     // 0 = bounces forever, 1 = no bounce
 	};
 	struct FovBlend
 	{
@@ -239,6 +181,8 @@ private:
 	};
 
 	void SetupStateMachine();
+	// the start view from the tuning: the free camera's first pitch and the lens (a roar's FOV blend returns to it)
+	void ApplyStartView();
 	// lock-on with an enemy (S9b): B framing -> springs -> A composer on the damped rig -> ApplyOrbit (arm, then the
 	// hard limit again on the eye actually shown, E on top)
 	void UpdateLockComposed(const DirectX::XMFLOAT3& playerPos, const DirectX::XMFLOAT3& enemyPos, float axisYawDeg, float deltaTime);
@@ -279,7 +223,6 @@ private:
 	bool m_hasLastOrbit = false;     // false until the first ApplyOrbit: nothing to blend from yet
 	Orbit m_enterFrom;
 	float m_enterBlendTime = -1.0f;  // < 0 = no enter blend running
-	float m_enterBlendSeconds = 0.2f;
 	float m_nextEnterBlendSeconds = -1.0f; // > 0: the next enter blend uses this once (the end of a cinematic)
 	float m_activeEnterBlendSeconds = 0.2f;
 	CinematicProperties m_cinematic;
@@ -288,8 +231,6 @@ private:
 	KickProperties m_kick;
 	float m_baseFov = 70.0f;
 
-	FreeCameraProperties m_freeCameraProperties;
-	FollowDampingProperties m_followDamping;
 	OrbitDamper m_damper;
 	CameraTuning m_tuning;
 	std::string m_tuningPath;
@@ -303,7 +244,6 @@ private:
 	FramingLayer m_framing;
 	float m_aspect = 16.0f / 9.0f; // until the scene says (SetAspect); the window's default shape
 	CollisionProperties m_collision;
-	FadeProperties m_fade;
 	DirectX::XMFLOAT3 m_shownEye{}; // R11b: where the camera really is this frame (for the fade)
 	const StaticCollisionMesh* m_collisionWorld = nullptr;
 	float m_frameDt = 0.0f; // this frame's time, for the arm spring inside ApplyOrbit

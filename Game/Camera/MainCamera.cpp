@@ -18,8 +18,7 @@ void MainCamera::Init(ID3D11Device* device)
 	// so it must run BEFORE the state machine, whose states call SetLookAt() through ApplyOrbit().
 	m_camera = AddComponent<CameraComponent>();
 	m_stateMachine = AddComponent<StateMachine<State>>();
-	m_camera->m_pitch = 15.0f;
-	m_baseFov = m_camera->GetFov();
+	ApplyStartView(); // the defaults until camera.json is loaded
 	GameObject::Init(device);
 	SetupStateMachine();
 	m_stateMachine->Start(State::FreeCamera);
@@ -44,7 +43,18 @@ bool MainCamera::LoadTuning(const std::string& path)
 	// the rig is NOT restarted: new framing numbers are eased into by its springs, and a refused file changes nothing
 	// (a restart re-centres the enemy at once, a visible snap mid-fight)
 	m_tuningPath = path;
-	return m_tuning.Load(path);
+	const bool isFirstLoad = !m_tuning.loaded;
+	if (!m_tuning.Load(path)) return false;
+	// only where the game starts: a reload mid-fight never turns the camera the player is holding
+	if (isFirstLoad) ApplyStartView();
+	return true;
+}
+
+void MainCamera::ApplyStartView()
+{
+	m_camera->m_pitch = m_tuning.view.startPitchDeg;
+	m_camera->SetFov(m_tuning.view.fovDeg);
+	m_baseFov = m_tuning.view.fovDeg;
 }
 
 void MainCamera::Kick(const std::string& id)
@@ -73,28 +83,30 @@ void MainCamera::PlayCounterEvent(GameObject* attacker, GameObject* victim, floa
 
 void MainCamera::DrawTuningUI()
 {
-	ImGui::SliderFloat("Enter blend seconds", &m_enterBlendSeconds, 0.01f, 1.0f);
+	ImGui::TextDisabled("sliders edit this run only: camera.json holds the numbers (Reload drops the changes)");
+	CameraTuning& tuning = m_tuning;
+	ImGui::SliderFloat("Enter blend seconds", &tuning.view.enterBlendSeconds, 0.01f, 1.0f);
 	ImGui::SeparatorText("Game pad");
 	InputManager::Get().GetPad().DrawDebugUI();
-	ImGui::SliderFloat("Pad look speed (deg/s)", &m_freeCameraProperties.padLookSpeed, 30.0f, 400.0f);
+	ImGui::SliderFloat("Pad look speed (deg/s)", &tuning.freeOrbit.padDegPerSec, 30.0f, 400.0f);
 	ImGui::SliderFloat("Stick dead zone", &InputManager::Get().GetPadForTuning().m_deadZone, 0.0f, 0.5f);
 	ImGui::SeparatorText("Follow damping (seconds, 0 = rigid)");
-	ImGui::SliderFloat("Pivot ground", &m_followDamping.pivotSmoothXZ, 0.0f, 1.0f);
-	ImGui::SliderFloat("Pivot height", &m_followDamping.pivotSmoothY, 0.0f, 1.0f);
-	ImGui::SliderFloat("Free look angles", &m_followDamping.angleSmooth, 0.0f, 0.5f);
-	ImGui::SliderFloat("Distance", &m_followDamping.distanceSmooth, 0.0f, 1.0f);
+	ImGui::SliderFloat("Pivot ground", &tuning.followDamping.pivotGroundSeconds, 0.0f, 1.0f);
+	ImGui::SliderFloat("Pivot height", &tuning.followDamping.pivotHeightSeconds, 0.0f, 1.0f);
+	ImGui::SliderFloat("Free look angles", &tuning.followDamping.angleSeconds, 0.0f, 0.5f);
+	ImGui::SliderFloat("Distance", &tuning.followDamping.distanceSeconds, 0.0f, 1.0f);
 	ImGui::SeparatorText("Collision (spring arm)");
-	ImGui::Checkbox("Arm collision", &m_collision.enabled);
-	ImGui::SliderFloat("Probe radius", &m_collision.probeRadius, 0.18f, 0.6f); // below 0.18 the near plane's corners clip
-	ImGui::SliderFloat("Chest height", &m_collision.anchorHeight, 0.3f, 2.0f);
-	ImGui::SliderFloat("Grow back (s)", &m_collision.outSmooth, 0.0f, 1.5f);
-	ImGui::Checkbox("Enemy body blocks (off: it fades)", &m_collision.enemyBlocks);
-	ImGui::SliderFloat("Root jump reset (m)", &m_collision.rootJumpReset, 0.05f, 3.0f);
+	ImGui::Checkbox("Arm collision", &tuning.collision.enabled);
+	ImGui::SliderFloat("Probe radius", &tuning.collision.probeRadius, 0.18f, 0.6f); // below 0.18 the near plane's corners clip
+	ImGui::SliderFloat("Chest height", &tuning.collision.chestHeight, 0.3f, 2.0f);
+	ImGui::SliderFloat("Grow back (s)", &tuning.collision.growBackSeconds, 0.0f, 1.5f);
+	ImGui::Checkbox("Enemy body blocks (off: it fades)", &tuning.collision.enemyBlocks);
+	ImGui::SliderFloat("Root jump reset (m)", &tuning.collision.rootJumpReset, 0.05f, 3.0f);
 	ImGui::Text("arm cap %.2f m, probe %.3f ms (world: %s)", m_collision.cap > 1e8f ? -1.0f : m_collision.cap, m_collision.probeMs,
 		m_collisionWorld != nullptr ? "arena" : "none");
 	ImGui::SeparatorText("Occlusion fade (dither)");
-	ImGui::SliderFloat("Gone at (m)", &m_fade.fadeNear, 0.0f, 1.0f);
-	ImGui::SliderFloat("Solid from (m)", &m_fade.fadeFar, 0.05f, 2.0f);
+	ImGui::SliderFloat("Gone at (m)", &tuning.occlusionFade.goneAt, 0.0f, 1.0f);
+	ImGui::SliderFloat("Solid from (m)", &tuning.occlusionFade.solidFrom, 0.05f, 2.0f);
 	ImGui::SeparatorText("Lock-on composer + framing + impulses (camera.json)");
 	if (ImGui::Button("Reload camera.json")) LoadTuning(m_tuningPath);
 	if (!m_tuning.loaded)
@@ -107,7 +119,7 @@ void MainCamera::DrawTuningUI()
 		if (const LockOnRig::Readout* r = LockReadout())
 			ImGui::Text("enemy at x %+.2f (%s), yaw %.1f (%+.1f off the axis%s), back %.2f up %.2f side %.2f", r->screenX, kZoneNames[(int)r->zone],
 				r->yaw, r->axisDriftDeg, r->driftCapped ? ", capped" : "", r->shot.back, r->shot.up, r->shot.side);
-		// sliders edit this run only (Reload drops them); each range keeps dead < soft <= hard
+		// each range keeps dead < soft <= hard
 		CameraTuning::Composer& c = m_tuning.composer;
 		ImGui::SliderFloat("Rest x", &c.centerX, -0.5f, 0.5f);
 		ImGui::SliderFloat("Dead zone", &c.deadZone, 0.0f, c.softZone - 0.01f);
@@ -134,31 +146,31 @@ void MainCamera::DrawTuningUI()
 		}
 	}
 	ImGui::SeparatorText("Impact (beat 1)");
-	ImGui::SliderFloat("Shake seconds", &m_counterProperties.shakeSeconds, 0.0f, 1.0f);
-	ImGui::SliderFloat("Shake amplitude", &m_counterProperties.shakeAmplitude, 0.0f, 2.0f);
-	ImGui::SliderFloat("Shake frequency", &m_counterProperties.shakeConfig.scale, 1.0f, 40.0f);
-	ImGui::SliderInt("Shake octaves", &m_counterProperties.shakeConfig.octaves, 1, 6);
-	ImGui::SliderFloat("Zoom seconds", &m_counterProperties.zoomSeconds, 0.0f, 1.0f);
-	ImGui::SliderFloat("Zoom amount", &m_counterProperties.zoomAmount, 0.0f, 3.0f);
-	ImGui::SliderFloat("Impact yaw", &m_counterProperties.impactYawDegrees, -45.0f, 45.0f);
+	ImGui::SliderFloat("Shake seconds", &tuning.counterImpact.shakeSeconds, 0.0f, 1.0f);
+	ImGui::SliderFloat("Shake amplitude", &tuning.counterImpact.shakeAmplitude, 0.0f, 2.0f);
+	ImGui::SliderFloat("Shake frequency", &tuning.counterImpact.shakeFrequency, 1.0f, 40.0f);
+	ImGui::SliderInt("Shake octaves", &tuning.counterImpact.shakeOctaves, 1, 6);
+	ImGui::SliderFloat("Zoom seconds", &tuning.counterImpact.zoomSeconds, 0.0f, 1.0f);
+	ImGui::SliderFloat("Zoom amount", &tuning.counterImpact.zoomAmount, 0.0f, 3.0f);
+	ImGui::SliderFloat("Impact yaw", &tuning.counterImpact.yawDeg, -45.0f, 45.0f);
 	ImGui::SeparatorText("Counter shot (beats 2-3)");
-	ImGui::SliderFloat("Yaw offset", &m_counterProperties.shotYawOffset, 0.0f, 180.0f);
-	ImGui::SliderFloat("Pitch", &m_counterProperties.shotPitch, -30.0f, 30.0f);
-	ImGui::SliderFloat("Distance", &m_counterProperties.shotDistance, 1.0f, 10.0f);
-	ImGui::SliderFloat("Height", &m_counterProperties.shotHeight, 0.0f, 3.0f);
-	ImGui::SliderFloat("Blend in", &m_counterProperties.shotBlendInSeconds, 0.01f, 1.0f);
-	ImGui::SliderFloat("Blend out", &m_counterProperties.shotBlendOutSeconds, 0.01f, 1.5f);
+	ImGui::SliderFloat("Yaw offset", &tuning.counterShot.yawOffsetDeg, 0.0f, 180.0f);
+	ImGui::SliderFloat("Pitch", &tuning.counterShot.pitchDeg, -30.0f, 30.0f);
+	ImGui::SliderFloat("Distance", &tuning.counterShot.distance, 1.0f, 10.0f);
+	ImGui::SliderFloat("Height", &tuning.counterShot.height, 0.0f, 3.0f);
+	ImGui::SliderFloat("Blend in", &tuning.counterShot.blendInSeconds, 0.01f, 1.0f);
+	ImGui::SliderFloat("Blend out", &tuning.counterShot.blendOutSeconds, 0.01f, 1.5f);
 	ImGui::SeparatorText("Hit kick (player's punches)");
-	ImGui::SliderFloat("Kick frequency (Hz)", &m_kick.frequency, 1.0f, 20.0f);
-	ImGui::SliderFloat("Kick damping", &m_kick.damping, 0.05f, 1.0f);
+	ImGui::SliderFloat("Kick frequency (Hz)", &tuning.sideKick.frequencyHz, 1.0f, 20.0f);
+	ImGui::SliderFloat("Kick damping", &tuning.sideKick.damping, 0.05f, 1.0f);
 	if (ImGui::Button("Test kick left")) KickSideways(-1.0f, 0.08f);
 	ImGui::SameLine();
 	if (ImGui::Button("Test kick right")) KickSideways(1.0f, 0.08f);
 	ImGui::SeparatorText("Perfect dodge zoom");
-	ImGui::SliderFloat("Dodge zoom amount", &m_dodgeZoomProperties.zoomAmount, 0.0f, 3.0f);
-	ImGui::SliderFloat("Dodge zoom in", &m_dodgeZoomProperties.inSeconds, 0.01f, 0.5f);
-	ImGui::SliderFloat("Dodge zoom out", &m_dodgeZoomProperties.outSeconds, 0.01f, 1.0f);
-	ImGui::SliderFloat("Dodge min distance", &m_dodgeZoomProperties.minDistance, 0.3f, 3.0f);
+	ImGui::SliderFloat("Dodge zoom amount", &tuning.dodgeZoom.amount, 0.0f, 3.0f);
+	ImGui::SliderFloat("Dodge zoom in", &tuning.dodgeZoom.inSeconds, 0.01f, 0.5f);
+	ImGui::SliderFloat("Dodge zoom out", &tuning.dodgeZoom.outSeconds, 0.01f, 1.0f);
+	ImGui::SliderFloat("Dodge min distance", &tuning.dodgeZoom.minDistance, 0.05f, 3.0f);
 	if (ImGui::Button("Test dodge zoom")) PlayDodgeZoom(0.6f);
 }
 
@@ -171,8 +183,8 @@ void MainCamera::ApplyOrbit(const Orbit& stateOrbit, bool rootAtPlayer)
 	Orbit orbit = stateOrbit;
 	if (m_dodgeZoomProperties.weight > 0.0f)
 	{
-		float zoomed = orbit.distance - m_dodgeZoomProperties.zoomAmount * m_dodgeZoomProperties.weight;
-		orbit.distance = (std::max)(zoomed, (std::min)(orbit.distance, m_dodgeZoomProperties.minDistance));
+		float zoomed = orbit.distance - m_tuning.dodgeZoom.amount * m_dodgeZoomProperties.weight;
+		orbit.distance = (std::max)(zoomed, (std::min)(orbit.distance, m_tuning.dodgeZoom.minDistance));
 	}
 
 	m_lastOrbit = orbit; // un-shaken: blends start from the framing, not from a shaken frame
@@ -186,9 +198,10 @@ void MainCamera::ApplyOrbit(const Orbit& stateOrbit, bool rootAtPlayer)
 		float envelope = k < m_shake.sustain ? 1.0f : 1.0f - (k - m_shake.sustain) / (std::max)(1.0f - m_shake.sustain, 0.001f);
 		if (m_shake.rampIn > 0.0f) envelope *= (std::min)(1.0f, m_shake.time / m_shake.rampIn);
 		float a = m_shake.amplitude * std::clamp(envelope, 0.0f, 1.0f);
-		offset.x += m_shake.noise.octaveNoise(m_shake.time, m_shake.config) * a;
-		offset.y += m_shake.noise.octaveNoise(m_shake.time + 1000.0f, m_shake.config) * a;
-		offset.z += m_shake.noise.octaveNoise(m_shake.time + 2000.0f, m_shake.config) * a * 0.5f;
+		const PerlinConfig noise{ m_tuning.shake.frequency, 1.0f, m_tuning.shake.octaves };
+		offset.x += m_shake.noise.octaveNoise(m_shake.time, noise) * a;
+		offset.y += m_shake.noise.octaveNoise(m_shake.time + 1000.0f, noise) * a;
+		offset.z += m_shake.noise.octaveNoise(m_shake.time + 2000.0f, noise) * a * 0.5f;
 	}
 
 	float yawRad = DirectX::XMConvertToRadians(orbit.yaw);
@@ -263,43 +276,46 @@ float MainCamera::ProbeArm(const DirectX::XMFLOAT3& root, const DirectX::XMFLOAT
 	const DirectX::XMFLOAT3 d{ eye.x - root.x, eye.y - root.y, eye.z - root.z };
 	const float length = sqrtf(d.x * d.x + d.y * d.y + d.z * d.z);
 	if (length < 1e-4f) return length;
-	const float r = m_collision.probeRadius;
+	const float probeRadius = m_tuning.collision.probeRadius;
 	float freeLength = length;
 
 	if (m_collisionWorld != nullptr)
 	{
 		// sphere sweep approximated by a cone of 5 rays (中心 + 4 本): from the root to the eye and to 4 points
-		// `r` around it. Starting all at the root means no ray starts inside a wall the player is touching.
+		// `probeRadius` around it. Starting all at the root means no ray starts inside a wall the player is touching.
 		DirectX::XMFLOAT3 side{ d.z, 0.0f, -d.x };                 // horizontal, across the arm
 		float sideLength = sqrtf(side.x * side.x + side.z * side.z);
 		if (sideLength < 1e-4f) side = { 1.0f, 0.0f, 0.0f }; else { side.x /= sideLength; side.z /= sideLength; }
 		DirectX::XMFLOAT3 up{ side.y * d.z - side.z * d.y, side.z * d.x - side.x * d.z, side.x * d.y - side.y * d.x }; // across, the other way
 		const float upLength = sqrtf(up.x * up.x + up.y * up.y + up.z * up.z);
 		up = { up.x / upLength, up.y / upLength, up.z / upLength };
-		const DirectX::XMFLOAT3 offsets[5] = { { 0, 0, 0 }, { side.x * r, 0, side.z * r }, { -side.x * r, 0, -side.z * r },
-			{ up.x * r, up.y * r, up.z * r }, { -up.x * r, -up.y * r, -up.z * r } };
+		const DirectX::XMFLOAT3 offsets[5] = { { 0, 0, 0 }, { side.x * probeRadius, 0, side.z * probeRadius }, { -side.x * probeRadius, 0, -side.z * probeRadius },
+			{ up.x * probeRadius, up.y * probeRadius, up.z * probeRadius }, { -up.x * probeRadius, -up.y * probeRadius, -up.z * probeRadius } };
 		for (const DirectX::XMFLOAT3& o : offsets)
 		{
 			float f = 1.0f;
 			if (m_collisionWorld->Raycast(root, { eye.x + o.x, eye.y + o.y, eye.z + o.z }, f))
-				freeLength = (std::min)(freeLength, f * length - r); // the probe's centre stops r before the wall
+				freeLength = (std::min)(freeLength, f * length - probeRadius); // the probe's centre stops probeRadius before the wall
 		}
 	}
 
-	if (m_collision.enemyBlocks && m_enemy != nullptr)
+	if (m_tuning.collision.enemyBlocks && m_enemy != nullptr)
 	{
 		// vertical cylinder grown by the probe radius: ray vs circle on the ground plane, then the height range
-		const DirectX::XMFLOAT3 e = m_enemy->transform->GetPosition();
-		const float R = m_collision.enemyRadius + r;
-		const float px = root.x - e.x, pz = root.z - e.z;
-		const float a = d.x * d.x + d.z * d.z, b = 2.0f * (px * d.x + pz * d.z), c = px * px + pz * pz - R * R;
-		const float disc = b * b - 4.0f * a * c;
-		if (c > 0.0f && a > 1e-6f && disc >= 0.0f) // c <= 0: the root is inside it: nothing better to do
+		const DirectX::XMFLOAT3 enemyFeet = m_enemy->transform->GetPosition();
+		const float reach = m_collision.enemyRadius + probeRadius;
+		const float px = root.x - enemyFeet.x, pz = root.z - enemyFeet.z;
+		// |root + d * share - enemy|^2 = reach^2 on the ground plane: quadratic * share^2 + linear * share + constant = 0
+		const float quadratic = d.x * d.x + d.z * d.z;
+		const float linear = 2.0f * (px * d.x + pz * d.z);
+		const float constant = px * px + pz * pz - reach * reach;
+		const float discriminant = linear * linear - 4.0f * quadratic * constant;
+		if (constant > 0.0f && quadratic > 1e-6f && discriminant >= 0.0f) // constant <= 0: the root is inside it: nothing better to do
 		{
-			const float t = (-b - sqrtf(disc)) / (2.0f * a);
-			const float y = root.y + d.y * t;
-			if (t >= 0.0f && t <= 1.0f && y >= e.y - r && y <= e.y + m_collision.enemyHeight + r)
-				freeLength = (std::min)(freeLength, t * length);
+			const float share = (-linear - sqrtf(discriminant)) / (2.0f * quadratic);
+			const float hitHeight = root.y + d.y * share;
+			if (share >= 0.0f && share <= 1.0f && hitHeight >= enemyFeet.y - probeRadius && hitHeight <= enemyFeet.y + m_collision.enemyHeight + probeRadius)
+				freeLength = (std::min)(freeLength, share * length);
 		}
 	}
 	// review 6 N6: a hit wins (no minimum arm pushing the eye back into the wall); the body fades instead. The
@@ -310,8 +326,9 @@ float MainCamera::ProbeArm(const DirectX::XMFLOAT3& root, const DirectX::XMFLOAT
 DirectX::XMFLOAT3 MainCamera::ResolveCollision(const DirectX::XMFLOAT3& eye, const DirectX::XMFLOAT3& look, bool rootAtPlayer)
 {
 	CollisionProperties& c = m_collision;
+	const CameraTuning::Collision& arm = m_tuning.collision;
 	// authored shots (the intro) place the camera on purpose; with no player there is no arm
-	if (!c.enabled || m_player == nullptr || m_cinematic.active)
+	if (!arm.enabled || m_player == nullptr || m_cinematic.active)
 	{
 		c.cap = 1e9f;
 		c.capVelocity = 0.0f;
@@ -321,7 +338,7 @@ DirectX::XMFLOAT3 MainCamera::ResolveCollision(const DirectX::XMFLOAT3& eye, con
 	QueryPerformanceCounter(&t0);
 
 	const DirectX::XMFLOAT3 p = m_player->transform->GetPosition();
-	const DirectX::XMFLOAT3 chest{ p.x, p.y + c.anchorHeight, p.z };
+	const DirectX::XMFLOAT3 chest{ p.x, p.y + arm.chestHeight, p.z };
 	DirectX::XMFLOAT3 root = rootAtPlayer ? chest : look;
 	if (!rootAtPlayer && m_collisionWorld != nullptr)
 	{
@@ -331,8 +348,8 @@ DirectX::XMFLOAT3 MainCamera::ResolveCollision(const DirectX::XMFLOAT3& eye, con
 		float f = 1.0f;
 		if (lookLength > 1e-4f && m_collisionWorld->Raycast(chest, look, f))
 		{
-			const float k = (std::max)(0.0f, f - c.probeRadius / lookLength);
-			root = { chest.x + toLook.x * k, chest.y + toLook.y * k, chest.z + toLook.z * k };
+			const float share = (std::max)(0.0f, f - arm.probeRadius / lookLength);
+			root = { chest.x + toLook.x * share, chest.y + toLook.y * share, chest.z + toLook.z * share };
 		}
 	}
 	const DirectX::XMFLOAT3 d{ eye.x - root.x, eye.y - root.y, eye.z - root.z };
@@ -341,7 +358,7 @@ DirectX::XMFLOAT3 MainCamera::ResolveCollision(const DirectX::XMFLOAT3& eye, con
 
 	c.lastFreeLength = ProbeArm(root, eye);
 	const float jx = root.x - c.lastRoot.x, jy = root.y - c.lastRoot.y, jz = root.z - c.lastRoot.z;
-	if (rootAtPlayer != c.lastRootAtPlayer || jx * jx + jy * jy + jz * jz > c.rootJumpReset * c.rootJumpReset)
+	if (rootAtPlayer != c.lastRootAtPlayer || jx * jx + jy * jy + jz * jz > arm.rootJumpReset * arm.rootJumpReset)
 	{
 		// review 7 R1: the old cap was measured from another point (a counter starting from lock-on at a wall put
 		// the eye between the fighters): start from this root's own free length
@@ -352,7 +369,7 @@ DirectX::XMFLOAT3 MainCamera::ResolveCollision(const DirectX::XMFLOAT3& eye, con
 	c.lastRootAtPlayer = rootAtPlayer;
 	if (c.lastFreeLength < c.cap) { c.cap = c.lastFreeLength; c.capVelocity = 0.0f; }               // fast in: at once
 	else if (c.cap >= c.lastLength - 1e-3f) { c.cap = c.lastFreeLength; c.capVelocity = 0.0f; }     // the cap wasn't limiting: follow exactly
-	else c.cap = SmoothDamp(c.cap, c.lastFreeLength, c.capVelocity, c.outSmooth, m_frameDt);        // slow out
+	else c.cap = SmoothDamp(c.cap, c.lastFreeLength, c.capVelocity, arm.growBackSeconds, m_frameDt); // slow out
 	c.lastLength = length;
 	const float k = (std::min)(length, c.cap) / length;
 
@@ -368,8 +385,9 @@ float MainCamera::OcclusionFade(const DirectX::XMFLOAT3& feet, float radius, flo
 	const float y = std::clamp(m_shownEye.y, feet.y, feet.y + height);
 	const float dx = m_shownEye.x - feet.x, dy = m_shownEye.y - y, dz = m_shownEye.z - feet.z;
 	const float gap = sqrtf(dx * dx + dy * dy + dz * dz) - radius;
-	const float span = (std::max)(m_fade.fadeFar - m_fade.fadeNear, 1e-3f);
-	return std::clamp((gap - m_fade.fadeNear) / span, 0.0f, 1.0f);
+	const CameraTuning::OcclusionFade& fade = m_tuning.occlusionFade;
+	const float span = (std::max)(fade.solidFrom - fade.goneAt, 1e-3f);
+	return std::clamp((gap - fade.goneAt) / span, 0.0f, 1.0f);
 }
 
 void MainCamera::BeginEnterBlend()
@@ -377,7 +395,7 @@ void MainCamera::BeginEnterBlend()
 	if (!m_hasLastOrbit) { m_enterBlendTime = -1.0f; return; } // very first state: nothing on screen to blend from
 	m_enterFrom = m_lastOrbit;
 	m_enterBlendTime = 0.0f;
-	m_activeEnterBlendSeconds = m_nextEnterBlendSeconds > 0.0f ? m_nextEnterBlendSeconds : m_enterBlendSeconds;
+	m_activeEnterBlendSeconds = m_nextEnterBlendSeconds > 0.0f ? m_nextEnterBlendSeconds : m_tuning.view.enterBlendSeconds;
 	m_nextEnterBlendSeconds = -1.0f;
 }
 
@@ -449,14 +467,14 @@ MainCamera::Orbit MainCamera::DampOrbit(const Orbit& target, float angleSmooth, 
 		d.valid = true;
 		return target;
 	}
-	const FollowDampingProperties& p = m_followDamping;
-	d.shown.pivot.x = SmoothDamp(d.shown.pivot.x, target.pivot.x, d.velocity.pivot.x, p.pivotSmoothXZ, deltaTime);
-	d.shown.pivot.z = SmoothDamp(d.shown.pivot.z, target.pivot.z, d.velocity.pivot.z, p.pivotSmoothXZ, deltaTime);
-	d.shown.pivot.y = SmoothDamp(d.shown.pivot.y, target.pivot.y, d.velocity.pivot.y, p.pivotSmoothY, deltaTime);
+	const CameraTuning::FollowDamping& damping = m_tuning.followDamping;
+	d.shown.pivot.x = SmoothDamp(d.shown.pivot.x, target.pivot.x, d.velocity.pivot.x, damping.pivotGroundSeconds, deltaTime);
+	d.shown.pivot.z = SmoothDamp(d.shown.pivot.z, target.pivot.z, d.velocity.pivot.z, damping.pivotGroundSeconds, deltaTime);
+	d.shown.pivot.y = SmoothDamp(d.shown.pivot.y, target.pivot.y, d.velocity.pivot.y, damping.pivotHeightSeconds, deltaTime);
 	const float yawTarget = d.shown.yaw + ShortestAngle(d.shown.yaw, target.yaw); // never the long way round
 	d.shown.yaw = SmoothDamp(d.shown.yaw, yawTarget, d.velocity.yaw, angleSmooth, deltaTime);
 	d.shown.pitch = SmoothDamp(d.shown.pitch, target.pitch, d.velocity.pitch, angleSmooth, deltaTime);
-	d.shown.distance = SmoothDamp(d.shown.distance, target.distance, d.velocity.distance, p.distanceSmooth, deltaTime);
+	d.shown.distance = SmoothDamp(d.shown.distance, target.distance, d.velocity.distance, damping.distanceSeconds, deltaTime);
 	return d.shown;
 }
 
@@ -493,25 +511,26 @@ void MainCamera::SetupStateMachine()
 			if (m_player == nullptr) return; // SetTargets() not called yet
 
 			InputManager& input = InputManager::Get();
-			m_camera->m_yaw += -input.GetMouseDeltaX() * m_freeCameraProperties.lookSpeed;
-			m_camera->m_pitch += -input.GetMouseDeltaY() * m_freeCameraProperties.lookSpeed;
+			const CameraTuning::FreeOrbit& orbit = m_tuning.freeOrbit;
+			m_camera->m_yaw += -input.GetMouseDeltaX() * orbit.mouseDegPerCount;
+			m_camera->m_pitch += -input.GetMouseDeltaY() * orbit.mouseDegPerCount;
 			// pad: right stick, same directions as the mouse (stick right = look right, up = look up)
 			DirectX::XMFLOAT2 look = input.GetPad().GetRightStick();
-			m_camera->m_yaw += -look.x * m_freeCameraProperties.padLookSpeed * deltaTime;
-			m_camera->m_pitch += look.y * m_freeCameraProperties.padLookSpeed * deltaTime;
+			m_camera->m_yaw += -look.x * orbit.padDegPerSec * deltaTime;
+			m_camera->m_pitch += look.y * orbit.padDegPerSec * deltaTime;
 
-			if (m_camera->m_pitch > m_freeCameraProperties.maxPitch) { m_camera->m_pitch = m_freeCameraProperties.maxPitch; }
-			if (m_camera->m_pitch < m_freeCameraProperties.minPitch) { m_camera->m_pitch = m_freeCameraProperties.minPitch; }
+			if (m_camera->m_pitch > orbit.maxPitchDeg) { m_camera->m_pitch = orbit.maxPitchDeg; }
+			if (m_camera->m_pitch < orbit.minPitchDeg) { m_camera->m_pitch = orbit.minPitchDeg; }
 
 			DirectX::XMFLOAT3 playerPos = m_player->transform->GetPosition();
 			Orbit target;
-			target.pivot = { playerPos.x, playerPos.y + m_freeCameraProperties.pivotHeight, playerPos.z };
+			target.pivot = { playerPos.x, playerPos.y + orbit.pivotHeight, playerPos.z };
 			target.yaw = m_camera->m_yaw;
 			target.pitch = m_camera->m_pitch;
-			target.distance = m_freeCameraProperties.orbitDistance;
+			target.distance = orbit.distance;
 			// the input (m_yaw / m_pitch) and the player's move direction stay exact; only what is SHOWN is damped
-			Orbit shown = DampOrbit(target, m_followDamping.angleSmooth, deltaTime);
-			shown.pitch = std::clamp(shown.pitch, m_freeCameraProperties.minPitch, m_freeCameraProperties.maxPitch); // a reversing target can't push it past
+			Orbit shown = DampOrbit(target, m_tuning.followDamping.angleSeconds, deltaTime);
+			shown.pitch = std::clamp(shown.pitch, orbit.minPitchDeg, orbit.maxPitchDeg); // a reversing target can't push it past
 			m_damper.shown.pitch = shown.pitch;
 			ApplyWithEnterBlend(shown, deltaTime);
 		}
@@ -536,12 +555,12 @@ void MainCamera::SetupStateMachine()
 					m_camera->m_yaw = DirectX::XMConvertToDegrees(atan2f(e.x - playerPos.x, e.z - playerPos.z));
 				}
 				Orbit target;
-				target.pivot = { playerPos.x, playerPos.y + m_freeCameraProperties.pivotHeight, playerPos.z };
+				target.pivot = { playerPos.x, playerPos.y + m_tuning.freeOrbit.pivotHeight, playerPos.z };
 				target.yaw = m_camera->m_yaw;
 				target.pitch = m_camera->m_pitch;
-				target.distance = m_freeCameraProperties.orbitDistance;
+				target.distance = m_tuning.freeOrbit.distance;
 				m_lockFollow.valid = false; // the enemy comes back: the rig starts from the screen, not an old framing
-				ApplyWithEnterBlend(DampOrbit(target, m_followDamping.angleSmooth, deltaTime), deltaTime);
+				ApplyWithEnterBlend(DampOrbit(target, m_tuning.followDamping.angleSeconds, deltaTime), deltaTime);
 				return;
 			}
 
@@ -558,6 +577,8 @@ void MainCamera::SetupStateMachine()
 	counter.SetOnUpdate([this](float deltaTime)
 		{
 			CounterProperties& cProperties = m_counterProperties;
+			const CameraTuning::CounterImpact& impact = m_tuning.counterImpact;
+			const CameraTuning::CounterShot& shotTuning = m_tuning.counterShot;
 
 			// 1. Start fresh from the base every frame. Nothing below writes back into base or m_camera->m_yaw,
 			//    so the blends can't pile up frame after frame, and when w returns to 0 we are back where we started.
@@ -568,18 +589,18 @@ void MainCamera::SetupStateMachine()
 			{
 				cProperties.shotTime += deltaTime;
 				float w; // 0 = normal framing, 1 = full counter shot
-				if (cProperties.shotTime < cProperties.shotBlendInSeconds)                                 w = cProperties.shotTime / cProperties.shotBlendInSeconds;
-				else if (cProperties.shotTime < cProperties.shotHoldSeconds)                               w = 1.0f;
-				else if (cProperties.shotTime < cProperties.shotHoldSeconds + cProperties.shotBlendOutSeconds)       w = 1.0f - (cProperties.shotTime - cProperties.shotHoldSeconds) / cProperties.shotBlendOutSeconds;
+				if (cProperties.shotTime < shotTuning.blendInSeconds)                                    w = cProperties.shotTime / shotTuning.blendInSeconds;
+				else if (cProperties.shotTime < cProperties.shotHoldSeconds)                             w = 1.0f;
+				else if (cProperties.shotTime < cProperties.shotHoldSeconds + shotTuning.blendOutSeconds) w = 1.0f - (cProperties.shotTime - cProperties.shotHoldSeconds) / shotTuning.blendOutSeconds;
 				else { w = 0.0f; cProperties.shotTime = -1.0f; }
 
 				DirectX::XMFLOAT3 a = cProperties.shotA->transform->GetPosition();
 				DirectX::XMFLOAT3 b = cProperties.shotB->transform->GetPosition();
 				Orbit shot;
-				shot.pivot = { (a.x + b.x) * 0.5f, (a.y + b.y) * 0.5f + cProperties.shotHeight, (a.z + b.z) * 0.5f };
-				shot.yaw = DirectX::XMConvertToDegrees(atan2f(b.x - a.x, b.z - a.z)) + cProperties.shotYawOffset;
-				shot.pitch = cProperties.shotPitch;
-				shot.distance = cProperties.shotDistance;
+				shot.pivot = { (a.x + b.x) * 0.5f, (a.y + b.y) * 0.5f + shotTuning.height, (a.z + b.z) * 0.5f };
+				shot.yaw = DirectX::XMConvertToDegrees(atan2f(b.x - a.x, b.z - a.z)) + shotTuning.yawOffsetDeg;
+				shot.pitch = shotTuning.pitchDeg;
+				shot.distance = shotTuning.distance;
 
 				shown = LerpOrbit(cProperties.base, shot, w);
 			}
@@ -588,19 +609,20 @@ void MainCamera::SetupStateMachine()
 			if (cProperties.impactTime >= 0.0f)
 			{
 				cProperties.impactTime += deltaTime;
-				if (cProperties.impactTime < cProperties.zoomSeconds)
+				if (cProperties.impactTime < impact.zoomSeconds)
 				{
-					float bump = sinf(cProperties.impactTime / cProperties.zoomSeconds * DirectX::XM_PI); // 0 -> peak -> 0: nothing jumps when it ends
-					shown.distance -= cProperties.zoomAmount * bump;
-					shown.yaw += cProperties.impactYawDegrees * bump;
+					float bump = sinf(cProperties.impactTime / impact.zoomSeconds * DirectX::XM_PI); // 0 -> peak -> 0: nothing jumps when it ends
+					shown.distance -= impact.zoomAmount * bump;
+					shown.yaw += impact.yawDeg * bump;
 				}
-				if (cProperties.impactTime < cProperties.shakeSeconds)
+				if (cProperties.impactTime < impact.shakeSeconds)
 				{
-					float falloff = 1.0f - cProperties.impactTime / cProperties.shakeSeconds; // its OWN duration, so it fades to exactly 0
-					shown.pivot.x += cProperties.shakeNoise.octaveNoise(cProperties.impactTime, cProperties.shakeConfig) * cProperties.shakeAmplitude * falloff;
-					shown.pivot.y += cProperties.shakeNoise.octaveNoise(cProperties.impactTime + 1000.0f, cProperties.shakeConfig) * cProperties.shakeAmplitude * falloff;
+					float falloff = 1.0f - cProperties.impactTime / impact.shakeSeconds; // its OWN duration, so it fades to exactly 0
+					const PerlinConfig noise{ impact.shakeFrequency, 1.0f, impact.shakeOctaves };
+					shown.pivot.x += cProperties.shakeNoise.octaveNoise(cProperties.impactTime, noise) * impact.shakeAmplitude * falloff;
+					shown.pivot.y += cProperties.shakeNoise.octaveNoise(cProperties.impactTime + 1000.0f, noise) * impact.shakeAmplitude * falloff;
 				}
-				if (cProperties.impactTime >= (std::max)(cProperties.zoomSeconds, cProperties.shakeSeconds)) cProperties.impactTime = -1.0f;
+				if (cProperties.impactTime >= (std::max)(impact.zoomSeconds, impact.shakeSeconds)) cProperties.impactTime = -1.0f;
 			}
 
 			// 4. The screen gets ONLY the layered result.
@@ -618,20 +640,21 @@ void MainCamera::SetupStateMachine()
 	eventFocus.SetOnUpdate([this](float deltaTime)
 		{
 			EventFocusProperties& f = m_eventFocusProperties;
+			const CameraTuning::EventFocus& focus = m_tuning.eventFocus;
 			if (f.focusTarget == nullptr) return;
 
 			f.focusTime += deltaTime;
-			float t = std::clamp(f.focusTime / f.focusBlendSeconds, 0.0f, 1.0f);
-			float blend = t * t * (3.0f - 2.0f * t);
+			float progress = std::clamp(f.focusTime / focus.blendSeconds, 0.0f, 1.0f);
+			float blend = progress * progress * (3.0f - 2.0f * progress);
 
 			DirectX::XMFLOAT3 targetPos = f.focusTarget->transform->GetPosition();
 			Orbit shown;
 			shown.pivot.x = f.base.pivot.x + (targetPos.x - f.base.pivot.x) * blend;
-			shown.pivot.y = f.base.pivot.y + (targetPos.y + f.focusHeight - f.base.pivot.y) * blend;
+			shown.pivot.y = f.base.pivot.y + (targetPos.y + focus.height - f.base.pivot.y) * blend;
 			shown.pivot.z = f.base.pivot.z + (targetPos.z - f.base.pivot.z) * blend;
-			shown.yaw = f.base.yaw + f.focusOrbitDegPerSec * f.focusTime;
-			shown.pitch = f.base.pitch + (f.focusPitch - f.base.pitch) * blend;
-			shown.distance = f.base.distance + (f.orbitDistance - f.base.distance) * blend;
+			shown.yaw = f.base.yaw + focus.orbitDegPerSec * f.focusTime;
+			shown.pitch = f.base.pitch + (focus.pitchDeg - f.base.pitch) * blend;
+			shown.distance = f.base.distance + (focus.distance - f.base.distance) * blend;
 
 			m_camera->m_yaw = shown.yaw; // keep the player's move direction matching the screen
 			m_camera->m_pitch = shown.pitch;
@@ -756,9 +779,10 @@ void MainCamera::UpdateDodgeZoom(float deltaTime)
 
 	z.time += deltaTime;
 	float w; // same in / hold / out shape as the counter shot
-	if (z.time < z.inSeconds)                       w = z.time / z.inSeconds;
-	else if (z.time < z.holdSeconds)                w = 1.0f;
-	else if (z.time < z.holdSeconds + z.outSeconds) w = 1.0f - (z.time - z.holdSeconds) / z.outSeconds;
+	const CameraTuning::DodgeZoom& zoom = m_tuning.dodgeZoom;
+	if (z.time < zoom.inSeconds)                       w = z.time / zoom.inSeconds;
+	else if (z.time < z.holdSeconds)                   w = 1.0f;
+	else if (z.time < z.holdSeconds + zoom.outSeconds) w = 1.0f - (z.time - z.holdSeconds) / zoom.outSeconds;
 	else { w = 0.0f; z.time = -1.0f; }
 
 	z.weight = w * w * (3.0f - 2.0f * w); // smoothstep: no sudden start or stop
@@ -800,10 +824,10 @@ void MainCamera::KickSideways(float side, float peak)
 	DirectX::XMFLOAT3 right{ -cosf(yawRad), 0.0f, sinf(yawRad) };
 	// a damped spring started at rest with speed v first swings out to (v / w) * e^(-z / s * atan(s / z)),
 	// w = 2 pi f, z = damping, s = sqrt(1 - z^2): pick v so that swing is `peak` metres
-	float omega = 2.0f * DirectX::XM_PI * m_kick.frequency;
-	float z = std::clamp(m_kick.damping, 0.01f, 0.99f);
-	float s = sqrtf(1.0f - z * z);
-	float firstSwing = expf(-z / s * atanf(s / z));
+	float omega = 2.0f * DirectX::XM_PI * m_tuning.sideKick.frequencyHz;
+	float dampingRatio = std::clamp(m_tuning.sideKick.damping, 0.01f, 0.99f);
+	float oscillation = sqrtf(1.0f - dampingRatio * dampingRatio);
+	float firstSwing = expf(-dampingRatio / oscillation * atanf(oscillation / dampingRatio));
 	float v = side * peak * omega / firstSwing;
 	m_kick.velocity.x += right.x * v;
 	m_kick.velocity.z += right.z * v;
@@ -823,7 +847,8 @@ void MainCamera::UpdateShakeAndFov(float deltaTime)
 	// kick spring: a = -omega^2 x - 2 damping omega v, in small steps (<= 1/240 s) so it stays stable. Real time: it plays
 	// through the hit stop.
 	{
-		float omega = 2.0f * DirectX::XM_PI * m_kick.frequency;
+		const CameraTuning::SideKick& spring = m_tuning.sideKick;
+		float omega = 2.0f * DirectX::XM_PI * spring.frequencyHz;
 		const int steps = (std::max)(4, (int)std::ceil(deltaTime * 240.0f)); // a long frame (loading hitch) gets more steps, so it can't blow up
 		float h = deltaTime / steps;
 		float* x[3] = { &m_kick.offset.x, &m_kick.offset.y, &m_kick.offset.z };
@@ -831,7 +856,7 @@ void MainCamera::UpdateShakeAndFov(float deltaTime)
 		for (int s = 0; s < steps; ++s)
 			for (int i = 0; i < 3; ++i)
 			{
-				*v[i] += (-omega * omega * *x[i] - 2.0f * m_kick.damping * omega * *v[i]) * h;
+				*v[i] += (-omega * omega * *x[i] - 2.0f * spring.damping * omega * *v[i]) * h;
 				*x[i] += *v[i] * h;
 			}
 	}
