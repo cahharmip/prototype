@@ -20,9 +20,9 @@
 #include "../Timeline/ActorTimelines.h"
 #include "../Timeline/EnemyAttackTest.h"
 #include "../Timeline/TimelineFile.h"
+#include "EnemyAIController.h"
 #include <filesystem>
 #include <unordered_map>
-#include <random>
 #include "../../Engine/Core/Headless.h"
 
 class ParticleSystem;
@@ -105,7 +105,7 @@ public:
 	// the next attack (run-in or after a roar) is this timeline and the cooldown ends now; the enemy's own states bring it in
 	// the effects its attacks' vfx bars play (the scene's library); none set = they play nothing
 	void SetVfx(VfxLibrary* vfx) { m_vfx = vfx; }
-	void ForceNextAttack(const std::string& timeline) { m_headlessAttack = timeline; m_attackCooldown = 0.0f; }
+	void ForceNextAttack(const std::string& timeline) { m_ai.ForceNextAttack(timeline); }
 	// tuning help (enemy_attack_test.json): every attack is the same one, so a change can be watched again and again;
 	// each call moves to the next attack (its timeline files, by name), after the last one it is off
 	void CycleRepeatAttack();
@@ -156,7 +156,6 @@ private:
 	void PostToDirector(const char* id, const std::string& name);
 	EnemyAttackEvents::Names m_directorEventNames;
 	std::vector<std::string> m_refusedAttacks;
-	const char* PickAttack();
 	void MoveForward(float distance);
 	void OrbitTarget(float arcLength);
 	void StartFlinch();
@@ -204,27 +203,18 @@ private:
 	EventBoard* m_directorInbox = nullptr;
 
 	float m_moveSpeed = 1.0f;
-	float m_attackRange = 4.0f;
-	float m_attackCooldownTime = 1.0f;
-	float m_attackCooldown = 10.0f;
 	float m_trackDegPerFrame = 6.0f;
 	MotionMemory m_motion;
 	ParticleSystem* m_particles = nullptr;
 	int m_slamRingPoints = 16;   // bursts around the edge: the ring shows the slam radius
-	int m_nextAttack = 0;        // cycles through the attacks
-	int m_forcedAttack = -1;     // F1 -> Enemy -> Next attack: -1 = cycle, else always this one (for recording)
-	const char* m_pendingAttack = "attack"; // what Attacking plays: set by Approaching (run-in) or Roaring (cycle)
+	EnemyAIController m_ai;                  // its decisions: cooldown, roar or run in, strafe side, the next attack
+	std::string m_pendingAttack = "attack"; // what Attacking plays: picked by Approaching (run-in) or Roaring (cycle)
 
 	// Movement between attacks (the run / strafe clips are in place, so the code moves the body)
 	float m_runSpeed = 5.0f;        // TUNE: world units / s, match the feet
-	float m_runInDistance = 2.5f;   // TUNE: Approaching stops and hooks at this distance
 	float m_strafeSpeed = 1.5f;     // TUNE: world units / s around the player
 	float m_strafeSign = 1.0f;      // +1 = to the enemy's right, -1 = left (picked at random)
 	bool m_flipStrafe = false;      // F1: if the body slides against the legs, tick this
-	std::mt19937 m_rng{ Headless::Active() ? Headless::Seed() : std::random_device{}() }; // headless: --seed fixes the strafe side and the run-in attack pick
-	// headless enemy_attack: the forced timeline waits here until the next attack pick, which then uses it
-	void ApplyHeadlessAttack() { if (m_headlessAttack.empty()) return; m_headlessPending = m_headlessAttack; m_headlessAttack.clear(); m_pendingAttack = m_headlessPending.c_str(); }
-	std::string m_headlessAttack, m_headlessPending; // m_pendingAttack points into m_headlessPending
 
 	// Stagger: hits fill the gauge (the stagger attribute, written by the Status resolver); full -> Hurt state.
 	// Below that a hit only bends the spine (flinch).

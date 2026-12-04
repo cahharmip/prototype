@@ -20,12 +20,6 @@
 
 namespace
 {
-	// after a roar: timeline names for the Attacking state; same order as the "Next attack" list in DrawTuningUI (after "cycle")
-	const char* kAttackNames[] = { "attack", "attack_pattern1", "attack_pattern2", "attack_pattern3" };
-	constexpr int kAttackCount = (int)std::size(kAttackNames);
-	// after a run-in: one of these, picked at random each time (basic = hook L + R, the fastest; pattern 1 = punch,
-	// hook, thrust). Basic is never in the roar cycle.
-	const char* kRunInAttacks[] = { "attack_basic", "attack_pattern1" };
 	// the timelines its own states play by name: every other file in its timeline folder is an attack
 	const char* kStateTimelines[] = { "idle", "death", "hurt", "countered", "run", "strafe_left", "strafe_right", "roar_once" };
 
@@ -64,7 +58,6 @@ namespace
 			if (name == HitReaction::KindName((HitReaction::Kind)kind)) return (HitReaction::Kind)kind;
 		return HitReaction::Kind::Hurt;
 	}
-	constexpr int kRunInAttackCount = (int)std::size(kRunInAttacks);
 	// its C++ dust ring drops where this attack box opens (the slam), as wide as the box, and the intro's landing dust
 	// is the same ring: its body must have it
 	constexpr const char* kSlamRingBox = "slam";
@@ -101,8 +94,8 @@ bool Enemy::Load(const std::string& actorId, const std::string& actorFile, const
 		if (!std::filesystem::exists(ActorTimelines::PathOf(actorId, name)))
 			problems.push_back(std::string("timelines: its states play \"") + name + "\", there is no " + ActorTimelines::PathOf(actorId, name));
 	const std::vector<std::string> names = AttackNames(actorId);
-	std::vector<std::string> picked(std::begin(kAttackNames), std::end(kAttackNames));
-	for (const char* name : kRunInAttacks)
+	std::vector<std::string> picked = EnemyAIController::CycleAttacks();
+	for (const std::string& name : EnemyAIController::RunInAttacks())
 		if (std::find(picked.begin(), picked.end(), name) == picked.end()) picked.push_back(name);
 	for (const std::string& name : picked)
 		if (std::find(names.begin(), names.end(), name) == names.end())
@@ -184,11 +177,12 @@ void Enemy::DrawTuningUI()
 	ImGui::SliderFloat("Head return deg/s", &m_headReturnDegPerSec, 30.0f, 1000.0f);
 	ImGui::SliderFloat3("Neck twist axis", &m_headTwistAxis.x, -1.0f, 1.0f);
 	ImGui::SliderFloat("Track deg/frame", &m_trackDegPerFrame, 0.0f, 20.0f);
-	ImGui::SliderFloat("Attack range", &m_attackRange, 1.0f, 10.0f);
+	EnemyAIController::Tuning& aiTuning = m_ai.GetTuning();
+	ImGui::SliderFloat("Attack range", &aiTuning.attackRange, 1.0f, 10.0f);
 	ImGui::SeparatorText("Attacks");
 	const char* attackItems[] = { "cycle", "swipe", "pattern 1 (punch, hook, thrust)", "pattern 2 (punch, hook, swipe)", "pattern 3 (sequence + slam)" }; // after a roar; a run-in picks basic or pattern 1 at random
-	int forced = m_forcedAttack + 1; // list index 0 = cycle
-	if (ImGui::Combo("Next attack", &forced, attackItems, IM_ARRAYSIZE(attackItems))) m_forcedAttack = forced - 1;
+	int forced = aiTuning.forcedAttack + 1; // list index 0 = cycle
+	if (ImGui::Combo("Next attack", &forced, attackItems, IM_ARRAYSIZE(attackItems))) aiTuning.forcedAttack = forced - 1;
 	if (float& slam = SlamRadius(); ImGui::SliderFloat("Slam radius", &slam, 0.2f, 3.0f)) ActorBody::SetRadius(m_slamHitbox, slam);
 	ImGui::SliderInt("Slam ring points", &m_slamRingPoints, 4, 48);
 	if (ImGui::Button("Test slam ring"))
@@ -198,9 +192,9 @@ void Enemy::DrawTuningUI()
 	}
 
 	ImGui::SeparatorText("Between attacks");
-	ImGui::SliderFloat("Attack cooldown (strafe s)", &m_attackCooldownTime, 0.0f, 5.0f);
+	ImGui::SliderFloat("Attack cooldown (strafe s)", &aiTuning.cooldownSeconds, 0.0f, 5.0f);
 	ImGui::SliderFloat("Run speed", &m_runSpeed, 0.5f, 12.0f);
-	ImGui::SliderFloat("Run-in distance", &m_runInDistance, 0.5f, 5.0f);
+	ImGui::SliderFloat("Run-in distance", &aiTuning.runInDistance, 0.5f, 5.0f);
 	ImGui::SliderFloat("Strafe speed", &m_strafeSpeed, 0.0f, 5.0f);
 	ImGui::Checkbox("Flip strafe direction", &m_flipStrafe);
 
@@ -459,26 +453,22 @@ void Enemy::SetupStateMachine()
 	// Idle: only before the fight has a target (and after the player is down). Picks where to go once a target exists.
 	StateNode<State> idle(L"Idle");
 	idle.SetOnEnter([this] { m_timeline_playlist->Play("idle"); });
-	idle.SetOnUpdate([this](float deltaTime)
-		{
-			if (m_attackCooldown > 0.0f) m_attackCooldown -= deltaTime;
-		}
-	);
-	idle.AddTransition(State::Strafing, [this] { return m_target != nullptr && m_attackCooldown > 0.0f; });
+	idle.SetOnUpdate([this](float deltaTime) { m_ai.RunCooldown(deltaTime); });
+	idle.AddTransition(State::Strafing, [this] { return m_target != nullptr && !m_ai.CooldownOver(); });
 	idle.AddTransition(State::Roaring, [this] { return CanStartAttack(); });
-	idle.AddTransition(State::Approaching, [this] { return m_target != nullptr && m_attackCooldown <= 0.0f; });
+	idle.AddTransition(State::Approaching, [this] { return m_target != nullptr && m_ai.CooldownOver(); });
 
 	// Strafing: the cooldown. Circles the player to a random side, keeps facing them.
 	StateNode<State> strafing(L"Strafing");
 	strafing.SetOnEnter([this]
 		{
-			m_strafeSign = (m_rng() % 2 == 0) ? 1.0f : -1.0f;
+			m_strafeSign = m_ai.PickStrafeSide();
 			m_timeline_playlist->Play(m_strafeSign > 0.0f ? "strafe_right" : "strafe_left");
 		}
 	);
 	strafing.SetOnUpdate([this](float deltaTime)
 		{
-			if (m_attackCooldown > 0.0f) m_attackCooldown -= deltaTime;
+			m_ai.RunCooldown(deltaTime);
 			float side = m_flipStrafe ? -m_strafeSign : m_strafeSign;
 			OrbitTarget(side * m_strafeSpeed * deltaTime);
 			TurnTowardTarget(m_trackDegPerFrame);
@@ -486,15 +476,13 @@ void Enemy::SetupStateMachine()
 	);
 	strafing.AddTransition(State::Idle, [this] { return m_target == nullptr; });
 	strafing.AddTransition(State::Roaring, [this] { return CanStartAttack(); });                                // in range: roar first
-	strafing.AddTransition(State::Approaching, [this] { return m_attackCooldown <= 0.0f; });                    // too far: run in
+	strafing.AddTransition(State::Approaching, [this] { return m_ai.CooldownOver(); });                         // too far: run in
 
 	// Approaching: run at the player, then go straight into the hooks (no roar).
 	StateNode<State> approaching(L"Approaching");
 	approaching.SetOnEnter([this]
 		{
-			m_pendingAttack = kRunInAttacks[m_rng() % kRunInAttackCount]; // basic or pattern 1, 50 / 50
-			if (m_repeatAttack >= 0) m_pendingAttack = m_attackNames[m_repeatAttack].c_str(); // after the pick: same rng stream
-			ApplyHeadlessAttack(); // headless: after the normal pick, so the rng stream stays the same as an unforced run
+			m_pendingAttack = m_ai.PickRunInAttack();
 			m_timeline_playlist->Play("run");
 		}
 	);
@@ -505,15 +493,13 @@ void Enemy::SetupStateMachine()
 		}
 	);
 	approaching.AddTransition(State::Idle, [this] { return m_target == nullptr; });
-	approaching.AddTransition(State::Attacking, [this] { return DistanceToTarget() <= m_runInDistance; });
+	approaching.AddTransition(State::Attacking, [this] { return m_ai.ReachedRunIn(DistanceToTarget()); });
 
 	// Roaring: in range after the cooldown. Roar (cut to 2 s), then an attack from the cycle.
 	StateNode<State> roaring(L"Roaring");
 	roaring.SetOnEnter([this]
 		{
-			m_pendingAttack = PickAttack();
-			if (m_repeatAttack >= 0) m_pendingAttack = m_attackNames[m_repeatAttack].c_str(); // after the pick: the cycle goes on
-			ApplyHeadlessAttack(); // headless: after the normal pick, so the rng stream stays the same as an unforced run
+			m_pendingAttack = m_ai.PickCycleAttack();
 			m_timeline_playlist->Play("roar_once", true);
 			PostToDirector("EnemyRoar", "");
 		}
@@ -532,21 +518,21 @@ void Enemy::SetupStateMachine()
 	);
 	attacking.SetOnExit([this]
 		{
-			m_attackCooldown = m_attackCooldownTime;
+			m_ai.RestartCooldown();
 			PostToDirector("EnemyAttackEnded", m_pendingAttack); // however it ends: a reaction to its wind-up lets go
 		});
 	attacking.AddTransition(State::Strafing, [this] { return m_timeline_playlist->IsCurrentFinished(); });
 
 	StateNode<State> countered(L"Countered");
 	countered.SetOnEnter([this] { m_timeline_playlist->Play("countered", true); });
-	countered.SetOnExit([this] { m_attackCooldown = m_attackCooldownTime; m_characterStatus.isCountered = false;});
+	countered.SetOnExit([this] { m_ai.RestartCooldown(); m_characterStatus.isCountered = false;});
 	countered.AddTransition(State::Strafing, [this] { return m_timeline_playlist->IsCurrentFinished(); });
 
 	// Hurt: only when the stagger gauge is full (see SetupCollider). Hits in here do damage but don't restart it,
 	// except a break the attacker's mode forces (ReadVerdicts restarts the clip).
 	StateNode<State> hurt(L"Hurt");
 	hurt.SetOnEnter([this] { m_timeline_playlist->Play("hurt", true); });
-	hurt.SetOnExit([this] { m_attackCooldown = m_attackCooldownTime; });
+	hurt.SetOnExit([this] { m_ai.RestartCooldown(); });
 	hurt.AddTransition(State::Strafing, [this] { return m_timeline_playlist->IsCurrentFinished(); });
 
 	StateNode<State> dead(L"Dead");
@@ -600,7 +586,7 @@ void Enemy::SetupStateMachine()
 
 bool Enemy::CanStartAttack() const
 {
-	return m_target != nullptr && m_attackCooldown <= 0.0f && DistanceToTarget() <= m_attackRange;
+	return m_target != nullptr && m_ai.WantsRoar(DistanceToTarget());
 }
 
 float Enemy::DistanceToTarget() const
@@ -710,7 +696,7 @@ void Enemy::PlayCutsceneTimeline(const std::string& name, bool letGo)
 	if (letGo) m_timeline_playlist->Unfreeze();
 	m_timeline_playlist->Play(name, true);
 }
-void Enemy::StartNextPhase() { ++m_phase; m_attackCooldown = m_attackCooldownTime; m_timeline_playlist->Unfreeze(); }
+void Enemy::StartNextPhase() { ++m_phase; m_ai.RestartCooldown(); m_timeline_playlist->Unfreeze(); }
 void Enemy::EmitLandingDust() { EmitSlamRing(transform->GetPosition()); }
 bool Enemy::IsTimelineFinished() const { return m_timeline_playlist->IsCurrentFinished(); }
 
@@ -764,19 +750,11 @@ void Enemy::EmitSlamRing(DirectX::XMFLOAT3 center)
 	}
 }
 
-const char* Enemy::PickAttack()
-{
-	if (m_forcedAttack >= 0 && m_forcedAttack < kAttackCount) return kAttackNames[m_forcedAttack];
-
-	const char* name = kAttackNames[m_nextAttack];
-	m_nextAttack = (m_nextAttack + 1) % kAttackCount;
-	return name;
-}
-
 void Enemy::CycleRepeatAttack()
 {
 	const int count = (int)m_attackNames.size();
 	m_repeatAttack = m_repeatAttack + 1 < count ? m_repeatAttack + 1 : -1;
+	m_ai.SetRepeatAttack(m_repeatAttack >= 0 ? m_attackNames[m_repeatAttack] : std::string());
 	if (m_repeatAttack < 0) { Debug::Log(L"Enemy: repeat attack off (it picks its attacks again)\n"); return; }
 	const std::string next = m_repeatAttack + 1 < count ? m_attackNames[m_repeatAttack + 1] : std::string("off");
 	Debug::Log(L"Enemy: repeat attack \"" + Debug::ToWideString(m_attackNames[m_repeatAttack].c_str()) + L"\": every attack is this one (" +

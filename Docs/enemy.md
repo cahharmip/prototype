@@ -68,12 +68,50 @@ Enter / pad OPTIONS skips it (and the intro) to its end state.
 | `attack_pattern2` | punch 15–23, hookLeft 43–53, swipe 128–149 | 5–15, 33–43 | swipeSnap 128–154 ×2.0 |
 | `attack_pattern3` | rightHand 36–52, leftHand 89–103, slam 139–153 | 26–36, 79–89, 122–132 | slamSnap 132–148 ×2.3 |
 
-- The attack order cycles through the files (sorted by name); a run-in picks basic or pattern 1 at random (seeded
-  in headless runs). T in the game repeats one chosen attack (`EnemyAttackTest`).
+- After a roar the next attack is the cycle's (swipe, pattern 1, 2, 3); a run-in picks basic or pattern 1 at random
+  (seeded in headless runs). T in the game repeats one chosen attack (`EnemyAttackTest`). Both picks are the
+  controller's (below).
 - Tracking bars (`hookReach`, `thrustReach`, `comboReach`, `swipeLand`, `punchReach`, `closeReach`, `swipe`) move
   the body toward the player during the wind-up; their reach numbers are on each bar.
 - Director beats (`EnemyHitWindup`, `EnemyHitActive`, `EnemyImpact`, `EnemyAttackEnded`, `EnemyRoar`) are placed
   from the hits (`EnemyAttackEvents`, `Tuning/enemy_attack_events.json`).
+
+## Decisions (`EnemyAIController`)
+
+Its states ask its controller; the controller decides and never moves the body (D-177, the Pawn / Controller split).
+The states are still `Enemy`'s C++: once they are the actor file's layers, the controller presses their input actions.
+
+```mermaid
+classDiagram
+  class EnemyAIController {
+    Tuning: attackRange, cooldownSeconds, runInDistance, forcedAttack
+    CycleAttacks()$
+    RunInAttacks()$
+    RunCooldown(deltaTime)
+    RestartCooldown()
+    CooldownOver() bool
+    WantsRoar(distance) bool
+    ReachedRunIn(distance) bool
+    PickStrafeSide() float
+    PickRunInAttack() string
+    PickCycleAttack() string
+    ForceNextAttack(name)
+    SetRepeatAttack(name)
+  }
+  Enemy *-- EnemyAIController : asks
+```
+
+| State asks | Controller answers |
+|---|---|
+| Idle / Strafing: run the cooldown; over? | `RunCooldown`, `CooldownOver` (restarted when an attack, a hurt or a countered ends, and at a new phase) |
+| Idle / Strafing: roar now? | `WantsRoar(distance)`: cooldown over and within `attackRange` |
+| Strafing starts: which side? | `PickStrafeSide`: random, one draw |
+| Approaching starts / Roaring starts: which attack? | `PickRunInAttack` (one random draw) / `PickCycleAttack`; then the repeat attack (T), then a headless `enemy_attack` |
+| Approaching: close enough? | `ReachedRunIn(distance)`: within `runInDistance` |
+
+- One random stream (seeded by `--seed` in headless runs) serves the strafe side and the run-in pick, in the order the
+  states ask, so a seeded run picks the same sides and attacks as before.
+- The F1 Enemy panel's Attack range, Next attack, Attack cooldown and Run-in distance edit `Tuning`.
 
 ## Reactions (the actor file's `reactions` section)
 
