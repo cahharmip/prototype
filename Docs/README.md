@@ -17,7 +17,7 @@ the same commit.
 | [actor.md](actor.md) | the actor runtime: files, body, behavior (states, Tasks), stats, effects, events |
 | [timeline.md](timeline.md) | `.timeline` files, the engine's tracks, registered motions |
 | [combat.md](combat.md) | Event resolver → Status resolver → Scenario Director, hit types, verbs, game time |
-| [enemy.md](enemy.md) | the enemy (still a C++ class): its states, attacks, reactions and phases |
+| [enemy.md](enemy.md) | the enemy (its body still a C++ class): its states (its actor file's behavior), AI controller, attacks, reactions and phases |
 | [cutscene.md](cutscene.md) | `.cutscene` files (the intro, the phase change): beats, bars, the player, skip |
 | [editor.md](editor.md) | the Badass Editor and the asset converter |
 | [engine.md](engine.md) | the engine layer: components, timelines, rendering, services, platform |

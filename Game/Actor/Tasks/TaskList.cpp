@@ -15,4 +15,13 @@ void TaskRegistry::RegisterGameTasks()
 	{ std::unique_ptr<Task> MakeCounterTask(); TaskRegistry::Register("Counter", &MakeCounterTask); }
 	{ std::unique_ptr<Task> MakeFuryStrikeTask(); TaskRegistry::Register("FuryStrike", &MakeFuryStrikeTask); }
 	{ std::unique_ptr<Task> MakePoseTask(); TaskRegistry::Register("Pose", &MakePoseTask); }
+	{ std::unique_ptr<Task> MakeEnemyIdleTask(); TaskRegistry::Register("EnemyIdle", &MakeEnemyIdleTask); }
+	{ std::unique_ptr<Task> MakeEnemyStrafeTask(); TaskRegistry::Register("EnemyStrafe", &MakeEnemyStrafeTask); }
+	{ std::unique_ptr<Task> MakeEnemyApproachTask(); TaskRegistry::Register("EnemyApproach", &MakeEnemyApproachTask); }
+	{ std::unique_ptr<Task> MakeEnemyRoarTask(); TaskRegistry::Register("EnemyRoar", &MakeEnemyRoarTask); }
+	{ std::unique_ptr<Task> MakeEnemyAttackTask(); TaskRegistry::Register("EnemyAttack", &MakeEnemyAttackTask); }
+	{ std::unique_ptr<Task> MakeEnemyCounteredTask(); TaskRegistry::Register("EnemyCountered", &MakeEnemyCounteredTask); }
+	{ std::unique_ptr<Task> MakeEnemyHurtTask(); TaskRegistry::Register("EnemyHurt", &MakeEnemyHurtTask); }
+	{ std::unique_ptr<Task> MakeEnemyDeathTask(); TaskRegistry::Register("EnemyDeath", &MakeEnemyDeathTask); }
+	{ std::unique_ptr<Task> MakeEnemyPhaseBreakTask(); TaskRegistry::Register("EnemyPhaseBreak", &MakeEnemyPhaseBreakTask); }
 }

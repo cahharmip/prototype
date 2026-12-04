@@ -1,10 +1,11 @@
 # Enemy
 
-The enemy is still a C++ class (`Game/GameObject/Enemy.cpp`). Its body (model, colliders, clips, HP, stagger) and
+The enemy's body is still a C++ class (`Game/GameObject/Enemy.cpp`). Its body (model, colliders, clips, HP, stagger),
 every timeline it plays (`Timelines/enemy/*.timeline`: its attacks, and idle, death, hurt, countered, run, strafe_left,
-strafe_right, roar_once for its states) are data; its states and its choices are code. The hurt and countered files
-play the body reactions with a `bodyReaction` bar ([timeline.md](timeline.md)). Moving the states into the
-actor file with a C++ brain is the open S22d plan.
+strafe_right, roar_once for its states) and its states are data: its states are the `behavior` of
+`enemy.actor.json`, the same runtime as the player's ([actor.md](actor.md)), driven by its
+AI controller's presses. The hurt and countered files play the body reactions with a `bodyReaction` bar
+([timeline.md](timeline.md)). The enemy's Tasks still call the C++ `Enemy` (its body becomes an Actor's in RF-4c).
 
 ## States
 
@@ -30,8 +31,73 @@ stateDiagram-v2
   end note
 ```
 
-Built with the engine's `StateMachine<State>` + `StateNode` and `AddAnyTransition` for PhaseBreak, Dead, Countered
-and Hurt.
+### In its actor file
+
+The diagram above is what `behavior.layers[0]` of `enemy.actor.json` does. File order is priority order: the first
+state whose rows all hold is entered. Each state lets only its own next states in, through bool params the next
+state's rows ask for (`current: canRoar` …); the four reactions take it from any state through the `fight` group's
+`counterable` / `hurtable` (Countered and Hurt turn them off for themselves). `initial` is Idle, `fallback` (where an
+`exit` goes) is Strafing.
+
+| State (id) | Task | Rows (all must hold) | Leaves by |
+|---|---|---|---|
+| dead | EnemyDeath | event Down, not PhaseLeft | never (final) |
+| phaseBreak | EnemyPhaseBreak | event Down, event PhaseLeft | exit: not Down, engage held |
+| countered | EnemyCountered | event CounterReleased, not Down, current counterable | exit: task done |
+| hurt | EnemyHurt | event Staggered, not Down, current hurtable | exit: task done |
+| idle | EnemyIdle | current canIdle, not engage held | the rows of a next state |
+| roaring | EnemyRoar | current canRoar, roar pressed | the rows of a next state |
+| approaching | EnemyApproach | current canApproach, engage held, approach pressed | the rows of a next state |
+| runInStrike (Attacking) | EnemyAttack | current canRunInStrike, strike pressed | exit: task done |
+| roarStrike (Attacking) | EnemyAttack | current canRoarStrike, task done (the roar), engage held | exit: task done |
+| strafing | EnemyStrafe | current canStrafe, engage held, not approach pressed | the rows of a next state |
+
+- **Who presses what:** its AI controller presses `engage` (held while it has a target), `roar`, `approach` and
+  `strike` every tick (see Decisions below). Its body posts `Down`, `PhaseLeft`, `Staggered` and `CounterReleased`
+  on its own board every tick they hold (tick lifetime).
+- **Where it steps:** `EnemyBehaviorDriver`, a component in the place the old C++ state machine had, so the behavior
+  runs with the time the enemy gives its components (none while a Fury holds it).
+- The Attacking state is two leaves (an OR is two states): after a run-in, or after a roar. Both are named Attacking.
+
+```mermaid
+classDiagram
+  class Enemy {
+    AttachActor(actor, problems)
+    TickBehavior(deltaTime)
+    CurrentState()
+  }
+  class EnemyBehaviorDriver {
+    Update(deltaTime)
+  }
+  class EnemyTask {
+    <<Task>>
+    Bind(actor): the C++ Enemy
+    ReadTimeline(tuning, key)$
+  }
+  class EnemyIdleTask
+  class EnemyStrafeTask
+  class EnemyApproachTask
+  class EnemyRoarTask
+  class EnemyAttackTask
+  class EnemyCounteredTask
+  class EnemyHurtTask
+  class EnemyDeathTask
+  class EnemyPhaseBreakTask
+  Enemy *-- EnemyBehaviorDriver : component
+  Enemy --> ActorRuntime : its behavior, input actions, board
+  EnemyBehaviorDriver ..> Enemy : TickBehavior
+  Task <|-- EnemyTask
+  EnemyTask <|-- EnemyIdleTask
+  EnemyTask <|-- EnemyStrafeTask
+  EnemyTask <|-- EnemyApproachTask
+  EnemyTask <|-- EnemyRoarTask
+  EnemyTask <|-- EnemyAttackTask
+  EnemyTask <|-- EnemyCounteredTask
+  EnemyTask <|-- EnemyHurtTask
+  EnemyTask <|-- EnemyDeathTask
+  EnemyTask <|-- EnemyPhaseBreakTask
+  EnemyTask --> Enemy : drives
+```
 
 ## Phases (its actor file's `phases`)
 
@@ -47,7 +113,6 @@ sequenceDiagram
   participant D as ScenarioDirector
   participant C as CutscenePlayer
   S->>D: verdict died + phaseEnded (PhasesLeft() > 0)
-  D->>D: enemy_down row: freeze + shake
   D->>C: phase_line row: cutscene.Play("phase2")
   E->>E: PhaseBreak (hurt clip, held)
   C->>E: break: both placed on their spots, a cut (1.0 s)
@@ -78,8 +143,9 @@ Enter / pad OPTIONS skips it (and the intro) to its end state.
 
 ## Decisions (`EnemyAIController`)
 
-Its states ask its controller; the controller decides and never moves the body (D-177, the Pawn / Controller split).
-The states are still `Enemy`'s C++: once they are the actor file's layers, the controller presses their input actions.
+The controller decides and never moves the body (D-177, the Pawn / Controller split). It presses the enemy's input
+actions for its behavior's rows (`PressActions`, every tick before the behavior steps), and its states' Tasks ask it
+for the picks.
 
 ```mermaid
 classDiagram
@@ -97,17 +163,24 @@ classDiagram
     PickCycleAttack() string
     ForceNextAttack(name)
     SetRepeatAttack(name)
+    BindActions(input, problems)
+    PressActions(input, hasTarget, distance)
   }
   Enemy *-- EnemyAIController : asks
 ```
 
-| State asks | Controller answers |
+| It presses | When |
 |---|---|
-| Idle / Strafing: run the cooldown; over? | `RunCooldown`, `CooldownOver` (restarted when an attack, a hurt or a countered ends, and at a new phase) |
-| Idle / Strafing: roar now? | `WantsRoar(distance)`: cooldown over and within `attackRange` |
+| `engage` (held) | it has a target |
+| `roar` | a target, cooldown over and within `attackRange` |
+| `approach` | cooldown over |
+| `strike` | the target within `runInDistance` |
+
+| A Task asks | Controller answers |
+|---|---|
+| Idle / Strafing update | `RunCooldown` (restarted when an attack, a hurt or a countered ends, and at a new phase) |
 | Strafing starts: which side? | `PickStrafeSide`: random, one draw |
 | Approaching starts / Roaring starts: which attack? | `PickRunInAttack` (one random draw) / `PickCycleAttack`; then the repeat attack (T), then a headless `enemy_attack` |
-| Approaching: close enough? | `ReachedRunIn(distance)`: within `runInDistance` |
 
 - One random stream (seeded by `--seed` in headless runs) serves the strafe side and the run-in pick, in the order the
   states ask, so a seeded run picks the same sides and attacks as before.

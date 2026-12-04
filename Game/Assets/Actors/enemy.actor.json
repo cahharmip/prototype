@@ -93,8 +93,415 @@
       { "id": "phase2", "name": "Phase 2: back at full HP; HP 0 is its death" }
     ]
   },
-  "inputActions": [],
+  "inputActions": [
+    {
+      "id": "engage",
+      "name": "Engage (held while it has a target)",
+      "buttons": [],
+      "bufferFrames": 0
+    },
+    {
+      "id": "roar",
+      "name": "Roar (cooldown over, the target in attack range)",
+      "buttons": [],
+      "bufferFrames": 0
+    },
+    {
+      "id": "approach",
+      "name": "Approach (cooldown over)",
+      "buttons": [],
+      "bufferFrames": 0
+    },
+    {
+      "id": "strike",
+      "name": "Strike (the target within the run-in distance)",
+      "buttons": [],
+      "bufferFrames": 0
+    }
+  ],
   "effects": [],
-  "events": [],
-  "behavior": { "layers": [] }
+  "events": [
+    {
+      "id": "Down",
+      "name": "Its HP is 0",
+      "lifetime": "tick",
+      "clock": "world"
+    },
+    {
+      "id": "PhaseLeft",
+      "name": "A phase after this one",
+      "lifetime": "tick",
+      "clock": "world"
+    },
+    {
+      "id": "Staggered",
+      "name": "Its stagger gauge broke this tick",
+      "lifetime": "tick",
+      "clock": "world"
+    },
+    {
+      "id": "CounterReleased",
+      "name": "A counter's hold let go: the knockback starts",
+      "lifetime": "tick",
+      "clock": "world"
+    }
+  ],
+  "behavior": {
+    "isReadInput": true,
+    "layers": [
+      {
+        "id": "main",
+        "name": "Main",
+        "initial": "idle",
+        "fallback": "strafing",
+        "states": [
+          {
+            "id": "fight",
+            "name": "Fight",
+            "group": true,
+            "params": [
+              {
+                "id": "counterable",
+                "name": "A released counter takes it",
+                "type": "bool",
+                "default": true
+              },
+              {
+                "id": "hurtable",
+                "name": "A stagger break takes it",
+                "type": "bool",
+                "default": true
+              }
+            ]
+          },
+          {
+            "id": "dead",
+            "name": "Dead",
+            "parent": "fight",
+            "task": "EnemyDeath",
+            "forced": true,
+            "final": true,
+            "require": [
+              {
+                "event": "Down"
+              },
+              {
+                "event": "PhaseLeft",
+                "not": true
+              }
+            ],
+            "tuning": {
+              "timeline": "death"
+            }
+          },
+          {
+            "id": "phaseBreak",
+            "name": "PhaseBreak",
+            "parent": "fight",
+            "task": "EnemyPhaseBreak",
+            "forced": true,
+            "require": [
+              {
+                "event": "Down"
+              },
+              {
+                "event": "PhaseLeft"
+              }
+            ],
+            "exit": [
+              {
+                "event": "Down",
+                "not": true
+              },
+              {
+                "input": "engage",
+                "is": "held"
+              }
+            ],
+            "tuning": {
+              "timeline": "hurt"
+            }
+          },
+          {
+            "id": "countered",
+            "name": "Countered",
+            "parent": "fight",
+            "task": "EnemyCountered",
+            "forced": true,
+            "params": [
+              {
+                "id": "counterable",
+                "name": "A released counter takes it",
+                "type": "bool",
+                "default": false
+              },
+              {
+                "id": "hurtable",
+                "name": "A stagger break takes it",
+                "type": "bool",
+                "default": false
+              }
+            ],
+            "require": [
+              {
+                "event": "CounterReleased"
+              },
+              {
+                "event": "Down",
+                "not": true
+              },
+              {
+                "current": "counterable",
+                "value": true
+              }
+            ],
+            "exit": [
+              {
+                "taskDone": true
+              }
+            ],
+            "tuning": {
+              "timeline": "countered"
+            }
+          },
+          {
+            "id": "hurt",
+            "name": "Hurt",
+            "parent": "fight",
+            "task": "EnemyHurt",
+            "forced": true,
+            "params": [
+              {
+                "id": "hurtable",
+                "name": "A stagger break takes it",
+                "type": "bool",
+                "default": false
+              }
+            ],
+            "require": [
+              {
+                "event": "Staggered"
+              },
+              {
+                "event": "Down",
+                "not": true
+              },
+              {
+                "current": "hurtable",
+                "value": true
+              }
+            ],
+            "exit": [
+              {
+                "taskDone": true
+              }
+            ],
+            "tuning": {
+              "timeline": "hurt"
+            }
+          },
+          {
+            "id": "idle",
+            "name": "Idle",
+            "parent": "fight",
+            "task": "EnemyIdle",
+            "params": [
+              {
+                "id": "canStrafe",
+                "name": "Strafing may follow",
+                "type": "bool",
+                "default": true
+              },
+              {
+                "id": "canRoar",
+                "name": "Roaring may follow",
+                "type": "bool",
+                "default": true
+              },
+              {
+                "id": "canApproach",
+                "name": "Approaching may follow",
+                "type": "bool",
+                "default": true
+              }
+            ],
+            "require": [
+              {
+                "current": "canIdle",
+                "value": true
+              },
+              {
+                "input": "engage",
+                "is": "held",
+                "not": true
+              }
+            ],
+            "tuning": {
+              "timeline": "idle"
+            }
+          },
+          {
+            "id": "roaring",
+            "name": "Roaring",
+            "parent": "fight",
+            "task": "EnemyRoar",
+            "params": [
+              {
+                "id": "canIdle",
+                "name": "Idle may follow",
+                "type": "bool",
+                "default": true
+              },
+              {
+                "id": "canRoarStrike",
+                "name": "The attack after a roar may follow",
+                "type": "bool",
+                "default": true
+              }
+            ],
+            "require": [
+              {
+                "current": "canRoar",
+                "value": true
+              },
+              {
+                "input": "roar",
+                "is": "pressed"
+              }
+            ],
+            "tuning": {
+              "timeline": "roar_once"
+            }
+          },
+          {
+            "id": "approaching",
+            "name": "Approaching",
+            "parent": "fight",
+            "task": "EnemyApproach",
+            "params": [
+              {
+                "id": "canIdle",
+                "name": "Idle may follow",
+                "type": "bool",
+                "default": true
+              },
+              {
+                "id": "canRunInStrike",
+                "name": "The attack after a run-in may follow",
+                "type": "bool",
+                "default": true
+              }
+            ],
+            "require": [
+              {
+                "current": "canApproach",
+                "value": true
+              },
+              {
+                "input": "engage",
+                "is": "held"
+              },
+              {
+                "input": "approach",
+                "is": "pressed"
+              }
+            ],
+            "tuning": {
+              "timeline": "run"
+            }
+          },
+          {
+            "id": "runInStrike",
+            "name": "Attacking",
+            "parent": "fight",
+            "task": "EnemyAttack",
+            "require": [
+              {
+                "current": "canRunInStrike",
+                "value": true
+              },
+              {
+                "input": "strike",
+                "is": "pressed"
+              }
+            ],
+            "exit": [
+              {
+                "taskDone": true
+              }
+            ]
+          },
+          {
+            "id": "roarStrike",
+            "name": "Attacking",
+            "parent": "fight",
+            "task": "EnemyAttack",
+            "require": [
+              {
+                "current": "canRoarStrike",
+                "value": true
+              },
+              {
+                "taskDone": true
+              },
+              {
+                "input": "engage",
+                "is": "held"
+              }
+            ],
+            "exit": [
+              {
+                "taskDone": true
+              }
+            ]
+          },
+          {
+            "id": "strafing",
+            "name": "Strafing",
+            "parent": "fight",
+            "task": "EnemyStrafe",
+            "params": [
+              {
+                "id": "canIdle",
+                "name": "Idle may follow",
+                "type": "bool",
+                "default": true
+              },
+              {
+                "id": "canRoar",
+                "name": "Roaring may follow",
+                "type": "bool",
+                "default": true
+              },
+              {
+                "id": "canApproach",
+                "name": "Approaching may follow",
+                "type": "bool",
+                "default": true
+              }
+            ],
+            "require": [
+              {
+                "current": "canStrafe",
+                "value": true
+              },
+              {
+                "input": "engage",
+                "is": "held"
+              },
+              {
+                "input": "approach",
+                "is": "pressed",
+                "not": true
+              }
+            ],
+            "tuning": {
+              "left": "strafe_left",
+              "right": "strafe_right"
+            }
+          }
+        ]
+      }
+    ]
+  }
 }

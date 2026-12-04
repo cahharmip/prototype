@@ -77,6 +77,7 @@ protected: // LookDevScene is a DemoScene in look-dev mode
 	static constexpr const char* kCameraPath = "Game/Assets/Tuning/camera.json"; // S9b: the lock-on framing, composer, kicks
 	static constexpr const char* kPlayerActorId = "player"; // the actor whose body the camera, HUD and flow follow
 	std::vector<std::unique_ptr<ActorRuntime>> m_actors; // every actor file that runs (FightCast); each has its body in m_objects
+	std::unique_ptr<ActorRuntime> m_enemyActor; // the enemy's actor file: its behavior drives the C++ Enemy in m_objects
 	void UpdateActors(float realDeltaTime);
 	// the player actor's body (S2b); null when its file is missing or refused: then the fight runs with the enemy
 	// alone and everything below tolerates "no player".

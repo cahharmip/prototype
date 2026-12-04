@@ -45,7 +45,8 @@ void FightCast::Run(ID3D11Device* device, const std::vector<std::string>& extern
 	{
 		RefusedActorFile verdict(enemyActor->file);
 		enemy = std::make_unique<Enemy>();
-		if (!enemy->Load(enemyActor->id, enemyActor->file, enemyActor->stats, verdict.problems))
+		// its behavior's Tasks drive the C++ Enemy: they are bound to it with its body's checks, one refusal for all of it
+		if (!enemy->Load(enemyActor->id, enemyActor->file, enemyActor->stats, verdict.problems) || !enemy->AttachActor(enemyActor.get(), verdict.problems))
 		{
 			LogRefusedActor(verdict);
 			enemy.reset();

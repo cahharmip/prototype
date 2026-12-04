@@ -7,7 +7,6 @@
 #include "../../Engine/Component/Animator.h"
 #include "../../Engine/Component/Skeleton.h"
 #include "../../Engine/Component/TimelinePlaylist.h"
-#include "../../Engine/Component/StateMachine.h"
 #include "IAttacker.h"
 #include "IHitReceiver.h"
 #include "HitReaction.h"
@@ -26,6 +25,7 @@
 #include "../../Engine/Core/Headless.h"
 
 class ParticleSystem;
+class ActorRuntime;
 
 class VfxLibrary;
 
@@ -57,7 +57,7 @@ public:
 	void PlayCutsceneTimeline(const std::string& name, bool letGo);
 	void EmitLandingDust();   // the slam's dust ring at its feet
 	bool IsTimelineFinished() const;
-	bool IsRoaring() const { return m_stateMachine->GetCurrentState() == State::Roaring; }
+	bool IsRoaring() const { return m_state == State::Roaring; }
 	// Phases (its actor file's "phases"). HP 0 before the last phase is the phase break, not death: hits stop
 	// counting, it holds its hurt pose; a cutscene roars it, refills its HP and starts the next phase.
 	bool AtPhaseLine() const { return IsDead() && m_phase < m_phaseCount; }
@@ -85,6 +85,26 @@ public:
 	}
 
 	Enemy();
+	// Its states are its actor file's behavior; their Tasks drive it through the calls below. Call after Load, before
+	// Init: the controller's actions, the events its body posts and every Task are checked here (false = refused).
+	bool AttachActor(ActorRuntime* actor, std::vector<std::string>& problems);
+	void TickBehavior(float deltaTime); // its behavior's step (EnemyBehaviorDriver, where its components run)
+	static bool IsStateTimeline(const std::string& name); // one of the timelines its states play
+	State CurrentState() const { return m_state; }
+	void EnterState(State state) { m_state = state; }
+	EnemyAIController& Ai() { return m_ai; }
+	void PlayStateTimeline(const std::string& name, bool restart) { m_timeline_playlist->Play(name, restart); }
+	void TrackTarget() { TurnTowardTarget(m_trackDegPerFrame); }
+	void RunTowardTarget(float deltaTime); // along its facing while it turns, so it curves into the turn
+	void StartStrafe(float side, const std::string& timeline);
+	void StrafeStep(float deltaTime); // round the target to its side, facing it
+	void SetPendingAttack(const std::string& name) { m_pendingAttack = name; }
+	void StartPendingAttack();
+	void EndPendingAttack(); // however it ends: the Director hears it
+	void AnnounceRoar() { PostToDirector("EnemyRoar", ""); }
+	void ClearCounterRelease() { m_characterStatus.isCountered = false; }
+	void EnterPhaseBreak(const std::string& timeline);
+	void HoldPhaseBreakPose(const std::string& timeline); // held at the actor file's breakHoldFrame
 
 	// its body from the actor file's "body" section, by the same parser and loaders as any actor's body (ActorBody),
 	// and its attacks from its timeline folder (ActorTimelines): false = refused, every problem in `problems`, nothing
@@ -98,7 +118,7 @@ public:
 	float GetStaggerRatio() const { return m_stats.Value(m_staggerSlot) / m_stats.Value(m_staggerMaxSlot); }
 	void DrawTuningUI();
 	// headless (Engine/Core/Headless.h): read-only view for the tick log, and the script's enemy_attack
-	const char* HeadlessStateName() const { static const char* k[] = { "Idle", "Strafing", "Approaching", "Roaring", "Attacking", "Hurt", "Countered", "Dead", "PhaseBreak" }; return k[(int)m_stateMachine->GetCurrentState()]; }
+	const char* HeadlessStateName() const { static const char* k[] = { "Idle", "Strafing", "Approaching", "Roaring", "Attacking", "Hurt", "Countered", "Dead", "PhaseBreak" }; return k[(int)m_state]; }
 	int HeadlessHp() const { return (int)m_stats.Value(m_hpSlot); }
 	int HeadlessStagger() const { return (int)m_stats.Value(m_staggerSlot); }
 	float HeadlessFrame() const { return m_timeline_playlist->CurrentFrame(); }
@@ -131,8 +151,6 @@ private:
 	void SetupMaterial(ID3D11Device* device);
 	void SetupCollider();
 	void SetupAnimation();
-	void SetupStateMachine();
-	bool CanStartAttack() const;
 	float DistanceToTarget() const;
 	void TurnTowardTarget(float maxDegrees, float yawOffset = 0.0f);
 	void UpdateHeadTwist(float deltaTime);
@@ -191,7 +209,9 @@ private:
 	Skeleton* m_skeleton = nullptr;
 	Animator* m_animator = nullptr;
 	TimelinePlaylist* m_timeline_playlist = nullptr;
-	StateMachine<State>* m_stateMachine = nullptr;
+	State m_state = State::Idle; // set by the Task its behavior entered (its state for the C++ that asks)
+	ActorRuntime* m_actor = nullptr; // its actor file's runtime: its behavior, input actions, event board
+	std::vector<int> m_bodyEvents; // kBodyEvents order: their declarations in its actor file
 
 	GameObject* m_target = nullptr;
 

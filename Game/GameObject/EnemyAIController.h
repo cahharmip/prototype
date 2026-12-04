@@ -1,12 +1,13 @@
 #pragma once
 #include "../../Engine/Core/Headless.h"
+#include "../Actor/Runtime/InputActions.h"
 #include <random>
 #include <string>
 #include <vector>
 
 // The boss's decisions (the Pawn / Controller split): when its cooldown is over, roar in range or run in,
-// which side it strafes to, which attack comes next. Its states ask; the controller never moves the body.
-// Its states are still Enemy's C++; once they are the actor file's layers, this presses their input actions.
+// which side it strafes to, which attack comes next. It presses the enemy's input actions (its actor file's
+// "inputActions") that its behavior's rows read; its states' Tasks ask it for the picks. It never moves the body.
 class EnemyAIController
 {
 public:
@@ -31,6 +32,12 @@ public:
 	bool WantsRoar(float distance) const { return CooldownOver() && distance <= m_tuning.attackRange; }
 	bool ReachedRunIn(float distance) const { return distance <= m_tuning.runInDistance; }
 
+	// the actions it presses, by id: a missing one is a problem (its rows could never hold)
+	void BindActions(const InputActionSet& input, std::vector<std::string>& problems);
+	// this tick's presses, from what it sees: engage held while it has a target; roar (cooldown over, in range),
+	// approach (cooldown over), strike (within the run-in distance) pressed
+	void PressActions(InputActionSet& input, bool hasTarget, float distance) const;
+
 	float PickStrafeSide(); // +1 = to its right, -1 = to its left
 	std::string PickRunInAttack();
 	std::string PickCycleAttack();
@@ -45,6 +52,10 @@ private:
 	std::string Override(std::string picked);
 
 	Tuning m_tuning;
+	int m_engageAction = -1;
+	int m_roarAction = -1;
+	int m_approachAction = -1;
+	int m_strikeAction = -1;
 	float m_cooldown = 10.0f;
 	size_t m_nextCycle = 0;
 	std::string m_repeatAttack;

@@ -163,6 +163,7 @@ void DemoScene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Rendere
 		m_enemy->transform->SetScale(scale, scale, scale);
 		m_enemy->transform->SetPosition(5.0f, 0.0f, 5.0f);
 		m_enemyStageBody = StageBodyOf(*cast.enemyActor);
+		m_enemyActor = std::move(cast.enemyActor); // its behavior runs on it for the whole fight
 		m_enemy->GetComponent<StageMover>()->SetStage(&m_arenaPtr->GetCollision(), &m_tune.stage, &m_enemyStageBody);
 		enemyPtr = m_enemy.get();
 		m_objects.push_back(std::move(m_enemy));
@@ -874,6 +875,7 @@ void DemoScene::Dispose()
 	m_playerScript = nullptr;
 	m_hudGauges.Clear();
 	m_actors.clear();
+	m_enemyActor.reset(); // after its body (in m_objects)
 	m_enemyPtr = nullptr;
 	m_arenaPtr = nullptr;
 	m_director.SetCamera(nullptr);

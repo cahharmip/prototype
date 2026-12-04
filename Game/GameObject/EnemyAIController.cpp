@@ -13,6 +13,27 @@ const std::vector<std::string>& EnemyAIController::RunInAttacks()
 	return names;
 }
 
+void EnemyAIController::BindActions(const InputActionSet& input, std::vector<std::string>& problems)
+{
+	const std::pair<const char*, int*> actions[] = { { "engage", &m_engageAction }, { "roar", &m_roarAction }, { "approach", &m_approachAction }, { "strike", &m_strikeAction } };
+	for (const auto& [id, slot] : actions)
+	{
+		*slot = input.Find(id);
+		if (*slot < 0) problems.push_back(std::string("inputActions: no \"") + id + "\" (its AI controller presses it)");
+	}
+}
+
+void EnemyAIController::PressActions(InputActionSet& input, bool hasTarget, float distance) const
+{
+	std::vector<bool> pressed(input.Defs().size(), false);
+	std::vector<bool> held(input.Defs().size(), false);
+	if (m_engageAction >= 0) held[m_engageAction] = hasTarget;
+	if (m_roarAction >= 0) pressed[m_roarAction] = hasTarget && WantsRoar(distance);
+	if (m_approachAction >= 0) pressed[m_approachAction] = CooldownOver();
+	if (m_strikeAction >= 0) pressed[m_strikeAction] = ReachedRunIn(distance);
+	input.Inject(pressed, held);
+}
+
 float EnemyAIController::PickStrafeSide()
 {
 	return (m_rng() % 2 == 0) ? 1.0f : -1.0f;

@@ -1,4 +1,6 @@
 #include "Enemy.h"
+#include "EnemyBehaviorDriver.h"
+#include "../Actor/Runtime/Actor.h"
 #include "../../Engine/Core/VfxLibrary.h"
 #include "../../Engine/Core/MaterialFile.h"
 #include "../../Engine/Core/ResourceManager.h"
@@ -71,7 +73,7 @@ Enemy::Enemy()
 	m_collider = AddComponent<Collider>();
 	m_skeleton = AddComponent<Skeleton>();
 	m_animator = AddComponent<Animator>();
-	m_stateMachine = AddComponent<StateMachine<State>>();
+	AddComponent<EnemyBehaviorDriver>(); // its behavior steps here, between the animator and the timelines
 	m_timeline_playlist = AddComponent<TimelinePlaylist>();
 	AddComponent<HitMotion>(); // the Director's pushback / knockback verbs move it through this
 	AddComponent<StageMover>(); // its steps meet the arena (S9a); DemoScene gives it the stage
@@ -135,7 +137,7 @@ void Enemy::Init(ID3D11Device* device)
 	SetupMaterial(device);
 	SetupCollider();
 	SetupAnimation();
-	SetupStateMachine();
+	if (m_actor != nullptr) m_actor->behavior.Start(); // its initial state's Task plays on the timelines just set up
 }
 
 void Enemy::Update(float deltaTime)
@@ -144,7 +146,7 @@ void Enemy::Update(float deltaTime)
 	// held for a Fury: its states get no time (no strafe, no run-in, no cooldown), so it stands where it is. A Fury
 	// strike staggers it (status.json), and that reaction plays: in Hurt it gets its time (the world's slow-down
 	// still applies), so the blow shows; when the hurt ends it is held again until the next strike
-	const State now = m_stateMachine->GetCurrentState();
+	const State now = m_state;
 	const bool reacting = m_furyHold && (now == State::Hurt || now == State::PhaseBreak);
 	GameObject::Update(m_furyHold && !reacting ? 0.0f : deltaTime);
 	if (m_furyHold)
@@ -330,7 +332,7 @@ void Enemy::SetupCollider()
 
 			// pure classification (S2a): what KIND of hit this is for this body. The damage, the stagger gauge and
 			// what follows are the Status resolver's verdict, read back in ReadVerdicts.
-			if (hitbyCounterMove && m_stateMachine->GetCurrentState() == State::Attacking)
+			if (hitbyCounterMove && m_state == State::Attacking)
 			{
 				result.type = HitType::Counter;
 				return result;
@@ -338,7 +340,7 @@ void Enemy::SetupCollider()
 			result.type = HitType::Normal;
 			// Stagger gauge: only a FULL gauge sends it to Hurt (even out of an attack: that's the reward).
 			// Already reacting (Hurt / Countered): the hit does damage only, unless the attacker's mode breaks it anyway.
-			State current = m_stateMachine->GetCurrentState();
+			State current = m_state;
 			result.staggerable = current != State::Hurt && current != State::Countered;
 			return result;
 		}
@@ -448,145 +450,88 @@ void Enemy::SetupAnimation()
 	m_timeline_playlist->AddTimeline(introHold, "intro_hold");
 }
 
-void Enemy::SetupStateMachine()
+namespace
 {
-	// Idle: only before the fight has a target (and after the player is down). Picks where to go once a target exists.
-	StateNode<State> idle(L"Idle");
-	idle.SetOnEnter([this] { m_timeline_playlist->Play("idle"); });
-	idle.SetOnUpdate([this](float deltaTime) { m_ai.RunCooldown(deltaTime); });
-	idle.AddTransition(State::Strafing, [this] { return m_target != nullptr && !m_ai.CooldownOver(); });
-	idle.AddTransition(State::Roaring, [this] { return CanStartAttack(); });
-	idle.AddTransition(State::Approaching, [this] { return m_target != nullptr && m_ai.CooldownOver(); });
-
-	// Strafing: the cooldown. Circles the player to a random side, keeps facing them.
-	StateNode<State> strafing(L"Strafing");
-	strafing.SetOnEnter([this]
-		{
-			m_strafeSign = m_ai.PickStrafeSide();
-			m_timeline_playlist->Play(m_strafeSign > 0.0f ? "strafe_right" : "strafe_left");
-		}
-	);
-	strafing.SetOnUpdate([this](float deltaTime)
-		{
-			m_ai.RunCooldown(deltaTime);
-			float side = m_flipStrafe ? -m_strafeSign : m_strafeSign;
-			OrbitTarget(side * m_strafeSpeed * deltaTime);
-			TurnTowardTarget(m_trackDegPerFrame);
-		}
-	);
-	strafing.AddTransition(State::Idle, [this] { return m_target == nullptr; });
-	strafing.AddTransition(State::Roaring, [this] { return CanStartAttack(); });                                // in range: roar first
-	strafing.AddTransition(State::Approaching, [this] { return m_ai.CooldownOver(); });                         // too far: run in
-
-	// Approaching: run at the player, then go straight into the hooks (no roar).
-	StateNode<State> approaching(L"Approaching");
-	approaching.SetOnEnter([this]
-		{
-			m_pendingAttack = m_ai.PickRunInAttack();
-			m_timeline_playlist->Play("run");
-		}
-	);
-	approaching.SetOnUpdate([this](float deltaTime)
-		{
-			TurnTowardTarget(m_trackDegPerFrame);
-			MoveForward(m_runSpeed * deltaTime); // along the facing, so it curves into the turn like a real run
-		}
-	);
-	approaching.AddTransition(State::Idle, [this] { return m_target == nullptr; });
-	approaching.AddTransition(State::Attacking, [this] { return m_ai.ReachedRunIn(DistanceToTarget()); });
-
-	// Roaring: in range after the cooldown. Roar (cut to 2 s), then an attack from the cycle.
-	StateNode<State> roaring(L"Roaring");
-	roaring.SetOnEnter([this]
-		{
-			m_pendingAttack = m_ai.PickCycleAttack();
-			m_timeline_playlist->Play("roar_once", true);
-			PostToDirector("EnemyRoar", "");
-		}
-	);
-	roaring.SetOnUpdate([this](float deltaTime) { TurnTowardTarget(m_trackDegPerFrame); });
-	roaring.AddTransition(State::Idle, [this] { return m_target == nullptr; });
-	roaring.AddTransition(State::Attacking, [this] { return m_timeline_playlist->IsCurrentFinished(); });
-
-	StateNode<State> attacking(L"Attacking");
-	attacking.SetOnEnter([this]
-		{
-			++m_actionStatus.attackId;
-			UseReloadedAttack(m_pendingAttack); // a file saved since its last start plays from this start
-			m_timeline_playlist->Play(m_pendingAttack);
-		}
-	);
-	attacking.SetOnExit([this]
-		{
-			m_ai.RestartCooldown();
-			PostToDirector("EnemyAttackEnded", m_pendingAttack); // however it ends: a reaction to its wind-up lets go
-		});
-	attacking.AddTransition(State::Strafing, [this] { return m_timeline_playlist->IsCurrentFinished(); });
-
-	StateNode<State> countered(L"Countered");
-	countered.SetOnEnter([this] { m_timeline_playlist->Play("countered", true); });
-	countered.SetOnExit([this] { m_ai.RestartCooldown(); m_characterStatus.isCountered = false;});
-	countered.AddTransition(State::Strafing, [this] { return m_timeline_playlist->IsCurrentFinished(); });
-
-	// Hurt: only when the stagger gauge is full (see SetupCollider). Hits in here do damage but don't restart it,
-	// except a break the attacker's mode forces (ReadVerdicts restarts the clip).
-	StateNode<State> hurt(L"Hurt");
-	hurt.SetOnEnter([this] { m_timeline_playlist->Play("hurt", true); });
-	hurt.SetOnExit([this] { m_ai.RestartCooldown(); });
-	hurt.AddTransition(State::Strafing, [this] { return m_timeline_playlist->IsCurrentFinished(); });
-
-	StateNode<State> dead(L"Dead");
-	dead.SetOnEnter([this] { m_timeline_playlist->Play("death", true); });
-
-	// PhaseBreak: the hurt clip up to its hold frame, then held until the scene's roar; out once its HP is back
-	StateNode<State> phaseBreak(L"PhaseBreak");
-	phaseBreak.SetOnEnter([this]
-		{
-			m_target = nullptr;
-			ReleaseFuryHold();
-			m_timeline_playlist->Play("hurt", true);
-		});
-	phaseBreak.SetOnUpdate([this](float)
-		{
-			if (m_timeline_playlist->IsCurrent("hurt") && !m_timeline_playlist->IsFrozen() && m_timeline_playlist->CurrentFrame() >= m_phaseBreakHoldFrame)
-				m_timeline_playlist->Freeze(kHeldForever);
-		});
-	phaseBreak.AddTransition(State::Strafing, [this] { return !IsDead() && m_target != nullptr; });
-
-	m_stateMachine->AddState(State::Idle, idle);
-	m_stateMachine->AddState(State::Strafing, strafing);
-	m_stateMachine->AddState(State::Approaching, approaching);
-	m_stateMachine->AddState(State::Roaring, roaring);
-	m_stateMachine->AddState(State::Attacking, attacking);
-	m_stateMachine->AddState(State::Hurt, hurt);
-	m_stateMachine->AddState(State::Dead, dead);
-	m_stateMachine->AddState(State::Countered, countered);
-	m_stateMachine->AddState(State::PhaseBreak, phaseBreak);
-
-	m_stateMachine->AddAnyTransition(State::Dead, [this]
-		{
-			return IsDead() && m_phase >= m_phaseCount;
-		}
-	);
-	m_stateMachine->AddAnyTransition(State::PhaseBreak, [this] { return AtPhaseLine(); });
-
-	m_stateMachine->AddAnyTransition(State::Countered, [this]
-		{
-			return m_characterStatus.isCountered && !IsDead();
-		}
-	);
-	// A full stagger gauge breaks the attack's hyper armor too (that's the reward), so no Attacking check here any more.
-	m_stateMachine->AddAnyTransition(State::Hurt, [this]
-		{
-			return m_characterStatus.isHurt && m_stateMachine->GetCurrentState() != State::Countered && !IsDead();
-		}
-	);
-	m_stateMachine->Start(State::Idle);
+	// what its body is, posted to its own board every tick it holds: its behavior's rows read them (its actor file
+	// declares them, tick lifetime)
+	const char* kBodyEvents[] = { "Down", "PhaseLeft", "Staggered", "CounterReleased" };
 }
 
-bool Enemy::CanStartAttack() const
+bool Enemy::AttachActor(ActorRuntime* actor, std::vector<std::string>& problems)
 {
-	return m_target != nullptr && m_ai.WantsRoar(DistanceToTarget());
+	const size_t before = problems.size();
+	m_actor = actor;
+	actor->body = this;
+	m_ai.BindActions(actor->input, problems);
+	m_bodyEvents.clear();
+	for (const char* id : kBodyEvents)
+	{
+		m_bodyEvents.push_back(actor->FindEventDecl(id));
+		if (m_bodyEvents.back() < 0) problems.push_back(std::string("events: no \"") + id + "\" (its body posts it for its behavior's rows)");
+	}
+	actor->behavior.BindTasks(problems);
+	return problems.size() == before;
+}
+
+void Enemy::TickBehavior(float deltaTime)
+{
+	if (m_actor == nullptr || m_bodyEvents.size() != std::size(kBodyEvents)) return;
+	m_ai.PressActions(m_actor->input, m_target != nullptr, DistanceToTarget());
+	const bool holds[] = { IsDead(), m_phase < m_phaseCount, m_characterStatus.isHurt, m_characterStatus.isCountered };
+	for (size_t i = 0; i < m_bodyEvents.size(); ++i)
+		if (holds[i]) m_actor->events.Post(m_actor->eventDecls[m_bodyEvents[i]].Make());
+	m_actor->events.BeginTick();
+	m_actor->behavior.Tick(deltaTime);
+	m_actor->events.EndTick(ClockSteps{});
+}
+
+bool Enemy::IsStateTimeline(const std::string& name)
+{
+	return std::find(std::begin(kStateTimelines), std::end(kStateTimelines), name) != std::end(kStateTimelines);
+}
+
+void Enemy::RunTowardTarget(float deltaTime)
+{
+	TurnTowardTarget(m_trackDegPerFrame);
+	MoveForward(m_runSpeed * deltaTime);
+}
+
+void Enemy::StartStrafe(float side, const std::string& timeline)
+{
+	m_strafeSign = side;
+	m_timeline_playlist->Play(timeline);
+}
+
+void Enemy::StrafeStep(float deltaTime)
+{
+	float side = m_flipStrafe ? -m_strafeSign : m_strafeSign;
+	OrbitTarget(side * m_strafeSpeed * deltaTime);
+	TurnTowardTarget(m_trackDegPerFrame);
+}
+
+void Enemy::StartPendingAttack()
+{
+	++m_actionStatus.attackId;
+	UseReloadedAttack(m_pendingAttack); // a file saved since its last start plays from this start
+	m_timeline_playlist->Play(m_pendingAttack);
+}
+
+void Enemy::EndPendingAttack()
+{
+	PostToDirector("EnemyAttackEnded", m_pendingAttack); // a reaction to its wind-up lets go
+}
+
+void Enemy::EnterPhaseBreak(const std::string& timeline)
+{
+	m_target = nullptr;
+	ReleaseFuryHold();
+	m_timeline_playlist->Play(timeline, true);
+}
+
+void Enemy::HoldPhaseBreakPose(const std::string& timeline)
+{
+	if (m_timeline_playlist->IsCurrent(timeline) && !m_timeline_playlist->IsFrozen() && m_timeline_playlist->CurrentFrame() >= m_phaseBreakHoldFrame)
+		m_timeline_playlist->Freeze(kHeldForever);
 }
 
 float Enemy::DistanceToTarget() const
@@ -606,7 +551,7 @@ float Enemy::DistanceToTarget() const
 // Placed here, not in the collider's own update, so it's in place on the frame it turns on.
 void Enemy::UpdateCounterBox()
 {
-	bool on = m_stateMachine->GetCurrentState() == State::Attacking && !IsDead();
+	bool on = m_state == State::Attacking && !IsDead();
 	for (size_t i = 0; i < m_body.colliders.size() && i < m_colliders.size(); ++i)
 	{
 		const ActorBody::ColliderDef& def = m_body.colliders[i];
@@ -872,7 +817,7 @@ void Enemy::StartReaction(HitReaction::Kind kind)
 // after the animation blend (this frame's clip ran in GameObject::Update), before skinning
 void Enemy::ApplyBodyReactions(float deltaTime)
 {
-	const State current = m_stateMachine->GetCurrentState();
+	const State current = m_state;
 	BodyReactionFrame frame;
 	frame.skeleton = m_skeleton;
 	frame.deltaTime = deltaTime;
@@ -933,7 +878,7 @@ void Enemy::TurnTowardTarget(float maxDegrees, float yawOffset)
 const char* Enemy::StateName() const
 {
 	static const char* kNames[] = { "Idle", "Strafing", "Approaching", "Roaring", "Attacking", "Hurt", "Countered", "Dead", "PhaseBreak" }; // State order
-	return kNames[(int)m_stateMachine->GetCurrentState()];
+	return kNames[(int)m_state];
 }
 
 // The Status resolver's verdict on last tick's hits (D-03: the verdict enters no state; the enemy's own transitions
@@ -956,13 +901,13 @@ void Enemy::ReadVerdicts()
 		Debug::Log(L"Enemy : Counter!\n");
 	}
 	// a forced break while Countered is ignored: the counter's knockback is the player's reward and plays out
-	if (m_events.Has(StatusResolver::kStaggerBroke) && m_stateMachine->GetCurrentState() != State::Countered)
+	if (m_events.Has(StatusResolver::kStaggerBroke) && m_state != State::Countered)
 	{
 		m_characterStatus.isHurt = true;
 		StartReaction(HitReaction::Kind::Hurt);
 		Debug::Log(L"Enemy : staggered\n");
 		// already in Hurt, the state machine does not re-enter it: start the clip (and its bend) again from frame 0
-		if (m_stateMachine->GetCurrentState() == State::Hurt && !IsDead())
+		if (m_state == State::Hurt && !IsDead())
 		{
 			m_timeline_playlist->Play("hurt", true);
 			Debug::Log(L"Enemy : hurt restarted\n");

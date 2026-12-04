@@ -1,7 +1,7 @@
 # Actor runtime
 
-An actor is one `Game/Assets/Actors/<id>.actor.json` file. The player runs fully on it. The enemy uses its file for
-the body and timelines only; its states are still C++ (see [enemy.md](enemy.md)).
+An actor is one `Game/Assets/Actors/<id>.actor.json` file. The player runs fully on it. The enemy's body is still the
+C++ Enemy, but its states run from its file's behavior, pressed by its AI controller (see [enemy.md](enemy.md)).
 
 ## Loading
 
