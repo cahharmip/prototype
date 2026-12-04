@@ -3,6 +3,7 @@
 #include "../../Engine/Component/AnimationData.h"
 #include "../../Engine/Core/AssetCache.h"
 #include "../../Engine/Library/nlohmann/json.hpp"
+#include "../GameObject/HitReaction.h"
 #include "../Scene/FightCast.h"
 #include <algorithm>
 #include <filesystem>
@@ -101,6 +102,18 @@ std::vector<std::string> ActorTimelines::ParamsFor(const nlohmann::json& actorFi
 		}
 	}
 	return common;
+}
+
+std::vector<std::string> ActorTimelines::ReactionNames()
+{
+	std::vector<std::string> names;
+	for (int kind = 0; kind < (int)HitReaction::Kind::Count; ++kind) names.push_back(HitReaction::KindName((HitReaction::Kind)kind));
+	return names;
+}
+
+std::vector<std::string> ActorTimelines::ReactionsOf(const nlohmann::json& actorFile)
+{
+	return actorFile.is_object() && actorFile.contains("reactions") ? ReactionNames() : std::vector<std::string>{};
 }
 
 std::string ActorTimelines::ActorOfTuning(const nlohmann::json& tuningFile)

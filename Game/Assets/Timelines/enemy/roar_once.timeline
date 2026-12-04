@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "displayName": "Roar, its loud part (before an attack, the intro, phase 2)",
+  "length": 120,
+  "loop": false,
+  "clips": [
+    { "clip": "roar", "start": 0, "clipIn": 40, "clipOut": 160 }
+  ],
+  "tracks": []
+}

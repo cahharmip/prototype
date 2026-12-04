@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "displayName": "Strafe left (loops)",
+  "length": 118,
+  "loop": true,
+  "clips": [
+    { "clip": "monster_strafe_left", "start": 0, "clipIn": 0, "clipOut": 118 }
+  ],
+  "tracks": []
+}

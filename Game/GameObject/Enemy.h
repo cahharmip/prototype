@@ -50,9 +50,11 @@ public:
 	// the attacks whose timeline file was refused: they never post their hits' names, so the Director skips its rows
 	// naming them instead of refusing its whole file
 	const std::vector<std::string>& RefusedAttacks() const { return m_refusedAttacks; }
+	// its attacks: the files in its timeline folder except the ones its own states play (idle, hurt, run ...)
+	static std::vector<std::string> AttackNames(const std::string& actorId);
 	// Intro (DemoScene drives it; the enemy has no target yet, so its state machine stays in Idle):
 	void PlayIntroHold();     // the roar's first loud frame, held: the pose while it falls
-	void PlayIntroRoar();     // the roar (cut, see m_roarClipIn / Out)
+	void PlayIntroRoar();     // the roar cut to its loud part (its roar_once timeline)
 	void EmitLandingDust();   // the slam's dust ring at its feet
 	bool IsTimelineFinished() const;
 	bool IsRoaring() const { return m_stateMachine->GetCurrentState() == State::Roaring; }
@@ -146,6 +148,7 @@ private:
 	// The attack files while the game runs: a saved file is read again (its save time is checked every
 	// m_test.fileCheckTicks) and plays from that attack's next start; a refused one leaves the old one playing
 	void WatchAttackFiles();
+	Timeline* LoadStateTimeline(const char* name); // its file, or a one-frame stand-in when the file is refused
 	void ReloadAttack(size_t index);
 	void UseReloadedAttack(const std::string& name);
 	void UpdateAttackIds();
@@ -222,8 +225,6 @@ private:
 	// headless enemy_attack: the forced timeline waits here until the next attack pick, which then uses it
 	void ApplyHeadlessAttack() { if (m_headlessAttack.empty()) return; m_headlessPending = m_headlessAttack; m_headlessAttack.clear(); m_pendingAttack = m_headlessPending.c_str(); }
 	std::string m_headlessAttack, m_headlessPending; // m_pendingAttack points into m_headlessPending
-	int m_roarClipIn = 40;          // TUNE: the roar clip is 324 frames (5.4 s); this plays 40..160 (2 s) before an attack
-	int m_roarClipOut = 160;
 
 	// Stagger: hits fill the gauge (the stagger attribute, written by the Status resolver); full -> Hurt state.
 	// Below that a hit only bends the spine (flinch).
@@ -263,7 +264,7 @@ private:
 	};
 	std::vector<AttackFile> m_attackFiles;
 	std::vector<AttackHits::Attack> m_attacks; // the same order: the hits the Director's beats were placed from
-	TimelineFile::Bindings m_attackBindings;   // kept: a reloaded file binds to the same colliders and functions
+	TimelineFile::Bindings m_timelineBindings; // kept: a reloaded file binds to the same colliders and functions
 	EnemyAttackTest::Tuning m_test;
 	int m_fileCheckTick = 0;
 	int m_repeatAttack = -1;                           // index into m_attackNames, -1 = its own picks

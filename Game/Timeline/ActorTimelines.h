@@ -34,6 +34,11 @@ namespace ActorTimelines
 	// only the params every one of them has, since each state's Task builds its own copy against its own params.
 	// Empty = no state plays it (no param track is offered).
 	std::vector<std::string> ParamsFor(const nlohmann::json& actorFile, const std::string& timeline);
+	// every body reaction kind a bodyReaction track may name (HitReaction's kinds, by their file words)
+	std::vector<std::string> ReactionNames();
+	// the reactions an actor's timelines may play: every kind when its actor file has a "reactions" section (its
+	// BodyReactionSet reads it), none otherwise
+	std::vector<std::string> ReactionsOf(const nlohmann::json& actorFile);
 	// a tuning file that covers one actor's timelines names it ("actor": "<id>"); "" = it names none (it covers all)
 	std::string ActorOfTuning(const nlohmann::json& tuningFile);
 }

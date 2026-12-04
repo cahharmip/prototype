@@ -197,7 +197,7 @@ void DemoScene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Rendere
 	m_director.SetAura(&m_aura);
 	// no enemy: none of its attacks posts, so the Director skips its rows naming them (as for one refused attack file)
 	m_director.SetEventNames(enemyPtr != nullptr ? enemyPtr->DirectorEventNames() : EnemyAttackEvents::Names{});
-	m_director.SetRefusedSources(enemyPtr != nullptr ? enemyPtr->RefusedAttacks() : ActorTimelines::NamesOf(FightCast::kEnemyActorId));
+	m_director.SetRefusedSources(enemyPtr != nullptr ? enemyPtr->RefusedAttacks() : Enemy::AttackNames(FightCast::kEnemyActorId));
 	m_director.Load(kDirectorPath);
 	m_director.Reset();
 	for (auto& actor : m_actors) actor->directorInbox = &m_director.Inbox();

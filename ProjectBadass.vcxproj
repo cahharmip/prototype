@@ -153,9 +153,6 @@
     <ClInclude Include="Game\Timeline\ActorTimelines.h" />
     <ClInclude Include="Game\Timeline\TimelineFile.h" />
     <ClInclude Include="Game\Timeline\EnemyAttackSlowdown.h" />
-    <ClInclude Include="Game\Timeline\EnemyCounterHurtTimeline.h" />
-    <ClInclude Include="Game\Timeline\EnemyHurtTimeline.h" />
-    <ClInclude Include="Game\Timeline\EnemyIdleTimeline.h" />
     <ClInclude Include="Game\Timeline\OneShotTimeline.h" />
   </ItemGroup>
   <ItemGroup>

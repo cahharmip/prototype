@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "displayName": "Idle (the whole roar, looping)",
+  "length": 324,
+  "loop": true,
+  "clips": [
+    { "clip": "roar", "start": 0, "clipIn": 0, "clipOut": 324 }
+  ],
+  "tracks": []
+}

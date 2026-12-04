@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "displayName": "Death",
+  "length": 218,
+  "loop": false,
+  "clips": [
+    { "clip": "monster_death", "start": 0, "clipIn": 0, "clipOut": 218 }
+  ],
+  "tracks": []
+}

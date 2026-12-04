@@ -34,8 +34,9 @@ namespace
 
 	bool KindOf(const std::string& word, TimelineFile::Kind& kind)
 	{
-		for (TimelineFile::Kind k : { TimelineFile::Kind::Hitbox, TimelineFile::Kind::Tracking, TimelineFile::Kind::PlaySpeed, TimelineFile::Kind::Param, TimelineFile::Kind::Vfx })
-			if (word == TimelineFile::KindName(k)) { kind = k; return true; }
+		for (TimelineFile::Kind candidate : { TimelineFile::Kind::Hitbox, TimelineFile::Kind::Tracking, TimelineFile::Kind::PlaySpeed,
+			TimelineFile::Kind::Param, TimelineFile::Kind::Vfx, TimelineFile::Kind::BodyReaction })
+			if (word == TimelineFile::KindName(candidate)) { kind = candidate; return true; }
 		return false;
 	}
 
@@ -49,6 +50,7 @@ namespace
 		case TimelineFile::Kind::Tracking: return "the tracking (turn + slide)";
 		case TimelineFile::Kind::Param: return "param \"" + t.param + "\"";
 		case TimelineFile::Kind::Vfx: return "vfx bar \"" + t.id + "\""; // effects may overlap each other: each bar is its own
+		case TimelineFile::Kind::BodyReaction: return "the body reaction (one pose at a time)";
 		default: return "the play speed";
 		}
 	}
@@ -123,6 +125,9 @@ namespace
 			if (t.kind == TimelineFile::Kind::Vfx && !t.effect.empty() && !offered(offer.vfx, t.effect))
 				problems.push_back(where + ".effect = \"" + t.effect + "\" is not an effect this owner can play (" +
 					(offer.vfx.empty() ? std::string("it plays none") : list(offer.vfx)) + ")");
+			if (t.kind == TimelineFile::Kind::BodyReaction && !t.reaction.empty() && !offered(offer.reactions, t.reaction))
+				problems.push_back(where + ".reaction = \"" + t.reaction + "\" is not a body reaction this owner plays (" +
+					(offer.reactions.empty() ? std::string("it has none") : list(offer.reactions)) + ")");
 			if (t.kind == TimelineFile::Kind::Param && !t.param.empty() && !offered(offer.params, t.param))
 				problems.push_back(where + ".param = \"" + t.param + "\" is not an on / off param of the states that play this timeline (" +
 					(offer.params.empty() ? std::string("they declare none") : list(offer.params)) + ")");
@@ -162,6 +167,7 @@ const char* TimelineFile::KindName(Kind kind)
 	case Kind::Tracking: return "tracking";
 	case Kind::Param: return "param";
 	case Kind::Vfx: return "vfx";
+	case Kind::BodyReaction: return "bodyReaction";
 	default: return "playSpeed";
 	}
 }
@@ -239,7 +245,7 @@ bool TimelineFile::Parse(const std::string& text, Doc& doc, std::vector<std::str
 			if (type == t.end() || !type->is_string() || !KindOf(type->get<std::string>(), track.kind))
 			{
 				problems.push_back(where + ".type " + (type == t.end() ? std::string("is missing") : "= " + type->dump() + " is not a track type") +
-					" (hitbox, tracking, playSpeed, param)");
+					" (hitbox, tracking, playSpeed, param, vfx, bodyReaction)");
 				continue;
 			}
 			Str(s, t, "id", track.id, where);
@@ -248,6 +254,7 @@ bool TimelineFile::Parse(const std::string& text, Doc& doc, std::vector<std::str
 			else if (track.kind == Kind::Tracking) s.Keys(t, where, { "type", "id", "start", "end", "note", "tracking", "reach", "warpGain", "maxStep" });
 			else if (track.kind == Kind::Param) s.Keys(t, where, { "type", "id", "start", "end", "note", "param" });
 			else if (track.kind == Kind::Vfx) s.Keys(t, where, { "type", "id", "start", "end", "note", "effect", "offsetY", "scale" });
+			else if (track.kind == Kind::BodyReaction) s.Keys(t, where, { "type", "id", "start", "end", "note", "reaction" });
 			else s.Keys(t, where, { "type", "id", "start", "end", "note", "speed" });
 			s.Int(t, "start", track.start, 0, length - 1, where);
 			s.Int(t, "end", track.end, track.start + 1, length, where);
@@ -262,6 +269,7 @@ bool TimelineFile::Parse(const std::string& text, Doc& doc, std::vector<std::str
 				s.Num(t, "maxStep", track.reach.maxStep, kMaxStepMin, kMaxStepMax, where);
 			}
 			else if (track.kind == Kind::Param) Str(s, t, "param", track.param, where);
+			else if (track.kind == Kind::BodyReaction) Str(s, t, "reaction", track.reaction, where);
 			else if (track.kind == Kind::Vfx)
 			{
 				Str(s, t, "effect", track.effect, where);
@@ -328,6 +336,7 @@ std::string TimelineFile::ToText(const Doc& doc)
 		if (t.kind == Kind::Tracking) out += ", \"tracking\": " + Text(t.tracking);
 		if (t.kind == Kind::Param) out += ", \"param\": " + Text(t.param);
 		if (t.kind == Kind::Vfx) out += ", \"effect\": " + Text(t.effect);
+		if (t.kind == Kind::BodyReaction) out += ", \"reaction\": " + Text(t.reaction);
 		out += ", \"start\": " + i(t.start) + ", \"end\": " + i(t.end);
 		if (t.kind == Kind::Vfx) out += ", \"offsetY\": " + Number(t.offsetY) + ", \"scale\": " + Number(t.scale);
 		if (t.kind == Kind::Tracking)
@@ -348,6 +357,7 @@ Timeline* TimelineFile::Build(const std::string& path, const Bindings& bindings,
 	if (bindings.motions != nullptr) offer.tracking = MotionRegistry::IdsFor(bindings.motions->Turner() != nullptr);
 	for (const auto& [name, write] : bindings.params) offer.params.push_back(name);
 	if (bindings.vfx) offer.vfx = VfxNames();
+	offer.reactions = bindings.reactions.names;
 	offer.clipFrames = [](const std::string& clip)
 		{
 			const AnimationData* data = ResourceManager::GetInstance().FindAnimationData(clip);
@@ -395,6 +405,15 @@ Timeline* TimelineFile::Build(const std::string& path, const Bindings& bindings,
 			auto forget = [reset, owner, state] { reset(*owner, *state); };
 			if (motion->held) timeline->AddTrack(new HeldMotionTrack(t.start, t.end, run, forget));
 			else timeline->AddTrack(new InterpolationTimelineTrack(t.start, t.end, run, forget));
+		}
+		else if (t.kind == Kind::BodyReaction)
+		{
+			// the reactions decide how long they run; the file's window is the most they may take
+			const Bindings::Reactions& reactions = bindings.reactions;
+			const int end = (std::min)(t.end, t.start + (std::max)(1, reactions.frames(t.reaction)));
+			auto apply = reactions.apply;
+			const std::string reaction = t.reaction;
+			timeline->AddTrack(new InterpolationTimelineTrack(t.start, end, [apply, reaction](float progress) { apply(reaction, progress); }, reactions.clear));
 		}
 		else timeline->AddTrack(new PlaySpeedTrack(timeline, t.start, t.end, t.speed));
 	}

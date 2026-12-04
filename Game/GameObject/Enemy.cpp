@@ -2,10 +2,6 @@
 #include "../../Engine/Core/VfxLibrary.h"
 #include "../../Engine/Core/MaterialFile.h"
 #include "../../Engine/Core/ResourceManager.h"
-#include "../Timeline/EnemyIdleTimeline.h"
-#include "../Timeline/EnemyHurtTimeline.h"
-#include "../Timeline/EnemyCounterHurtTimeline.h"
-#include "../Timeline/OneShotTimeline.h"
 #include "IAttacker.h"
 #include "../../Engine/Library/imgui/imgui.h"
 #include "../../Engine/Core/ParticleSystem.h"
@@ -25,6 +21,16 @@ namespace
 	// after a run-in: one of these, picked at random each time (basic = hook L + R, the fastest; pattern 1 = punch,
 	// hook, thrust). Basic is never in the roar cycle.
 	const char* kRunInAttacks[] = { "attack_basic", "attack_pattern1" };
+	// the timelines its own states play by name: every other file in its timeline folder is an attack
+	const char* kStateTimelines[] = { "idle", "death", "hurt", "countered", "run", "strafe_left", "strafe_right", "roar_once" };
+
+	// a bodyReaction track's word -> the reaction kind (the track check already holds it to ActorTimelines::ReactionNames)
+	HitReaction::Kind ReactionKind(const std::string& name)
+	{
+		for (int kind = 0; kind < (int)HitReaction::Kind::Count; ++kind)
+			if (name == HitReaction::KindName((HitReaction::Kind)kind)) return (HitReaction::Kind)kind;
+		return HitReaction::Kind::Hurt;
+	}
 	constexpr int kRunInAttackCount = (int)std::size(kRunInAttacks);
 	// its C++ dust ring drops where this attack box opens (the slam), as wide as the box, and the intro's landing dust
 	// is the same ring: its body must have it
@@ -55,9 +61,13 @@ bool Enemy::Load(const std::string& actorId, const std::string& actorFile, const
 	auto slam = std::find_if(def.colliders.begin(), def.colliders.end(), [](const ActorBody::ColliderDef& c) { return c.id == kSlamRingBox; });
 	if (slam == def.colliders.end()) problems.push_back(std::string("body.colliders: no collider \"") + kSlamRingBox + "\" (its dust ring drops where it opens)");
 	else if (slam->role != ActorBody::ColliderRole::Attack) problems.push_back(std::string("body.colliders (") + kSlamRingBox + "): its dust ring drops where it opens as an attack, its \"role\" must be attack");
-	// its attacks are the files in its timeline folder; the attacks its own C++ picks by name must be among them, or
-	// a pick would play nothing (what a file names is checked when it loads: a refused file only skips that attack)
-	const std::vector<std::string> names = ActorTimelines::NamesOf(actorId);
+	// its states' own timelines must be there (a state that plays nothing would hold its last pose for ever); its
+	// attacks are the other files in its timeline folder, and the attacks its own C++ picks by name must be among
+	// them, or a pick would play nothing (what a file names is checked when it loads: a refused file is a stand-in)
+	for (const char* name : kStateTimelines)
+		if (!std::filesystem::exists(ActorTimelines::PathOf(actorId, name)))
+			problems.push_back(std::string("timelines: its states play \"") + name + "\", there is no " + ActorTimelines::PathOf(actorId, name));
+	const std::vector<std::string> names = AttackNames(actorId);
 	std::vector<std::string> picked(std::begin(kAttackNames), std::end(kAttackNames));
 	for (const char* name : kRunInAttacks)
 		if (std::find(picked.begin(), picked.end(), name) == picked.end()) picked.push_back(name);
@@ -326,25 +336,37 @@ float& Enemy::SlamRadius()
 	return m_body.colliders[m_slamIndex].radius;
 }
 
+std::vector<std::string> Enemy::AttackNames(const std::string& actorId)
+{
+	std::vector<std::string> names = ActorTimelines::NamesOf(actorId);
+	std::erase_if(names, [](const std::string& name)
+		{
+			return std::any_of(std::begin(kStateTimelines), std::end(kStateTimelines), [&](const char* state) { return name == state; });
+		});
+	return names;
+}
+
+Timeline* Enemy::LoadStateTimeline(const char* name)
+{
+	TimelineFile::Doc doc;
+	Timeline* timeline = TimelineFile::Load(ActorTimelines::PathOf(m_actorId, name), m_timelineBindings, doc);
+	if (timeline != nullptr) return timeline;
+	// a one-frame stand-in (the file's problems are already logged), so the state that plays it still ends
+	Debug::Log(L"Enemy: the timeline \"" + Debug::ToWideString(name) + L"\" is a one-frame stand-in (its file was refused)\n");
+	timeline = new Timeline(1);
+	timeline->isLooping = false;
+	return timeline;
+}
+
 void Enemy::SetupAnimation()
 {
 	m_skeleton->BindMesh(m_mesh->GetMeshData());
-	m_timeline_playlist->AddTimeline(new EnemyIdleTimeline(m_animator), "idle");
-	m_timeline_playlist->AddTimeline(new OneShotTimeline(m_animator, "monster_death"), "death");
-	m_timeline_playlist->AddTimeline(new EnemyHurtTimeline(m_animator, m_bodyReactions.ClipFrames(HitReaction::Kind::Hurt),
-		[this](float progress) { m_bodyReactions.ApplyClip(*m_skeleton, HitReaction::Kind::Hurt, progress); },
-		[this] { m_skeleton->ClearBoneOffsets(); }),
-		"hurt");
-	m_timeline_playlist->AddTimeline(new EnemyCounterHurtTimeline(m_animator, m_bodyReactions.ClipFrames(HitReaction::Kind::Countered),
-		[this](float progress) { m_bodyReactions.ApplyClip(*m_skeleton, HitReaction::Kind::Countered, progress); },
-		[this] { m_skeleton->ClearBoneOffsets();}),
-		"countered"
-	);
 
-	// The attacks are data: its timeline files (ActorTimelines). A hitbox track names one of its attack colliders by
+	// Every timeline is a file in its folder (ActorTimelines). A hitbox track names one of its attack colliders by
 	// its id in the actor file; a tracking track names a registered motion, which moves this body (MotionOwner) with
-	// the window's own numbers. Both bound by name, so a file can name only what the actor file and the registry hold.
-	TimelineFile::Bindings& bindings = m_attackBindings;
+	// the window's own numbers; a bodyReaction track plays its body reactions (BodyReactionSet) by kind. All bound by
+	// name, so a file can name only what the actor file and the registries hold.
+	TimelineFile::Bindings& bindings = m_timelineBindings;
 	bindings.animator = m_animator;
 	for (size_t i = 0; i < m_body.colliders.size(); ++i)
 		if (m_body.colliders[i].role == ActorBody::ColliderRole::Attack) bindings.hitboxes.push_back({ m_body.colliders[i].id, m_colliders[i] });
@@ -353,6 +375,14 @@ void Enemy::SetupAnimation()
 		{
 			if (m_vfx != nullptr) m_vfx->Play(effect, VfxLibrary::AtFeet(*this, offsetY, scale));
 		};
+	bindings.reactions.names = ActorTimelines::ReactionNames();
+	bindings.reactions.frames = [this](const std::string& reaction) { return m_bodyReactions.ClipFrames(ReactionKind(reaction)); };
+	bindings.reactions.apply = [this](const std::string& reaction, float progress) { m_bodyReactions.ApplyClip(*m_skeleton, ReactionKind(reaction), progress); };
+	bindings.reactions.clear = [this] { m_skeleton->ClearBoneOffsets(); };
+
+	// its states' own: idle (the whole roar, looping), death, hurt and countered (the hurt clip with the body reactions)
+	for (const char* name : { "idle", "death", "hurt", "countered" }) m_timeline_playlist->AddTimeline(LoadStateTimeline(name), name);
+
 	std::vector<AttackHits::Attack>& attacks = m_attacks;
 	for (const std::string& name : m_attackNames)
 	{
@@ -382,19 +412,11 @@ void Enemy::SetupAnimation()
 	m_directorEventNames.push_back({ "EnemyRoar", "" });
 	for (const AttackHits::Attack& a : attacks) m_directorEventNames.push_back({ "EnemyAttackEnded", a.timeline });
 
-	// Between attacks. Run / strafe loop until the state leaves; the roar is cut to its loud part.
-	Timeline* run = new OneShotTimeline(m_animator, "monster_run");
-	run->isLooping = true;
-	m_timeline_playlist->AddTimeline(run, "run");
-	Timeline* strafeLeft = new OneShotTimeline(m_animator, "monster_strafe_left");
-	strafeLeft->isLooping = true;
-	m_timeline_playlist->AddTimeline(strafeLeft, "strafe_left");
-	Timeline* strafeRight = new OneShotTimeline(m_animator, "monster_strafe_right");
-	strafeRight->isLooping = true;
-	m_timeline_playlist->AddTimeline(strafeRight, "strafe_right");
-	m_timeline_playlist->AddTimeline(new OneShotTimeline(m_animator, "roar", m_roarClipIn, m_roarClipOut), "roar_once"); // "idle" already loops the whole roar
-	Timeline* introHold = new OneShotTimeline(m_animator, "roar", m_roarClipIn, m_roarClipOut);
-	introHold->playSpeed = 0.0f; // stays on its first frame
+	// Between attacks: run / strafe loop until the state leaves; roar_once is the roar cut to its loud part
+	for (const char* name : { "run", "strafe_left", "strafe_right", "roar_once" }) m_timeline_playlist->AddTimeline(LoadStateTimeline(name), name);
+	// the intro's hold: that cut roar again, frozen on its first frame
+	Timeline* introHold = LoadStateTimeline("roar_once");
+	introHold->playSpeed = 0.0f;
 	m_timeline_playlist->AddTimeline(introHold, "intro_hold");
 }
 
@@ -746,7 +768,7 @@ void Enemy::ReloadAttack(size_t index)
 	const std::string name = m_attackNames[index];
 	const std::wstring wname = Debug::ToWideString(name.c_str());
 	TimelineFile::Doc doc;
-	Timeline* timeline = TimelineFile::Load(file.path, m_attackBindings, doc);
+	Timeline* timeline = TimelineFile::Load(file.path, m_timelineBindings, doc);
 	if (timeline == nullptr)
 	{
 		Debug::Log(L"Enemy: the changed \"" + wname + L"\" file is refused (problems above), the attack keeps the timeline it had\n");

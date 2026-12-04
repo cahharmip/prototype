@@ -53,6 +53,7 @@ namespace
 		case Kind::Tracking: return EditorStyle::kChipAttribute;
 		case Kind::Param: return EditorStyle::kChipCurrent; // a value of the current state, as in the Behavior tab
 		case Kind::Vfx: return EditorStyle::kChipEvent; // something that happens once, like an event chip
+		case Kind::BodyReaction: return EditorStyle::kChipInput; // the body's own answer to the hit
 		default: return EditorStyle::kChipEffect;
 		}
 	}
@@ -67,6 +68,7 @@ namespace
 		case Kind::Tracking: return "Tracking (moves toward the target)";
 		case Kind::Param: return "State value on";
 		case Kind::Vfx: return "VFX (plays an effect at its start)";
+		case Kind::BodyReaction: return "Body reaction (bend, ragdoll)";
 		default: return "Play speed";
 		}
 	}
@@ -239,6 +241,7 @@ void TimelineTab::ReadBody()
 	m_body = {};
 	m_actorJson = nlohmann::json();
 	m_offer = ActorTimelines::OfferOf(m_body, m_actorId);
+	m_offer.reactions = ActorTimelines::ReactionsOf(m_actorJson);
 	m_actorSaveTime = SaveTimeOf(m_actorFile);
 	if (m_actorFile.empty()) return; // no actor, or one never saved: nothing is refused, the tab lists none
 	{
@@ -254,6 +257,7 @@ void TimelineTab::ReadBody()
 		m_body = {};
 	}
 	m_offer = ActorTimelines::OfferOf(m_body, m_actorId);
+	m_offer.reactions = ActorTimelines::ReactionsOf(m_actorJson);
 }
 
 TimelineFile::Offer TimelineTab::OfferFor(const std::string& name) const
@@ -516,6 +520,11 @@ void TimelineTab::AddTrack(Kind kind)
 		t.id = UniqueId(e->doc, "vfx");
 		const auto dust = std::find(m_offer.vfx.begin(), m_offer.vfx.end(), "slam_dust");
 		t.effect = dust != m_offer.vfx.end() ? *dust : m_offer.vfx.empty() ? std::string() : m_offer.vfx.front();
+	}
+	else if (kind == Kind::BodyReaction)
+	{
+		t.id = UniqueId(e->doc, "reaction");
+		t.reaction = m_offer.reactions.empty() ? std::string() : m_offer.reactions.front();
 	}
 	else { t.id = UniqueId(e->doc, "speed"); t.speed = 1.0f; }
 	e->doc.tracks.push_back(t);
@@ -881,7 +890,8 @@ void TimelineTab::DrawLanes(Entry& e)
 		std::string sub = t.kind == Kind::Hitbox ? t.hitbox
 			: t.kind == Kind::Tracking ? t.tracking + ", " + Metres(t.reach.reach)
 			: t.kind == Kind::Param ? t.param + " on"
-			: t.kind == Kind::Vfx ? "vfx " + t.effect : "play speed " + Speed(t.speed);
+			: t.kind == Kind::Vfx ? "vfx " + t.effect
+			: t.kind == Kind::BodyReaction ? "reaction " + t.reaction : "play speed " + Speed(t.speed);
 		rows.push_back({ false, t.id, sub, false, i });
 	}
 
@@ -999,7 +1009,8 @@ void TimelineTab::DrawLanes(Entry& e)
 			const std::string text = t.kind == Kind::Hitbox ? "hit " + std::to_string(s) + "-" + std::to_string(en)
 				: t.kind == Kind::Tracking ? Metres(t.reach.reach) + "  " + std::to_string(s) + "-" + std::to_string(en)
 				: t.kind == Kind::Param ? t.param + " " + std::to_string(s) + "-" + std::to_string(en)
-				: t.kind == Kind::Vfx ? t.effect + " @" + std::to_string(s) : Speed(t.speed);
+				: t.kind == Kind::Vfx ? t.effect + " @" + std::to_string(s)
+				: t.kind == Kind::BodyReaction ? t.reaction + " " + std::to_string(s) + "-" + std::to_string(en) : Speed(t.speed);
 			barText(a, b, a.x, text, y, h);
 			if (selected) dl->AddRect(a, b, ImGui::GetColorU32(EditorStyle::kText), kRounding, 0, 2.0f);
 			if (rowHovered && mouse.x >= a.x && mouse.x <= b.x)
@@ -1008,6 +1019,8 @@ void TimelineTab::DrawLanes(Entry& e)
 					: t.kind == Kind::Tracking ? "moves toward the target (" + t.tracking + "), " + Frames(s, en) + "\nends " + Metres(t.reach.reach) + " from it"
 					: t.kind == Kind::Param ? "the state value \"" + t.param + "\" is on, " + Frames(s, en) + "\noff before and after"
 					: t.kind == Kind::Vfx ? "plays \"" + t.effect + "\" at frame " + std::to_string(s) + " (the bar's start)"
+					: t.kind == Kind::BodyReaction ? "the body reaction \"" + t.reaction + "\" may run here, " + Frames(s, en) +
+						"\nthe reactions decide how long; the bar is the most they may take"
 					: "plays " + Speed(t.speed) + ", " + Frames(s, en);
 				if (!t.note.empty()) tip += "\n" + t.note;
 			}
@@ -1071,6 +1084,7 @@ void TimelineTab::DrawLanes(Entry& e)
 	key("play speed", ColourOf(Kind::PlaySpeed));
 	key("state value", ColourOf(Kind::Param));
 	key("vfx", ColourOf(Kind::Vfx));
+	key("body reaction", ColourOf(Kind::BodyReaction));
 	ImGui::NewLine();
 }
 
@@ -1175,6 +1189,11 @@ void TimelineTab::DrawInspector(Entry& e)
 	if (EditorStyle::QuietButton("+ State value")) AddTrack(Kind::Param);
 	ImGui::SameLine();
 	if (EditorStyle::QuietButton("+ VFX")) AddTrack(Kind::Vfx);
+	if (!m_offer.reactions.empty())
+	{
+		ImGui::SameLine();
+		if (EditorStyle::QuietButton("+ Body reaction")) AddTrack(Kind::BodyReaction);
+	}
 	ImGui::SetNextItemWidth(260);
 	if (ImGui::BeginCombo("##addclip", "+ Clip (after the last one)"))
 	{
@@ -1261,6 +1280,12 @@ void TimelineTab::DrawTrackInspector(Entry& e, Track& t)
 		ImGui::DragFloat("Size (x)", &t.scale, kVfxDragStep, kVfxScaleMin, kVfxScaleMax, "%.2f");
 		EditorStyle::Hint("Plays once when the playhead reaches the bar's start, at the actor's feet + height, facing its way. "
 			"The effects are the files in Game/Assets/Vfx/. The preview here doesn't draw effects; the game does.");
+	}
+	else if (t.kind == Kind::BodyReaction)
+	{
+		pick("Reaction", t.reaction, m_offer.reactions);
+		EditorStyle::Hint("The actor's body reactions (its \"reactions\" section: the bend, a ragdoll) play their part of this kind "
+			"from the bar's start. They decide how long it takes; the bar is the most they may take. The preview here doesn't draw it.");
 	}
 	else
 	{

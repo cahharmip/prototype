@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "displayName": "Countered (the Countered state lasts this long)",
+  "length": 120,
+  "loop": false,
+  "clips": [
+    { "clip": "monster_hurt", "start": 0, "clipIn": 0, "clipOut": 96 }
+  ],
+  "tracks": [
+    { "type": "bodyReaction", "id": "reaction", "reaction": "countered", "start": 0, "end": 120,
+      "note": "the body reactions decide how long (the bend: its countered frames); the window is the most they may take" }
+  ]
+}

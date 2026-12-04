@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "displayName": "Run (loops)",
+  "length": 44,
+  "loop": true,
+  "clips": [
+    { "clip": "monster_run", "start": 0, "clipIn": 0, "clipOut": 44 }
+  ],
+  "tracks": []
+}

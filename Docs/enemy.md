@@ -1,7 +1,9 @@
 # Enemy
 
-The enemy is still a C++ class (`Game/GameObject/Enemy.cpp`). Its body (model, colliders, clips, HP, stagger) and its
-attacks (`Timelines/enemy/*.timeline`) are data; its states and its choices are code. Moving the states into the
+The enemy is still a C++ class (`Game/GameObject/Enemy.cpp`). Its body (model, colliders, clips, HP, stagger) and
+every timeline it plays (`Timelines/enemy/*.timeline`: its attacks, and idle, death, hurt, countered, run, strafe_left,
+strafe_right, roar_once for its states) are data; its states and its choices are code. The hurt and countered files
+play the body reactions with a `bodyReaction` bar ([timeline.md](timeline.md)). Moving the states into the
 actor file with a C++ brain is the open S22d plan.
 
 ## States

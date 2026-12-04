@@ -22,6 +22,9 @@ class BaseCollider;
 //              (StateTimelineTrack<bool>): what the state's rows read, e.g. its cancel window or its armor
 //   "vfx"      an effect (Game/Assets/Vfx/<effect>.vfx.json) plays once when the playhead reaches `start`, at the
 //              owner's feet + offsetY, facing its way, at `scale` (EventTimelineTrack); `end` only sizes the bar
+//   "bodyReaction" the owner's body reactions play their clip part of `reaction` (hurt, countered: a bend, a ragdoll)
+//              from `start`, t = 0..1 (InterpolationTimelineTrack). The reactions say how long they take; `end` is
+//              the most they may: the window is [start, min(end, start + their length))
 // Clock: every frame number is a 60 Hz TIMELINE frame. A play-speed window (and the time scale) changes how many
 // world ticks a frame lasts, never which frame a window opens on.
 // The file names a hitbox (one of the owner's attack colliders), a motion (by its registered id) or a param (one the
@@ -30,7 +33,7 @@ class BaseCollider;
 // The editor writes the same format (ToText) and checks it with the same functions before it saves.
 namespace TimelineFile
 {
-	enum class Kind { Hitbox, Tracking, PlaySpeed, Param, Vfx };
+	enum class Kind { Hitbox, Tracking, PlaySpeed, Param, Vfx, BodyReaction };
 
 	// what the check accepts (the editor's fields are held to the same ranges)
 	namespace Limits
@@ -79,6 +82,7 @@ namespace TimelineFile
 		std::string effect;   // vfx: which effect
 		float offsetY = 0.0f; // vfx: metres above the owner's feet
 		float scale = 1.0f;   // vfx: the effect's size
+		std::string reaction; // bodyReaction: which reaction kind (HitReaction::KindName)
 		std::string note;     // free text for the people reading the file
 	};
 	struct Doc
@@ -105,6 +109,7 @@ namespace TimelineFile
 		std::vector<std::string> tracking; // the registered motions this owner's body can run
 		std::vector<std::string> params;   // the bool params of the states that play the file (none: no param track)
 		std::vector<std::string> vfx;      // the effects it can play (none: no vfx track)
+		std::vector<std::string> reactions; // the body reaction kinds it plays (none: no bodyReaction track)
 		std::function<int(const std::string& clip)> clipFrames;
 	};
 	// Read, then every name and clip range checked against the offer; the problems of both kinds in one list, so one
@@ -120,6 +125,14 @@ namespace TimelineFile
 		std::vector<std::pair<std::string, std::function<void(bool)>>> params; // state param id -> its writer
 		// plays an effect at the owner (effect, offsetY, scale); null = no vfx track is offered
 		std::function<void(const std::string&, float, float)> vfx;
+		// the owner's body reactions (its BodyReactionSet), by kind name; no names = no bodyReaction track is offered
+		struct Reactions
+		{
+			std::vector<std::string> names;
+			std::function<int(const std::string& reaction)> frames;                  // how long they take for that kind
+			std::function<void(const std::string& reaction, float progress)> apply;  // their clip part at t = 0..1
+			std::function<void()> clear;                                             // the window left: back to the pose
+		} reactions;
 	};
 
 	// Check against the bindings' names, the registered motions and the loaded clips, then the built Timeline (the

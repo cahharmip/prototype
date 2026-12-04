@@ -59,14 +59,8 @@
     <ClInclude Include="Game\GameObject\Enemy.h">
       <Filter>Source Files\Game\GameObject</Filter>
     </ClInclude>
-    <ClInclude Include="Game\Timeline\EnemyIdleTimeline.h">
-      <Filter>Source Files\Game\Timeline</Filter>
-    </ClInclude>
     <ClInclude Include="Game\GameObject\IAttacker.h">
       <Filter>Source Files\Game\GameObject</Filter>
-    </ClInclude>
-    <ClInclude Include="Game\Timeline\EnemyHurtTimeline.h">
-      <Filter>Source Files\Game\Timeline</Filter>
     </ClInclude>
     <ClInclude Include="Game\Timeline\EnemyAttackSlowdown.h">
       <Filter>Source Files\Game\Timeline</Filter>
@@ -75,9 +69,6 @@
       <Filter>Source Files\Game\Timeline</Filter>
     </ClInclude>
     <ClInclude Include="Game\Timeline\TimelineFile.h">
-      <Filter>Source Files\Game\Timeline</Filter>
-    </ClInclude>
-    <ClInclude Include="Game\Timeline\EnemyCounterHurtTimeline.h">
       <Filter>Source Files\Game\Timeline</Filter>
     </ClInclude>
     <ClInclude Include="Game\Actor\Runtime\ParamTable.h">
