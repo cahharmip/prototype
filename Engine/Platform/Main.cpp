@@ -42,7 +42,7 @@ int WINAPI wWinMain(
     Renderer renderer;
     if (!renderer.Init(gd.GetDevice(), gd.GetContext(), gd.GetWidth(), gd.GetHeight(), gd.GetSampleCount())) return -1;
 
-    Sound::Init();
+    if (!Headless::Active()) Sound::Init(); // a headless run plays no sound: every Play does nothing without Init
 
     ResourceManager::GetInstance().Init(gd.GetDevice());
 
