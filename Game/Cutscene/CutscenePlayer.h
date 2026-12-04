@@ -42,7 +42,7 @@ struct Cutscene : public ISectionReader
 };
 
 // Plays one cutscene at a time on the stage it was given. The scene calls Update every tick while one plays and
-// Skip on the skip button; the Director starts one with its cutscene.Play verb.
+// Skip on the skip button; the Director starts one with its cutscene.Play action.
 class CutscenePlayer
 {
 public:

@@ -1,7 +1,7 @@
 #pragma once
 #include "../../Engine/Component/Component.h"
 
-// The receiver of the Director's body-motion verbs (D-04: the Director tells, the body decides how it moves).
+// The receiver of the Director's body-motion actions (the Director tells, the body decides how it moves).
 // Was ScenarioResolver's pushback / knockback code, which moved the victim's transform itself.
 //   PlayPushback: a normal hit slides the body a little away, after the hit stop (world clock: slow motion slows it)
 //   PlayKnockback: the counter's push, from where the body stands when it starts (real clock, as the counter

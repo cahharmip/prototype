@@ -76,7 +76,7 @@ Enemy::Enemy()
 	m_animator = AddComponent<Animator>();
 	AddComponent<EnemyBehaviorDriver>(); // its behavior steps here, between the animator and the timelines
 	m_timeline_playlist = AddComponent<TimelinePlaylist>();
-	AddComponent<HitMotion>(); // the Director's pushback / knockback verbs move it through this
+	AddComponent<HitMotion>(); // the Director's pushback / knockback actions move it through this
 	AddComponent<StageMover>(); // its steps meet the arena (S9a); DemoScene gives it the stage
 	SetName(L"Enemy");
 }

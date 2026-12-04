@@ -30,7 +30,7 @@ ActorBody::ActorBody()
 	m_animator = AddComponent<Animator>();
 	m_playlist = AddComponent<TimelinePlaylist>();
 	m_collider = AddComponent<Collider>();
-	AddComponent<HitMotion>(); // the Director's pushback / knockback verbs move it through this
+	AddComponent<HitMotion>(); // the Director's pushback / knockback actions move it through this
 	AddComponent<StageMover>(); // its steps meet the arena (S9a); the fight scene gives it the stage
 	m_motor = AddComponent<BodyMotor>();
 }

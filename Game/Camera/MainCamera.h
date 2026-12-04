@@ -60,13 +60,13 @@ public:
 	bool LoadTuning(const std::string& path);
 	bool TuningLoaded() const { return m_tuning.loaded; }
 	bool HasKick(const std::string& id) const { return m_tuning.FindKick(id) != nullptr; }
-	// the Director's verb camera.Kick(name): the camera plays that named shape from camera.json (D-04: it decides how)
+	// the Director's action camera.Kick(name): the camera plays that named shape from camera.json (it decides how)
 	void Kick(const std::string& id);
 	bool HasFramingProfile(const std::string& id) const { return m_tuning.FindFramingProfile(id) != nullptr; }
-	// the Director's verb camera.Frame(name): that framing profile from camera.json on top of the lock-on framing.
+	// the Director's action camera.Frame(name): that framing profile from camera.json on top of the lock-on framing.
 	// subject = whose open attack box a leaning profile favours. Presentation only: the move basis never sees it.
 	void Frame(const std::string& id, const GameObject* subject);
-	// the Director's verb camera.Release(name): that profile fades out now (a profile not running: nothing happens)
+	// the Director's action camera.Release(name): that profile fades out now (a profile not running: nothing happens)
 	void ReleaseFraming(const std::string& id) { m_framing.Release(id); }
 	// width / height of the view: the composer's zones are on the screen, so it needs the screen's width
 	void SetAspect(float aspect) { m_aspect = aspect; }

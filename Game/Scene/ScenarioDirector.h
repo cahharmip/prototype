@@ -19,11 +19,11 @@ class VfxLibrary;
 // The Scenario Director (D-02, D-07): the last step of the frame flow. It gets this tick's HitResults + the Status
 // resolver's verdict (context) and reads its inbox (events actors posted), and plays CUES. Its cases are DATA:
 // Game/Assets/Tuning/director.json, a cue table
-//     when { hitType, attackTag, victimState, victimActor, victimEffects, verdict }  or  when { event }   ->   do [ verbs ]
+//     when { hitType, attackTag, victimState, victimActor, victimEffects, verdict }  or  when { event }   ->   do [ actions ]
 // (a hit row without hitType matches any hit type). The first matching row wins (file order); a row marked
 // "also": true plays on top of whichever row wins and never stops the search, so one condition (the player lost HP)
-// can add a verb without copying the rows it rides on. No presentation number is a C++ member (D-07).
-// D-04 / Q-05: it TELLS, it never puppeteers. Every verb is a synchronous call on a receiver whose body decides how:
+// can add an action without copying the rows it rides on. No presentation number is a C++ member.
+// It TELLS, it never puppeteers. Every action is a synchronous call on a receiver whose body decides how:
 //   camera.*  (MainCamera)   sparks.* (HitSparks)   vfx.* (VfxLibrary)   sound.Play   motion.* (the body's HitMotion)
 //   screenFx.* (ScreenFx: the player's screen; a profile plays for this cue's slow-mo window or until Stop)
 //   aura.Follow (BodyAura: the event source's body shows a profile at the level the event carries, 0 = off)
@@ -63,9 +63,9 @@ public:
 	std::vector<std::string> MissingScreenProfiles() const;
 
 private:
-	struct Verb
+	struct DirectorAction
 	{
-		std::string verb;
+		std::string name;
 		std::vector<std::pair<std::string, float>> numbers;
 		std::vector<std::pair<std::string, std::string>> texts;
 		float Num(const char* key) const;
@@ -84,7 +84,7 @@ private:
 		std::string eventName;           // event rows: "" = any, else the event's name (a trailing * = prefix)
 		bool hasValue = false;           // event rows: only when the event's payload value is `value`
 		float value = 0.0f;
-		std::vector<Verb> verbs;
+		std::vector<DirectorAction> actions;
 		bool also = false;               // plays on top of the row that decides (never decides, never blocks)
 	};
 	struct Context
@@ -102,7 +102,7 @@ private:
 
 	bool Matches(const Cue& cue, const HitResult& hit, const StatusResult* verdict) const;
 	void Play(const Cue& cue, Context& ctx);
-	void PlayVerb(const Verb& v, Context& ctx);
+	void PlayAction(const DirectorAction& action, Context& ctx);
 	DirectX::XMFLOAT3 ContactPoint(GameObject* attacker, GameObject* victim) const;
 	// a hit-weight row's effect (vfx.PlayHit's flash or vfx.PlaySplash's spray) exists; a name with no file is logged once
 	bool HasWeightEffect(const std::string& effect) const;
@@ -120,7 +120,7 @@ private:
 	void RequestTimeScale(float scale, const std::vector<const void*>& offCurve = {});
 	void RequestHitStop(GameObject* who, int frames);
 
-	void StartCounter(Context& ctx, const Verb& v);
+	void StartCounter(Context& ctx, const DirectorAction& action);
 	void StartPerfectDodge(Context& ctx);
 	float ScaleFor(const SlowWindow& window, float t) const; // the time scale a slow-mo window asks for at t
 

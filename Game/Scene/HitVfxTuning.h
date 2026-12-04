@@ -6,7 +6,7 @@
 
 // The textured effect each hit weight plays at the contact point (Game/Assets/Vfx/<effect>.vfx.json), the
 // directional impact splash it sprays, and how bright the sparks burn. Rows = HitWeight::Index; the Director's VFX
-// verbs read them. File: Game/Assets/Tuning/hit_vfx.json.
+// actions read them. File: Game/Assets/Tuning/hit_vfx.json.
 class HitVfxTuning : public ISectionReader
 {
 public:

@@ -6,7 +6,7 @@ Three steps run once per tick, after every object has moved (see the frame in [a
 flowchart LR
   C["Colliders<br/>this tick's contacts"] --> ER["EventResolver<br/>HitResult per hit"]
   ER --> SR["StatusResolver<br/>verdict: damage, stagger, Rage<br/>(the only writer of stats)"]
-  SR --> SD["ScenarioDirector<br/>first matching cue row → verbs"]
+  SR --> SD["ScenarioDirector<br/>first matching cue row → actions"]
   SD --> R["Receivers<br/>camera · GameTime · ScreenFx · VFX · sound · HitMotion · aura"]
   SR -. "verdict events (Damaged, PerfectDodged …)" .-> Actors["actors' rows, next tick"]
   SR -->|"StatChanged (every value it writes)"| Bus["EventBus"]
@@ -130,10 +130,10 @@ sequenceDiagram
 
 ## ScenarioDirector (`Tuning/director.json`)
 
-A cue row = `when` (a hit type and attack tag, or an event with a name/value) + `do` (verbs in order). The first
+A cue row = `when` (a hit type and attack tag, or an event with a name/value) + `do` (actions in order). The first
 matching row decides; rows marked `also` play on top and never decide. Row order is the priority.
 
-| Verb group | Verbs | Receiver |
+| Action group | Actions | Receiver |
 |---|---|---|
 | time | `time.HitStop`, `time.WorldSlow`, `time.WorldNormal` | TimelinePlaylist freeze, `GameTime` |
 | sequence | `sequence.Counter`, `sequence.PerfectDodge` | the Director's own slow-mo runs |
@@ -161,12 +161,17 @@ classDiagram
   class BodyAura
   class RageGauge
   DemoScene <|-- LookDevScene : arena + fighters, the enemy idle
-  ScenarioDirector *-- HitSparks : sparks.* verbs
+  ScenarioDirector *-- HitSparks : sparks.* actions
+  class DirectorAction {
+    name : "time.HitStop" …
+    numbers, texts
+  }
+  ScenarioDirector *-- DirectorAction : each cue row's do, in order
   DemoScene *-- BodyAura : aura.Follow
   DemoScene *-- RageGauge : the rage bar's look
 ```
 
-- `HitSparks`: the receiver of the Director's spark verbs; the recipe of how sparks fly lives here.
+- `HitSparks`: the receiver of the Director's spark actions; the recipe of how sparks fly lives here.
 - `BodyAura`: one shared effect that clings to a body (Rush stacks, Rage Mode), told by `aura.Follow`.
 - `RageGauge`: the rage bar's look (fill, full pulse, mode colour), drawn under the player's HP gauge.
 - `LookDevScene`: the look-dev / effects test scene (F2): the fight's arena and fighters, nothing ends the run.

@@ -6,9 +6,9 @@ using ScreenProfile = ScreenFxTuning::ScreenProfile;
 
 namespace
 {
-	void Refuse(const char* verb, const std::string& profile)
+	void Refuse(const char* action, const std::string& profile)
 	{
-		Debug::Log(std::wstring(L"SCREENFX REFUSED ") + Debug::ToWideString(verb) + L" \"" + Debug::ToWideString(profile.c_str()) +
+		Debug::Log(std::wstring(L"SCREENFX REFUSED ") + Debug::ToWideString(action) + L" \"" + Debug::ToWideString(profile.c_str()) +
 			L"\": no such profile in fight.json screenProfiles (nothing plays)\n");
 	}
 }

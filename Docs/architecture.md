@@ -56,7 +56,7 @@ sequenceDiagram
   D->>SR: Resolve(hits)
   SR-->>D: StatusResults (HP, stagger, Rage written here only)
   D->>SD: Resolve(hits, verdict)
-  SD->>SD: first matching cue row → verbs on receivers
+  SD->>SD: first matching cue row → actions on receivers
   D->>D: Director.Update, HitMotion, VFX, particles, ScreenFx, HUD
 ```
 

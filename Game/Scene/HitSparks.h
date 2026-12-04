@@ -3,7 +3,7 @@
 
 class ParticleSystem;
 
-// The receiver of the Director's spark verbs (D-04: the Director says "sparks.Burst" with the cue's numbers, the
+// The receiver of the Director's spark actions (the Director says "sparks.Burst" with the cue's numbers, the
 // recipe of how sparks fly lives here). Bodies moved from ScenarioResolver; their tunables come from the cue data.
 class HitSparks
 {

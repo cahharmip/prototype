@@ -458,7 +458,7 @@ void DemoScene::UpdateLookDev()
 	// slow-mo hold: what a counter's slow motion looks like, for as long as you want to study it
 	if (m_lookSlowHold) GameTime::SetTimeScale(m_lookSlowScale);
 	else if (m_lookSlowWasHolding) GameTime::SetTimeScale(1.0f);
-	// debug tool: the receiver's own verbs, the ones the Director's screenFx.Play / Stop call (an open window here)
+	// debug tool: the receiver's own actions, the ones the Director's screenFx.Play / Stop call (an open window here)
 	if (m_lookSlowHold && !m_lookSlowWasHolding) m_screenFx.Play(kSlowMoProfile, SlowWindow{});
 	else if (!m_lookSlowHold && m_lookSlowWasHolding) m_screenFx.Stop(kSlowMoProfile);
 	m_lookSlowWasHolding = m_lookSlowHold;
@@ -496,7 +496,7 @@ void DemoScene::FireLookHit(int type)
 	default: r = { m_playerBody, m_enemyPtr, HitType::Absorbed }; break;
 	}
 	m_director.Resolve({ r }, {}); // presentation only: no verdict, so the look-dev fighters never lose HP
-	// no verdict here, so the player_hurt cue (verdict hpLost) can't match: the debug tool calls the receiver's verb itself
+	// no verdict here, so the player_hurt cue (verdict hpLost) can't match: the debug tool calls the receiver's action itself
 	if (type == 0) m_screenFx.PlayHurtFlash();
 }
 
@@ -530,7 +530,7 @@ void DemoScene::DrawLookDevUI()
 	ImGui::SliderInt("every (ticks)", &m_lookRepeatTicks, 10, 240);
 
 	ImGui::SeparatorText("HUD layers");
-	if (ImGui::Button("Hurt flash")) m_screenFx.PlayHurtFlash(); // debug tool: the verb screenFx.PlayHurtFlash calls
+	if (ImGui::Button("Hurt flash")) m_screenFx.PlayHurtFlash(); // debug tool: the action screenFx.PlayHurtFlash calls
 	ImGui::Checkbox("Hold slow motion", &m_lookSlowHold);
 	ImGui::SameLine();
 	ImGui::SetNextItemWidth(120);

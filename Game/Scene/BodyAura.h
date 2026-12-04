@@ -21,7 +21,7 @@ public:
 	bool Load(const std::string& path);              // false = refused with every problem listed; then nothing shows
 	bool HasProfile(const std::string& id) const { return Find(id) >= 0; }
 
-	// tell verb: `body` shows `profile` at `level` (1 = the first row; above the last row = the last row);
+	// tell action: `body` shows `profile` at `level` (1 = the first row; above the last row = the last row);
 	// level <= 0 = it stops (the live particles fade out on their own life)
 	void Show(const std::string& profile, GameObject* body, int level);
 	void Update();  // once per tick, before the VFX library spawns: the loops move with their bodies

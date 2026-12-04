@@ -7,26 +7,26 @@
       "id": "player_hits", "name": "The player's hit lands",
       "when": { "hitType": "Normal", "attackTag": "player.*" },
       "do": [
-        { "verb": "time.HitStop", "frames": 5 },
-        { "verb": "motion.Pushback", "distance": 0.1, "sideDistance": 0.1, "seconds": 0.15 },
-        { "verb": "sparks.Burst", "count": 20, "speed": 8.0, "speedMinShare": 0.4, "spread": 0.8, "length": 0.2 },
-        { "verb": "vfx.PlayHit", "weight": "Medium" },
-        { "verb": "camera.Shake", "seconds": 0.2, "amplitude": 0.0 },
-        { "verb": "camera.KickSideways", "amount": 0.06, "sideSign": 1.0 },
-        { "verb": "camera.Kick", "kick": "hitLanded" },
-        { "verb": "sound.Play", "file": "hit.wav" }
+        { "action": "time.HitStop", "frames": 5 },
+        { "action": "motion.Pushback", "distance": 0.1, "sideDistance": 0.1, "seconds": 0.15 },
+        { "action": "sparks.Burst", "count": 20, "speed": 8.0, "speedMinShare": 0.4, "spread": 0.8, "length": 0.2 },
+        { "action": "vfx.PlayHit", "weight": "Medium" },
+        { "action": "camera.Shake", "seconds": 0.2, "amplitude": 0.0 },
+        { "action": "camera.KickSideways", "amount": 0.06, "sideSign": 1.0 },
+        { "action": "camera.Kick", "kick": "hitLanded" },
+        { "action": "sound.Play", "file": "hit.wav" }
       ]
     },
     {
       "id": "normal_hit", "name": "A hit lands (the enemy's, or anyone else's)",
       "when": { "hitType": "Normal" },
       "do": [
-        { "verb": "time.HitStop", "frames": 5 },
-        { "verb": "motion.Pushback", "distance": 0.2, "sideDistance": 0.2, "seconds": 0.15 },
-        { "verb": "sparks.Burst", "count": 20, "speed": 8.0, "speedMinShare": 0.4, "spread": 0.8, "length": 0.2 },
-        { "verb": "vfx.PlayHit", "weight": "Medium" },
-        { "verb": "camera.Shake", "seconds": 0.2, "amplitude": 0.1 },
-        { "verb": "sound.Play", "file": "hit.wav" }
+        { "action": "time.HitStop", "frames": 5 },
+        { "action": "motion.Pushback", "distance": 0.2, "sideDistance": 0.2, "seconds": 0.15 },
+        { "action": "sparks.Burst", "count": 20, "speed": 8.0, "speedMinShare": 0.4, "spread": 0.8, "length": 0.2 },
+        { "action": "vfx.PlayHit", "weight": "Medium" },
+        { "action": "camera.Shake", "seconds": 0.2, "amplitude": 0.1 },
+        { "action": "sound.Play", "file": "hit.wav" }
       ]
     },
     {
@@ -34,8 +34,8 @@
       "also": true,
       "when": { "victimActor": "player", "verdict": "hpLost" },
       "do": [
-        { "verb": "screenFx.PlayHurtFlash" },
-        { "verb": "camera.Kick", "kick": "hitTaken" }
+        { "action": "screenFx.PlayHurtFlash" },
+        { "action": "camera.Kick", "kick": "hitTaken" }
       ]
     },
     {
@@ -43,8 +43,8 @@
       "also": true,
       "when": { "victimActor": "enemy", "verdict": "died" },
       "do": [
-        { "verb": "time.HitStop", "frames": 18 },
-        { "verb": "camera.Shake", "seconds": 0.4, "amplitude": 0.3 }
+        { "action": "time.HitStop", "frames": 18 },
+        { "action": "camera.Shake", "seconds": 0.4, "amplitude": 0.3 }
       ]
     },
     {
@@ -52,151 +52,151 @@
       "also": true,
       "when": { "verdict": "phaseEnded" },
       "do": [
-        { "verb": "cutscene.Play", "cutscene": "phase2" }
+        { "action": "cutscene.Play", "cutscene": "phase2" }
       ]
     },
     {
       "id": "absorbed", "name": "Armor takes the hit",
       "when": { "hitType": "Absorbed" },
       "do": [
-        { "verb": "time.HitStop", "frames": 4 },
-        { "verb": "sound.Play", "file": "armor.wav" }
+        { "action": "time.HitStop", "frames": 4 },
+        { "action": "sound.Play", "file": "armor.wav" }
       ]
     },
     {
       "id": "counter", "name": "Counter hit",
       "when": { "hitType": "Counter" },
       "do": [
-        { "verb": "time.HitStop", "frames": 18 },
-        { "verb": "sequence.Counter", "knockbackDistance": 2.0, "knockbackSeconds": 0.25 },
-        { "verb": "screenFx.Play", "profile": "slowMo", "length": "slowMotion" },
-        { "verb": "sparks.Burst", "count": 16, "speed": 14.0, "speedMinShare": 0.1, "spread": 1.1, "length": 2.0 },
-        { "verb": "sparks.KneePressure", "scale": 0.6, "jetCount": 16, "ringCount": 14, "bodyRingBack": 0.5 },
-        { "verb": "vfx.PlayHit", "weight": "Counter" },
-        { "verb": "vfx.PlaySplash", "weight": "Counter", "swingDegrees": -24.2, "liftDegrees": 10.0, "screenSideways": 0.85 },
-        { "verb": "sound.Play", "file": "counter_hit.wav" }
+        { "action": "time.HitStop", "frames": 18 },
+        { "action": "sequence.Counter", "knockbackDistance": 2.0, "knockbackSeconds": 0.25 },
+        { "action": "screenFx.Play", "profile": "slowMo", "length": "slowMotion" },
+        { "action": "sparks.Burst", "count": 16, "speed": 14.0, "speedMinShare": 0.1, "spread": 1.1, "length": 2.0 },
+        { "action": "sparks.KneePressure", "scale": 0.6, "jetCount": 16, "ringCount": 14, "bodyRingBack": 0.5 },
+        { "action": "vfx.PlayHit", "weight": "Counter" },
+        { "action": "vfx.PlaySplash", "weight": "Counter", "swingDegrees": -24.2, "liftDegrees": 10.0, "screenSideways": 0.85 },
+        { "action": "sound.Play", "file": "counter_hit.wav" }
       ]
     },
     {
       "id": "perfect_dodge", "name": "Perfect dodge",
       "when": { "hitType": "PerfectDodge" },
       "do": [
-        { "verb": "sequence.PerfectDodge" },
-        { "verb": "screenFx.Play", "profile": "slowMo", "length": "slowMotion" }
+        { "action": "sequence.PerfectDodge" },
+        { "action": "screenFx.Play", "profile": "slowMo", "length": "slowMotion" }
       ]
     },
     {
       "id": "fury_started", "name": "Fury starts: hold the target, slow the world (not the one in Fury)",
       "when": { "event": "FuryStarted" },
       "do": [
-        { "verb": "target.HoldForFury" },
-        { "verb": "time.WorldSlow", "scale": 0.25 },
-        { "verb": "screenFx.Play", "profile": "slowMo", "length": "untilStop" }
+        { "action": "target.HoldForFury" },
+        { "action": "time.WorldSlow", "scale": 0.25 },
+        { "action": "screenFx.Play", "profile": "slowMo", "length": "untilStop" }
       ]
     },
     {
       "id": "fury_ended", "name": "Fury ends: let the target go, the world's time back",
       "when": { "event": "FuryEnded" },
       "do": [
-        { "verb": "target.ReleaseFuryHold" },
-        { "verb": "time.WorldNormal" },
-        { "verb": "screenFx.Stop", "profile": "slowMo" }
+        { "action": "target.ReleaseFuryHold" },
+        { "action": "time.WorldNormal" },
+        { "action": "screenFx.Stop", "profile": "slowMo" }
       ]
     },
     {
       "id": "rush_aura", "name": "The Rush stacks changed: the blue-white aura follows them (bigger per stack, gone at 0)",
       "when": { "event": "RushStacksChanged" },
       "do": [
-        { "verb": "aura.Follow", "profile": "rush" }
+        { "action": "aura.Follow", "profile": "rush" }
       ]
     },
     {
       "id": "rage_started", "name": "Rage Mode is released: a burst from the body, a short freeze, a camera hit, the red screen edge",
       "when": { "event": "RageStarted" },
       "do": [
-        { "verb": "vfx.PlayAtSource", "effect": "rage_burst", "offsetY": 1.0 },
-        { "verb": "time.HitStop", "frames": 10 },
-        { "verb": "camera.Shake", "seconds": 0.35, "amplitude": 0.3 },
-        { "verb": "screenFx.Play", "profile": "rage", "length": "untilStop" },
-        { "verb": "sound.Play", "file": "counter_hit.wav" }
+        { "action": "vfx.PlayAtSource", "effect": "rage_burst", "offsetY": 1.0 },
+        { "action": "time.HitStop", "frames": 10 },
+        { "action": "camera.Shake", "seconds": 0.35, "amplitude": 0.3 },
+        { "action": "screenFx.Play", "profile": "rage", "length": "untilStop" },
+        { "action": "sound.Play", "file": "counter_hit.wav" }
       ]
     },
     {
       "id": "rage_over", "name": "Rage Mode is over: the flame and the red screen edge go (keep this row ABOVE rage_aura: the first matching row wins)",
       "when": { "event": "RageModeChanged", "value": 0 },
       "do": [
-        { "verb": "aura.Follow", "profile": "rage" },
-        { "verb": "screenFx.Stop", "profile": "rage" }
+        { "action": "aura.Follow", "profile": "rage" },
+        { "action": "screenFx.Stop", "profile": "rage" }
       ]
     },
     {
       "id": "rage_aura", "name": "Rage Mode is on: the red flame aura",
       "when": { "event": "RageModeChanged" },
       "do": [
-        { "verb": "aura.Follow", "profile": "rage" }
+        { "action": "aura.Follow", "profile": "rage" }
       ]
     },
     {
       "id": "player_attack_started", "name": "The player starts a swing (each combo hit)",
       "when": { "event": "PlayerAttackStarted" },
       "do": [
-        { "verb": "camera.Kick", "kick": "attack" }
+        { "action": "camera.Kick", "kick": "attack" }
       ]
     },
     {
       "id": "slam_landed", "name": "The enemy's slam hits the ground",
       "when": { "event": "SlamLanded" },
       "do": [
-        { "verb": "vfx.PlayAtEvent", "effect": "slam_dust", "offsetY": 0.06 }
+        { "action": "vfx.PlayAtEvent", "effect": "slam_dust", "offsetY": 0.06 }
       ]
     },
     {
       "id": "enemy_windup_swipe", "name": "The enemy winds up its swipe: the camera pulls back and up so the whole movement reads",
       "when": { "event": "EnemyHitWindup", "name": "attack.swipe" },
       "do": [
-        { "verb": "camera.Frame", "profile": "enemyWindup" }
+        { "action": "camera.Frame", "profile": "enemyWindup" }
       ]
     },
     {
       "id": "enemy_windup_combo_swipe", "name": "The enemy winds up the swipe that ends pattern 2: pull back and up",
       "when": { "event": "EnemyHitWindup", "name": "attack_pattern2.swipe" },
       "do": [
-        { "verb": "camera.Frame", "profile": "enemyWindup" }
+        { "action": "camera.Frame", "profile": "enemyWindup" }
       ]
     },
     {
       "id": "enemy_windup_slam", "name": "The enemy winds up its slam: pull back and up",
       "when": { "event": "EnemyHitWindup", "name": "attack_pattern3.slam" },
       "do": [
-        { "verb": "camera.Frame", "profile": "enemyWindup" }
+        { "action": "camera.Frame", "profile": "enemyWindup" }
       ]
     },
     {
       "id": "enemy_hit_active", "name": "An enemy blow is live (its collider is open): the framing leans toward the striking limb",
       "when": { "event": "EnemyHitActive" },
       "do": [
-        { "verb": "camera.Frame", "profile": "enemyActive" }
+        { "action": "camera.Frame", "profile": "enemyActive" }
       ]
     },
     {
       "id": "enemy_slam_impact", "name": "The enemy's slam hits the ground: a camera kick",
       "when": { "event": "EnemyImpact", "name": "attack_pattern3.slam" },
       "do": [
-        { "verb": "camera.Kick", "kick": "slam" }
+        { "action": "camera.Kick", "kick": "slam" }
       ]
     },
     {
       "id": "enemy_attack_ended", "name": "The enemy's attack is over (finished, countered, hurt or dead): a wind-up pull back still on lets go",
       "when": { "event": "EnemyAttackEnded" },
       "do": [
-        { "verb": "camera.Release", "profile": "enemyWindup" }
+        { "action": "camera.Release", "profile": "enemyWindup" }
       ]
     },
     {
       "id": "enemy_roar", "name": "The enemy roars before an attack: a small push in",
       "when": { "event": "EnemyRoar" },
       "do": [
-        { "verb": "camera.Frame", "profile": "roarPushIn" }
+        { "action": "camera.Frame", "profile": "roarPushIn" }
       ]
     }
   ]

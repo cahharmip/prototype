@@ -29,16 +29,16 @@ namespace
 	const char* kHitTypeNames[] = { "None", "Normal", "Absorbed", "Counter", "PerfectDodge" }; // HitType order
 	const char* kWeightNames[] = { "Light", "Medium", "Heavy", "Counter", "Finisher" };       // HitWeight order
 
-	// every verb a cue may call, with the numbers and texts it needs (a cue with a typo is refused at load)
-	struct VerbSpec
+	// every action a cue may call, with the numbers and texts it needs (a cue with a typo is refused at load)
+	struct ActionSpec
 	{
-		const char* verb;
+		const char* name;
 		std::initializer_list<const char*> numbers;
 		std::initializer_list<const char*> texts;
 		bool forHits;   // needs an attacker and a victim
 		bool forEvents; // needs an inbox event (its payload position)
 	};
-	const VerbSpec kVerbs[] = {
+	const ActionSpec kActions[] = {
 		{ "time.HitStop", { "frames" }, {}, true, true }, // a hit: attacker + victim; an event: its source + the other side (or the source's target)
 		{ "sequence.Counter", { "knockbackDistance", "knockbackSeconds" }, {}, true, false },
 		{ "sequence.PerfectDodge", {}, {}, true, false },
@@ -73,9 +73,9 @@ namespace
 		{ "vfx.PlayAtSource", { "offsetY" }, { "effect" }, false, true }, // at the source's feet + offsetY, facing its way
 		{ "cutscene.Play", {}, { "cutscene" }, true, true }, // a .cutscene from Game/Assets/Cutscenes/ (the phase line's)
 	};
-	const VerbSpec* FindSpec(const std::string& verb)
+	const ActionSpec* FindSpec(const std::string& action)
 	{
-		for (const VerbSpec& s : kVerbs) if (verb == s.verb) return &s;
+		for (const ActionSpec& s : kActions) if (action == s.name) return &s;
 		return nullptr;
 	}
 	bool TagMatches(const std::string& pattern, const std::string& tag)
@@ -97,13 +97,13 @@ namespace
 	}
 }
 
-float ScenarioDirector::Verb::Num(const char* key) const
+float ScenarioDirector::DirectorAction::Num(const char* key) const
 {
 	for (const auto& [k, v] : numbers) if (k == key) return v;
-	return 0.0f; // never: the loader refused a verb without its numbers
+	return 0.0f; // never: the loader refused an action without its numbers
 }
 
-const std::string& ScenarioDirector::Verb::Text(const char* key) const
+const std::string& ScenarioDirector::DirectorAction::Text(const char* key) const
 {
 	static const std::string none;
 	for (const auto& [k, v] : texts) if (k == key) return v;
@@ -229,89 +229,89 @@ bool ScenarioDirector::Load(const std::string& path)
 				for (auto it = cj.begin(); it != cj.end(); ++it)
 					if (it.key() != "id" && it.key() != "name" && it.key() != "when" && it.key() != "do" && it.key() != "also")
 						problems.push_back(where + ": unknown key \"" + it.key() + "\" (id, name, also, when, do)");
-				auto verbs = cj.find("do");
-				if (verbs == cj.end() || !verbs->is_array() || verbs->empty()) { problems.push_back(where + ": \"do\" needs at least one verb"); continue; }
+				auto actions = cj.find("do");
+				if (actions == cj.end() || !actions->is_array() || actions->empty()) { problems.push_back(where + ": \"do\" needs at least one action"); continue; }
 				bool slowStarted = false; // a sequence.* before it: a screenFx.Play "slowMotion" has a window to play for
-				for (size_t vi = 0; vi < verbs->size(); ++vi)
+				for (size_t vi = 0; vi < actions->size(); ++vi)
 				{
-					const json& vj = (*verbs)[vi];
+					const json& vj = (*actions)[vi];
 					const std::string vw = where + ".do[" + std::to_string(vi) + "]";
-					Verb verb;
-					verb.verb = vj.is_object() ? vj.value("verb", std::string()) : std::string();
-					const VerbSpec* spec = FindSpec(verb.verb);
-					if (spec == nullptr) { problems.push_back(vw + ": unknown verb \"" + verb.verb + "\""); continue; }
+					DirectorAction action;
+					action.name = vj.is_object() ? vj.value("action", std::string()) : std::string();
+					const ActionSpec* spec = FindSpec(action.name);
+					if (spec == nullptr) { problems.push_back(vw + ": unknown action \"" + action.name + "\""); continue; }
 					if (isEvent ? !spec->forEvents : !spec->forHits)
-						problems.push_back(vw + ": \"" + verb.verb + (isEvent ? "\" needs a hit (attacker + victim)" : "\" needs an inbox event"));
+						problems.push_back(vw + ": \"" + action.name + (isEvent ? "\" needs a hit (attacker + victim)" : "\" needs an inbox event"));
 					for (const char* n : spec->numbers)
 					{
 						float x = 0.0f;
-						if (number(vj, n, x, vw)) verb.numbers.push_back({ n, x });
+						if (number(vj, n, x, vw)) action.numbers.push_back({ n, x });
 					}
 					for (const char* t : spec->texts)
 					{
 						auto it = vj.find(t);
 						if (it == vj.end() || !it->is_string()) problems.push_back(vw + ": \"" + t + "\" must be text");
-						else verb.texts.push_back({ t, it->get<std::string>() });
+						else action.texts.push_back({ t, it->get<std::string>() });
 					}
 					for (auto it = vj.begin(); it != vj.end(); ++it)
 					{
-						bool known = it.key() == "verb";
+						bool known = it.key() == "action";
 						for (const char* n : spec->numbers) known |= it.key() == n;
 						for (const char* t : spec->texts) known |= it.key() == t;
-						if (!known) problems.push_back(vw + ": \"" + verb.verb + "\" has no \"" + it.key() + "\"");
+						if (!known) problems.push_back(vw + ": \"" + action.name + "\" has no \"" + it.key() + "\"");
 					}
-					slowStarted |= verb.verb == "sequence.Counter" || verb.verb == "sequence.PerfectDodge";
-					if (verb.verb.rfind("screenFx.", 0) == 0 && m_screen == nullptr)
-						problems.push_back(vw + ": \"" + verb.verb + "\" needs the screen receiver, and none is attached (SetScreenFx before Load)");
-					if (verb.verb == "screenFx.Play" || verb.verb == "screenFx.Stop")
+					slowStarted |= action.name == "sequence.Counter" || action.name == "sequence.PerfectDodge";
+					if (action.name.rfind("screenFx.", 0) == 0 && m_screen == nullptr)
+						problems.push_back(vw + ": \"" + action.name + "\" needs the screen receiver, and none is attached (SetScreenFx before Load)");
+					if (action.name == "screenFx.Play" || action.name == "screenFx.Stop")
 					{
-						const std::string& profile = verb.Text("profile");
+						const std::string& profile = action.Text("profile");
 						if (m_screen != nullptr && !m_screen->HasProfile(profile))
 							problems.push_back(vw + ": no screen profile \"" + profile + "\" (fight.json screenProfiles)");
 					}
-					if (verb.verb == "screenFx.Play")
+					if (action.name == "screenFx.Play")
 					{
-						const std::string& length = verb.Text("length");
+						const std::string& length = action.Text("length");
 						if (length != "slowMotion" && length != "untilStop") problems.push_back(vw + ": length must be slowMotion / untilStop");
 						else if (length == "slowMotion" && !slowStarted) problems.push_back(vw + ": length slowMotion needs a sequence.Counter / sequence.PerfectDodge before it in this cue");
 					}
-					if (verb.verb == "aura.Follow")
+					if (action.name == "aura.Follow")
 					{
 						if (m_aura == nullptr) problems.push_back(vw + ": \"aura.Follow\" needs the aura receiver, and none is attached (SetAura before Load)");
-						else if (!m_aura->HasProfile(verb.Text("profile"))) problems.push_back(vw + ": no aura profile \"" + verb.Text("profile") + "\" (aura.json)");
+						else if (!m_aura->HasProfile(action.Text("profile"))) problems.push_back(vw + ": no aura profile \"" + action.Text("profile") + "\" (aura.json)");
 					}
-					if (verb.verb == "cutscene.Play")
+					if (action.name == "cutscene.Play")
 					{
 						if (m_cutscenes == nullptr) problems.push_back(vw + ": \"cutscene.Play\" needs the cutscene player, and none is attached (SetCutscenes before Load)");
-						else if (!m_cutscenes->Has(verb.Text("cutscene"))) problems.push_back(vw + ": no cutscene \"" + verb.Text("cutscene") + "\" (Game/Assets/Cutscenes/)");
+						else if (!m_cutscenes->Has(action.Text("cutscene"))) problems.push_back(vw + ": no cutscene \"" + action.Text("cutscene") + "\" (Game/Assets/Cutscenes/)");
 					}
-					if (verb.verb == "vfx.PlayAtSource" && m_vfx != nullptr && !m_vfx->Has(verb.Text("effect")))
-						problems.push_back(vw + ": no VFX effect \"" + verb.Text("effect") + "\"");
+					if (action.name == "vfx.PlayAtSource" && m_vfx != nullptr && !m_vfx->Has(action.Text("effect")))
+						problems.push_back(vw + ": no VFX effect \"" + action.Text("effect") + "\"");
 					// a refused camera.json said so itself and plays no kick: its names can't be checked, and one camera typo
 					// must not silence every cue here
-					if (verb.verb == "camera.Kick" && m_camera != nullptr && m_camera->TuningLoaded() && !m_camera->HasKick(verb.Text("kick")))
-						problems.push_back(vw + ": no camera kick \"" + verb.Text("kick") + "\" (camera.json kicks)");
-					if ((verb.verb == "camera.Frame" || verb.verb == "camera.Release") && m_camera != nullptr && m_camera->TuningLoaded() && !m_camera->HasFramingProfile(verb.Text("profile")))
-						problems.push_back(vw + ": no camera framing profile \"" + verb.Text("profile") + "\" (camera.json framingProfiles)");
-					if (verb.verb == "vfx.PlayHit" || verb.verb == "vfx.PlaySplash")
+					if (action.name == "camera.Kick" && m_camera != nullptr && m_camera->TuningLoaded() && !m_camera->HasKick(action.Text("kick")))
+						problems.push_back(vw + ": no camera kick \"" + action.Text("kick") + "\" (camera.json kicks)");
+					if ((action.name == "camera.Frame" || action.name == "camera.Release") && m_camera != nullptr && m_camera->TuningLoaded() && !m_camera->HasFramingProfile(action.Text("profile")))
+						problems.push_back(vw + ": no camera framing profile \"" + action.Text("profile") + "\" (camera.json framingProfiles)");
+					if (action.name == "vfx.PlayHit" || action.name == "vfx.PlaySplash")
 					{
-						const std::string& wname = verb.Text("weight");
+						const std::string& wname = action.Text("weight");
 						if (std::none_of(std::begin(kWeightNames), std::end(kWeightNames), [&](const char* n) { return wname == n; }))
 							problems.push_back(vw + ": weight must be Light / Medium / Heavy / Counter / Finisher");
 					}
-					if (verb.verb == "vfx.PlaySplash")
+					if (action.name == "vfx.PlaySplash")
 					{
 						// a tip past these turns the spray sideways / straight up: no longer "away from the attacker"
-						const float swing = verb.Num("swingDegrees"), lift = verb.Num("liftDegrees");
+						const float swing = action.Num("swingDegrees"), lift = action.Num("liftDegrees");
 						if (!(swing >= -kSplashSwingMaxDeg && swing <= kSplashSwingMaxDeg))
 							problems.push_back(vw + ": swingDegrees must be in -" + std::to_string((int)kSplashSwingMaxDeg) + " .. " + std::to_string((int)kSplashSwingMaxDeg));
 						if (!(lift >= -kSplashLiftMaxDeg && lift <= kSplashLiftMaxDeg))
 							problems.push_back(vw + ": liftDegrees must be in -" + std::to_string((int)kSplashLiftMaxDeg) + " .. " + std::to_string((int)kSplashLiftMaxDeg));
-						const float sideways = verb.Num("screenSideways");
+						const float sideways = action.Num("screenSideways");
 						if (!(sideways >= 0.0f && sideways <= 1.0f)) problems.push_back(vw + ": screenSideways must be in 0 .. 1");
 						// the effect the weight's row names must exist now, not first be missed on a hit
 						int weight = 0;
-						while (weight < HitWeight::kCount && verb.Text("weight") != kWeightNames[weight]) ++weight;
+						while (weight < HitWeight::kCount && action.Text("weight") != kWeightNames[weight]) ++weight;
 						if (weight < HitWeight::kCount && m_tune != nullptr && m_vfx != nullptr)
 						{
 							const std::string& effect = m_tune->rows[weight].splash;
@@ -319,7 +319,7 @@ bool ScenarioDirector::Load(const std::string& path)
 								problems.push_back(vw + ": no effect \"" + effect + "\" (fight.json hitVfx." + kWeightNames[weight] + ".splash names it; Game/Assets/Vfx/<name>.vfx.json)");
 						}
 					}
-					cue.verbs.push_back(std::move(verb));
+					cue.actions.push_back(std::move(action));
 				}
 				cues.push_back(std::move(cue));
 			}
@@ -369,15 +369,15 @@ bool ScenarioDirector::Save(const std::string& path) const
 		if (!c.event.empty()) when["event"] = c.event;
 		if (!c.eventName.empty()) when["name"] = c.eventName;
 		if (c.hasValue) when["value"] = c.value;
-		json verbs = json::array();
-		for (const Verb& v : c.verbs)
+		json actions = json::array();
+		for (const DirectorAction& action : c.actions)
 		{
-			json vj = { { "verb", v.verb } };
-			for (const auto& [k, x] : v.numbers) vj[k] = x;
-			for (const auto& [k, t] : v.texts) vj[k] = t;
-			verbs.push_back(vj);
+			json vj = { { "action", action.name } };
+			for (const auto& [k, x] : action.numbers) vj[k] = x;
+			for (const auto& [k, t] : action.texts) vj[k] = t;
+			actions.push_back(vj);
 		}
-		json cue = { { "id", c.id }, { "name", c.name }, { "when", when }, { "do", verbs } };
+		json cue = { { "id", c.id }, { "name", c.name }, { "when", when }, { "do", actions } };
 		if (c.also) cue["also"] = true;
 		cues.push_back(cue);
 	}
@@ -465,7 +465,7 @@ void ScenarioDirector::Resolve(const std::vector<HitResult>& hits, const std::ve
 
 void ScenarioDirector::Play(const Cue& cue, Context& ctx)
 {
-	for (const Verb& v : cue.verbs) PlayVerb(v, ctx);
+	for (const DirectorAction& action : cue.actions) PlayAction(action, ctx);
 }
 
 DirectX::XMFLOAT3 ScenarioDirector::ContactPoint(GameObject* attacker, GameObject* victim) const
@@ -516,13 +516,13 @@ DirectX::XMFLOAT3 ScenarioDirector::TowardScreenPlane(DirectX::XMFLOAT3 dir, flo
 	return out;
 }
 
-void ScenarioDirector::PlayVerb(const Verb& v, Context& ctx)
+void ScenarioDirector::PlayAction(const DirectorAction& action, Context& ctx)
 {
-	const std::string& name = v.verb;
+	const std::string& name = action.name;
 	const bool hasPair = ctx.attacker != nullptr && ctx.victim != nullptr;
 	if (name == "time.HitStop")
 	{
-		ctx.hitStopFrames = (int)v.Num("frames");
+		ctx.hitStopFrames = (int)action.Num("frames");
 		RequestHitStop(ctx.attacker, ctx.hitStopFrames);
 		// an event row (Rage Mode's release) may name no other side: the moment holds for whoever the source fights
 		GameObject* other = ctx.victim;
@@ -530,7 +530,7 @@ void ScenarioDirector::PlayVerb(const Verb& v, Context& ctx)
 			if (const IAttacker* source = dynamic_cast<const IAttacker*>(ctx.attacker)) other = source->CurrentTarget();
 		RequestHitStop(other, ctx.hitStopFrames);
 	}
-	else if (name == "sequence.Counter") { if (hasPair) StartCounter(ctx, v); }
+	else if (name == "sequence.Counter") { if (hasPair) StartCounter(ctx, action); }
 	else if (name == "sequence.PerfectDodge") StartPerfectDodge(ctx);
 	else if (name == "motion.Pushback")
 	{
@@ -542,23 +542,23 @@ void ScenarioDirector::PlayVerb(const Verb& v, Context& ctx)
 		// how far the blow turns off the attacker -> victim line: 0 = straight, 1 = fully sideways (a side blow slides further)
 		const DirectX::XMFLOAT3 line = FlatDirection(ctx.attacker->transform->GetPosition(), ctx.victim->transform->GetPosition());
 		const float sideways = fabsf(push.x * line.z - push.z * line.x);
-		const float distance = v.Num("distance") + (v.Num("sideDistance") - v.Num("distance")) * sideways;
-		motion->PlayPushback(push, distance, v.Num("seconds"), delay);
+		const float distance = action.Num("distance") + (action.Num("sideDistance") - action.Num("distance")) * sideways;
+		motion->PlayPushback(push, distance, action.Num("seconds"), delay);
 	}
-	else if (name == "camera.Shake") { if (m_camera) m_camera->Shake(v.Num("seconds"), v.Num("amplitude")); }
-	else if (name == "camera.Kick") { if (m_camera) m_camera->Kick(v.Text("kick")); }
-	else if (name == "camera.Frame") { if (m_camera) m_camera->Frame(v.Text("profile"), ctx.attacker); }
-	else if (name == "camera.Release") { if (m_camera) m_camera->ReleaseFraming(v.Text("profile")); }
-	else if (name == "cutscene.Play") { if (m_cutscenes) m_cutscenes->Play(v.Text("cutscene")); }
+	else if (name == "camera.Shake") { if (m_camera) m_camera->Shake(action.Num("seconds"), action.Num("amplitude")); }
+	else if (name == "camera.Kick") { if (m_camera) m_camera->Kick(action.Text("kick")); }
+	else if (name == "camera.Frame") { if (m_camera) m_camera->Frame(action.Text("profile"), ctx.attacker); }
+	else if (name == "camera.Release") { if (m_camera) m_camera->ReleaseFraming(action.Text("profile")); }
+	else if (name == "cutscene.Play") { if (m_cutscenes) m_cutscenes->Play(action.Text("cutscene")); }
 	else if (name == "camera.KickSideways")
 	{
 		const IAttacker* attacker = dynamic_cast<const IAttacker*>(ctx.attacker);
-		if (m_camera && attacker) m_camera->KickSideways(attacker->StrikeSide() * v.Num("sideSign"), v.Num("amount"));
+		if (m_camera && attacker) m_camera->KickSideways(attacker->StrikeSide() * action.Num("sideSign"), action.Num("amount"));
 	}
 	else if (name == "sparks.Burst")
 	{
 		if (!hasPair) return;
-		HitSparks::BurstArgs args{ (int)v.Num("count"), v.Num("speed"), v.Num("speedMinShare"), v.Num("spread"), v.Num("length") };
+		HitSparks::BurstArgs args{ (int)action.Num("count"), action.Num("speed"), action.Num("speedMinShare"), action.Num("spread"), action.Num("length") };
 		m_sparks.Burst(ContactPoint(ctx.attacker, ctx.victim), ctx.attacker->transform->GetPosition(), ctx.victim->transform->GetPosition(), args);
 	}
 	else if (name == "sparks.KneePressure")
@@ -567,13 +567,13 @@ void ScenarioDirector::PlayVerb(const Verb& v, Context& ctx)
 		const IHitReceiver* victim = dynamic_cast<const IHitReceiver*>(ctx.victim);
 		DirectX::XMFLOAT3 knee{};
 		if (attacker == nullptr || victim == nullptr || !attacker->StrikePoint(knee)) return;
-		m_sparks.KneePressure(knee, victim->BodyCenter(), { v.Num("scale"), (int)v.Num("jetCount"), (int)v.Num("ringCount"), v.Num("bodyRingBack") });
+		m_sparks.KneePressure(knee, victim->BodyCenter(), { action.Num("scale"), (int)action.Num("jetCount"), (int)action.Num("ringCount"), action.Num("bodyRingBack") });
 	}
 	else if (name == "vfx.PlayHit" || name == "vfx.PlaySplash")
 	{
 		if (m_vfx == nullptr || m_tune == nullptr || !hasPair) return;
 		int weight = 0;
-		while (weight < HitWeight::kCount && v.Text("weight") != kWeightNames[weight]) ++weight;
+		while (weight < HitWeight::kCount && action.Text("weight") != kWeightNames[weight]) ++weight;
 		const HitVfxTuning::Row& row = m_tune->rows[std::clamp(weight, 0, HitWeight::kCount - 1)];
 		const bool splash = name == "vfx.PlaySplash";
 		const std::string& effect = splash ? row.splash : row.effect;
@@ -584,8 +584,8 @@ void ScenarioDirector::PlayVerb(const Verb& v, Context& ctx)
 		vc.direction = FlatDirection(ctx.attacker->transform->GetPosition(), ctx.victim->transform->GetPosition());
 		if (splash)
 		{
-			vc.direction = SplashDirection(vc.direction, ctx.attacker, v.Num("swingDegrees"), v.Num("liftDegrees"));
-			vc.direction = TowardScreenPlane(vc.direction, v.Num("screenSideways"));
+			vc.direction = SplashDirection(vc.direction, ctx.attacker, action.Num("swingDegrees"), action.Num("liftDegrees"));
+			vc.direction = TowardScreenPlane(vc.direction, action.Num("screenSideways"));
 		}
 		m_vfx->Play(effect, vc);
 	}
@@ -594,11 +594,11 @@ void ScenarioDirector::PlayVerb(const Verb& v, Context& ctx)
 		if (m_vfx == nullptr || ctx.event == nullptr) return;
 		VfxContext vc;
 		vc.position = ctx.event->payload.position;
-		vc.position.y += v.Num("offsetY"); // e.g. the slam dust sits a little above the sand (no z-fight)
+		vc.position.y += action.Num("offsetY"); // e.g. the slam dust sits a little above the sand (no z-fight)
 		vc.direction = { 0.0f, 0.0f, 1.0f };
-		m_vfx->Play(v.Text("effect"), vc);
+		m_vfx->Play(action.Text("effect"), vc);
 	}
-	else if (name == "sound.Play") Sound::PlaySe(Debug::ToWideString(v.Text("file").c_str()));
+	else if (name == "sound.Play") Sound::PlaySe(Debug::ToWideString(action.Text("file").c_str()));
 	else if (name == "target.HoldForFury" || name == "target.ReleaseFuryHold")
 	{
 		const IAttacker* source = dynamic_cast<const IAttacker*>(ctx.attacker);
@@ -609,7 +609,7 @@ void ScenarioDirector::PlayVerb(const Verb& v, Context& ctx)
 	}
 	else if (name == "time.WorldSlow")
 	{
-		m_worldSlow = WorldSlow{ true, v.Num("scale"), ctx.attacker };
+		m_worldSlow = WorldSlow{ true, action.Num("scale"), ctx.attacker };
 		RequestTimeScale(m_worldSlow.scale, { m_worldSlow.keep });
 	}
 	else if (name == "time.WorldNormal")
@@ -621,23 +621,23 @@ void ScenarioDirector::PlayVerb(const Verb& v, Context& ctx)
 	{
 		if (m_screen == nullptr) return;
 		// the loader made sure a "slowMotion" Play follows a sequence.*: no window = that sequence had no pair to run on
-		if (v.Text("length") == "slowMotion") { if (ctx.hasSlowWindow) m_screen->Play(v.Text("profile"), ctx.slowWindow); }
-		else m_screen->Play(v.Text("profile"), SlowWindow{}); // open: until screenFx.Stop
+		if (action.Text("length") == "slowMotion") { if (ctx.hasSlowWindow) m_screen->Play(action.Text("profile"), ctx.slowWindow); }
+		else m_screen->Play(action.Text("profile"), SlowWindow{}); // open: until screenFx.Stop
 	}
-	else if (name == "screenFx.Stop") { if (m_screen != nullptr) m_screen->Stop(v.Text("profile")); }
+	else if (name == "screenFx.Stop") { if (m_screen != nullptr) m_screen->Stop(action.Text("profile")); }
 	else if (name == "screenFx.PlayHurtFlash") { if (m_screen != nullptr) m_screen->PlayHurtFlash(); }
 	else if (name == "aura.Follow")
 	{
-		if (m_aura != nullptr && ctx.event != nullptr) m_aura->Show(v.Text("profile"), ctx.attacker, (int)lroundf(ctx.event->payload.value));
+		if (m_aura != nullptr && ctx.event != nullptr) m_aura->Show(action.Text("profile"), ctx.attacker, (int)lroundf(ctx.event->payload.value));
 	}
 	else if (name == "vfx.PlayAtSource")
 	{
 		if (m_vfx == nullptr || ctx.attacker == nullptr) return;
-		m_vfx->Play(v.Text("effect"), VfxLibrary::AtFeet(*ctx.attacker, v.Num("offsetY"), 1.0f));
+		m_vfx->Play(action.Text("effect"), VfxLibrary::AtFeet(*ctx.attacker, action.Num("offsetY"), 1.0f));
 	}
 }
 
-void ScenarioDirector::StartCounter(Context& ctx, const Verb& v)
+void ScenarioDirector::StartCounter(Context& ctx, const DirectorAction& action)
 {
 	m_counter = CounterRun{};
 	m_counter.active = true;
@@ -645,8 +645,8 @@ void ScenarioDirector::StartCounter(Context& ctx, const Verb& v)
 	m_counter.victim = ctx.victim;
 	m_counter.impactSeconds = ctx.hitStopFrames * (float)TimestepConfig::kSecondsPerUpdate; // the freeze of this cue
 	m_counter.knockbackDir = PushDirection(ctx.hitDirection, ctx.attacker, ctx.victim);
-	m_counter.knockbackDistance = v.Num("knockbackDistance");
-	m_counter.knockbackSeconds = v.Num("knockbackSeconds");
+	m_counter.knockbackDistance = action.Num("knockbackDistance");
+	m_counter.knockbackSeconds = action.Num("knockbackSeconds");
 	// 1x through the hit stop, slow, then the linear release: Update asks time for it, screenFx.Play shows it
 	m_counter.window = SlowWindow{ m_counter.impactSeconds, m_slow.seconds, m_slow.releaseSeconds };
 	ctx.hasSlowWindow = true;
@@ -715,9 +715,9 @@ std::vector<std::string> ScenarioDirector::MissingScreenProfiles() const
 {
 	std::vector<std::string> missing;
 	for (const Cue& cue : m_cues)
-		for (const Verb& v : cue.verbs)
-			if ((v.verb == "screenFx.Play" || v.verb == "screenFx.Stop") && (m_screen == nullptr || !m_screen->HasProfile(v.Text("profile"))))
-				missing.push_back("cue " + cue.id + ": " + v.verb + " names screen profile \"" + v.Text("profile") + "\", not in fight.json screenProfiles");
+		for (const DirectorAction& action : cue.actions)
+			if ((action.name == "screenFx.Play" || action.name == "screenFx.Stop") && (m_screen == nullptr || !m_screen->HasProfile(action.Text("profile"))))
+				missing.push_back("cue " + cue.id + ": " + action.name + " names screen profile \"" + action.Text("profile") + "\", not in fight.json screenProfiles");
 	return missing;
 }
 
@@ -748,13 +748,13 @@ void ScenarioDirector::DrawTuningUI()
 	for (Cue& cue : m_cues)
 	{
 		if (!ImGui::TreeNode(cue.id.c_str(), "%s", cue.name.c_str())) continue;
-		for (size_t i = 0; i < cue.verbs.size(); ++i)
+		for (size_t i = 0; i < cue.actions.size(); ++i)
 		{
-			Verb& v = cue.verbs[i];
+			DirectorAction& action = cue.actions[i];
 			ImGui::PushID((int)i);
-			ImGui::TextUnformatted(v.verb.c_str());
-			for (auto& [k, x] : v.numbers) ImGui::DragFloat(k.c_str(), &x, 0.01f);
-			for (auto& [k, t] : v.texts) ImGui::TextDisabled("%s: %s", k.c_str(), t.c_str());
+			ImGui::TextUnformatted(action.name.c_str());
+			for (auto& [k, x] : action.numbers) ImGui::DragFloat(k.c_str(), &x, 0.01f);
+			for (auto& [k, t] : action.texts) ImGui::TextDisabled("%s: %s", k.c_str(), t.c_str());
 			ImGui::PopID();
 		}
 		ImGui::TreePop();

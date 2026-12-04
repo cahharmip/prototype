@@ -25,7 +25,7 @@ classDiagram
   FightTuning *-- EmberTuning : arena.json embers
   FightTuning *-- StageCollisionTuning : stage.json
   ScreenFx ..> ScreenFxTuning : plays
-  ScenarioDirector ..> HitVfxTuning : VFX verbs
+  ScenarioDirector ..> HitVfxTuning : VFX actions
   StageMover ..> StageCollisionTuning : sweeps
   DemoScene ..> EmberTuning : UpdateEmbers
 ```

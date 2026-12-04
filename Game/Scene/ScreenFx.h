@@ -7,7 +7,7 @@
 struct ImDrawList;
 
 // The screen-effect receiver (D-31, D-04): what the player's screen shows on top of the world. The Director TELLS it
-// through named verbs (screenFx.Play / Stop / PlayHurtFlash in director.json); how each one looks is this
+// through named actions (screenFx.Play / Stop / PlayHurtFlash in director.json); how each one looks is this
 // receiver's business and its numbers are data (fight.json: screenProfiles, hurtFlash). It never reads HP or the
 // time scale: what to show comes only from the tells.
 // A profile is a named look (colour drain, edge bands, the engine's edge echo), eased in / out over its own frames.
@@ -20,7 +20,7 @@ public:
 	void SetTuning(const ScreenFxTuning* tuning) { m_tune = tuning; }
 	bool HasProfile(const std::string& id) const { return m_tune != nullptr && m_tune->FindScreenProfile(id) != nullptr; }
 
-	// tell verbs (an unknown profile is refused with a log line: nothing plays)
+	// tell actions (an unknown profile is refused with a log line: nothing plays)
 	void Play(const std::string& profile, const SlowWindow& window); // a window; an open one (UntilStop) lasts until Stop
 	void Stop(const std::string& profile);                            // ends the open windows; finite ones run out
 	void PlayHurtFlash();                                             // F10: the player's HP just dropped
