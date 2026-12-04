@@ -70,7 +70,7 @@ private:
 // Normal (a dodge window -> PerfectDodge, armor -> Absorbed). The body asks; the rows read the current state.
 struct HitRule
 {
-	std::vector<Row> when;
+	std::vector<RequireTag> when;
 	std::string hitType;
 };
 

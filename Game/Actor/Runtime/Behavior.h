@@ -10,7 +10,7 @@ class ActorRuntime;
 
 // D-01: a behavior is "when X, do Y". X = RequireTag rows, Y = a state (its Task) or data actions.
 // A row list is true when EVERY row is true (Mecanim's condition list); an OR is two states.
-// Row groups (what a designer picks from):
+// RequireTag groups (what a designer picks from):
 //   input      "attack" is pressed (buffered) / held / released     only when the behavior has isReadInput (D-53)
 //   attribute  hp <= 0                                               the value with effect modifiers on top
 //              rage >= max                                           "value": "max" = the attribute's declared max
@@ -20,7 +20,7 @@ class ActorRuntime;
 //   taskDone   the current state's Task says it is done
 //   mode       the tester mode rushGain is store (a switch the F1 panel flips; see ModeDecl in Actor.h)
 // Everything is bound to an index at load (Q-12: ids, never display names), so a typo is a load problem.
-struct Row
+struct RequireTag
 {
 	enum class Group { Input, Stat, Effect, Current, Event, TaskDone, Mode };
 	enum class InputIs { Pressed, Held, Released };
@@ -53,7 +53,7 @@ struct DataAction
 // A reaction: rows -> data actions inside a state, without changing state (S4: PerfectDodged -> AddEffect + Consume).
 struct Reaction
 {
-	std::vector<Row> when;
+	std::vector<RequireTag> when;
 	std::vector<DataAction> actions;
 };
 
@@ -67,12 +67,12 @@ struct StateDef
 	std::unique_ptr<Task> task; // null = TODO: the selector logs "would enter" and skips it (D-05, D-10)
 	std::vector<ParamDecl> ownParams;
 	std::vector<ParamDecl> params; // the instance schema: the parents' params first, then its own (same id = override)
-	std::vector<Row> require;      // its own; the parents' rows must hold too
+	std::vector<RequireTag> require;      // its own; the parents' rows must hold too
 	// may the CURRENT leaf be left for a non-forced candidate? leaveKind Inherit = ask the parent; the root default
 	// is Always. Rows = only while they hold (e.g. a cancel window). Never = only a forced state can take over.
 	enum class Leave { Inherit, Always, Rows, Never };
 	Leave leaveKind = Leave::Inherit;
-	std::vector<Row> leaveWhen;
+	std::vector<RequireTag> leaveWhen;
 	bool forced = false;      // ignores the current leaf's leave rule (Hurt, Dead)
 	bool restartable = false; // may it be entered again while it is the current leaf (a combo, a re-dodge)
 	bool final = false;       // once in, no selection ever again (Dead)
@@ -81,7 +81,7 @@ struct StateDef
 	// it is reached only as the layer's initial state or its fallback (an exit). Otherwise it would match every
 	// tick and take over any state the moment that state allows leaving.
 	bool selectable = false;
-	std::vector<Row> exit;    // all true (or a taskDone row) -> the layer's fallback state. Empty = never by this route
+	std::vector<RequireTag> exit;    // all true (or a taskDone row) -> the layer's fallback state. Empty = never by this route
 	std::vector<DataAction> onEnter;
 	std::vector<Reaction> reactions; // a group's reactions run for every leaf under it
 };
@@ -134,8 +134,8 @@ public:
 	bool TraceOn() const { return m_trace; }
 
 	// for Tasks and the editor's sandbox
-	bool RowTrue(const Row& row, std::string* value = nullptr) const;
-	bool AllTrue(const std::vector<Row>& rows) const;
+	bool TagTrue(const RequireTag& row, std::string* value = nullptr) const;
+	bool AllTrue(const std::vector<RequireTag>& rows) const;
 
 private:
 	LayerDef& Layer() const { return m_def->layers[0]; }

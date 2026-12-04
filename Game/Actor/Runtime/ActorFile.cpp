@@ -79,10 +79,10 @@ namespace
 		return buf;
 	}
 
-	bool ParseOp(const std::string& s, Row::Op& op)
+	bool ParseOp(const std::string& s, RequireTag::Op& op)
 	{
-		static const struct { const char* text; Row::Op op; } kOps[] = {
-			{ "==", Row::Op::Eq }, { "!=", Row::Op::Ne }, { "<", Row::Op::Lt }, { "<=", Row::Op::Le }, { ">", Row::Op::Gt }, { ">=", Row::Op::Ge } };
+		static const struct { const char* text; RequireTag::Op op; } kOps[] = {
+			{ "==", RequireTag::Op::Eq }, { "!=", RequireTag::Op::Ne }, { "<", RequireTag::Op::Lt }, { "<=", RequireTag::Op::Le }, { ">", RequireTag::Op::Gt }, { ">=", RequireTag::Op::Ge } };
 		for (const auto& o : kOps) if (s == o.text) { op = o.op; return true; }
 		return false;
 	}
@@ -98,19 +98,19 @@ namespace
 			return actor.FindEventDecl(id) >= 0 || std::find(ctx.externalEvents.begin(), ctx.externalEvents.end(), id) != ctx.externalEvents.end();
 		}
 
-		void ReadRows(const json& owner, const char* key, std::vector<Row>& out, const std::string& where)
+		void ReadTags(const json& owner, const char* key, std::vector<RequireTag>& out, const std::string& where)
 		{
 			const json* list = r.Array(owner, key, where);
 			if (list == nullptr) return;
 			for (size_t i = 0; i < list->size(); ++i)
 			{
 				const std::string w = where + "." + key + "[" + std::to_string(i) + "]";
-				Row row;
-				if (ReadRow((*list)[i], row, w)) out.push_back(std::move(row));
+				RequireTag row;
+				if (ReadTag((*list)[i], row, w)) out.push_back(std::move(row));
 			}
 		}
 
-		bool ReadRow(const json& j, Row& row, const std::string& w)
+		bool ReadTag(const json& j, RequireTag& row, const std::string& w)
 		{
 			if (!j.is_object()) { r.Bad(w, "a row must be an object"); return false; }
 			static const char* kGroups[] = { "input", "stat", "attribute", "effect", "current", "event", "taskDone", "mode" };
@@ -128,18 +128,18 @@ namespace
 
 			if (j.contains("input"))
 			{
-				row.group = Row::Group::Input;
+				row.group = RequireTag::Group::Input;
 				if (!actor.behaviorDef.isReadInput) { r.Bad(w, "an input row needs the behavior's isReadInput (D-53)"); return false; }
 				if (!r.Str(j, "input", id, w)) return false;
 				row.index = actor.input.Find(id);
 				if (row.index < 0) { r.Bad(w, "unknown input action \"" + id + "\""); return false; }
 				std::string is = "pressed";
 				if (j.contains("is")) r.Str(j, "is", is, w);
-				if (is == "pressed") row.inputIs = Row::InputIs::Pressed;
-				else if (is == "held") row.inputIs = Row::InputIs::Held;
-				else if (is == "released") row.inputIs = Row::InputIs::Released;
+				if (is == "pressed") row.inputIs = RequireTag::InputIs::Pressed;
+				else if (is == "held") row.inputIs = RequireTag::InputIs::Held;
+				else if (is == "released") row.inputIs = RequireTag::InputIs::Released;
 				else { r.Bad(w, "\"is\" must be pressed / held / released"); return false; }
-				if (actor.input.Defs()[row.index].isAxis && row.inputIs != Row::InputIs::Held)
+				if (actor.input.Defs()[row.index].isAxis && row.inputIs != RequireTag::InputIs::Held)
 				{
 					r.Bad(w, "\"" + id + "\" is an axis: a row can only ask whether it is held");
 					return false;
@@ -148,7 +148,7 @@ namespace
 			}
 			else if (j.contains("stat") || j.contains("attribute"))
 			{
-				row.group = Row::Group::Stat;
+				row.group = RequireTag::Group::Stat;
 				if (!r.Str(j, j.contains("stat") ? "stat" : "attribute", id, w)) return false;
 				row.index = actor.stats.Find(id);
 				if (row.index < 0) { r.Bad(w, "unknown stat \"" + id + "\""); return false; }
@@ -163,7 +163,7 @@ namespace
 			}
 			else if (j.contains("effect"))
 			{
-				row.group = Row::Group::Effect;
+				row.group = RequireTag::Group::Effect;
 				if (!r.Str(j, "effect", id, w)) return false;
 				row.index = IndexOf(actor.effectDefs, id);
 				if (row.index < 0) { r.Bad(w, "unknown effect \"" + id + "\""); return false; }
@@ -181,7 +181,7 @@ namespace
 			}
 			else if (j.contains("current"))
 			{
-				row.group = Row::Group::Current;
+				row.group = RequireTag::Group::Current;
 				if (!r.Str(j, "current", id, w)) return false;
 				row.id = id;
 				if (!r.Num(j, "value", row.value, w)) return false;
@@ -190,7 +190,7 @@ namespace
 			}
 			else if (j.contains("event"))
 			{
-				row.group = Row::Group::Event;
+				row.group = RequireTag::Group::Event;
 				if (!r.Str(j, "event", id, w)) return false;
 				if (!KnownEvent(id)) { r.Bad(w, "unknown event \"" + id + "\" (declare it in \"events\")"); return false; }
 				row.id = id;
@@ -198,7 +198,7 @@ namespace
 			}
 			else if (j.contains("mode"))
 			{
-				row.group = Row::Group::Mode;
+				row.group = RequireTag::Group::Mode;
 				if (!r.Str(j, "mode", id, w)) return false;
 				row.index = actor.modes.Find(id);
 				if (row.index < 0) { r.Bad(w, "unknown mode \"" + id + "\" (declare it in \"modes\")"); return false; }
@@ -212,7 +212,7 @@ namespace
 			}
 			else
 			{
-				row.group = Row::Group::TaskDone;
+				row.group = RequireTag::Group::TaskDone;
 				bool on = false;
 				if (!r.Bool(j, "taskDone", on, w) || !on) { r.Bad(w, "\"taskDone\" must be true (use \"not\" for the opposite)"); return false; }
 				row.text = prefix + "task done";
@@ -321,14 +321,14 @@ namespace
 				else state.params[at].defaultValue = d.defaultValue; // a child overrides the inherited default only
 			}
 
-			ReadRows(s, "require", state.require, where);
-			ReadRows(s, "exit", state.exit, where);
+			ReadTags(s, "require", state.require, where);
+			ReadTags(s, "exit", state.exit, where);
 			if (s.contains("leaveWhen"))
 			{
 				const json& lw = s["leaveWhen"];
 				if (lw.is_string() && lw.get<std::string>() == "always") state.leaveKind = StateDef::Leave::Always;
 				else if (lw.is_string() && lw.get<std::string>() == "never") state.leaveKind = StateDef::Leave::Never;
-				else if (lw.is_array()) { state.leaveKind = StateDef::Leave::Rows; ReadRows(s, "leaveWhen", state.leaveWhen, where); }
+				else if (lw.is_array()) { state.leaveKind = StateDef::Leave::Rows; ReadTags(s, "leaveWhen", state.leaveWhen, where); }
 				else r.Bad(where, "\"leaveWhen\" must be rows, \"always\" or \"never\"");
 			}
 			r.Bool(s, "forced", state.forced, where);
@@ -343,7 +343,7 @@ namespace
 					const json& rj = (*list)[i];
 					if (!rj.is_object()) { r.Bad(rw, "a reaction must be an object"); continue; }
 					Reaction reaction;
-					ReadRows(rj, "when", reaction.when, rw);
+					ReadTags(rj, "when", reaction.when, rw);
 					ReadActions(rj, "do", reaction.actions, rw, state);
 					if (reaction.when.empty()) r.Bad(rw, "a reaction needs at least one \"when\" row");
 					state.reactions.push_back(std::move(reaction));
@@ -379,9 +379,9 @@ namespace
 				state.selectable |= !layer.states[p].require.empty();
 			// only a BUFFERED press is used up on enter: an unbuffered action never fills the slot, and clearing the
 			// slot for it would throw away another action's waiting press
-			const auto usesSlot = [this](const Row& row)
+			const auto usesSlot = [this](const RequireTag& row)
 			{
-				return row.group == Row::Group::Input && row.inputIs == Row::InputIs::Pressed && row.expect &&
+				return row.group == RequireTag::Group::Input && row.inputIs == RequireTag::InputIs::Pressed && row.expect &&
 					actor.input.Defs()[row.index].bufferFrames > 0;
 			};
 			for (int p = state.parent; p >= 0; p = layer.states[p].parent)
@@ -432,12 +432,12 @@ namespace
 			}
 		}
 
-		void BindCurrentRows(std::vector<Row>& rows)
+		void BindCurrentRows(std::vector<RequireTag>& rows)
 		{
 			const LayerDef& layer0 = actor.behaviorDef.layers[0];
-			for (Row& row : rows)
+			for (RequireTag& row : rows)
 			{
-				if (row.group != Row::Group::Current) continue;
+				if (row.group != RequireTag::Group::Current) continue;
 				bool anywhere = false;
 				for (const StateDef& s : layer0.states)
 				{
@@ -640,7 +640,7 @@ namespace
 				const json& h = (*list)[i];
 				if (!h.is_object()) { r.Bad(w, "must be an object"); continue; }
 				HitRule rule;
-				ReadRows(h, "when", rule.when, w);
+				ReadTags(h, "when", rule.when, w);
 				if (rule.when.empty()) r.Bad(w, "a hit rule needs at least one \"when\" row");
 				if (!r.Str(h, "hitType", rule.hitType, w)) continue;
 				if (std::find_if(std::begin(kTypes), std::end(kTypes), [&](const char* t) { return rule.hitType == t; }) == std::end(kTypes))

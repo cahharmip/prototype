@@ -86,7 +86,7 @@ classDiagram
   ActorRuntime *-- InputActionSet
 ```
 
-- **Rows** (`Row`: input, stat, effect, event, current param, mode) are the only conditions. A state enters when
+- **Require tags** (`RequireTag`: input, stat, effect, event, current param, mode) are the only conditions. A state enters when
   all its `require` rows hold and the current state may be left (`leaveWhen`, or `forced` for Hurt and Dead).
 - **Tasks** are the C++ part a state runs (`Game/Actor/Tasks/*Task.cpp`). One file per Task plus one line in
   `TaskList.cpp`. A state whose Task isn't written yet is a TODO: the selector logs "would enter" and skips it.
