@@ -11,6 +11,7 @@
 #include "../Scene/StatusResolver.h"
 #include "HitMotion.h"
 #include "StageMover.h"
+#include "../Actor/Body/TargetMoves.h"
 #include "../Data/DataProblems.h"
 #include "../Data/DataReader.h"
 #include "../../Engine/Library/nlohmann/json.hpp"
@@ -536,13 +537,7 @@ void Enemy::HoldPhaseBreakPose(const std::string& timeline)
 
 float Enemy::DistanceToTarget() const
 {
-	if (m_target == nullptr) return FLT_MAX;
-	DirectX::XMFLOAT3 pos = transform->GetPosition();
-	DirectX::XMFLOAT3 targetPos = m_target->transform->GetPosition();
-	float dx = targetPos.x - pos.x;
-	float dz = targetPos.z - pos.z;
-
-	return sqrtf(dx * dx + dz * dz);
+	return m_target != nullptr ? TargetMoves::Distance(*this, *m_target) : FLT_MAX;
 }
 
 // A hitbox switching ON starts a new hit. Without this the whole combo shares one attackId,
@@ -767,33 +762,12 @@ void Enemy::UseReloadedAttack(const std::string& name)
 // Step along the facing (rot.y = 0 faces +Z).
 void Enemy::MoveForward(float distance)
 {
-	DirectX::XMFLOAT3 pos = transform->GetPosition();
-	float yawRad = DirectX::XMConvertToRadians(transform->GetRotation().y);
-	pos.x += sinf(yawRad) * distance;
-	pos.z += cosf(yawRad) * distance;
-	StageMover::Move(this, pos);
+	TargetMoves::MoveForward(*this, distance);
 }
 
-// Walk around the target on a circle, keeping the distance. + = to the enemy's right while it faces the target.
 void Enemy::OrbitTarget(float arcLength)
 {
-	if (m_target == nullptr) return;
-
-	DirectX::XMFLOAT3 pos = transform->GetPosition();
-	DirectX::XMFLOAT3 targetPos = m_target->transform->GetPosition();
-	float dx = pos.x - targetPos.x; // target -> me
-	float dz = pos.z - targetPos.z;
-	float radius = sqrtf(dx * dx + dz * dz);
-	if (radius < FLT_EPSILON) return;
-
-	// facing the target, my right is (dz, -dx) / radius (same right = (-cos yaw, sin yaw) as Player::ReadInput),
-	// so a + angle turns target->me that way
-	float angle = arcLength / radius;
-	float c = cosf(angle);
-	float s = sinf(angle);
-	pos.x = targetPos.x + dx * c + dz * s;
-	pos.z = targetPos.z - dx * s + dz * c;
-	StageMover::Move(this, pos);
+	if (m_target != nullptr) TargetMoves::Orbit(*this, *m_target, arcLength);
 }
 
 void Enemy::StartFlinch()
@@ -856,23 +830,7 @@ void Enemy::UpdateHeadTwist(float deltaTime)
 
 void Enemy::TurnTowardTarget(float maxDegrees, float yawOffset)
 {
-	if (m_target == nullptr) return;
-
-	DirectX::XMFLOAT3 pos = transform->GetPosition();
-	DirectX::XMFLOAT3 targetPos = m_target->transform->GetPosition();
-	DirectX::XMFLOAT3 rot = transform->GetRotation();
-
-	float targetYaw = DirectX::XMConvertToDegrees(atan2f(targetPos.x - pos.x, targetPos.z - pos.z));
-	targetYaw += yawOffset; // the swipe slams off to one side of the facing: aim that much the other way
-
-	// Shortest way around: wrap the difference into [-180, 180]
-	float diff = fmodf(targetYaw - rot.y + 540.0f, 360.0f) - 180.0f;
-	if (diff > maxDegrees) diff = maxDegrees;
-	if (diff < -maxDegrees) diff = -maxDegrees;
-
-	rot.y += diff;
-	rot.y = fmodf(rot.y, 360.0f);
-	transform->SetRotation(rot);
+	if (m_target != nullptr) TargetMoves::TurnToward(*this, *m_target, maxDegrees, yawOffset);
 }
 
 const char* Enemy::StateName() const

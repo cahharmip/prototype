@@ -58,6 +58,8 @@ state's rows ask for (`current: canRoar` …); the four reactions take it from a
 - **Where it steps:** `EnemyBehaviorDriver`, a component in the place the old C++ state machine had, so the behavior
   runs with the time the enemy gives its components (none while a Fury holds it).
 - The Attacking state is two leaves (an OR is two states): after a run-in, or after a roar. Both are named Attacking.
+- **Its moves** (run forward, strafe round the target, turn toward it at most `Track deg/frame`) are `TargetMoves`
+  (`Game/Actor/Body/TargetMoves.h`): body moves any actor's Tasks can use, every step through the one StageMover.
 
 ```mermaid
 classDiagram

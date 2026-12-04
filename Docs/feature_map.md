@@ -15,7 +15,7 @@ A feature as the player or the designer sees it → the files that make it.
 | Damage, stagger, verdicts | `Game/Scene/StatusResolver.cpp`, `Tuning/status.json` |
 | Hit stop, slow-mo, camera hits, VFX | `Game/Scene/ScenarioDirector.cpp`, `Tuning/director.json`, `Game/Scene/ScreenFx.cpp`, `Engine/Core/VfxLibrary.h` |
 | World slow (Time Channel) | `Engine/Core/GameTime.h`, `time.WorldSlow` in `ScenarioDirector.cpp` |
-| Enemy AI and attacks | `behavior` in `enemy.actor.json` (its states), `Game/Actor/Tasks/Enemy*Task.cpp`, `Game/GameObject/EnemyAIController.cpp` (its presses and picks), `Game/GameObject/Enemy.cpp`, `Timelines/enemy/*.timeline`, `Game/Actor/Motions/TargetTracking.cpp` |
+| Enemy AI and attacks | `behavior` in `enemy.actor.json` (its states), `Game/Actor/Tasks/Enemy*Task.cpp`, `Game/GameObject/EnemyAIController.cpp` (its presses and picks), `Game/Actor/Body/TargetMoves.cpp` (run, strafe, turn), `Game/GameObject/Enemy.cpp`, `Timelines/enemy/*.timeline`, `Game/Actor/Motions/TargetTracking.cpp` |
 | Enemy hit reactions | `Game/GameObject/HitReaction.cpp`, `Game/Actor/Body/BoneBend.cpp`, `Game/Actor/Body/BendRoles.cpp`, `Game/Actor/Body/BodyReactionSet.cpp`, `reactions` in `enemy.actor.json` |
 | Pushback | `Game/GameObject/HitMotion.h`, `motion.Pushback` rows |
 | Body sizes, walls, body push | `bodyRadius` / `bodyHeight` stats in each actor file, `Tuning/stage.json`, `Game/GameObject/StageMover.h`, `DemoScene::StageBodyOf`, `DemoScene::ResolveBodyPush` |
