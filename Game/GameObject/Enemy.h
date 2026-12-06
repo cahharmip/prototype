@@ -13,6 +13,7 @@
 #include "../Actor/Body/BodyReactionSet.h"
 #include "../Actor/Body/ActorBody.h"
 #include "../Actor/Runtime/ActorStats.h"
+#include "../Actor/Runtime/Actor.h"
 #include "../Actor/Runtime/Event.h"
 #include "../Actor/Runtime/Motion.h"
 #include "../Timeline/EnemyAttackEvents.h"
@@ -79,9 +80,9 @@ public:
 	void ReleaseFuryHold() override;
 	DirectX::XMFLOAT3 BodyCenter() const override; // the chest (Spine2), world
 
-	// IHitReceiver: only the Status resolver writes these attributes (Q-06); the enemy reads its verdicts from its board
-	ActorStats* Stats() override { return &m_stats; }
-	EventBoard* Events() override { return &m_events; }
+	// IHitReceiver: its actor's stats (only the Status resolver writes them) and its actor's board, where the verdicts land
+	ActorStats* Stats() override { return m_actor != nullptr ? &m_actor->stats : nullptr; }
+	EventBoard* Events() override { return m_actor != nullptr ? &m_actor->events : nullptr; }
 	const char* StateName() const override;
 	std::string AttackTag() const override { return std::string("enemy.") + m_pendingAttack; }
 	bool StrikePoint(DirectX::XMFLOAT3& out) const override; // the centre of the attack box open now
@@ -121,14 +122,12 @@ public:
 	float DefaultScale() const { return m_body.scale; }
 	void Init(ID3D11Device* device) override;
 	void Update(float deltaTime) override;
-	bool IsDead() const { return m_stats.Value(m_hpSlot) <= 0.0f; }
-	float GetHpRatio() const { return m_stats.Value(m_hpSlot) / m_stats.Max(m_hpSlot); }
-	float GetStaggerRatio() const { return m_stats.Value(m_staggerSlot) / m_stats.Value(m_staggerMaxSlot); }
+	bool IsDead() const { return m_actor != nullptr && m_actor->stats.Value(m_hpSlot) <= 0.0f; }
 	void DrawTuningUI();
 	// headless (Engine/Core/Headless.h): read-only view for the tick log, and the script's enemy_attack
 	const char* HeadlessStateName() const { static const char* k[] = { "Idle", "Strafing", "Approaching", "Roaring", "Attacking", "Hurt", "Countered", "Dead", "PhaseBreak" }; return k[(int)m_state]; }
-	int HeadlessHp() const { return (int)m_stats.Value(m_hpSlot); }
-	int HeadlessStagger() const { return (int)m_stats.Value(m_staggerSlot); }
+	int HeadlessHp() const { return (int)m_actor->stats.Value(m_hpSlot); }
+	int HeadlessStagger() const { return (int)m_actor->stats.Value(m_staggerSlot); }
 	float HeadlessFrame() const { return m_timeline_playlist->CurrentFrame(); }
 	// the next attack (run-in or after a roar) is this timeline and the cooldown ends now; the enemy's own states bring it in
 	// the effects its attacks' vfx bars play (the scene's library); none set = they play nothing
@@ -204,9 +203,7 @@ private:
 	GameObject* m_target = nullptr;
 
 	CharacterStatus m_characterStatus;
-	ActorStats m_stats; // hp, stagger, staggerMax (declared in the constructor)
-	int m_hpSlot = -1, m_staggerSlot = -1, m_staggerMaxSlot = -1;
-	EventBoard m_events;
+	int m_hpSlot = -1, m_staggerSlot = -1, m_staggerMaxSlot = -1; // in its actor's stats
 	EventBoard* m_directorInbox = nullptr;
 
 	float m_moveSpeed = 1.0f;

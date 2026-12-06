@@ -78,22 +78,18 @@ bool Enemy::Load(const std::string& actorId, const std::string& actorFile, const
 	for (const std::string& name : picked)
 		if (std::find(names.begin(), names.end(), name) == names.end())
 			problems.push_back("timelines: it picks the attack \"" + name + "\", there is no " + ActorTimelines::PathOf(actorId, name));
-	// its HP and stagger gauge are the actor file's stats (the Actor tab edits them); the Status resolver is
-	// the only writer of them during the fight
-	const int hp = fileStats.Find("hp"), stagger = fileStats.Find("stagger");
+	// its HP and stagger gauge are its actor's stats (the Actor tab edits them); the Status resolver is the only writer
+	// of them during the fight. staggerMax is the gauge's size, its own stat so an effect could change it
+	const int hp = fileStats.Find("hp"), stagger = fileStats.Find("stagger"), staggerMax = fileStats.Find("staggerMax");
 	if (hp < 0) problems.push_back("stats: no \"hp\" (the enemy's health)");
 	if (stagger < 0) problems.push_back("stats: no \"stagger\" (its max = how many staggering hits send it to Hurt)");
 	else if (fileStats.GetStats()[stagger].max < 1.0f) problems.push_back("stats (stagger): \"max\" must be at least 1");
+	if (staggerMax < 0) problems.push_back("stats: no \"staggerMax\" (the stagger gauge's size)");
 	if (problems.size() != before) return false;
 	if (!ActorBody::LoadBodyFiles(def, *m_mesh, m_materials, problems)) return false;
-	const StatDecl& staggerDecl = fileStats.GetStats()[stagger];
-	m_stats.Declare(fileStats.GetStats()[hp]);
-	m_stats.Declare(staggerDecl);
-	// the gauge's size, kept as its own attribute so an effect could change it; it starts at the stagger max
-	m_stats.Declare({ .id = "staggerMax", .name = "Stagger gauge", .min = 1.0f, .max = staggerDecl.max, .defaultValue = staggerDecl.max });
-	m_hpSlot = m_stats.Find("hp");
-	m_staggerSlot = m_stats.Find("stagger");
-	m_staggerMaxSlot = m_stats.Find("staggerMax");
+	m_hpSlot = hp;
+	m_staggerSlot = stagger;
+	m_staggerMaxSlot = staggerMax;
 	m_body = std::move(def);
 	m_actorId = actorId;
 	m_actorFile = actorFile;
@@ -160,7 +156,7 @@ void Enemy::DrawTuningUI()
 		}
 	ImGui::SeparatorText("Stagger");
 	// read-only: the gauge is an attribute, and only the Status resolver writes attributes
-	ImGui::Text("Points %.0f / %.0f", m_stats.Value(m_staggerSlot), m_stats.Value(m_staggerMaxSlot));
+	if (m_actor != nullptr) ImGui::Text("Points %.0f / %.0f", m_actor->stats.Value(m_staggerSlot), m_actor->stats.Value(m_staggerMaxSlot));
 	m_bodyReactions.DrawTuningUI();
 	if (ImGui::Button("Test flinch")) StartFlinch();
 }
@@ -555,11 +551,14 @@ const char* Enemy::StateName() const
 // file's "verdictReactions".
 void Enemy::ReadVerdicts()
 {
-	m_events.BeginTick();
-	if (const Event* damaged = m_events.Find(StatusResolver::kDamaged))
-		Debug::Log(L"Enemy : HP " + std::to_wstring((int)m_stats.Value(m_hpSlot)) + L"/" + std::to_wstring((int)m_stats.Max(m_hpSlot)) +
+	if (m_actor == nullptr) return;
+	// the verdicts were posted on its actor's board after its behavior ran last tick: visible now, used up when its
+	// behavior's tick ends later in this update (they are tick events)
+	EventBoard& board = m_actor->events;
+	board.BeginTick();
+	if (const Event* damaged = board.Find(StatusResolver::kDamaged))
+		Debug::Log(L"Enemy : HP " + std::to_wstring((int)m_actor->stats.Value(m_hpSlot)) + L"/" + std::to_wstring((int)m_actor->stats.Max(m_hpSlot)) +
 			L" (-" + std::to_wstring((int)damaged->payload.value) + L")\n");
-	if (m_events.Has(StatusResolver::kDied)) Debug::Log(L"Enemy : dead\n");
-	m_verdictReactions.Run(m_events); // its actor file's "verdictReactions"
-	m_events.EndTick(ClockSteps{ 1.0f, GameTime::GetTimeScale(), GameTime::GetTimeScale() });
+	if (board.Has(StatusResolver::kDied)) Debug::Log(L"Enemy : dead\n");
+	m_verdictReactions.Run(board); // its actor file's "verdictReactions"
 }
