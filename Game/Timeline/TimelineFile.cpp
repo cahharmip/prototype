@@ -32,11 +32,11 @@ namespace
 		out = v->get<std::string>();
 	}
 
-	bool KindOf(const std::string& word, TimelineFile::Kind& kind)
+	bool TypeOf(const std::string& word, TimelineFile::Type& type)
 	{
-		for (TimelineFile::Kind candidate : { TimelineFile::Kind::Hitbox, TimelineFile::Kind::Tracking, TimelineFile::Kind::PlaySpeed,
-			TimelineFile::Kind::Param, TimelineFile::Kind::Vfx, TimelineFile::Kind::BodyReaction })
-			if (word == TimelineFile::KindName(candidate)) { kind = candidate; return true; }
+		for (TimelineFile::Type candidate : { TimelineFile::Type::Hitbox, TimelineFile::Type::Tracking, TimelineFile::Type::PlaySpeed,
+			TimelineFile::Type::Param, TimelineFile::Type::Vfx, TimelineFile::Type::BodyReaction })
+			if (word == TimelineFile::TypeName(candidate)) { type = candidate; return true; }
 		return false;
 	}
 
@@ -44,13 +44,13 @@ namespace
 	// (the C++ timelines had the same rule, StateTimelineTrack). Every tracking motion moves the same body.
 	std::string TargetOf(const TimelineFile::Track& t)
 	{
-		switch (t.kind)
+		switch (t.type)
 		{
-		case TimelineFile::Kind::Hitbox: return "hitbox \"" + t.hitbox + "\"";
-		case TimelineFile::Kind::Tracking: return "the tracking (turn + slide)";
-		case TimelineFile::Kind::Param: return "param \"" + t.param + "\"";
-		case TimelineFile::Kind::Vfx: return "vfx bar \"" + t.id + "\""; // effects may overlap each other: each bar is its own
-		case TimelineFile::Kind::BodyReaction: return "the body reaction (one pose at a time)";
+		case TimelineFile::Type::Hitbox: return "hitbox \"" + t.hitbox + "\"";
+		case TimelineFile::Type::Tracking: return "the tracking (turn + slide)";
+		case TimelineFile::Type::Param: return "param \"" + t.param + "\"";
+		case TimelineFile::Type::Vfx: return "vfx bar \"" + t.id + "\""; // effects may overlap each other: each bar is its own
+		case TimelineFile::Type::BodyReaction: return "the body reaction (one pose at a time)";
 		default: return "the play speed";
 		}
 	}
@@ -118,17 +118,17 @@ namespace
 		{
 			const TimelineFile::Track& t = doc.tracks[i];
 			const std::string where = TrackWhere(i, t);
-			if (t.kind == TimelineFile::Kind::Hitbox && !t.hitbox.empty() && !offered(offer.hitboxes, t.hitbox))
+			if (t.type == TimelineFile::Type::Hitbox && !t.hitbox.empty() && !offered(offer.hitboxes, t.hitbox))
 				problems.push_back(where + ".hitbox = \"" + t.hitbox + "\" is not one of this actor's attack colliders (" + list(offer.hitboxes) + ")");
-			if (t.kind == TimelineFile::Kind::Tracking && !t.tracking.empty() && !offered(offer.tracking, t.tracking))
+			if (t.type == TimelineFile::Type::Tracking && !t.tracking.empty() && !offered(offer.tracking, t.tracking))
 				problems.push_back(where + ".tracking = \"" + t.tracking + "\" is not a registered motion (" + list(offer.tracking) + ")");
-			if (t.kind == TimelineFile::Kind::Vfx && !t.effect.empty() && !offered(offer.vfx, t.effect))
+			if (t.type == TimelineFile::Type::Vfx && !t.effect.empty() && !offered(offer.vfx, t.effect))
 				problems.push_back(where + ".effect = \"" + t.effect + "\" is not an effect this owner can play (" +
 					(offer.vfx.empty() ? std::string("it plays none") : list(offer.vfx)) + ")");
-			if (t.kind == TimelineFile::Kind::BodyReaction && !t.reaction.empty() && !offered(offer.reactions, t.reaction))
+			if (t.type == TimelineFile::Type::BodyReaction && !t.reaction.empty() && !offered(offer.reactions, t.reaction))
 				problems.push_back(where + ".reaction = \"" + t.reaction + "\" is not a body reaction this owner plays (" +
 					(offer.reactions.empty() ? std::string("it has none") : list(offer.reactions)) + ")");
-			if (t.kind == TimelineFile::Kind::Param && !t.param.empty() && !offered(offer.params, t.param))
+			if (t.type == TimelineFile::Type::Param && !t.param.empty() && !offered(offer.params, t.param))
 				problems.push_back(where + ".param = \"" + t.param + "\" is not an on / off param of the states that play this timeline (" +
 					(offer.params.empty() ? std::string("they declare none") : list(offer.params)) + ")");
 		}
@@ -159,15 +159,15 @@ namespace
 	};
 }
 
-const char* TimelineFile::KindName(Kind kind)
+const char* TimelineFile::TypeName(Type type)
 {
-	switch (kind)
+	switch (type)
 	{
-	case Kind::Hitbox: return "hitbox";
-	case Kind::Tracking: return "tracking";
-	case Kind::Param: return "param";
-	case Kind::Vfx: return "vfx";
-	case Kind::BodyReaction: return "bodyReaction";
+	case Type::Hitbox: return "hitbox";
+	case Type::Tracking: return "tracking";
+	case Type::Param: return "param";
+	case Type::Vfx: return "vfx";
+	case Type::BodyReaction: return "bodyReaction";
 	default: return "playSpeed";
 	}
 }
@@ -242,7 +242,7 @@ bool TimelineFile::Parse(const std::string& text, Doc& doc, std::vector<std::str
 			// the type decides which keys the track may have: without a known one, checking them would only add
 			// problems that are not there, so the track is skipped with this one
 			auto type = t.find("type");
-			if (type == t.end() || !type->is_string() || !KindOf(type->get<std::string>(), track.kind))
+			if (type == t.end() || !type->is_string() || !TypeOf(type->get<std::string>(), track.type))
 			{
 				problems.push_back(where + ".type " + (type == t.end() ? std::string("is missing") : "= " + type->dump() + " is not a track type") +
 					" (hitbox, tracking, playSpeed, param, vfx, bodyReaction)");
@@ -250,27 +250,27 @@ bool TimelineFile::Parse(const std::string& text, Doc& doc, std::vector<std::str
 			}
 			Str(s, t, "id", track.id, where);
 			where = TrackWhere(i, track);
-			if (track.kind == Kind::Hitbox) s.Keys(t, where, { "type", "id", "start", "end", "note", "hitbox" });
-			else if (track.kind == Kind::Tracking) s.Keys(t, where, { "type", "id", "start", "end", "note", "tracking", "reach", "warpGain", "maxStep" });
-			else if (track.kind == Kind::Param) s.Keys(t, where, { "type", "id", "start", "end", "note", "param" });
-			else if (track.kind == Kind::Vfx) s.Keys(t, where, { "type", "id", "start", "end", "note", "effect", "offsetY", "scale" });
-			else if (track.kind == Kind::BodyReaction) s.Keys(t, where, { "type", "id", "start", "end", "note", "reaction" });
+			if (track.type == Type::Hitbox) s.Keys(t, where, { "type", "id", "start", "end", "note", "hitbox" });
+			else if (track.type == Type::Tracking) s.Keys(t, where, { "type", "id", "start", "end", "note", "tracking", "reach", "warpGain", "maxStep" });
+			else if (track.type == Type::Param) s.Keys(t, where, { "type", "id", "start", "end", "note", "param" });
+			else if (track.type == Type::Vfx) s.Keys(t, where, { "type", "id", "start", "end", "note", "effect", "offsetY", "scale" });
+			else if (track.type == Type::BodyReaction) s.Keys(t, where, { "type", "id", "start", "end", "note", "reaction" });
 			else s.Keys(t, where, { "type", "id", "start", "end", "note", "speed" });
 			s.Int(t, "start", track.start, 0, length - 1, where);
 			s.Int(t, "end", track.end, track.start + 1, length, where);
 			if (t.contains("note")) Str(s, t, "note", track.note, where);
-			if (track.kind == Kind::Hitbox)
+			if (track.type == Type::Hitbox)
 			Str(s, t, "hitbox", track.hitbox, where);
-			else if (track.kind == Kind::Tracking)
+			else if (track.type == Type::Tracking)
 			{
 				Str(s, t, "tracking", track.tracking, where);
 				s.Num(t, "reach", track.reach.reach, kReachMin, kReachMax, where);
 				s.Num(t, "warpGain", track.reach.warpGain, kWarpGainMin, kWarpGainMax, where);
 				s.Num(t, "maxStep", track.reach.maxStep, kMaxStepMin, kMaxStepMax, where);
 			}
-			else if (track.kind == Kind::Param) Str(s, t, "param", track.param, where);
-			else if (track.kind == Kind::BodyReaction) Str(s, t, "reaction", track.reaction, where);
-			else if (track.kind == Kind::Vfx)
+			else if (track.type == Type::Param) Str(s, t, "param", track.param, where);
+			else if (track.type == Type::BodyReaction) Str(s, t, "reaction", track.reaction, where);
+			else if (track.type == Type::Vfx)
 			{
 				Str(s, t, "effect", track.effect, where);
 				// optional: an effect at the feet at its own size is the usual case
@@ -331,17 +331,17 @@ std::string TimelineFile::ToText(const Doc& doc)
 	for (size_t k = 0; k < doc.tracks.size(); ++k)
 	{
 		const Track& t = doc.tracks[k];
-		out += std::string(k == 0 ? "\n" : ",\n") + "    { \"type\": " + Text(KindName(t.kind)) + ", \"id\": " + Text(t.id);
-		if (t.kind == Kind::Hitbox) out += ", \"hitbox\": " + Text(t.hitbox);
-		if (t.kind == Kind::Tracking) out += ", \"tracking\": " + Text(t.tracking);
-		if (t.kind == Kind::Param) out += ", \"param\": " + Text(t.param);
-		if (t.kind == Kind::Vfx) out += ", \"effect\": " + Text(t.effect);
-		if (t.kind == Kind::BodyReaction) out += ", \"reaction\": " + Text(t.reaction);
+		out += std::string(k == 0 ? "\n" : ",\n") + "    { \"type\": " + Text(TypeName(t.type)) + ", \"id\": " + Text(t.id);
+		if (t.type == Type::Hitbox) out += ", \"hitbox\": " + Text(t.hitbox);
+		if (t.type == Type::Tracking) out += ", \"tracking\": " + Text(t.tracking);
+		if (t.type == Type::Param) out += ", \"param\": " + Text(t.param);
+		if (t.type == Type::Vfx) out += ", \"effect\": " + Text(t.effect);
+		if (t.type == Type::BodyReaction) out += ", \"reaction\": " + Text(t.reaction);
 		out += ", \"start\": " + i(t.start) + ", \"end\": " + i(t.end);
-		if (t.kind == Kind::Vfx) out += ", \"offsetY\": " + Number(t.offsetY) + ", \"scale\": " + Number(t.scale);
-		if (t.kind == Kind::Tracking)
+		if (t.type == Type::Vfx) out += ", \"offsetY\": " + Number(t.offsetY) + ", \"scale\": " + Number(t.scale);
+		if (t.type == Type::Tracking)
 			out += ", \"reach\": " + Number(t.reach.reach) + ", \"warpGain\": " + Number(t.reach.warpGain) + ", \"maxStep\": " + Number(t.reach.maxStep);
-		if (t.kind == Kind::PlaySpeed) out += ", \"speed\": " + Number(t.speed);
+		if (t.type == Type::PlaySpeed) out += ", \"speed\": " + Number(t.speed);
 		if (!t.note.empty()) out += ",\n      \"note\": " + Text(t.note);
 		out += " }";
 	}
@@ -369,7 +369,7 @@ Timeline* TimelineFile::Build(const std::string& path, const Bindings& bindings,
 	// the names passed the check against the registry's list; the lookups that build the tracks are guarded too, so a
 	// registry that changed in between refuses the file instead of building a track with no motion
 	for (size_t i = 0; i < doc.tracks.size() && problems.size() == before; ++i)
-		if (doc.tracks[i].kind == Kind::Tracking && (bindings.motions == nullptr || MotionRegistry::Find(doc.tracks[i].tracking) == nullptr))
+		if (doc.tracks[i].type == Type::Tracking && (bindings.motions == nullptr || MotionRegistry::Find(doc.tracks[i].tracking) == nullptr))
 			problems.push_back(TrackWhere(i, doc.tracks[i]) + ": no registered motion \"" + doc.tracks[i].tracking + "\" for this owner");
 	if (problems.size() != before) return nullptr;
 
@@ -379,20 +379,20 @@ Timeline* TimelineFile::Build(const std::string& path, const Bindings& bindings,
 	timeline->isLooping = doc.loop;
 	for (const Track& t : doc.tracks)
 	{
-		if (t.kind == Kind::Hitbox)
+		if (t.type == Type::Hitbox)
 		{
 			BaseCollider* box = hitbox(t.hitbox);
 			timeline->AddTrack(new StateTimelineTrack<bool>(t.start, t.end, true, false, [box](const bool& enabled) { box->SetEnable(enabled); }));
 		}
-		else if (t.kind == Kind::Param) timeline->AddTrack(new StateTimelineTrack<bool>(t.start, t.end, true, false, param(t.param)));
-		else if (t.kind == Kind::Vfx)
+		else if (t.type == Type::Param) timeline->AddTrack(new StateTimelineTrack<bool>(t.start, t.end, true, false, param(t.param)));
+		else if (t.type == Type::Vfx)
 		{
 			auto play = bindings.vfx;
 			const std::string effect = t.effect;
 			const float offsetY = t.offsetY, scale = t.scale;
 			timeline->AddTrack(new EventTimelineTrack(t.start, t.end, [play, effect, offsetY, scale] { play(effect, offsetY, scale); }, nullptr));
 		}
-		else if (t.kind == Kind::Tracking)
+		else if (t.type == Type::Tracking)
 		{
 			// found above; it gets the window's own numbers and its state on this owner (shared by its memory key)
 			const MotionDef* motion = MotionRegistry::Find(t.tracking);
@@ -406,7 +406,7 @@ Timeline* TimelineFile::Build(const std::string& path, const Bindings& bindings,
 			if (motion->held) timeline->AddTrack(new HeldMotionTrack(t.start, t.end, run, forget));
 			else timeline->AddTrack(new InterpolationTimelineTrack(t.start, t.end, run, forget));
 		}
-		else if (t.kind == Kind::BodyReaction)
+		else if (t.type == Type::BodyReaction)
 		{
 			// the reactions decide how long they run; the file's window is the most they may take
 			const Bindings::Reactions& reactions = bindings.reactions;
@@ -433,8 +433,8 @@ Timeline* TimelineFile::Build(const std::string& path, const Bindings& bindings,
 	std::wstring log = L"Timeline " + Debug::ToWideString(path.c_str()) + L": " + std::to_wstring(doc.length) + L" frames, " +
 		std::to_wstring(doc.clips.size()) + L" clips, tracks";
 	for (const Track& t : doc.tracks)
-		log += L" " + Debug::ToWideString((t.id + "[" + KindName(t.kind) + " " + Range(t.start, t.end) +
-			(t.kind == Kind::PlaySpeed ? " x" + Fmt(t.speed) : "") + "]").c_str());
+		log += L" " + Debug::ToWideString((t.id + "[" + TypeName(t.type) + " " + Range(t.start, t.end) +
+			(t.type == Type::PlaySpeed ? " x" + Fmt(t.speed) : "") + "]").c_str());
 	Debug::Log(log + L"\n  clips" + clipsLog + L"\n");
 	return timeline;
 }

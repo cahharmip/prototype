@@ -40,7 +40,7 @@ classDiagram
     vector~Track~ tracks
   }
   class Track {
-    kind: Hitbox | Tracking | PlaySpeed | Param | Vfx | BodyReaction
+    type: Hitbox | Tracking | PlaySpeed | Param | Vfx | BodyReaction
     id, start, end, note
     hitbox / tracking + reach / speed / param / effect + offsetY + scale / reaction
   }

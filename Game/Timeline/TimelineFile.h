@@ -11,7 +11,7 @@ class Animator;
 class BaseCollider;
 
 // A timeline as data (<name>.timeline, strict JSON) instead of a C++ class, so a designer's change to a window is a
-// file edit the game reads at load, never a rebuild. The tracks are the kinds the C++ timelines used:
+// file edit the game reads at load, never a rebuild. The tracks are the types the C++ timelines used:
 //   clips      the animation: clips in a row, the later one crossfades in where two overlap (AnimationTimelineTrack)
 //   "hitbox"   an attack box is on in [start, end) and off outside it (StateTimelineTrack<bool>)
 //   "tracking" a registered motion (MotionRegistry) moves the owner toward its target, t = 0..1 over [start, end)
@@ -33,7 +33,7 @@ class BaseCollider;
 // The editor writes the same format (ToText) and checks it with the same functions before it saves.
 namespace TimelineFile
 {
-	enum class Kind { Hitbox, Tracking, PlaySpeed, Param, Vfx, BodyReaction };
+	enum class Type { Hitbox, Tracking, PlaySpeed, Param, Vfx, BodyReaction };
 
 	// what the check accepts (the editor's fields are held to the same ranges)
 	namespace Limits
@@ -55,7 +55,7 @@ namespace TimelineFile
 	constexpr const char* kVfxFolder = "Game/Assets/Vfx/";
 	// every effect a vfx bar may name: the <name>.vfx.json files in kVfxFolder (what VfxLibrary loads)
 	std::vector<std::string> VfxNames();
-	const char* KindName(Kind kind); // the file's word for it
+	const char* TypeName(Type type); // the file's word for it
 
 	// a tracking window's numbers, per window: the same motion can end at a different distance in another attack
 	using Reach = MotionNumbers;
@@ -70,7 +70,7 @@ namespace TimelineFile
 	};
 	struct Track
 	{
-		Kind kind = Kind::Hitbox;
+		Type type = Type::Hitbox;
 		std::string id;       // stable: other data names a hit as "<timeline>.<id>"
 		int start = 0;        // [start, end) in timeline frames
 		int end = 0;

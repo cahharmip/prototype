@@ -103,7 +103,7 @@ int TaskTimelines::FirstHitFrame(const TimelineFile::Doc& doc)
 {
 	int first = -1;
 	for (const TimelineFile::Track& t : doc.tracks)
-		if (t.kind == TimelineFile::Kind::Hitbox && (first < 0 || t.start < first)) first = t.start;
+		if (t.type == TimelineFile::Type::Hitbox && (first < 0 || t.start < first)) first = t.start;
 	return first;
 }
 
@@ -116,7 +116,7 @@ int TaskTimelines::TicksTo(const TimelineFile::Doc& doc, int frame)
 	{
 		float speed = 1.0f;
 		for (const TimelineFile::Track& t : doc.tracks)
-			if (t.kind == TimelineFile::Kind::PlaySpeed && (int)at >= t.start && (int)at < t.end) speed = t.speed;
+			if (t.type == TimelineFile::Type::PlaySpeed && (int)at >= t.start && (int)at < t.end) speed = t.speed;
 		at += speed;
 		++ticks;
 	}

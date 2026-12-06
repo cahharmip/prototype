@@ -74,7 +74,7 @@ public:
 	void EndDrag();
 	void SetBarEnd(int frame);   // the selected track's end (its first frame off)
 	void SetLength(int frames);  // the timeline's length; bars past it stay where they are and the check lists them
-	void AddTrack(TimelineFile::Kind kind);
+	void AddTrack(TimelineFile::Type type);
 	void DuplicateTrack(int index);
 	void DeleteTrack(int index);
 	void AddClip(const std::string& clip);

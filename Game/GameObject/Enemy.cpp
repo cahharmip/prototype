@@ -753,7 +753,7 @@ void Enemy::UseReloadedAttack(const std::string& name)
 		file.reloaded = nullptr;
 		std::wstring reaches;
 		for (const TimelineFile::Track& t : file.doc.tracks)
-			if (t.kind == TimelineFile::Kind::Tracking)
+			if (t.type == TimelineFile::Type::Tracking)
 				reaches += L" " + Debug::ToWideString(t.id.c_str()) + L" reach " + Fixed2(t.reach.reach);
 		Debug::Log(L"Enemy: \"" + Debug::ToWideString(name.c_str()) + L"\" plays its reloaded file from this attack" +
 			(reaches.empty() ? L"" : L" (tracking:" + reaches + L")") + L"\n");
