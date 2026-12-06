@@ -1,7 +1,7 @@
 # Cutscenes (`Game/Cutscene/`, `Game/Assets/Cutscenes/`)
 
 A cutscene is a file (D-159): beats in order, an end state and a release. One C++ player plays any of them; what
-happens is bars, each of a kind registered by name. Two today: `intro.cutscene` (the player runs in, the boss drops
+happens is bars, each of a type registered by name. Two today: `intro.cutscene` (the player runs in, the boss drops
 and roars) and `phase2.cutscene` (the boss's HP hit 0 in phase 1: it rises in a red burst, roars, back at full HP).
 
 ## One cutscene, from start to fight
@@ -110,7 +110,7 @@ classDiagram
 | `nextPhase` | `StatusResolver`, `Enemy` | its HP back to its max (the Status resolver writes it), then its next phase |
 | `playerControl` | the player's motor | `script` (input off: walk toward the enemy spot, or stand) or `player` (input back) |
 
-- A new kind is its own class plus one line in `CutsceneBars::Make`'s table. A kind that takes the enemy's own calls
+- A new type is its own class plus one line in `CutsceneBars::Make`'s table. A type that takes the enemy's own calls
   names only `"enemy"`: the enemy is still a C++ class (its port is RF-4).
 - A bar with a name it can't use (an actor, a spot) is left out with one warning; the rest of the file plays.
 - `DemoScene` fills the stage (`SetUpCutscenes`, before the Director loads) and plays `intro` when a fight starts

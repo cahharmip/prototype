@@ -19,8 +19,8 @@ struct Cutscene : public ISectionReader
 {
 	struct Until
 	{
-		enum class Kind { Seconds, Reached, ClipDone, BarsDone };
-		Kind kind = Kind::Seconds;
+		enum class Type { Seconds, Reached, ClipDone, BarsDone };
+		Type type = Type::Seconds;
 		float seconds = 0.0f;        // Seconds: the beat's length; Reached: how long it waits at most
 		std::string actor = "enemy"; // ClipDone: whose clip; Reached: who walks (the player, to his spot)
 	};

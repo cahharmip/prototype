@@ -22,8 +22,8 @@ namespace
 			{
 				std::string types;
 				for (const std::string& known : CutsceneBars::Types()) types += (types.empty() ? "" : ", ") + known;
-				item.Problems().Warn(item.Where() + ".type = \"" + type + "\" is not a bar kind (" + types + "): the bar is left out");
-				// its other keys are the unknown kind's: not worth a warning each
+				item.Problems().Warn(item.Where() + ".type = \"" + type + "\" is not a bar type (" + types + "): the bar is left out");
+				// its other keys are the unknown type's: not worth a warning each
 				for (const std::string& other : item.Keys()) (void)other;
 				continue;
 			}
@@ -38,12 +38,12 @@ namespace
 		if (named != 1) reader.Problems().Warn(reader.Where() + " needs exactly one of seconds, reached, clipDone, barsDone (read in that order)");
 		if (reader.Has("seconds"))
 		{
-			until.kind = Cutscene::Until::Kind::Seconds;
+			until.type = Cutscene::Until::Type::Seconds;
 			reader.Number("seconds", until.seconds, 0.0f, 60.0f);
 		}
 		else if (reader.Has("reached"))
 		{
-			until.kind = Cutscene::Until::Kind::Reached;
+			until.type = Cutscene::Until::Type::Reached;
 			reader.Text("reached", until.actor);
 			if (until.actor != "player") reader.Problems().Warn(reader.Where() + ".reached: only \"player\" walks to his spot (read as player)");
 			until.actor = "player";
@@ -52,7 +52,7 @@ namespace
 		}
 		else if (reader.Has("clipDone"))
 		{
-			until.kind = Cutscene::Until::Kind::ClipDone;
+			until.type = Cutscene::Until::Type::ClipDone;
 			reader.Text("clipDone", until.actor);
 			if (until.actor != "enemy") reader.Problems().Warn(reader.Where() + ".clipDone: only the enemy's clip is watched (read as enemy)");
 			until.actor = "enemy";
@@ -61,7 +61,7 @@ namespace
 		{
 			bool isWaiting = true;
 			reader.Flag("barsDone", isWaiting);
-			until.kind = Cutscene::Until::Kind::BarsDone;
+			until.type = Cutscene::Until::Type::BarsDone;
 		}
 	}
 }
@@ -128,10 +128,10 @@ void CutscenePlayer::StartBeat(size_t index)
 
 bool CutscenePlayer::BeatIsOver(const Cutscene::Beat& beat, bool barsDone) const
 {
-	switch (beat.until.kind)
+	switch (beat.until.type)
 	{
-	case Cutscene::Until::Kind::Seconds: return m_time >= beat.until.seconds;
-	case Cutscene::Until::Kind::Reached:
+	case Cutscene::Until::Type::Seconds: return m_time >= beat.until.seconds;
+	case Cutscene::Until::Type::Reached:
 	{
 		if (m_stage.player == nullptr) return true;
 		// past the spot along the spots' line (or it took too long)
@@ -140,7 +140,7 @@ bool CutscenePlayer::BeatIsOver(const Cutscene::Beat& beat, bool barsDone) const
 		const float along = (position.x - m_stage.playerSpot.x) * direction.x + (position.z - m_stage.playerSpot.z) * direction.y;
 		return along >= 0.0f || m_time > beat.until.seconds;
 	}
-	case Cutscene::Until::Kind::ClipDone: return m_stage.enemy == nullptr || m_stage.enemy->IsTimelineFinished();
+	case Cutscene::Until::Type::ClipDone: return m_stage.enemy == nullptr || m_stage.enemy->IsTimelineFinished();
 	default: return barsDone;
 	}
 }

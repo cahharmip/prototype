@@ -4,7 +4,7 @@ class DataReader;
 struct CutsceneStage;
 
 // One bar of a cutscene: something that happens when its beat starts. A bar that takes time (a fall) runs every tick
-// after that until it says it is done. A kind is its own class plus one line in CutsceneBars::Make.
+// after that until it says it is done. A type is its own class plus one line in CutsceneBars::Make.
 class ICutsceneBar
 {
 public:
