@@ -1,6 +1,9 @@
 #include "DemoScene.h"
 #include "../../Engine/Core/Renderer.h"
 #include "../../Engine/Component/BaseCollider.h"
+#include "../../Engine/Component/Collider.h"
+#include "../../Engine/Component/TimelinePlaylist.h"
+#include "../Actor/Runtime/Actor.h"
 #include "../../Engine/Core/ResourceManager.h"
 #include "../../Engine/Core/CollisionResolver.h"
 #include "../../Engine/Core/SceneManager.h"
@@ -55,7 +58,7 @@ static std::string HeadlessPlayerJson(GameObject* body, const std::vector<std::u
 		state, pp.x, pp.y, pp.z, body->transform->GetRotation().y, hp, tl != nullptr ? tl->CurrentFrame() : 0.0f, action, a != nullptr ? a->input.SlotFramesLeft() : 0);
 	return s + rage + (effects.empty() ? std::string() : ",\"effects\":{" + effects + "}") + "}";
 }
-static void HeadlessLogTick(const std::string& player, Enemy* e)
+static void HeadlessLogTick(const std::string& player, ActorBody* e)
 {
 	char enemy[512] = "null"; // no enemy (its actor file was refused or is missing)
 	if (e != nullptr)
@@ -150,12 +153,13 @@ void DemoScene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Rendere
 	}
 
 	// no enemy (its file refused or missing): the fight runs without one, nothing reads it
-	Enemy* enemyPtr = nullptr;
+	ActorBody* enemyPtr = nullptr;
 	if (cast.enemyActor == nullptr) Debug::Log(L"DemoScene: no \"" + Debug::ToWideString(FightCast::kEnemyActorId) + L"\" actor in " + Debug::ToWideString(FightCast::kActorsFolder) + L": the fight has no enemy\n");
 	else if (cast.enemy != nullptr) // null: its load check refused it (logged)
 	{
 		m_enemy = std::move(cast.enemy);
 		m_enemy->Init(device);
+		cast.enemyActor->behavior.Start(); // its first state's Task plays on the timelines Init just set up
 		m_enemy->SetVfx(&m_vfx);
 		const float scale = m_enemy->DefaultScale();
 		m_enemy->transform->SetScale(scale, scale, scale);
@@ -196,7 +200,7 @@ void DemoScene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Rendere
 	m_director.SetAura(&m_aura);
 	// no enemy: none of its attacks posts, so the Director skips its rows naming them (as for one refused attack file)
 	m_director.SetEventNames(enemyPtr != nullptr ? enemyPtr->DirectorEventNames() : EnemyAttackEvents::Names{});
-	m_director.SetRefusedSources(enemyPtr != nullptr ? enemyPtr->RefusedAttacks() : Enemy::AttackNames(FightCast::kEnemyActorId));
+	m_director.SetRefusedSources(enemyPtr != nullptr ? enemyPtr->RefusedAttacks() : ActorBody::AttackNamesOf(FightCast::kEnemyActorId, std::string(FightCast::kActorsFolder) + FightCast::kEnemyActorId + ".actor.json"));
 	SetUpCutscenes(enemyPtr);
 	m_director.SetCutscenes(&m_cutscenes);
 	m_director.Load(kDirectorPath);
@@ -378,7 +382,7 @@ bool DemoScene::SkipPressed()
 	return InputManager::Get().IsKeyPressed(VK_RETURN) || InputManager::Get().GetPad().IsPressed(PadButton::Options);
 }
 
-void DemoScene::SetUpCutscenes(Enemy* enemy)
+void DemoScene::SetUpCutscenes(ActorBody* enemy)
 {
 	CutsceneStage stage;
 	stage.camera = m_main_camera.get();
@@ -913,7 +917,7 @@ float DemoScene::PlayerHpRatio() const
 	return hp >= 0 && attrs->Max(hp) > 0.0f ? attrs->Value(hp) / attrs->Max(hp) : 1.0f;
 }
 
-// an actor id from the data (hud.json) to its body in this fight; the enemy's body is still the C++ Enemy
+// an actor id from the data (hud.json) to its body in this fight; the enemy's actor is kept apart from m_actors
 GameObject* DemoScene::FindActorBody(const std::string& actorId) const
 {
 	if (actorId == FightCast::kEnemyActorId) return m_enemyPtr;

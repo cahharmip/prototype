@@ -1,11 +1,13 @@
 # Enemy
 
-The enemy's body is still a C++ class (`Game/GameObject/Enemy.cpp`). Its body (model, colliders, clips, HP, stagger),
+The enemy is an actor like the player: its body is an `ActorBody` (`Game/Actor/Body/ActorBody.h`, its enemy parts in
+`ActorBodyParts.cpp`), switched on by its file's own sections. Its body (model, colliders, clips, HP, stagger),
 every timeline it plays (`Timelines/enemy/*.timeline`: its attacks, and idle, death, hurt, countered, run, strafe_left,
 strafe_right, roar_once for its states) and its states are data: its states are the `behavior` of
 `enemy.actor.json`, the same runtime as the player's ([actor.md](actor.md)), driven by its
 AI controller's presses. The hurt and countered files play the body reactions with a `bodyReaction` bar
-([timeline.md](timeline.md)). The enemy's Tasks still call the C++ `Enemy` (its body becomes an Actor's in RF-4c).
+([timeline.md](timeline.md)). Its Tasks drive its `ActorBody` (one with a `controller`). Until RF-4c-8b its actor is kept
+apart from the player's (`DemoScene::m_enemyActor`) and keeps its old update order (its body's `behaviorInBody`).
 
 ## States
 
@@ -55,8 +57,8 @@ state's rows ask for (`current: canRoar` …); the four reactions take it from a
 - **Who presses what:** its AI controller presses `engage` (held while it has a target), `roar`, `approach` and
   `strike` every tick (see Decisions below). Its body posts `Down`, `PhaseLeft` and `CounterReleased` on its own
   board every tick they hold (tick lifetime); `Staggered` is posted by its verdict reactions (below).
-- **Where it steps:** `EnemyBehaviorDriver`, a component in the place the old C++ state machine had, so the behavior
-  runs with the time the enemy gives its components (none while a Fury holds it).
+- **Where it steps:** inside its body's update (its body key `behaviorInBody`, until RF-4c-8b): between its animator and
+  its timelines, with the time its parts get (none while a Fury holds it), and its colliders before its pose.
 - The Attacking state is two leaves (an OR is two states): after a run-in, or after a roar. Both are named Attacking.
 - **Its moves** (run forward, strafe round the target, turn toward it at most `Track deg/frame`) are `TargetMoves`
   (`Game/Actor/Body/TargetMoves.h`): body moves any actor's Tasks can use, every step through the one StageMover.
@@ -94,18 +96,16 @@ state's rows ask for (`current: canRoar` …); the four reactions take it from a
 
 ```mermaid
 classDiagram
-  class Enemy {
-    AttachActor(actor, problems)
-    TickBehavior(deltaTime)
-    StateParamOn(paramId)
-  }
-  class EnemyBehaviorDriver {
+  class ActorBody {
+    the enemy's: controller, timelines, parts
+    BindParts(problems)
     Update(deltaTime)
+    StateParamOn(paramId)
   }
   class EnemyTask {
     <<Task>>
-    Bind(actor): the C++ Enemy
-    ReadTimeline(tuning, key)$
+    Bind(actor): its ActorBody with a controller
+    ReadTimeline(tuning, key)
   }
   class EnemyIdleTask
   class EnemyStrafeTask
@@ -123,8 +123,7 @@ classDiagram
     Twist(degrees)
     Update(skeleton, deltaTime)
   }
-  Enemy *-- EnemyBehaviorDriver : component
-  Enemy *-- NeckTwist : its face stays on the target
+  ActorBody *-- NeckTwist : its face stays on the target
   class HitHolds {
     Tuning: counterMaxFrames, furyFreezeFrames
     Read(actorFile)
@@ -139,7 +138,7 @@ classDiagram
     Bind(actor, body, problems)
     Run(verdicts)
   }
-  Enemy *-- HitHolds : counter and Fury holds
+  ActorBody *-- HitHolds : counter and Fury holds
   class AttackBoxes {
     Set(boxes)
     NewAttack()
@@ -151,7 +150,7 @@ classDiagram
     Read(actorFile)
     Land(center, feetY, radius, particles, inbox, source)
   }
-  Enemy *-- AttackBoxes : its attack colliders
+  ActorBody *-- AttackBoxes : its attack colliders
   class AttackSet {
     NamesOf(actorId, stateTimelines)$
     Load(actorId, names, bindings, playlist, post)
@@ -160,7 +159,7 @@ classDiagram
     CycleRepeat()
     RepeatKey()
   }
-  Enemy *-- AttackSet : its attack timelines
+  ActorBody *-- AttackSet : its attack timelines
   class BodyPhases {
     Read(actorFile)
     PhasesLeft()
@@ -170,12 +169,11 @@ classDiagram
     PlayCutsceneClip(playlist, timeline, letGo)
     StartNext(playlist)
   }
-  Enemy *-- BodyPhases : its phases
-  Enemy *-- GroundSlam : its file's groundSlam
-  Enemy *-- VerdictReactions : its file's verdictReactions
+  ActorBody *-- BodyPhases : its phases
+  ActorBody *-- GroundSlam : its file's groundSlam
+  ActorBody *-- VerdictReactions : its file's verdictReactions
   VerdictReactions ..> ActorRuntime : reads verdictReactions, rows, posts
-  Enemy --> ActorRuntime : its behavior, input actions, board
-  EnemyBehaviorDriver ..> Enemy : TickBehavior
+  ActorBody --> ActorRuntime : its behavior, input actions, board
   Task <|-- EnemyTask
   EnemyTask <|-- EnemyIdleTask
   EnemyTask <|-- EnemyStrafeTask
@@ -194,12 +192,12 @@ classDiagram
 HP 0 before the last phase is not death: the enemy enters `PhaseBreak` (hits stop counting, attack boxes off, the hurt
 clip held at `phases.breakHoldFrame`). The Director's `phase_line` row plays `phase2.cutscene`
 ([cutscene.md](cutscene.md)), whose end state refills its HP (`StatusResolver::RefillHp`) and calls
-`Enemy::StartNextPhase`; HP 0 in the last phase is `Dead`. `phases.list` holds one entry per phase (2 today).
+`ActorBody::StartNextPhase`; HP 0 in the last phase is `Dead`. `phases.list` holds one entry per phase (2 today).
 
 ```mermaid
 sequenceDiagram
   participant S as StatusResolver
-  participant E as Enemy
+  participant E as ActorBody (enemy)
   participant D as ScenarioDirector
   participant C as CutscenePlayer
   S->>D: verdict died + phaseEnded (PhasesLeft() > 0)
@@ -258,7 +256,7 @@ classDiagram
     BindActions(input, problems)
     PressActions(input, hasTarget, distance)
   }
-  Enemy *-- EnemyAIController : asks
+  ActorBody *-- EnemyAIController : asks
 ```
 
 | It presses | When |
@@ -314,12 +312,12 @@ classDiagram
   IActorBodyReaction <|.. BoneBend
   BodyReactionSet *-- IActorBodyReaction
   BoneBend --> BendRoles : each bone's role
-  Enemy *-- BodyReactionSet
+  ActorBody *-- BodyReactionSet
 ```
 
 ```mermaid
 sequenceDiagram
-  participant E as Enemy
+  participant E as ActorBody (enemy)
   participant S as BodyReactionSet
   participant B as BoneBend
   participant T as hurt / countered clip track

@@ -23,6 +23,9 @@
       { "id": "monster_strafe_right", "file": "Game/Assets/Animations/Monster/monster_strafing_right.anim" }
     ],
     "standClip": "roar",
+    "centerBone": "mixamorig:Spine2",
+    "newAttackPerBoxOpening": true,
+    "behaviorInBody": true,
     "colliders": [
       { "id": "hips", "shape": "capsule", "role": "hurt", "enabled": true, "radius": 0.9, "bone": "mixamorig:Hips", "halfHeight": 0.3, "axis": [0, 1, 0], "offset": [0, 10, 0] },
       { "id": "chest", "shape": "capsule", "role": "hurt", "enabled": true, "radius": 1.0, "bone": "mixamorig:Spine2", "halfHeight": 0.5, "axis": [0, 1, 0], "offset": [0, 15, 0] },
@@ -98,6 +101,10 @@
   "neckTwist": { "bone": "mixamorig:Neck", "axis": [0, 1, 0], "share": 1, "returnDegreesPerSecond": 300 },
   "tracking": { "degreesPerFrame": 6, "windUpYawOffset": 45.6 },
   "controller": { "attackRange": 4, "cooldownSeconds": 1, "runInDistance": 2.5 },
+  "timelines": {
+    "states": ["idle", "death", "hurt", "countered", "run", "strafe_left", "strafe_right", "roar_once"],
+    "held": [{ "id": "intro_hold", "from": "roar_once" }]
+  },
   "groundSlam": {
     "box": "slam",
     "event": "SlamLanded",

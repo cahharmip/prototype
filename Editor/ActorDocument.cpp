@@ -131,7 +131,7 @@ namespace ActorFormat
 	const std::vector<std::string>& TopLevelOrder()
 	{
 		// the order of Game/Assets/Actors/player.actor.json
-		static const std::vector<std::string> order = { "version", "id", "name", "body", "stats", "reactions", "phases", "holds", "neckTwist", "tracking", "controller", "groundSlam", "inputActions",
+		static const std::vector<std::string> order = { "version", "id", "name", "body", "stats", "reactions", "phases", "holds", "neckTwist", "tracking", "controller", "timelines", "groundSlam", "inputActions",
 			"effects", "events", "modes", "hitRules", "staggerWhen", "counterBoxWhen", "verdictReactions", "behavior" };
 		return order;
 	}
@@ -139,7 +139,7 @@ namespace ActorFormat
 	const std::vector<std::string>& EntryOrder(const std::string& list)
 	{
 		static const std::vector<std::string> body = { "model", "materials", "vertexShader", "scale", "yaw", "clips", "standClip",
-			"lockOnAction", "moveAction", "colliders" };
+			"lockOnAction", "moveAction", "centerBone", "newAttackPerBoxOpening", "behaviorInBody", "colliders" };
 		static const std::vector<std::string> clips = { "id", "file" };
 		static const std::vector<std::string> stats = { "id", "name", "unit", "min", "max", "default" };
 		static const std::vector<std::string> effects = { "id", "name", "tag", "durationFrames", "clock", "maxStacks", "modifiers" };

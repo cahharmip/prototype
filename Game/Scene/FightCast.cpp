@@ -30,6 +30,7 @@ void FightCast::Run(ID3D11Device* device, const std::vector<std::string>& extern
 			if (device != nullptr) body->Init(device);
 			else body->Assemble(); // the Tasks need its colliders and clips, not its GPU buffers
 			body->AttachActor(actor.get());
+			body->BindParts(verdict.problems);
 			actor->behavior.BindTasks(verdict.problems);
 		}
 		if (!verdict.problems.empty())
@@ -44,9 +45,16 @@ void FightCast::Run(ID3D11Device* device, const std::vector<std::string>& extern
 	if (enemyActor != nullptr)
 	{
 		RefusedActorFile verdict(enemyActor->file);
-		enemy = std::make_unique<Enemy>();
-		// its behavior's Tasks drive the C++ Enemy: they are bound to it with its body's checks, one refusal for all of it
-		if (!enemy->Load(enemyActor->id, enemyActor->file, enemyActor->stats, verdict.problems) || !enemy->AttachActor(enemyActor.get(), verdict.problems))
+		enemy = std::make_unique<ActorBody>();
+		// its body, its parts and its Tasks are checked together, one refusal for all of it; it is built (Init) by the
+		// scene, after it is placed
+		if (enemy->Load(enemyActor->file, verdict.problems))
+		{
+			enemy->AttachActor(enemyActor.get());
+			enemy->BindParts(verdict.problems);
+			enemyActor->behavior.BindTasks(verdict.problems);
+		}
+		if (!verdict.problems.empty())
 		{
 			LogRefusedActor(verdict);
 			enemy.reset();

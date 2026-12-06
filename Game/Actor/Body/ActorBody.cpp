@@ -37,8 +37,12 @@ ActorBody::ActorBody()
 
 ActorBody::~ActorBody()
 {
-	// the actor outlives nothing of the body's: its hook points at this body, drop it
-	if (m_actor != nullptr) m_actor->beforeBehavior = nullptr;
+	// the actor outlives nothing of the body's: its hooks point at this body, drop them
+	if (m_actor != nullptr)
+	{
+		m_actor->beforeBehavior = nullptr;
+		if (m_controller != nullptr) m_actor->controller = nullptr;
+	}
 }
 
 bool ActorBody::Load(const std::string& actorFile, std::vector<std::string>& problems)
@@ -47,6 +51,9 @@ bool ActorBody::Load(const std::string& actorFile, std::vector<std::string>& pro
 	if (!ParseBodyFile(actorFile, def, problems)) return false;
 	if (!LoadBodyFiles(def, *m_mesh, m_materials, problems)) return false;
 	m_def = std::move(def);
+	const size_t before = problems.size();
+	LoadParts(actorFile, problems);
+	if (problems.size() != before) return false;
 	m_loaded = true;
 	return true;
 }
@@ -141,6 +148,9 @@ bool ActorBody::ParseBody(const std::string& actorText, BodyDef& def, std::vecto
 	// a body no pad drives (its brain is code) names neither
 	if (body.contains("lockOnAction")) text(body, "lockOnAction", def.lockOnAction, "body");
 	if (body.contains("moveAction")) text(body, "moveAction", def.moveAction, "body");
+	if (body.contains("centerBone")) text(body, "centerBone", def.centerBone, "body");
+	flag(body, "newAttackPerBoxOpening", def.newAttackPerBoxOpening, "body");
+	flag(body, "behaviorInBody", def.behaviorInBody, "body");
 	auto clips = body.find("clips");
 	if (clips == body.end() || !clips->is_array() || clips->empty()) problems.push_back("body: \"clips\" needs at least one clip");
 	else
@@ -231,9 +241,14 @@ void ActorBody::Assemble()
 	if (!m_loaded) return;
 	SetupColliders();
 	m_skeleton->BindMesh(m_mesh->GetMeshData());
-	// what it stands in until a state plays something (and all it ever plays on the title)
-	m_playlist->AddTimeline(new ClipTimeline(m_animator, m_def.standClip.c_str(), true), m_def.standClip);
-	m_playlist->Play(m_def.standClip);
+	// what it stands in until a state plays something (and all it ever plays on the title); a body whose file names
+	// its states' timelines stands in what its first state plays
+	if (m_stateTimelines.empty())
+	{
+		m_playlist->AddTimeline(new ClipTimeline(m_animator, m_def.standClip.c_str(), true), m_def.standClip);
+		m_playlist->Play(m_def.standClip);
+	}
+	AssembleParts();
 }
 
 void ActorBody::SetupColliders()
@@ -349,6 +364,10 @@ void ActorBody::BeforeBehavior(ActorRuntime& actor)
 	}
 	m_motor->ReadMove(m_moveAction >= 0 ? actor.input.Axis(m_moveAction) : InputAxisValue{});
 	if (m_lockOnAction >= 0 && actor.input.PressedNow(m_lockOnAction)) m_motor->ToggleLockOn();
+	// what it is, for its behavior's rows, when its file declares the event: down, a phase left, a counter let go
+	const bool holds[] = { IsDead(), m_phases.PhasesLeft() > 0, m_counterReleased };
+	for (size_t i = 0; i < m_bodyEvents.size() && i < std::size(holds); ++i)
+		if (holds[i] && m_bodyEvents[i] >= 0) actor.events.Post(actor.eventDecls[m_bodyEvents[i]].Make());
 }
 
 bool ActorBody::IsDead() const
@@ -361,6 +380,7 @@ HitResult ActorBody::ClassifyHit(const std::vector<HitInfo>& hits)
 	if (IsDead() || m_actor == nullptr) return HitResult{}; // a body on the floor takes no more hits
 	GameObject* hitBy = nullptr;
 	bool hitByCounterMove = false;
+	SwingSide hitBySwing = SwingSide::Straight;
 	for (const HitInfo& info : hits)
 	{
 		if (IsAttackCollider(info.owner)) continue; // our own fists / knee
@@ -373,12 +393,22 @@ HitResult ActorBody::ClassifyHit(const std::vector<HitInfo>& hits)
 		if (it != m_lastHitAttackId.end() && it->second == attackId) continue;
 		m_lastHitAttackId[other] = attackId;
 		hitBy = info.collide->owner;
+		hitBySwing = otherAttacker->CurrentSwing();
 		hitByCounterMove = otherAttacker->IsCounterAttack();
 	}
 	HitResult result{};
 	if (hitBy == nullptr) return result;
 	result.attacker = hitBy;
 	result.victim = this;
+	if (m_hasReactions)
+	{
+		// which way the blow carries it, read here where the attacker stands and its attack runs: the reaction that
+		// follows from the verdict leans this way, and the Director's push follows result.direction
+		const DirectX::XMFLOAT3 push = HitReaction::Push(hitBy->transform->GetPosition(), transform->GetPosition(), hitBySwing, m_bodyReactions.sideSwingDegrees);
+		m_lastBlow = { push, transform->GetRotation().y };
+		m_hasBlow = true;
+		result.direction = push;
+	}
 	const ActorRuntime::HitClass hitClass = m_actor->ClassifyHit(IncomingHit{ hitByCounterMove });
 	result.type = HitTypeOf(hitClass.hitType);
 	result.staggerable = hitClass.staggerable;
@@ -426,7 +456,8 @@ bool ActorBody::HasClip(const std::string& id) const
 
 GameObject* ActorBody::CurrentTarget() const { return m_motor != nullptr ? m_motor->LockTarget() : nullptr; }
 
-const GameObject* ActorBody::MotionTarget() const { return CurrentTarget(); }
+// the target it chases (SetTarget), else its lock-on target
+const GameObject* ActorBody::MotionTarget() const { return m_target != nullptr ? m_target : CurrentTarget(); }
 
 TimelineFile::Bindings ActorBody::FileBindings()
 {
@@ -444,7 +475,7 @@ TimelineFile::Bindings ActorBody::FileBindings()
 
 void ActorBody::BeginAttack(const std::string& tag, bool isCounter, SwingSide swing)
 {
-	++m_attackId;
+	m_attackBoxes.NewAttack();
 	m_attackTag = tag;
 	m_isCounter = isCounter;
 	m_swing = swing;
@@ -478,8 +509,13 @@ float ActorBody::StrikeSide() const
 
 bool ActorBody::StrikePoint(DirectX::XMFLOAT3& out) const
 {
+	// the collider its file marks as the strike point (the counter knee)
 	for (size_t i = 0; i < m_colliders.size(); ++i)
 		if (m_def.colliders[i].strikePoint) { out = m_colliders[i]->GetCenterPosition(); return true; }
+	// none marked: the slam box while it is open (it holds both hands), else the attack box open now
+	if (m_slamHitbox != nullptr && m_slamHitbox->IsEnabled()) { out = m_slamHitbox->GetCenterPosition(); return true; }
+	for (const BaseCollider* box : m_attackBoxes.Boxes())
+		if (box->IsEnabled()) { out = box->GetCenterPosition(); return true; }
 	return false;
 }
 
@@ -497,7 +533,13 @@ const char* ActorBody::ActorId() const { return m_actor != nullptr ? m_actor->id
 
 DirectX::XMFLOAT3 ActorBody::BodyCenter() const
 {
-	// the first hurt collider (the torso)
+	// its file's centre bone, else the first hurt collider (the torso)
+	if (!m_def.centerBone.empty())
+	{
+		DirectX::XMFLOAT3 center;
+		DirectX::XMStoreFloat3(&center, m_skeleton->GetBoneWorldTransform(m_def.centerBone).r[3]);
+		return center;
+	}
 	for (size_t i = 0; i < m_colliders.size(); ++i)
 		if (m_def.colliders[i].role == ColliderRole::Hurt) return m_colliders[i]->GetCenterPosition();
 	return transform->GetPosition();

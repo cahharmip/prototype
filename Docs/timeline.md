@@ -73,9 +73,9 @@ classDiagram
 ```
 
 - **Who loads them:** the player's Tasks through `TaskTimelines` (each state names its files); the enemy in
-  `Enemy.cpp`: the timelines its C++ states play by name (idle, death, hurt, countered, run, strafe_left,
+  its actor file's `timelines.states`: the timelines its states play by name (idle, death, hurt, countered, run, strafe_left,
   strafe_right, roar_once; the intro's hold is roar_once frozen on its first frame), and every other file in
-  `Timelines/enemy/` is an attack (`Enemy::AttackNames`). Attacks are re-read when saved; the state ones at load.
+  `Timelines/enemy/` is an attack (`ActorBody::AttackNamesOf`). Attacks are re-read when saved; the state ones at load.
 - **Body reactions:** a `bodyReaction` bar plays the owner's body reactions (`IActorBodyReaction`s in its
   `BodyReactionSet`: the bend today, a ragdoll next) for one kind. They decide how long they take (`ClipFrames`);
   the bar is the most they may take. The bar only calls the reactions' interface, so a new reaction needs no
@@ -84,7 +84,7 @@ classDiagram
 - **Motions** (`Game/Actor/Motions/`): one file per motion plus one line in `MotionList.cpp`. Today: swipe,
   swipeLand, comboReach, hookReach, thrustReach, punchReach, closeReach, leapPull.
 - **VFX bars:** `TimelineFile::VfxNames` lists the effect files, so the game and the editor accept the same names.
-  `ActorBody` and `Enemy` bind `vfx` to the scene's `VfxLibrary` (`SetVfx`, set by `DemoScene`) and play at
+  `ActorBody` binds `vfx` to the scene's `VfxLibrary` (`SetVfx`, set by `DemoScene`) and play at
   `VfxLibrary::AtFeet`, the same placement as the Director's `vfx.PlayAtSource`. Visual only: the fight logs don't change.
 - **AttackHits** lists an attack's hitbox bars; the enemy's Director beats are placed from them
   (`EnemyAttackEvents`, `Tuning/enemy_attack_events.json`).

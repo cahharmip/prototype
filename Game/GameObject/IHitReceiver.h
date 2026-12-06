@@ -5,8 +5,8 @@ class ActorStats;
 class EffectSet;
 class EventBoard;
 
-// What the resolvers and the Director may ask of a body that can be hit (D-02). The legacy Enemy implements it
-// today; S2b's actor body implements the same thing, so neither resolver knows which kind of fighter it talks to.
+// What the resolvers and the Director may ask of a body that can be hit. Every actor's body (ActorBody)
+// implements it, so no resolver knows which fighter it talks to.
 //   Status resolver: Stats() (it is the only writer), Effects() (damage modifiers), Events() (its verdicts)
 //   Director:        StateName() / ActorId() (the cue table's victim columns), the tell actions below (it tells, the
 //                    receiver decides how)

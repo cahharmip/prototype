@@ -3,7 +3,7 @@
 #include "../../Engine/pch.h"
 #include "../Data/DataFile.h"
 #include "../Data/DataReader.h"
-#include "../GameObject/Enemy.h"
+#include "../Actor/Body/ActorBody.h"
 #include <algorithm>
 #include <filesystem>
 

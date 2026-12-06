@@ -103,11 +103,11 @@ classDiagram
 | `fov`, `shake` | `MainCamera` | a FOV blend; a shake (seconds, amplitude, sustain, rampIn) |
 | `aura` | `BodyAura` | an aura profile on an actor at a level |
 | `vfx` | `VfxLibrary` | an effect at an actor's feet (`offsetY`, `scale`) |
-| `actorClip` | `Enemy` | one of its timelines from the start; `letGo` first lets go of a held pose (its phase break) |
-| `fall` | `Enemy` | drops under `gravity` until it lands; landing shakes the camera and leaves its dust. Done when landed |
-| `dust` | `Enemy` | its landing dust (the slam ring, through the Director's `slam_landed` row) |
-| `target` | `Enemy` | its target: the player or none |
-| `nextPhase` | `StatusResolver`, `Enemy` | its HP back to its max (the Status resolver writes it), then its next phase |
+| `actorClip` | `ActorBody` (enemy) | one of its timelines from the start; `letGo` first lets go of a held pose (its phase break) |
+| `fall` | `ActorBody` (enemy) | drops under `gravity` until it lands; landing shakes the camera and leaves its dust. Done when landed |
+| `dust` | `ActorBody` (enemy) | its landing dust (the slam ring, through the Director's `slam_landed` row) |
+| `target` | `ActorBody` (enemy) | its target: the player or none |
+| `nextPhase` | `StatusResolver`, `ActorBody` (enemy) | its HP back to its max (the Status resolver writes it), then its next phase |
 | `playerControl` | the player's motor | `script` (input off: walk toward the enemy spot, or stand) or `player` (input back) |
 
 - A new type is its own class plus one line in `CutsceneBars::Make`'s table. A type that takes the enemy's own calls

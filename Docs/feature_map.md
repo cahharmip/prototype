@@ -15,13 +15,13 @@ A feature as the player or the designer sees it → the files that make it.
 | Damage, stagger, verdicts | `Game/Scene/StatusResolver.cpp`, `Tuning/status.json` |
 | Hit stop, slow-mo, camera hits, VFX | `Game/Scene/ScenarioDirector.cpp`, `Tuning/director.json`, `Game/Scene/ScreenFx.cpp`, `Engine/Core/VfxLibrary.h` |
 | World slow (Time Channel) | `Engine/Core/GameTime.h`, `time.WorldSlow` in `ScenarioDirector.cpp` |
-| Enemy AI and attacks | `behavior` in `enemy.actor.json` (its states), `Game/Actor/Tasks/Enemy*Task.cpp`, `Game/GameObject/EnemyAIController.cpp` (its presses and picks), `Game/Actor/Body/TargetMoves.cpp` (run, strafe, turn), `Game/GameObject/Enemy.cpp`, `Timelines/enemy/*.timeline`, `Game/Actor/Motions/TargetTracking.cpp` |
+| Enemy AI and attacks | `behavior` in `enemy.actor.json` (its states), `Game/Actor/Tasks/Enemy*Task.cpp`, `Game/GameObject/EnemyAIController.cpp` (its presses and picks), `Game/Actor/Body/TargetMoves.cpp` (run, strafe, turn), `Game/Actor/Body/ActorBodyParts.cpp` (its body's parts), `Timelines/enemy/*.timeline`, `Game/Actor/Motions/TargetTracking.cpp` |
 | Enemy hit reactions | `Game/GameObject/HitReaction.cpp`, `Game/Actor/Body/BoneBend.cpp`, `Game/Actor/Body/BendRoles.cpp`, `Game/Actor/Body/BodyReactionSet.cpp`, `reactions` in `enemy.actor.json` |
 | Pushback | `Game/GameObject/HitMotion.h`, `motion.Pushback` rows |
 | Body sizes, walls, body push | `bodyRadius` / `bodyHeight` stats in each actor file, `Tuning/stage.json`, `Game/GameObject/StageMover.h`, `DemoScene::StageBodyOf`, `DemoScene::ResolveBodyPush` |
 | Slow-mo look, hurt flash, hit VFX, embers | `Tuning/screen_fx.json` + `Game/Scene/ScreenFxTuning.h`, `Tuning/hit_vfx.json` + `Game/Scene/HitVfxTuning.h`, `arena.json` embers + `Game/Scene/EmberTuning.h` |
 | HUD bars (hp, rage) | `Tuning/hud.json`, `Game/Hud/HudGauges.cpp`, `Game/Hud/GaugeView.h`, `Game/Events/EventBus.h`, `StatusResolver::Write` |
-| VFX bar on a timeline (an attack's tell) | `Game/Timeline/TimelineFile.cpp` (`vfx` type), `Engine/Core/VfxLibrary.h` (`AtFeet`), `ActorBody::SetVfx`, `Enemy::SetVfx`, Timeline tab **+ VFX** |
+| VFX bar on a timeline (an attack's tell) | `Game/Timeline/TimelineFile.cpp` (`vfx` type), `Engine/Core/VfxLibrary.h` (`AtFeet`), `ActorBody::SetVfx`, Timeline tab **+ VFX** |
 | Stage collision | `Game/GameObject/StageMover.h`, `Engine/Core/StaticCollisionMesh.h`, `Game/GameObject/Arena.h` |
 | Camera | `Game/Camera/MainCamera.cpp`, `Game/Camera/FramingLayer.h`, `Game/Camera/CameraImpulses.h`, `Tuning/camera.json` |
 | Intro, phase change (cutscenes) | `Game/Cutscene/CutscenePlayer.cpp`, `Game/Cutscene/CutsceneBars.cpp`, `Cutscenes/intro.cutscene`, `Cutscenes/phase2.cutscene`, the `phase_line` row in `Tuning/director.json` |

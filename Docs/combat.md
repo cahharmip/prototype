@@ -126,7 +126,7 @@ sequenceDiagram
   rage gauge's own look from `rage_gauge.json`, under a `bar` gauge). A new bar (stagger, a second enemy) is one
   more entry in `hud.json`.
 - The scene still decides when the HUD shows (not on the black screens) and maps an actor id to its body
-  (`FindActorBody`: the enemy's body is still the C++ Enemy).
+  (`FindActorBody`: the enemy's actor is kept apart from the others until RF-4c-8b).
 - Still read directly, not through the bus: whether the rage mode is on (the rage look's mode colour reads the
   actor's effects). An effect that modifies a shown stat would also not publish; none does today.
 

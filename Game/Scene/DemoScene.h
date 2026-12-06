@@ -3,7 +3,7 @@
 #include "../../Engine/Component/LightComponent.h"
 #include "../Camera/MainCamera.h"
 #include "../../Engine/Core/HitboxDebugRenderer.h"
-#include "../GameObject/Enemy.h"
+#include "../Actor/Body/ActorBody.h"
 #include "../GameObject/Arena.h"
 #include "../../Engine/Core/Skybox.h"
 #include "../../Engine/Component/Timeline.h"
@@ -45,7 +45,7 @@ protected: // LookDevScene is a DemoScene in look-dev mode
 	void UpdateFlow(float deltaTime);
 	// the cutscenes (intro, phase change): their bars act on this scene's receivers and fighters
 	CutscenePlayer m_cutscenes;
-	void SetUpCutscenes(Enemy* enemy); // the stage (receivers, fighters, spots) and every .cutscene, before the Director loads
+	void SetUpCutscenes(ActorBody* enemy); // the stage (receivers, fighters, spots) and every .cutscene, before the Director loads
 	static bool SkipPressed(); // Enter / pad OPTIONS skips a cutscene
 	bool m_playIntro = true;              // F1 > Intro: off = straight into the fight
 	// where the fighters start a fight (the cutscenes place them here too)
@@ -61,7 +61,7 @@ protected: // LookDevScene is a DemoScene in look-dev mode
 	float GetPlayerDownProgress() const;
 
 	std::unique_ptr<MainCamera>				 m_main_camera = nullptr;
-	std::unique_ptr<Enemy>					 m_enemy = nullptr;
+	std::unique_ptr<ActorBody>				 m_enemy = nullptr;
 	std::unique_ptr<Arena>					 m_arena = nullptr;
 	std::unique_ptr<Skybox>					 m_skybox = nullptr;
 
@@ -77,7 +77,7 @@ protected: // LookDevScene is a DemoScene in look-dev mode
 	static constexpr const char* kCameraPath = "Game/Assets/Tuning/camera.json"; // S9b: the lock-on framing, composer, kicks
 	static constexpr const char* kPlayerActorId = "player"; // the actor whose body the camera, HUD and flow follow
 	std::vector<std::unique_ptr<ActorRuntime>> m_actors; // every actor file that runs (FightCast); each has its body in m_objects
-	std::unique_ptr<ActorRuntime> m_enemyActor; // the enemy's actor file: its behavior drives the C++ Enemy in m_objects
+	std::unique_ptr<ActorRuntime> m_enemyActor; // the enemy's actor: its body (in m_objects) ticks its behavior
 	void UpdateActors(float realDeltaTime);
 	// the player actor's body (S2b); null when its file is missing or refused: then the fight runs with the enemy
 	// alone and everything below tolerates "no player".
@@ -87,7 +87,7 @@ protected: // LookDevScene is a DemoScene in look-dev mode
 	float PlayerHpRatio() const;
 	bool PlayerDead() const;
 	bool FightCenter(DirectX::XMFLOAT3& out) const; // between the fighters, or the one that is there
-	Enemy* m_enemyPtr = nullptr;
+	ActorBody* m_enemyPtr = nullptr;
 	Arena* m_arenaPtr = nullptr;
 	Flow m_flow = Flow::Playing;
 	float m_flowTime = 0.0f;

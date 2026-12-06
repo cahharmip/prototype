@@ -1,21 +1,19 @@
 #pragma once
 #include "../Actor/Runtime/ActorFile.h"
 #include "../Actor/Body/ActorBody.h"
-#include "../GameObject/Enemy.h"
 #include <d3d11.h>
 #include <memory>
 #include <string>
 #include <vector>
 
 // The fight's actors, read from the actor folder and checked the one way the fight checks them: the actor loader, the
-// body section, the names its Tasks give that body and, for the actor whose body is still the C++ Enemy, the enemy's
-// own load check. The fight builds on what passes; the title runs the same checks without the GPU work (RefusedFiles),
+// body section with its parts, and the names its Tasks give that body. The fight builds on what passes; the title runs the same checks without the GPU work (RefusedFiles),
 // so the list it shows comes from the fight's own code and cannot disagree with what the fight will run.
 struct FightCast
 {
 	static constexpr const char* kActorsFolder = "Game/Assets/Actors/";
 	static constexpr const char* kStatusPath = "Game/Assets/Tuning/status.json"; // its verdict events are what actor rows may wait for
-	static constexpr const char* kEnemyActorId = "enemy"; // the actor whose body is the C++ Enemy (its states + brain)
+	static constexpr const char* kEnemyActorId = "enemy"; // the enemy: its body is built at the scene's Init, after the others
 
 	struct Member
 	{
@@ -24,7 +22,7 @@ struct FightCast
 	};
 	std::vector<Member> members;              // folder order, without the enemy actor
 	std::unique_ptr<ActorRuntime> enemyActor; // null = no enemy actor file loaded
-	std::unique_ptr<Enemy> enemy;             // loaded, not Init; null when its load check refused it
+	std::unique_ptr<ActorBody> enemy;         // loaded and bound, not Init; null when its check refused it
 	std::vector<RefusedActorFile> refused;    // every refused file, by file name; this cast logged each of them
 
 	// the fight's build: bodies ready to draw

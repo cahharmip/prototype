@@ -3,7 +3,7 @@
 #include "../../Engine/Core/VfxLibrary.h"
 #include "../Camera/MainCamera.h"
 #include "../Data/DataReader.h"
-#include "../GameObject/Enemy.h"
+#include "../Actor/Body/ActorBody.h"
 #include "../Scene/BodyAura.h"
 #include "../Scene/StatusResolver.h"
 #include <cmath>

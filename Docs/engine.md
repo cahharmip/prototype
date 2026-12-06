@@ -47,7 +47,7 @@ classDiagram
 
 - `Skeleton` also keeps per-bone **offsets** applied after the animation (`SetBoneOffset`): the body reactions
   ([enemy.md](enemy.md)) and the enemy's neck twist write them.
-- `StateMachine` / `StateNode` run the C++ Enemy's states; the actors' states are data ([actor.md](actor.md)).
+- `StateMachine` / `StateNode` run the camera's states; the actors' states are data ([actor.md](actor.md)).
 
 ## Timelines
 

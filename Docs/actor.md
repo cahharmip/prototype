@@ -1,7 +1,7 @@
 # Actor runtime
 
 An actor is one `Game/Assets/Actors/<id>.actor.json` file. The player runs fully on it. The enemy's body is still the
-C++ Enemy, but its states run from its file's behavior, pressed by its AI controller (see [enemy.md](enemy.md)).
+an `ActorBody` too, with the parts its file switches on, and its states are pressed by its AI controller (see [enemy.md](enemy.md)).
 
 ## Loading
 
@@ -203,7 +203,7 @@ classDiagram
   Component <|-- BodyMotor
   ActorBody *-- BodyMotor : Motor()
   ActorBody *-- MotionMemory : one state per motion key
-  MotionTurner <|.. Enemy : its own turn, wind-up twist, neck
+  MotionTurner <|.. ActorBody : with a tracking section: its own turn, wind-up twist, neck
 ```
 
 - `BodyMotor`: what a body can do in any state: read the stick on screen, hold a lock-on target, turn. Tasks call it.

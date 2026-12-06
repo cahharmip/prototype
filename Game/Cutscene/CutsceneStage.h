@@ -5,7 +5,7 @@
 #include <string>
 
 class BodyAura;
-class Enemy;
+class ActorBody;
 class GameObject;
 class MainCamera;
 class StatusResolver;
@@ -17,7 +17,7 @@ struct CutsceneStage
 {
 	MainCamera* camera = nullptr;
 	GameObject* player = nullptr;
-	Enemy* enemy = nullptr;
+	ActorBody* enemy = nullptr;
 	BodyAura* aura = nullptr;
 	VfxLibrary* vfx = nullptr;
 	StatusResolver* status = nullptr;

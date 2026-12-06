@@ -44,7 +44,7 @@ flowchart TB
 sequenceDiagram
   participant D as DemoScene
   participant A as ActorRuntime (player)
-  participant E as Enemy
+  participant E as ActorBody (enemy)
   participant ER as EventResolver
   participant SR as StatusResolver
   participant SD as ScenarioDirector
