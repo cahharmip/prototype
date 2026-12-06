@@ -21,6 +21,7 @@
 //     "events":       [ { "id": "PerfectDodged", "name": "Perfect dodge", "lifetime": "tick", "clock": "world" } ],
 //     "hitRules":     [ { "when": [rows], "hitType": "Absorbed|PerfectDodge|Counter" } ]   how the body classifies a hit (first wins)
 //     "staggerWhen":  [rows]   a hit adds stagger only while every row holds (none = always)
+//     "counterBoxWhen": [rows] its "counter" colliders are on while every row holds (none = never on)
 //     "verdictReactions": [ { "event": "StaggerBroke", "when": [rows], "reaction": "hurt", "hold": "counter",
 //                       "post": "Staggered", "replay": "hurt", "replayWhen": [rows] } ]   what the body does with a verdict
 //                     both may use a "hit" row: { "hit": "counterMove" } (the hit reaching the body), nothing else may

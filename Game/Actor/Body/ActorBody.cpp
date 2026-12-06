@@ -388,6 +388,21 @@ HitResult ActorBody::ClassifyHit(const std::vector<HitInfo>& hits)
 	return result;
 }
 
+void ActorBody::SetCounterBoxes(const std::vector<BaseCollider*>& boxes, const std::vector<ColliderDef>& defs, bool on)
+{
+	for (size_t i = 0; i < defs.size() && i < boxes.size(); ++i)
+	{
+		const ColliderDef& def = defs[i];
+		if (def.role != ColliderRole::Counter) continue;
+		BaseCollider* box = boxes[i];
+		box->SetEnable(on);
+		if (!on) continue;
+		SetRadius(box, def.radius);
+		if (box->GetShape() == ColliderShape::Capsule) static_cast<CapsuleCollider*>(box)->SetHalfHeight(def.halfHeight);
+		box->Update(0.0f);
+	}
+}
+
 HitType ActorBody::HitTypeOf(const std::string& hitType)
 {
 	if (hitType == "Absorbed") return HitType::Absorbed;

@@ -61,9 +61,6 @@ namespace
 			if (name == HitReaction::KindName((HitReaction::Kind)kind)) return (HitReaction::Kind)kind;
 		return HitReaction::Kind::Hurt;
 	}
-	// its C++ dust ring drops where this attack box opens (the slam), as wide as the box, and the intro's landing dust
-	// is the same ring: its body must have it
-	constexpr const char* kSlamRingBox = "slam";
 
 	std::wstring Fixed2(float x) { wchar_t b[32]; swprintf_s(b, L"%.2f", x); return b; } // the reaction log lines
 }
@@ -87,9 +84,15 @@ bool Enemy::Load(const std::string& actorId, const std::string& actorFile, const
 	ActorBody::BodyDef def;
 	// a body that does not parse has no trustworthy collider list: its own problems are the whole story
 	if (!ActorBody::ParseBodyFile(actorFile, def, problems)) return false;
-	auto slam = std::find_if(def.colliders.begin(), def.colliders.end(), [](const ActorBody::ColliderDef& c) { return c.id == kSlamRingBox; });
-	if (slam == def.colliders.end()) problems.push_back(std::string("body.colliders: no collider \"") + kSlamRingBox + "\" (its dust ring drops where it opens)");
-	else if (slam->role != ActorBody::ColliderRole::Attack) problems.push_back(std::string("body.colliders (") + kSlamRingBox + "): its dust ring drops where it opens as an attack, its \"role\" must be attack");
+	// its "groundSlam" names the attack box whose opening is the slam (the ring is as wide as that box)
+	m_groundSlam.Read(actorFile);
+	if (m_groundSlam.IsOn())
+	{
+		const std::string& box = m_groundSlam.GetTuning().box;
+		auto slam = std::find_if(def.colliders.begin(), def.colliders.end(), [&box](const ActorBody::ColliderDef& c) { return c.id == box; });
+		if (slam == def.colliders.end()) problems.push_back("groundSlam: no collider \"" + box + "\" in body.colliders (the slam is where it opens)");
+		else if (slam->role != ActorBody::ColliderRole::Attack) problems.push_back("groundSlam: the collider \"" + box + "\" must be an attack box (\"role\": \"attack\")");
+	}
 	// its states' own timelines must be there (a state that plays nothing would hold its last pose for ever); its
 	// attacks are the other files in its timeline folder, and the attacks its own C++ picks by name must be among
 	// them, or a pick would play nothing (what a file names is checked when it loads: a refused file is a stand-in)
@@ -152,9 +155,9 @@ void Enemy::Update(float deltaTime)
 	const State now = m_state;
 	const bool reacting = m_holds.IsFuryHeld() && (now == State::Hurt || now == State::PhaseBreak);
 	GameObject::Update(m_holds.BodyTime(deltaTime, reacting));
-	const bool counterHoldRanOut = m_holds.AfterUpdate(*m_timeline_playlist, m_attackBoxes, reacting);
+	const bool counterHoldRanOut = m_holds.AfterUpdate(*m_timeline_playlist, m_attackBoxes.Boxes(), reacting);
 	if (now == State::PhaseBreak)
-		for (BaseCollider* box : m_attackBoxes) box->SetEnable(false);
+		for (BaseCollider* box : m_attackBoxes.Boxes()) box->SetEnable(false);
 	if (counterHoldRanOut) ReleaseCounterHold();
 	UpdateAttackIds();          // after the timeline switched the hitboxes this frame, before DemoScene checks the hits
 	UpdateCounterBox();         // same timing: on / off for this frame's state, before the hit checks
@@ -178,12 +181,15 @@ void Enemy::DrawTuningUI()
 	const char* attackItems[] = { "cycle", "swipe", "pattern 1 (punch, hook, thrust)", "pattern 2 (punch, hook, swipe)", "pattern 3 (sequence + slam)" }; // after a roar; a run-in picks basic or pattern 1 at random
 	int forced = aiTuning.forcedAttack + 1; // list index 0 = cycle
 	if (ImGui::Combo("Next attack", &forced, attackItems, IM_ARRAYSIZE(attackItems))) aiTuning.forcedAttack = forced - 1;
-	if (float& slam = SlamRadius(); ImGui::SliderFloat("Slam radius", &slam, 0.2f, 3.0f)) ActorBody::SetRadius(m_slamHitbox, slam);
-	ImGui::SliderInt("Slam ring points", &m_slamRingPoints, 4, 48);
-	if (ImGui::Button("Test slam ring"))
+	if (m_slamHitbox != nullptr)
 	{
-		// under the slam box where it is now (its reach is the slam's tracking window in its attack file)
-		EmitSlamRing(m_slamHitbox->GetCenterPosition());
+		if (float& slam = SlamRadius(); ImGui::SliderFloat("Slam radius", &slam, 0.2f, 3.0f)) ActorBody::SetRadius(m_slamHitbox, slam);
+		ImGui::SliderInt("Slam ring points", &m_groundSlam.GetTuning().ringPoints, 4, 48);
+		if (ImGui::Button("Test slam ring"))
+		{
+			// under the slam box where it is now (its reach is the slam's tracking window in its attack file)
+			EmitSlamRing(m_slamHitbox->GetCenterPosition());
+		}
 	}
 
 	ImGui::SeparatorText("Between attacks");
@@ -342,19 +348,20 @@ void Enemy::SetupCollider()
 	// body part, tuned with F1 -> Enemy -> Hurtboxes while the debug draw is on), the attack boxes its attack files
 	// turn on, the counter box (on only while it attacks, UpdateCounterBox)
 	m_colliders = ActorBody::BuildColliders(*m_collider, *m_skeleton, m_body.colliders);
+	std::vector<BaseCollider*> attackBoxes;
 	for (size_t i = 0; i < m_body.colliders.size(); ++i)
 	{
 		const ActorBody::ColliderDef& def = m_body.colliders[i];
 		if (def.role != ActorBody::ColliderRole::Attack) continue;
-		m_attackBoxes.push_back(m_colliders[i]);
-		if (def.id == kSlamRingBox) { m_slamHitbox = m_colliders[i]; m_slamIndex = (int)i; }
+		attackBoxes.push_back(m_colliders[i]);
+		if (m_groundSlam.IsOn() && def.id == m_groundSlam.GetTuning().box) { m_slamHitbox = m_colliders[i]; m_slamIndex = (int)i; }
 	}
-	m_attackBoxWasOn.assign(m_attackBoxes.size(), false);
+	m_attackBoxes.Set(std::move(attackBoxes));
 }
 
 float& Enemy::SlamRadius()
 {
-	// Load refuses a body without the slam box, so the index is always set once the enemy runs
+	// asked only with a "groundSlam": Load refuses one whose box is missing, so the index is set once the enemy runs
 	assert(m_slamIndex >= 0 && m_slamIndex < (int)m_body.colliders.size());
 	return m_body.colliders[m_slamIndex].radius;
 }
@@ -511,7 +518,7 @@ void Enemy::StrafeStep(float deltaTime)
 
 void Enemy::StartPendingAttack()
 {
-	++m_actionStatus.attackId;
+	m_attackBoxes.NewAttack();
 	UseReloadedAttack(m_pendingAttack); // a file saved since its last start plays from this start
 	m_timeline_playlist->Play(m_pendingAttack);
 }
@@ -539,44 +546,20 @@ float Enemy::DistanceToTarget() const
 	return m_target != nullptr ? TargetMoves::Distance(*this, *m_target) : FLT_MAX;
 }
 
-// A hitbox switching ON starts a new hit. Without this the whole combo shares one attackId,
-// and the player's "same attack, ignored" check lets only the first hit of a combo land.
-// On only while attacking: that's the only time a counter can land (see the Counter check in SetupCollider).
-// Placed here, not in the collider's own update, so it's in place on the frame it turns on.
+// on only while its file's "counterBoxWhen" rows hold (while it attacks): that's the only time a counter can land.
+// Placed here, not in the collider's own update, so it's in place on the frame it turns on
 void Enemy::UpdateCounterBox()
 {
-	bool on = m_state == State::Attacking && !IsDead();
-	for (size_t i = 0; i < m_body.colliders.size() && i < m_colliders.size(); ++i)
-	{
-		const ActorBody::ColliderDef& def = m_body.colliders[i];
-		if (def.role != ActorBody::ColliderRole::Counter) continue;
-		BaseCollider* box = m_colliders[i];
-		box->SetEnable(on);
-		if (!on) continue;
-		ActorBody::SetRadius(box, def.radius);
-		if (box->GetShape() == ColliderShape::Capsule) static_cast<CapsuleCollider*>(box)->SetHalfHeight(def.halfHeight);
-		// the Collider component's pass ran before this frame's pose and skipped the box while it was off: run its own
-		// placement now (bone, limb or between, whatever the file says), with the size just set, before the hit checks
-		box->Update(0.0f);
-	}
+	const bool on = !IsDead() && m_actor != nullptr && !m_actor->counterBoxWhen.empty() && m_actor->behavior.AllTrue(m_actor->counterBoxWhen);
+	ActorBody::SetCounterBoxes(m_colliders, m_body.colliders, on);
 }
 
 void Enemy::UpdateAttackIds()
 {
-	for (size_t i = 0; i < m_attackBoxes.size(); ++i)
-	{
-		BaseCollider* box = m_attackBoxes[i];
-		bool on = box->IsEnabled();
-		if (on && !m_attackBoxWasOn[i])
+	m_attackBoxes.AfterTimeline([this](BaseCollider& box)
 		{
-			++m_actionStatus.attackId;
-			// The Collider component ran BEFORE the timeline switched this box on, so its center is still old
-			// (the slam's is still 0,0,0). Move it to the bone now, before DemoScene checks the hits.
-			box->Update(0.0f);
-			if (box == m_slamHitbox) EmitSlamRing(m_slamHitbox->GetCenterPosition());
-		}
-		m_attackBoxWasOn[i] = on;
-	}
+			if (&box == m_slamHitbox) EmitSlamRing(m_slamHitbox->GetCenterPosition());
+		});
 }
 
 void Enemy::PostToDirector(const char* id, const std::string& name)
@@ -597,7 +580,7 @@ bool Enemy::StrikePoint(DirectX::XMFLOAT3& out) const
 {
 	// the slam box first (found by its id): it holds both hands while it is open; else the open attack box
 	if (m_slamHitbox != nullptr && m_slamHitbox->IsEnabled()) { out = m_slamHitbox->GetCenterPosition(); return true; }
-	for (const BaseCollider* box : m_attackBoxes)
+	for (const BaseCollider* box : m_attackBoxes.Boxes())
 		if (box->IsEnabled()) { out = box->GetCenterPosition(); return true; }
 	return false;
 }
@@ -636,52 +619,8 @@ bool Enemy::IsTimelineFinished() const { return m_timeline_playlist->IsCurrentFi
 
 void Enemy::EmitSlamRing(DirectX::XMFLOAT3 center)
 {
-	if (m_particles == nullptr) return;
-
-	const float groundY = transform->GetPosition().y + 0.05f; // the sphere center is up at the hands; the dust starts at the feet
-	const DirectX::XMFLOAT4 dustColor{ 1.0f, 0.55f, 0.2f, 1.0f }; // TUNE
-	// the textured dust rolling out + the flat ring on the sand is the Director's cue (director.json "slam_landed");
-	// the enemy only reports where it landed (D-08: actors post to the Director's inbox)
-	if (m_directorInbox != nullptr)
-	{
-		Event landed;
-		landed.id = "SlamLanded";
-		landed.lifetime = EventLifetime::Tick;
-		landed.clock = DurationClock::World;
-		landed.payload = { this, nullptr, { center.x, groundY, center.z }, 0.0f };
-		m_directorInbox->Post(landed);
-	}
-
-	SparkBurst middle;
-	middle.position = { center.x, groundY, center.z };
-	middle.direction = { 0.0f, 0.3f, 0.0f };
-	middle.count = 24;
-	middle.spread = 1.5f;   // almost every direction, mostly flat
-	middle.speedMin = 2.0f;
-	middle.speedMax = 6.0f;
-	middle.length = 0.3f;
-	middle.color = dustColor;
-	m_particles->Emit(middle);
-
-	for (int i = 0; i < m_slamRingPoints; ++i)
-	{
-		float angle = DirectX::XM_2PI * i / m_slamRingPoints;
-		float dx = cosf(angle);
-		float dz = sinf(angle);
-
-		SparkBurst edge;
-		edge.position = { center.x + dx * SlamRadius(), groundY, center.z + dz * SlamRadius() };
-		edge.direction = { dx * 0.3f, 1.0f, dz * 0.3f }; // up and a little outward
-		edge.count = 4;
-		edge.spread = 0.25f;
-		edge.speedMin = 3.0f;
-		edge.speedMax = 6.0f;
-		edge.lifeMin = 0.25f;
-		edge.lifeMax = 0.45f;
-		edge.length = 0.3f;
-		edge.color = dustColor;
-		m_particles->Emit(edge);
-	}
+	if (!m_groundSlam.IsOn()) return;
+	m_groundSlam.Land(center, transform->GetPosition().y, SlamRadius(), m_particles, m_directorInbox, this);
 }
 
 void Enemy::CycleRepeatAttack()

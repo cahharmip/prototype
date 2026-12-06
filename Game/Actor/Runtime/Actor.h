@@ -116,6 +116,7 @@ public:
 	std::vector<HitRule> hitRules;
 	std::vector<RequireTag> staggerWhen; // a hit adds stagger only while every row holds (empty = always)
 	std::vector<VerdictReaction> verdictReactions;
+	std::vector<RequireTag> counterBoxWhen; // its "counter" boxes are on while every row holds (none = never on)
 	// tester switches (see ModeDecl); rows read them, play never writes them. Per actor because the actor's own file
 	// declares the switch next to the rows that read it (where a mode lives is an open Director question, S3)
 	ModeSet modes;

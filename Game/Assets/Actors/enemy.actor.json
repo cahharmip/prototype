@@ -95,6 +95,17 @@
   },
   "holds": { "counterMaxFrames": 240, "furyFreezeFrames": 2 },
   "neckTwist": { "bone": "mixamorig:Neck", "axis": [0, 1, 0], "share": 1, "returnDegreesPerSecond": 300 },
+  "groundSlam": {
+    "box": "slam",
+    "event": "SlamLanded",
+    "color": [1, 0.55, 0.2, 1],
+    "feetLift": 0.05,
+    "ringPoints": 16,
+    "middle": { "count": 24, "spread": 1.5, "speedMin": 2, "speedMax": 6, "lifeMin": 0.25, "lifeMax": 0.5, "length": 0.3 },
+    "middleRise": 0.3,
+    "edge": { "count": 4, "spread": 0.25, "speedMin": 3, "speedMax": 6, "lifeMin": 0.25, "lifeMax": 0.45, "length": 0.3 },
+    "edgeOutward": 0.3
+  },
   "inputActions": [
     {
       "id": "engage",
@@ -160,6 +171,12 @@
         }
       ],
       "hitType": "Counter"
+    }
+  ],
+  "counterBoxWhen": [
+    {
+      "current": "attacking",
+      "value": true
     }
   ],
   "staggerWhen": [

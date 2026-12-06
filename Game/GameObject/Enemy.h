@@ -22,6 +22,8 @@
 #include "EnemyAIController.h"
 #include "../Actor/Body/NeckTwist.h"
 #include "../Actor/Body/HitHolds.h"
+#include "../Actor/Body/AttackBoxes.h"
+#include "../Actor/Body/GroundSlam.h"
 #include "../Actor/Body/VerdictReactions.h"
 #include <filesystem>
 #include <unordered_map>
@@ -81,7 +83,7 @@ public:
 	std::string AttackTag() const override { return std::string("enemy.") + m_pendingAttack; }
 	bool StrikePoint(DirectX::XMFLOAT3& out) const override; // the centre of the attack box open now
 
-	uint32_t GetAttackId() const override { return m_actionStatus.attackId; }
+	uint32_t GetAttackId() const override { return m_attackBoxes.AttackId(); }
 	bool IsAttackCollider(const BaseCollider* collider) const override
 	{
 		return ActorBody::RoleOf(m_colliders, m_body.colliders, collider) == ActorBody::ColliderRole::Attack;
@@ -139,11 +141,6 @@ public:
 
 private:
 	VfxLibrary* m_vfx = nullptr;
-	struct ActionStatus
-	{
-		uint32_t attackId = 0; // written ONLY by the Attacking state OnEnter
-	};
-
 	struct CharacterStatus
 	{
 		bool isCountered = false;
@@ -189,8 +186,7 @@ private:
 	ActorBody::BodyDef m_body;
 	std::vector<BaseCollider*> m_colliders; // m_body.colliders order
 	// its attack colliders (the body's "attack" role, file order): the boxes its attack files turn on by id
-	std::vector<BaseCollider*> m_attackBoxes;
-	std::vector<bool> m_attackBoxWasOn;           // m_attackBoxes order: last frame's enabled, for UpdateAttackIds
+	AttackBoxes m_attackBoxes;                    // its attack colliders: each opening is a new attack id
 	BaseCollider* m_slamHitbox = nullptr;         // the attack box whose opening drops the dust ring
 	int m_slamIndex = -1;                         // its place in m_body.colliders: its radius is the slam ring's too
 	float& SlamRadius();
@@ -213,7 +209,6 @@ private:
 
 	GameObject* m_target = nullptr;
 
-	ActionStatus m_actionStatus;
 	CharacterStatus m_characterStatus;
 	ActorStats m_stats; // hp, stagger, staggerMax (declared in the constructor)
 	int m_hpSlot = -1, m_staggerSlot = -1, m_staggerMaxSlot = -1;
@@ -224,7 +219,7 @@ private:
 	float m_trackDegPerFrame = 6.0f;
 	MotionMemory m_motion;
 	ParticleSystem* m_particles = nullptr;
-	int m_slamRingPoints = 16;   // bursts around the edge: the ring shows the slam radius
+	GroundSlam m_groundSlam;     // the slam meeting the ground: its event and dust ring (its actor file's "groundSlam")
 	EnemyAIController m_ai;                  // its decisions: cooldown, roar or run in, strafe side, the next attack
 	std::string m_pendingAttack = "attack"; // what Attacking plays: picked by Approaching (run-in) or Roaring (cycle)
 

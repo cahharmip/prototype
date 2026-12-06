@@ -71,6 +71,12 @@ state's rows ask for (`current: canRoar` …); the four reactions take it from a
   go, at most `counterMaxFrames`) and the Fury hold (no time for its parts while another actor's Fury runs). Attack
   boxes stay off under both. Numbers: its file's `holds` section. Both parts are generic body parts: the player's
   ActorBody takes them when the enemy becomes an ActorBody (4c-8).
+- **Its attack boxes** (`Game/Actor/Body/AttackBoxes.h`): every box its timeline opens is a new attack id (each hit of
+  a combo can land) and is placed at once. Its counter box is on while its file's `counterBoxWhen` rows hold (its
+  `attacking` param) and it is alive (`ActorBody::SetCounterBoxes`).
+- **Its slam** (`Game/Actor/Body/GroundSlam.h`): its file's `groundSlam` names the box (`slam`) whose opening meets
+  the ground: the Director hears `SlamLanded` there and a dust ring rolls out as wide as that box; the cutscene's
+  landing dust is the same call. Every number of the dust is in that section.
 
 ```mermaid
 classDiagram
@@ -120,6 +126,19 @@ classDiagram
     Run(verdicts)
   }
   Enemy *-- HitHolds : counter and Fury holds
+  class AttackBoxes {
+    Set(boxes)
+    NewAttack()
+    AttackId()
+    AfterTimeline(opened)
+  }
+  class GroundSlam {
+    Tuning: box, event, color, ringPoints, bursts
+    Read(actorFile)
+    Land(center, feetY, radius, particles, inbox, source)
+  }
+  Enemy *-- AttackBoxes : its attack colliders
+  Enemy *-- GroundSlam : its file's groundSlam
   Enemy *-- VerdictReactions : its file's verdictReactions
   VerdictReactions ..> ActorRuntime : reads verdictReactions, rows, posts
   Enemy --> ActorRuntime : its behavior, input actions, board

@@ -33,6 +33,7 @@ classDiagram
     vector~HitRule~ hitRules
     vector~RequireTag~ staggerWhen
     vector~VerdictReaction~ verdictReactions
+    vector~RequireTag~ counterBoxWhen
     ModeSet modes
     GameObject* body
     EventBoard* directorInbox

@@ -600,6 +600,8 @@ namespace
 			ReadHitRules(root);
 			ReadStaggerWhen(root);
 			ReadVerdictReactions(root);
+			ReadTags(root, "counterBoxWhen", actor.counterBoxWhen, "file");
+			if (!actor.behaviorDef.layers.empty()) BindCurrentRows(actor.counterBoxWhen);
 		}
 
 		// "modes": [ { "id": "rushGain", "name": "Rush gain", "default": "auto", "headlessFlag": "--rush-mode",

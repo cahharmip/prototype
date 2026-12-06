@@ -104,6 +104,9 @@ public:
 	// true = `attacker`'s blow passes through our `collider` (a "counter" collider takes only a counter move)
 	static bool PassesThrough(const std::vector<BaseCollider*>& boxes, const std::vector<ColliderDef>& defs, const BaseCollider* collider,
 		const IAttacker& attacker);
+	// its "counter" boxes on or off for this tick. On: their size from the file (the F1 panel may have changed it), and
+	// placed at this tick's bones now (the Collider part ran before the pose and skipped them while they were off)
+	static void SetCounterBoxes(const std::vector<BaseCollider*>& boxes, const std::vector<ColliderDef>& defs, bool on);
 	// a "hitRules" hitType word as the hit type ("" = no rule held: Normal)
 	static HitType HitTypeOf(const std::string& hitType);
 
