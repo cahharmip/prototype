@@ -39,12 +39,10 @@ static std::string HeadlessPlayerJson(GameObject* body, const std::vector<std::u
 	const int hp = a != nullptr ? (int)a->stats.ValueOr("hp", 0.0f) : 0;
 	const int slot = a != nullptr ? a->input.SlotAction() : -1;
 	const char* action = slot >= 0 ? a->input.Defs()[slot].id.c_str() : "none";
-	// effects only while one is on: a log with no effect is byte-identical to the logs from before this field
 	std::string effects;
 	if (a != nullptr)
 		for (const EffectSet::Active& e : a->effects.ActiveEffects())
 			if (e.stacks > 0) effects += std::string(effects.empty() ? "" : ",") + "\"" + (*a->effects.Defs())[e.def].id + "\":" + std::to_string(e.stacks);
-	// rage (S12) only while the meter is not empty, for the same reason: a fight with no hit logs as before
 	std::string rage;
 	if (const float r = a != nullptr ? a->stats.ValueOr("rage", 0.0f) : 0.0f; r > 0.0f)
 	{
@@ -310,7 +308,7 @@ void DemoScene::Update(uint64_t deltaTime)
 	}
 }
 
-void DemoScene::UpdateFlow(float deltaTime) //TODO: Change it into coroutine/sequencer later
+void DemoScene::UpdateFlow(float deltaTime)
 {
 	m_flowTime += deltaTime;
 

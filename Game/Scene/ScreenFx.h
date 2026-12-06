@@ -6,14 +6,6 @@
 
 struct ImDrawList;
 
-// The screen-effect receiver (D-31, D-04): what the player's screen shows on top of the world. The Director TELLS it
-// through named actions (screenFx.Play / Stop / PlayHurtFlash in director.json); how each one looks is this
-// receiver's business and its numbers are data (fight.json: screenProfiles, hurtFlash). It never reads HP or the
-// time scale: what to show comes only from the tells.
-// A profile is a named look (colour drain, edge bands, the engine's edge echo), eased in / out over its own frames.
-// It knows nothing about why it plays: the slow-mo plays "slowMo", a roar can play its own profile later (D-45).
-// Overlapping tells of one profile never cut each other short: each tell is its own window (SlowWindow, the same
-// shape the Director's time follows) and the look follows the strongest window that is on.
 class ScreenFx
 {
 public:
