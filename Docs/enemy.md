@@ -77,6 +77,9 @@ state's rows ask for (`current: canRoar` …); the four reactions take it from a
 - **Its slam** (`Game/Actor/Body/GroundSlam.h`): its file's `groundSlam` names the box (`slam`) whose opening meets
   the ground: the Director hears `SlamLanded` there and a dust ring rolls out as wide as that box; the cutscene's
   landing dust is the same call. Every number of the dust is in that section.
+- **Its phases** (`Game/Actor/Body/BodyPhases.h`): its file's `phases` (count, the break clip's hold frame); at its
+  phase line it plays the break clip, holds at `breakHoldFrame` until a cutscene lets go; the cutscene plays its clips on
+  it and starts the next phase.
 - **Its attacks** (`Game/Actor/Body/AttackSet.h`): every timeline file in its folder that its states don't play,
   loaded into its playlist by name (a refused file is a one-frame stand-in), with the Director's beats on them
   (`EnemyAttackEvents`). While it runs, `enemy_attack_test.json` sets how often the files' save times are checked (a
@@ -151,6 +154,16 @@ classDiagram
     RepeatKey()
   }
   Enemy *-- AttackSet : its attack timelines
+  class BodyPhases {
+    Read(actorFile)
+    PhasesLeft()
+    AtPhaseLine(isDead)
+    EnterBreak(playlist, timeline)
+    HoldBreakPose(playlist, timeline)
+    PlayCutsceneClip(playlist, timeline, letGo)
+    StartNext(playlist)
+  }
+  Enemy *-- BodyPhases : its phases
   Enemy *-- GroundSlam : its file's groundSlam
   Enemy *-- VerdictReactions : its file's verdictReactions
   VerdictReactions ..> ActorRuntime : reads verdictReactions, rows, posts

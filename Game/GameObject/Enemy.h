@@ -25,6 +25,7 @@
 #include "../Actor/Body/AttackBoxes.h"
 #include "../Actor/Body/GroundSlam.h"
 #include "../Actor/Body/AttackSet.h"
+#include "../Actor/Body/BodyPhases.h"
 #include "../Actor/Body/VerdictReactions.h"
 #include <filesystem>
 #include <unordered_map>
@@ -66,10 +67,10 @@ public:
 	bool IsRoaring() const { return m_state == State::Roaring; }
 	// Phases (its actor file's "phases"). HP 0 before the last phase is the phase break, not death: hits stop
 	// counting, it holds its hurt pose; a cutscene roars it, refills its HP and starts the next phase.
-	bool AtPhaseLine() const { return IsDead() && m_phase < m_phaseCount; }
-	int PhasesLeft() const override { return m_phaseCount > m_phase ? m_phaseCount - m_phase : 0; }
+	bool AtPhaseLine() const { return m_phases.AtPhaseLine(IsDead()); }
+	int PhasesLeft() const override { return m_phases.PhasesLeft(); }
 	void StartNextPhase(); // after its HP was refilled: the next phase, back into the fight once it has a target
-	int Phase() const { return m_phase; }
+	int Phase() const { return m_phases.Phase(); }
 	// Countered: the enemy holds its attacking frame (timeline frozen, attack boxes off) through the hit stop and
 	// the slow motion; the Director tells it when the knockback starts, and it goes into Countered (hurt).
 	void ReleaseCounterHold() override;
@@ -187,10 +188,7 @@ private:
 	float& SlamRadius();
 	HitHolds m_holds;                       // the counter hold and the Fury hold (its actor file's "holds")
 	VerdictReactions m_verdictReactions;    // what it does with a verdict (its actor file's "verdictReactions")
-	int m_phase = 1;
-	int m_phaseCount = 1;                   // the actor file's phases (none listed: one, its HP 0 is its death)
-	float m_phaseBreakHoldFrame = 10.0f;    // the hurt clip's frame it holds in a phase break (the actor file's)
-	static constexpr int kHeldForever = 1 << 30; // a freeze only a cutscene's letGo ends
+	BodyPhases m_phases;                    // its phases and phase-break hold (its actor file's "phases")
 	// Counter box: its "counter" colliders (a bigger capsule round the body, hit only by counter moves, the knee) are
 	// on only while it attacks. Makes a counter land when the knee comes near, instead of having to touch the exact
 	// body-part hurtboxes. TUNE in F1 > Enemy > Counter box (the first one).

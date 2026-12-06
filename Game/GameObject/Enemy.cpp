@@ -26,34 +26,6 @@ namespace
 	// the timelines its own states play by name: every other file in its timeline folder is an attack
 	const char* kStateTimelines[] = { "idle", "death", "hurt", "countered", "run", "strafe_left", "strafe_right", "roar_once" };
 
-	// the actor file's "phases": its list (each phase but the last ends at a phase line, not death) and the hurt clip
-	// frame its phase break holds. No section: one phase
-	void ReadPhases(const std::string& actorFile, int& count, float& breakHoldFrame)
-	{
-		count = 1;
-		std::ifstream file(actorFile, std::ios::binary);
-		std::stringstream text;
-		if (file) text << file.rdbuf();
-		const nlohmann::json root = nlohmann::json::parse(text.str(), nullptr, false);
-		if (!root.is_object() || !root.contains("phases")) return;
-		DataProblems problems;
-		{
-			DataReader section(root["phases"], "phases", problems);
-			section.Number("breakHoldFrame", breakHoldFrame, 0.0f, 600.0f);
-			int listed = 0;
-			for (DataReader& phase : section.Items("list"))
-			{
-				std::string id, name;
-				phase.Text("id", id);
-				phase.Text("name", name);
-				++listed;
-			}
-			if (listed == 0) problems.Warn("phases.list has no phase: read as one");
-			count = (std::max)(1, listed);
-		}
-		problems.Log(actorFile + " (phases)");
-	}
-
 	// a bodyReaction track's word -> the reaction kind (the track check already holds it to ActorTimelines::ReactionNames)
 	HitReaction::Kind ReactionKind(const std::string& name)
 	{
@@ -125,7 +97,7 @@ bool Enemy::Load(const std::string& actorId, const std::string& actorFile, const
 	m_body = std::move(def);
 	m_actorId = actorId;
 	m_actorFile = actorFile;
-	ReadPhases(actorFile, m_phaseCount, m_phaseBreakHoldFrame);
+	m_phases.Read(actorFile);
 	m_neck.Read(actorFile);
 	m_holds.Read(actorFile);
 	m_attackNames = names;
@@ -454,7 +426,7 @@ void Enemy::TickBehavior(float deltaTime)
 {
 	if (m_actor == nullptr || m_bodyEvents.size() != std::size(kBodyEvents)) return;
 	m_ai.PressActions(m_actor->input, m_target != nullptr, DistanceToTarget());
-	const bool holds[] = { IsDead(), m_phase < m_phaseCount, m_characterStatus.isCountered };
+	const bool holds[] = { IsDead(), m_phases.PhasesLeft() > 0, m_characterStatus.isCountered };
 	for (size_t i = 0; i < m_bodyEvents.size(); ++i)
 		if (holds[i]) m_actor->events.Post(m_actor->eventDecls[m_bodyEvents[i]].Make());
 	m_actor->events.BeginTick();
@@ -502,13 +474,12 @@ void Enemy::EnterPhaseBreak(const std::string& timeline)
 {
 	m_target = nullptr;
 	ReleaseFuryHold();
-	m_timeline_playlist->Play(timeline, true);
+	m_phases.EnterBreak(*m_timeline_playlist, timeline);
 }
 
 void Enemy::HoldPhaseBreakPose(const std::string& timeline)
 {
-	if (m_timeline_playlist->IsCurrent(timeline) && !m_timeline_playlist->IsFrozen() && m_timeline_playlist->CurrentFrame() >= m_phaseBreakHoldFrame)
-		m_timeline_playlist->Freeze(kHeldForever);
+	m_phases.HoldBreakPose(*m_timeline_playlist, timeline);
 }
 
 float Enemy::DistanceToTarget() const
@@ -580,10 +551,9 @@ void Enemy::ReleaseFuryHold()
 
 void Enemy::PlayCutsceneTimeline(const std::string& name, bool letGo)
 {
-	if (letGo) m_timeline_playlist->Unfreeze();
-	m_timeline_playlist->Play(name, true);
+	m_phases.PlayCutsceneClip(*m_timeline_playlist, name, letGo);
 }
-void Enemy::StartNextPhase() { ++m_phase; m_ai.RestartCooldown(); m_timeline_playlist->Unfreeze(); }
+void Enemy::StartNextPhase() { m_phases.StartNext(*m_timeline_playlist); m_ai.RestartCooldown(); }
 void Enemy::EmitLandingDust() { EmitSlamRing(transform->GetPosition()); }
 bool Enemy::IsTimelineFinished() const { return m_timeline_playlist->IsCurrentFinished(); }
 
