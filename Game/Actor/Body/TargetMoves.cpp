@@ -1,8 +1,31 @@
 #include "TargetMoves.h"
 #include "../../GameObject/StageMover.h"
 #include "../../../Engine/Core/GameObject.h"
+#include "../../Data/DataProblems.h"
+#include "../../Data/DataReader.h"
+#include "../../../Engine/Library/nlohmann/json.hpp"
 #include <cfloat>
 #include <cmath>
+#include <fstream>
+#include <sstream>
+
+TargetMoves::Tracking TargetMoves::ReadTracking(const std::string& actorFile)
+{
+	Tracking tracking;
+	std::ifstream file(actorFile, std::ios::binary);
+	std::stringstream text;
+	if (file) text << file.rdbuf();
+	const nlohmann::json root = nlohmann::json::parse(text.str(), nullptr, false);
+	if (!root.is_object() || !root.contains("tracking")) return tracking;
+	DataProblems problems;
+	{
+		DataReader section(root["tracking"], "tracking", problems);
+		section.Number("degreesPerFrame", tracking.degreesPerFrame, 0.0f, 45.0f);
+		section.Number("windUpYawOffset", tracking.windUpYawOffset, -90.0f, 90.0f);
+	}
+	problems.Log(actorFile + " (tracking)");
+	return tracking;
+}
 
 void TargetMoves::MoveForward(GameObject& body, float distance)
 {

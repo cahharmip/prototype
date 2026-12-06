@@ -26,6 +26,7 @@
 #include "../Actor/Body/GroundSlam.h"
 #include "../Actor/Body/AttackSet.h"
 #include "../Actor/Body/BodyPhases.h"
+#include "../Actor/Body/TargetMoves.h"
 #include "../Actor/Body/VerdictReactions.h"
 #include <filesystem>
 #include <unordered_map>
@@ -101,10 +102,10 @@ public:
 	void EnterState(State state) { m_state = state; }
 	EnemyAIController& Ai() { return m_ai; }
 	void PlayStateTimeline(const std::string& name, bool restart) { m_timeline_playlist->Play(name, restart); }
-	void TrackTarget() { TurnTowardTarget(m_trackDegPerFrame); }
-	void RunTowardTarget(float deltaTime); // along its facing while it turns, so it curves into the turn
+	void TrackTarget() { TurnTowardTarget(m_tracking.degreesPerFrame); }
+	void RunTowardTarget(float deltaTime, float speed); // along its facing while it turns, so it curves into the turn
 	void StartStrafe(float side, const std::string& timeline);
-	void StrafeStep(float deltaTime); // round the target to its side, facing it
+	void StrafeStep(float deltaTime, float speed); // round the target to its side, facing it; a negative speed = the other way
 	void SetPendingAttack(const std::string& name) { m_pendingAttack = name; }
 	void StartPendingAttack();
 	void EndPendingAttack(); // however it ends: the Director hears it
@@ -159,8 +160,8 @@ private:
 	const GameObject* MotionTarget() const override { return m_target; }
 	MotionMemory& Memory() override { return m_motion; }
 	MotionTurner* Turner() override { return this; } // it has its own turn per frame, wind-up twist and neck
-	void AimAtTarget(float yawOffsetDegrees) override { TurnTowardTarget(m_trackDegPerFrame, yawOffsetDegrees); }
-	float WindUpYawOffset() const override { return m_strikeYawOffset; }
+	void AimAtTarget(float yawOffsetDegrees) override { TurnTowardTarget(m_tracking.degreesPerFrame, yawOffsetDegrees); }
+	float WindUpYawOffset() const override { return m_tracking.windUpYawOffset; }
 	void KeepHeadTwist() override { m_neck.Keep(); }
 	void TwistHead(float degrees) override { m_neck.Twist(degrees); }
 	Timeline* LoadStateTimeline(const char* name); // its file, or a one-frame stand-in when the file is refused
@@ -209,24 +210,20 @@ private:
 	EventBoard* m_directorInbox = nullptr;
 
 	float m_moveSpeed = 1.0f;
-	float m_trackDegPerFrame = 6.0f;
+	TargetMoves::Tracking m_tracking; // how it turns while it tracks its target (its actor file's "tracking")
 	MotionMemory m_motion;
 	ParticleSystem* m_particles = nullptr;
 	GroundSlam m_groundSlam;     // the slam meeting the ground: its event and dust ring (its actor file's "groundSlam")
 	EnemyAIController m_ai;                  // its decisions: cooldown, roar or run in, strafe side, the next attack
 	std::string m_pendingAttack = "attack"; // what Attacking plays: picked by Approaching (run-in) or Roaring (cycle)
 
-	// Movement between attacks (the run / strafe clips are in place, so the code moves the body)
-	float m_runSpeed = 5.0f;        // TUNE: world units / s, match the feet
-	float m_strafeSpeed = 1.5f;     // TUNE: world units / s around the player
+	// Movement between attacks (the run / strafe clips are in place, so the code moves the body; the speeds are its
+	// Approaching / Strafing states' Task tuning)
 	float m_strafeSign = 1.0f;      // +1 = to the enemy's right, -1 = left (picked at random)
-	bool m_flipStrafe = false;      // F1: if the body slides against the legs, tick this
 
 	// Stagger: hits fill the gauge (the stagger attribute, written by the Status resolver); full -> Hurt state.
 	// Below that a hit only bends the spine (flinch).
 
-	// The swipe's wind-up turn (its reach and warp are its tracking window's numbers in the attack file)
-	float m_strikeYawOffset = 45.6f; // TUNE: the slam lands -45.6 deg off the facing (measured in-engine, 10/25), so the body aims +45.6
 	NeckTwist m_neck; // its face stays on the target while the body twists in a wind-up (its actor file's "neckTwist")
 
 	// its actor file's "reactions": the push swing and the body reactions (the bone bend). The hit lambda keeps the

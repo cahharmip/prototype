@@ -1,4 +1,26 @@
 #include "EnemyAIController.h"
+#include "../Data/DataProblems.h"
+#include "../Data/DataReader.h"
+#include "../../Engine/Library/nlohmann/json.hpp"
+#include <fstream>
+#include <sstream>
+
+void EnemyAIController::ReadTuning(const std::string& actorFile)
+{
+	std::ifstream file(actorFile, std::ios::binary);
+	std::stringstream text;
+	if (file) text << file.rdbuf();
+	const nlohmann::json root = nlohmann::json::parse(text.str(), nullptr, false);
+	if (!root.is_object() || !root.contains("controller")) return;
+	DataProblems problems;
+	{
+		DataReader section(root["controller"], "controller", problems);
+		section.Number("attackRange", m_tuning.attackRange, 0.5f, 20.0f);
+		section.Number("cooldownSeconds", m_tuning.cooldownSeconds, 0.0f, 10.0f);
+		section.Number("runInDistance", m_tuning.runInDistance, 0.5f, 10.0f);
+	}
+	problems.Log(actorFile + " (controller)");
+}
 
 const std::vector<std::string>& EnemyAIController::CycleAttacks()
 {

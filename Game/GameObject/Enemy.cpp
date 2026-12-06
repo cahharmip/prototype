@@ -98,6 +98,8 @@ bool Enemy::Load(const std::string& actorId, const std::string& actorFile, const
 	m_actorId = actorId;
 	m_actorFile = actorFile;
 	m_phases.Read(actorFile);
+	m_tracking = TargetMoves::ReadTracking(actorFile);
+	m_ai.ReadTuning(actorFile);
 	m_neck.Read(actorFile);
 	m_holds.Read(actorFile);
 	m_attackNames = names;
@@ -139,100 +141,28 @@ void Enemy::Update(float deltaTime)
 
 void Enemy::DrawTuningUI()
 {
-	ImGui::SliderFloat("Blend between timelines (f)", &m_timeline_playlist->BlendFrames(), 0.0f, 20.0f, "%.0f"); // 0 = snap
-	ImGui::SliderFloat("Strike yaw offset", &m_strikeYawOffset, -90.0f, 90.0f);
-	NeckTwist::Tuning& neck = m_neck.GetTuning();
-	ImGui::SliderFloat("Head twist share", &neck.share, -1.5f, 1.5f); // 1 = face fully on target; flip sign if it turns the wrong way
-	ImGui::SliderFloat("Head return deg/s", &neck.returnDegreesPerSecond, 30.0f, 1000.0f);
-	ImGui::SliderFloat3("Neck twist axis", &neck.axis.x, -1.0f, 1.0f);
-	ImGui::SliderFloat("Track deg/frame", &m_trackDegPerFrame, 0.0f, 20.0f);
+	// its numbers are its actor file's, edited in the editor; here only test tools and read-outs
 	EnemyAIController::Tuning& aiTuning = m_ai.GetTuning();
-	ImGui::SliderFloat("Attack range", &aiTuning.attackRange, 1.0f, 10.0f);
 	ImGui::SeparatorText("Attacks");
 	const char* attackItems[] = { "cycle", "swipe", "pattern 1 (punch, hook, thrust)", "pattern 2 (punch, hook, swipe)", "pattern 3 (sequence + slam)" }; // after a roar; a run-in picks basic or pattern 1 at random
 	int forced = aiTuning.forcedAttack + 1; // list index 0 = cycle
 	if (ImGui::Combo("Next attack", &forced, attackItems, IM_ARRAYSIZE(attackItems))) aiTuning.forcedAttack = forced - 1;
-	if (m_slamHitbox != nullptr)
+	if (m_slamHitbox != nullptr && ImGui::Button("Test slam ring"))
 	{
-		if (float& slam = SlamRadius(); ImGui::SliderFloat("Slam radius", &slam, 0.2f, 3.0f)) ActorBody::SetRadius(m_slamHitbox, slam);
-		ImGui::SliderInt("Slam ring points", &m_groundSlam.GetTuning().ringPoints, 4, 48);
-		if (ImGui::Button("Test slam ring"))
-		{
-			// under the slam box where it is now (its reach is the slam's tracking window in its attack file)
-			EmitSlamRing(m_slamHitbox->GetCenterPosition());
-		}
+		// under the slam box where it is now (its reach is the slam's tracking window in its attack file)
+		EmitSlamRing(m_slamHitbox->GetCenterPosition());
 	}
-
-	ImGui::SeparatorText("Between attacks");
-	ImGui::SliderFloat("Attack cooldown (strafe s)", &aiTuning.cooldownSeconds, 0.0f, 5.0f);
-	ImGui::SliderFloat("Run speed", &m_runSpeed, 0.5f, 12.0f);
-	ImGui::SliderFloat("Run-in distance", &aiTuning.runInDistance, 0.5f, 5.0f);
-	ImGui::SliderFloat("Strafe speed", &m_strafeSpeed, 0.0f, 5.0f);
-	ImGui::Checkbox("Flip strafe direction", &m_flipStrafe);
-
-	ImGui::SeparatorText("Counter box (only counter moves hit it, on while attacking)");
 	for (size_t i = 0; i < m_body.colliders.size() && i < m_colliders.size(); ++i)
-	{
-		ActorBody::ColliderDef& counter = m_body.colliders[i];
-		if (counter.role != ActorBody::ColliderRole::Counter) continue;
-		// UpdateCounterBox pushes these to the box every frame it is on
-		ImGui::SliderFloat("Counter box radius", &counter.radius, 0.5f, 3.0f);
-		ImGui::SliderFloat("Counter box half height", &counter.halfHeight, 0.0f, 2.0f);
-		ImGui::Text("Counter box: %s", m_colliders[i]->IsEnabled() ? "on" : "off");
-		break;
-	}
+		if (m_body.colliders[i].role == ActorBody::ColliderRole::Counter)
+		{
+			ImGui::Text("Counter box: %s", m_colliders[i]->IsEnabled() ? "on" : "off");
+			break;
+		}
 	ImGui::SeparatorText("Stagger");
-	// read-only: the gauge is an attribute, and only the Status resolver writes attributes (Q-06)
+	// read-only: the gauge is an attribute, and only the Status resolver writes attributes
 	ImGui::Text("Points %.0f / %.0f", m_stats.Value(m_staggerSlot), m_stats.Value(m_staggerMaxSlot));
 	m_bodyReactions.DrawTuningUI();
 	if (ImGui::Button("Test flinch")) StartFlinch();
-
-	if (ImGui::TreeNode("Hurtboxes"))
-	{
-		// the body's capsules on a bone that get hit (the file's "hurt" colliders)
-		auto isHurtbox = [](const ActorBody::ColliderDef& def) { return def.role == ActorBody::ColliderRole::Hurt && !def.sphere && !def.onLimb; };
-		for (size_t i = 0; i < m_body.colliders.size() && i < m_colliders.size(); ++i)
-		{
-			ActorBody::ColliderDef& def = m_body.colliders[i];
-			if (!isHurtbox(def)) continue;
-			CapsuleCollider* box = static_cast<CapsuleCollider*>(m_colliders[i]);
-			ImGui::PushID((int)i);
-			if (ImGui::TreeNode(def.bone.c_str()))
-			{
-				bool changed = false;
-				changed |= ImGui::SliderFloat("Radius", &def.radius, 0.05f, 2.0f);
-				changed |= ImGui::SliderFloat("Half height", &def.halfHeight, 0.0f, 2.0f);
-				changed |= ImGui::SliderFloat3("Offset (bone local)", &def.offset.x, -100.0f, 100.0f);
-				changed |= ImGui::SliderFloat3("Axis (bone local)", &def.axis.x, -1.0f, 1.0f);
-				if (changed)
-				{
-					box->SetRadius(def.radius);
-					box->SetHalfHeight(def.halfHeight);
-					box->SetCenterOffset(def.offset);
-					box->SetLocalAxis(def.axis);
-				}
-				ImGui::TreePop();
-			}
-			ImGui::PopID();
-		}
-		// Copies them as collider lines of the actor file, ready to paste over the same lines in its "colliders"
-		if (ImGui::Button("Copy hurtbox values"))
-		{
-			std::string table;
-			for (const ActorBody::ColliderDef& def : m_body.colliders)
-			{
-				if (!isHurtbox(def)) continue;
-				char line[384];
-				sprintf_s(line, "      { \"id\": \"%s\", \"shape\": \"capsule\", \"role\": \"hurt\", \"enabled\": %s, \"radius\": %.2f, \"bone\": \"%s\", \"halfHeight\": %.2f, "
-					"\"axis\": [%.2f, %.2f, %.2f], \"offset\": [%.1f, %.1f, %.1f] },\n",
-					def.id.c_str(), def.enabled ? "true" : "false", def.radius, def.bone.c_str(), def.halfHeight, def.axis.x, def.axis.y, def.axis.z,
-					def.offset.x, def.offset.y, def.offset.z);
-				table += line;
-			}
-			ImGui::SetClipboardText(table.c_str());
-		}
-		ImGui::TreePop();
-	}
 }
 
 void Enemy::SetupMaterial(ID3D11Device* device)
@@ -439,10 +369,10 @@ bool Enemy::IsStateTimeline(const std::string& name)
 	return std::find(std::begin(kStateTimelines), std::end(kStateTimelines), name) != std::end(kStateTimelines);
 }
 
-void Enemy::RunTowardTarget(float deltaTime)
+void Enemy::RunTowardTarget(float deltaTime, float speed)
 {
-	TurnTowardTarget(m_trackDegPerFrame);
-	MoveForward(m_runSpeed * deltaTime);
+	TurnTowardTarget(m_tracking.degreesPerFrame);
+	MoveForward(speed * deltaTime);
 }
 
 void Enemy::StartStrafe(float side, const std::string& timeline)
@@ -451,11 +381,10 @@ void Enemy::StartStrafe(float side, const std::string& timeline)
 	m_timeline_playlist->Play(timeline);
 }
 
-void Enemy::StrafeStep(float deltaTime)
+void Enemy::StrafeStep(float deltaTime, float speed)
 {
-	float side = m_flipStrafe ? -m_strafeSign : m_strafeSign;
-	OrbitTarget(side * m_strafeSpeed * deltaTime);
-	TurnTowardTarget(m_trackDegPerFrame);
+	OrbitTarget(m_strafeSign * speed * deltaTime);
+	TurnTowardTarget(m_tracking.degreesPerFrame);
 }
 
 void Enemy::StartPendingAttack()

@@ -61,8 +61,11 @@ state's rows ask for (`current: canRoar` …); the four reactions take it from a
 - **Its moves** (run forward, strafe round the target, turn toward it at most `Track deg/frame`) are `TargetMoves`
   (`Game/Actor/Body/TargetMoves.h`): body moves any actor's Tasks can use, every step through the one StageMover.
 - **Its neck** turns back while a tracking window turns its body, so its face stays on the target, then eases back
-  after the lock: `NeckTwist`, numbers in its file's `neckTwist` section (bone, axis, share, return speed; F1 edits
-  them in memory).
+  after the lock: `NeckTwist`, numbers in its file's `neckTwist` section (bone, axis, share, return speed).
+- **Its numbers are its file's, edited in the editor's Actor tab, Settings card (D-200):** `tracking` (turn per tick,
+  wind-up yaw offset), `controller` (attack range, cooldown, run-in distance), `neckTwist`, `holds`, `groundSlam`,
+  `phases`, and its states' Task tuning (Approaching `runSpeed`, Strafing `speed` / `flip`). The F1 Enemy panel keeps
+  only test tools and read-outs (Next attack, Test slam ring, Test flinch, the stagger points, the bend panel).
 - **What it does with a verdict** (`Game/Actor/Body/VerdictReactions.h`): its file's `verdictReactions`, read at the
   start of its update. `Countered` starts the countered bend and the counter hold; `StaggerBroke` (unless it is
   Countered: its `counterable` param) posts `Staggered`, starts the hurt bend, and plays the hurt clip again when it is
@@ -267,7 +270,8 @@ classDiagram
 
 - One random stream (seeded by `--seed` in headless runs) serves the strafe side and the run-in pick, in the order the
   states ask, so a seeded run picks the same sides and attacks as before.
-- The F1 Enemy panel's Attack range, Next attack, Attack cooldown and Run-in distance edit `Tuning`.
+- `Tuning` is the actor file's `controller` section (attack range, cooldown, run-in distance); the F1 Enemy panel's
+  Next attack picks `forcedAttack` (a test tool).
 
 ## Reactions (the actor file's `reactions` section)
 

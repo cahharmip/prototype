@@ -20,12 +20,13 @@ flowchart LR
 |---|---|
 | `EditorGame` (`Editor/EditorGame.cpp`) | the editor's `IGame`: tab bar, the hidden tabs (Behavior, Scenario, Playground) |
 | `ActorWorkspace` / `ActorDocument` | every actor file, its unsaved edits, the shared selection |
-| `ActorTab` | the actor's body, colliders, stats, clips, FBX import |
+| `ActorTab` | the actor's body, colliders, stats, clips, FBX import, its Settings card (the body's settings sections and every state's Task tuning) |
 | `TimelineTab` | the actor's timelines: drag bars, add / delete, undo, save through the game's own check |
 | `BehaviorTab` / `BehaviorDocument` | the actor's states and rows (built, hidden) |
 | `ModelPreview` | draws the actor's model, a clip at a frame, its colliders |
 | `EditorStyle` | the light-blue look |
 | `FbxImport` | picks an FBX, runs the converter, names the clip |
+| `JsonFields` (`Editor/JsonFields.h`) | a settings object's plain values as fields (numbers, true / false, text, short number lists, nested groups), committed when a field is let go: the Settings card and the Behavior tab's Task settings |
 
 A collider is placed one of three ways, the same three the game reads (`ActorBody`): **on a bone** (`bone`,
 `offset`, `halfHeight` for a capsule), **along a limb** (`limb`: from, joint, back, reach; always a capsule) or

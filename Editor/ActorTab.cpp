@@ -1,5 +1,7 @@
 #include "ActorTab.h"
 #include "EditorStyle.h"
+#include "JsonFields.h"
+#include "../Game/Actor/Runtime/Task.h"
 #include "ModelPreview.h"
 #include "FbxImport.h"
 #include <algorithm>
@@ -495,6 +497,7 @@ void ActorTab::DrawParts(int a, ImVec2, Goto& go)
 	ScrollMark(Section::Stats); DrawStats(a);
 	ScrollMark(Section::Effects); DrawEffects(a);
 	ScrollMark(Section::Colliders); DrawColliders(a);
+	ScrollMark(Section::Settings); DrawSettings(a);
 	if (m_scrollTop) { ImGui::SetScrollY(0.0f); m_scrollTop = false; }
 	if (!m_scrollPending) m_scrollTo = Section::Top;
 	ImGui::EndChild();
@@ -823,6 +826,56 @@ void ActorTab::DrawColliders(int a)
 	ImGui::BeginDisabled(m_colliderRow < 0);
 	if (EditorStyle::QuietButton("Edit collider")) OpenEntry("colliders", m_colliderRow);
 	ImGui::EndDisabled();
+	EditorStyle::EndCard();
+}
+
+void ActorTab::DrawSettings(int a)
+{
+	// the sections whose numbers the game reads for this body (each part's own reader checks them on load)
+	static const std::pair<const char*, const char*> kSections[] = {
+		{ "neckTwist", "Neck twist (its face stays on the target in a wind-up)" },
+		{ "tracking", "Tracking (how fast it turns toward its target)" },
+		{ "controller", "Controller (when its AI attacks)" },
+		{ "holds", "Holds (counter hold, Fury hold)" },
+		{ "groundSlam", "Ground slam (its event and dust ring)" },
+		{ "phases", "Phases" } };
+	const OrderedJson& doc = m_ws->At(a).doc;
+	const OrderedJson* states = doc.contains("behavior") && doc["behavior"].contains("layers") && doc["behavior"]["layers"].is_array() &&
+		!doc["behavior"]["layers"].empty() ? &doc["behavior"]["layers"][0]["states"] : nullptr;
+	const bool anyTuning = states != nullptr && states->is_array() &&
+		std::any_of(states->begin(), states->end(), [](const OrderedJson& state) { return state.contains("tuning") && state["tuning"].is_object(); });
+	if (!anyTuning && std::none_of(std::begin(kSections), std::end(kSections), [&](const auto& section) { return doc.contains(section.first); })) return;
+	EditorStyle::BeginCard("##card_settings");
+	SectionStart(Section::Settings, "Settings");
+	EditorStyle::Hint("Numbers its body reads when the fight loads (save, then reload the game to see them).");
+	for (const auto& [key, title] : kSections)
+	{
+		if (!doc.contains(key) || !doc[key].is_object()) continue;
+		if (!ImGui::TreeNodeEx(title, ImGuiTreeNodeFlags_DefaultOpen)) continue;
+		const std::string section = key;
+		JsonFields::Draw(key, doc[key], [&](const JsonFields::Path& path, const OrderedJson& value)
+			{
+				m_ws->Edit(a, [&](OrderedJson& d) { JsonFields::SetAt(d[section], path, value); });
+			});
+		ImGui::TreePop();
+	}
+	// each state's Task settings (its "tuning"): what the state's code reads, e.g. a run speed
+	for (size_t i = 0; anyTuning && i < states->size(); ++i)
+	{
+		const OrderedJson& state = (*states)[i];
+		if (!state.contains("tuning") || !state["tuning"].is_object() || state["tuning"].empty()) continue;
+		const std::string title = Str(state, "name") + " (" + Str(state, "id") + ")  " + kTaskLabel + " " + Str(state, "task");
+		ImGui::PushID((int)i);
+		if (ImGui::TreeNodeEx(title.c_str(), ImGuiTreeNodeFlags_None))
+		{
+			JsonFields::Draw("##tuning", state["tuning"], [&](const JsonFields::Path& path, const OrderedJson& value)
+				{
+					m_ws->Edit(a, [&](OrderedJson& d) { JsonFields::SetAt(d["behavior"]["layers"][0]["states"][i]["tuning"], path, value); });
+				});
+			ImGui::TreePop();
+		}
+		ImGui::PopID();
+	}
 	EditorStyle::EndCard();
 }
 

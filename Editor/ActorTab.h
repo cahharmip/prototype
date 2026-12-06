@@ -13,7 +13,7 @@ class ActorTab
 {
 public:
 	enum class Goto { None, Timeline, Behavior }; // a button that opens another tab
-	enum class Section { Top, Model, Behaviors, Stats, Effects, Colliders };
+	enum class Section { Top, Model, Behaviors, Stats, Effects, Colliders, Settings };
 
 	void Init(ActorWorkspace* workspace, ModelPreview* preview);
 	void RescanAssets(); // the .model / .mat.json / .anim lists (on start and on Reload)
@@ -54,6 +54,7 @@ private:
 	void DrawStats(int actor);
 	void DrawEffects(int actor);
 	void DrawColliders(int actor);
+	void DrawSettings(int actor); // the body's settings sections (neck twist, tracking, controller, holds, slam, phases)
 	void DrawEntryWindow(int actor);
 	void DrawModifiers(int actor, OrderedJson& entry);
 	void DrawAddActor();

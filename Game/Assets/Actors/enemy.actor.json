@@ -95,6 +95,8 @@
   },
   "holds": { "counterMaxFrames": 240, "furyFreezeFrames": 2 },
   "neckTwist": { "bone": "mixamorig:Neck", "axis": [0, 1, 0], "share": 1, "returnDegreesPerSecond": 300 },
+  "tracking": { "degreesPerFrame": 6, "windUpYawOffset": 45.6 },
+  "controller": { "attackRange": 4, "cooldownSeconds": 1, "runInDistance": 2.5 },
   "groundSlam": {
     "box": "slam",
     "event": "SlamLanded",
@@ -475,7 +477,8 @@
               }
             ],
             "tuning": {
-              "timeline": "run"
+              "timeline": "run",
+              "runSpeed": 5
             }
           },
           {
@@ -581,7 +584,9 @@
             ],
             "tuning": {
               "left": "strafe_left",
-              "right": "strafe_right"
+              "right": "strafe_right",
+              "speed": 1.5,
+              "flip": false
             }
           }
         ]

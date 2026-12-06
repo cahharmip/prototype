@@ -1,6 +1,7 @@
 #include "BehaviorTab.h"
 #include "ActorPicker.h"
 #include "EditorStyle.h"
+#include "JsonFields.h"
 #include "../Game/Actor/Runtime/Task.h"
 #include <algorithm>
 #include <cmath>
@@ -829,6 +830,18 @@ void BehaviorTab::DrawStateInspector(int a, int l, int s)
 	}
 	else EditorStyle::Hint((std::string("A group runs no ") + kTaskLabel + ": its conditions, values and reactions apply to every state inside it.").c_str());
 	EditorStyle::EndCard();
+	// --- its Task's settings (the state's "tuning"): the numbers the Task reads when the fight loads
+	if (auto tuning = st.find("tuning"); !group && tuning != st.end() && tuning->is_object() && !tuning->empty())
+	{
+		EditorStyle::BeginCard("##tuning_card");
+		EditorStyle::SectionTitle((std::string(kTaskLabel) + " settings").c_str());
+		EditorStyle::Hint("Its numbers and names; the game checks them when it loads (save, then reload the game to see them).");
+		JsonFields::Draw("##tuning", *tuning, [&](const JsonFields::Path& path, const OrderedJson& value)
+			{
+				EditState(a, l, s, [&](OrderedJson& j) { JsonFields::SetAt(j["tuning"], path, value); });
+			});
+		EditorStyle::EndCard();
+	}
 
 	// --- enters when
 	EditorStyle::BeginCard("##require_card");

@@ -1,4 +1,5 @@
 #pragma once
+#include <string>
 
 class GameObject;
 
@@ -14,4 +15,12 @@ namespace TargetMoves
 	void TurnToward(GameObject& body, const GameObject& target, float maxDegrees, float yawOffset);
 	// on the ground plane
 	float Distance(const GameObject& body, const GameObject& target);
+
+	// how a body turns while it tracks its target: the actor file's "tracking" section (no section: these numbers)
+	struct Tracking
+	{
+		float degreesPerFrame = 6.0f;   // the most it turns toward the target in one tick
+		float windUpYawOffset = 45.6f;  // a wind-up aims this far to one side (the slam lands -45.6 deg off the facing)
+	};
+	Tracking ReadTracking(const std::string& actorFile); // problems are logged with the file's name
 }

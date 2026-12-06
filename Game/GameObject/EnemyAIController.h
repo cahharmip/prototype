@@ -25,6 +25,8 @@ public:
 	static const std::vector<std::string>& RunInAttacks();
 
 	Tuning& GetTuning() { return m_tuning; }
+	// its numbers from the actor file's "controller" section (problems logged with the file's name; none: the defaults)
+	void ReadTuning(const std::string& actorFile);
 
 	void RunCooldown(float deltaTime) { if (m_cooldown > 0.0f) m_cooldown -= deltaTime; }
 	void RestartCooldown() { m_cooldown = m_tuning.cooldownSeconds; }

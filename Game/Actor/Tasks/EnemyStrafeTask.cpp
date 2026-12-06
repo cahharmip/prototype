@@ -10,6 +10,8 @@ namespace
 		{
 			ReadTimeline(tuning, "left", m_tuning.left, problems);
 			ReadTimeline(tuning, "right", m_tuning.right, problems);
+			TaskTuning::Num(tuning, "speed", m_tuning.speed, problems);
+			TaskTuning::Flag(tuning, "flip", m_tuning.flip, problems);
 		}
 		void Enter(TaskContext&) override
 		{
@@ -20,7 +22,7 @@ namespace
 		void Update(TaskContext& ctx) override
 		{
 			m_enemy->Ai().RunCooldown(ctx.deltaTime);
-			m_enemy->StrafeStep(ctx.deltaTime);
+			m_enemy->StrafeStep(ctx.deltaTime, m_tuning.flip ? -m_tuning.speed : m_tuning.speed);
 		}
 
 	private:
@@ -28,6 +30,8 @@ namespace
 		{
 			std::string left; // the strafe timeline to its left
 			std::string right; // the strafe timeline to its right
+			float speed = 0.0f; // m/s round the target
+			bool flip = false;  // the other way round: when its body slides against its legs
 		} m_tuning;
 	};
 }
