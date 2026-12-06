@@ -21,6 +21,8 @@
 #include "../Timeline/TimelineFile.h"
 #include "EnemyAIController.h"
 #include "../Actor/Body/NeckTwist.h"
+#include "../Actor/Body/HitHolds.h"
+#include "../Actor/Body/VerdictReactions.h"
 #include <filesystem>
 #include <unordered_map>
 #include "../../Engine/Core/Headless.h"
@@ -144,7 +146,6 @@ private:
 
 	struct CharacterStatus
 	{
-		bool isHurt = false;
 		bool isCountered = false;
 	};
 
@@ -193,11 +194,8 @@ private:
 	BaseCollider* m_slamHitbox = nullptr;         // the attack box whose opening drops the dust ring
 	int m_slamIndex = -1;                         // its place in m_body.colliders: its radius is the slam ring's too
 	float& SlamRadius();
-	bool m_counterHold = false;
-	bool m_furyHold = false; // HoldForFury .. ReleaseFuryHold: no time for its states, frozen pose, no attack
-	int m_counterHoldFrames = 0;                  // safety: released by itself after kCounterHoldMaxFrames
-	static constexpr int kCounterHoldMaxFrames = 240;
-	static constexpr int kFuryHoldFreezeFrames = 2; // re-armed every held tick: only ReleaseFuryHold ends the hold
+	HitHolds m_holds;                       // the counter hold and the Fury hold (its actor file's "holds")
+	VerdictReactions m_verdictReactions;    // what it does with a verdict (its actor file's "verdictReactions")
 	int m_phase = 1;
 	int m_phaseCount = 1;                   // the actor file's phases (none listed: one, its HP 0 is its death)
 	float m_phaseBreakHoldFrame = 10.0f;    // the hurt clip's frame it holds in a phase break (the actor file's)

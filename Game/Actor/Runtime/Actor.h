@@ -74,6 +74,19 @@ struct HitRule
 	std::string hitType;
 };
 
+// One "verdictReactions" entry of the actor file: what the body does when this verdict event (the Status resolver's, on
+// last tick's hits) is on its board and the rows hold. Every entry that holds runs, in file order.
+struct VerdictReaction
+{
+	std::string event;                 // the verdict event (Countered, StaggerBroke, Flinched ...)
+	std::vector<RequireTag> when;      // the actor's state rows (none = always)
+	std::string reaction;              // the body reaction it starts (flinch, hurt, countered); "" = none
+	bool counterHold = false;          // "hold": "counter" = the body's counter hold (HitHolds)
+	int post = -1;                     // an event of its own it posts for its behavior's rows (index into eventDecls)
+	std::string replay;                // a timeline it plays again from the start, when replayWhen holds; "" = none
+	std::vector<RequireTag> replayWhen;
+};
+
 // One actor (アクター): everything its file declares, in the three homes Q-01 allows
 //   attributes (hp ...)   + the effects on them
 //   behavior state data   (instance params, inside Behavior)
@@ -102,6 +115,7 @@ public:
 	Behavior behavior;
 	std::vector<HitRule> hitRules;
 	std::vector<RequireTag> staggerWhen; // a hit adds stagger only while every row holds (empty = always)
+	std::vector<VerdictReaction> verdictReactions;
 	// tester switches (see ModeDecl); rows read them, play never writes them. Per actor because the actor's own file
 	// declares the switch next to the rows that read it (where a mode lives is an open Director question, S3)
 	ModeSet modes;

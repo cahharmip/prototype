@@ -32,6 +32,7 @@ classDiagram
     Behavior behavior
     vector~HitRule~ hitRules
     vector~RequireTag~ staggerWhen
+    vector~VerdictReaction~ verdictReactions
     ModeSet modes
     GameObject* body
     EventBoard* directorInbox
@@ -44,6 +45,11 @@ classDiagram
   }
   class IncomingHit {
     counterMove
+  }
+  class VerdictReaction {
+    event, when
+    reaction, counterHold
+    post, replay, replayWhen
   }
   class Behavior {
     selects one state per tick

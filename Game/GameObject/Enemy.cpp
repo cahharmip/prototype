@@ -124,6 +124,7 @@ bool Enemy::Load(const std::string& actorId, const std::string& actorFile, const
 	m_actorFile = actorFile;
 	ReadPhases(actorFile, m_phaseCount, m_phaseBreakHoldFrame);
 	m_neck.Read(actorFile);
+	m_holds.Read(actorFile);
 	m_attackNames = names;
 	return true;
 }
@@ -149,27 +150,16 @@ void Enemy::Update(float deltaTime)
 	// strike staggers it (status.json), and that reaction plays: in Hurt it gets its time (the world's slow-down
 	// still applies), so the blow shows; when the hurt ends it is held again until the next strike
 	const State now = m_state;
-	const bool reacting = m_furyHold && (now == State::Hurt || now == State::PhaseBreak);
-	GameObject::Update(m_furyHold && !reacting ? 0.0f : deltaTime);
-	if (m_furyHold)
-	{
-		// a hit stop on it (each Fury strike) replaces the freeze with a short one: freeze it again
-		if (!reacting && !m_timeline_playlist->IsFrozen()) m_timeline_playlist->Freeze(kFuryHoldFreezeFrames);
-		for (BaseCollider* box : m_attackBoxes) box->SetEnable(false);
-	}
+	const bool reacting = m_holds.IsFuryHeld() && (now == State::Hurt || now == State::PhaseBreak);
+	GameObject::Update(m_holds.BodyTime(deltaTime, reacting));
+	const bool counterHoldRanOut = m_holds.AfterUpdate(*m_timeline_playlist, m_attackBoxes, reacting);
 	if (now == State::PhaseBreak)
 		for (BaseCollider* box : m_attackBoxes) box->SetEnable(false);
-	if (m_counterHold)
-	{
-		// the frozen timeline still writes its frame's hitbox state: keep the attack boxes off while held
-		for (BaseCollider* box : m_attackBoxes) box->SetEnable(false);
-		if (++m_counterHoldFrames >= kCounterHoldMaxFrames) ReleaseCounterHold();
-	}
+	if (counterHoldRanOut) ReleaseCounterHold();
 	UpdateAttackIds();          // after the timeline switched the hitboxes this frame, before DemoScene checks the hits
 	UpdateCounterBox();         // same timing: on / off for this frame's state, before the hit checks
 	m_neck.Update(*m_skeleton, deltaTime); // after the timeline ran this frame (its tracking keeps the twist); the pose uses it next frame
 	ApplyBodyReactions(deltaTime);
-	m_characterStatus.isHurt = false;
 	WatchAttackFiles();
 }
 
@@ -457,7 +447,7 @@ namespace
 {
 	// what its body is, posted to its own board every tick it holds: its behavior's rows read them (its actor file
 	// declares them, tick lifetime)
-	const char* kBodyEvents[] = { "Down", "PhaseLeft", "Staggered", "CounterReleased" };
+	const char* kBodyEvents[] = { "Down", "PhaseLeft", "CounterReleased" };
 }
 
 bool Enemy::AttachActor(ActorRuntime* actor, std::vector<std::string>& problems)
@@ -473,6 +463,13 @@ bool Enemy::AttachActor(ActorRuntime* actor, std::vector<std::string>& problems)
 		if (m_bodyEvents.back() < 0) problems.push_back(std::string("events: no \"") + id + "\" (its body posts it for its behavior's rows)");
 	}
 	actor->behavior.BindTasks(problems);
+	VerdictReactions::Body body;
+	body.startReaction = [this](HitReaction::Kind kind) { StartReaction(kind); };
+	body.startCounterHold = [this] { m_holds.StartCounterHold(*m_timeline_playlist); };
+	body.hasTimeline = [](const std::string& timeline) { return IsStateTimeline(timeline); }; // loaded at Init, after this check
+	body.replay = [this](const std::string& timeline) { m_timeline_playlist->Play(timeline, true); };
+	body.isDead = [this] { return IsDead(); };
+	m_verdictReactions.Bind(*actor, body, problems);
 	return problems.size() == before;
 }
 
@@ -480,7 +477,7 @@ void Enemy::TickBehavior(float deltaTime)
 {
 	if (m_actor == nullptr || m_bodyEvents.size() != std::size(kBodyEvents)) return;
 	m_ai.PressActions(m_actor->input, m_target != nullptr, DistanceToTarget());
-	const bool holds[] = { IsDead(), m_phase < m_phaseCount, m_characterStatus.isHurt, m_characterStatus.isCountered };
+	const bool holds[] = { IsDead(), m_phase < m_phaseCount, m_characterStatus.isCountered };
 	for (size_t i = 0; i < m_bodyEvents.size(); ++i)
 		if (holds[i]) m_actor->events.Post(m_actor->eventDecls[m_bodyEvents[i]].Make());
 	m_actor->events.BeginTick();
@@ -614,23 +611,18 @@ DirectX::XMFLOAT3 Enemy::BodyCenter() const
 
 void Enemy::ReleaseCounterHold()
 {
-	if (!m_counterHold) return;
-	m_counterHold = false;
-	m_timeline_playlist->Unfreeze();
+	if (!m_holds.ReleaseCounterHold(*m_timeline_playlist)) return;
 	if (!IsDead()) m_characterStatus.isCountered = true; // -> Countered (the hurt clip + bend) on the next update
 }
 
 void Enemy::HoldForFury()
 {
-	m_furyHold = true;
-	m_timeline_playlist->Freeze(kFuryHoldFreezeFrames);
+	m_holds.HoldForFury(*m_timeline_playlist);
 }
 
 void Enemy::ReleaseFuryHold()
 {
-	if (!m_furyHold) return;
-	m_furyHold = false;
-	m_timeline_playlist->Unfreeze();
+	m_holds.ReleaseFuryHold(*m_timeline_playlist);
 }
 
 void Enemy::PlayCutsceneTimeline(const std::string& name, bool letGo)
@@ -798,7 +790,7 @@ void Enemy::ApplyBodyReactions(float deltaTime)
 	frame.skeleton = m_skeleton;
 	frame.deltaTime = deltaTime;
 	// the Fury and counter holds also freeze the timeline but are not a hit stop: there a reaction keeps easing off
-	frame.isHeld = m_timeline_playlist->IsFrozen() && !m_furyHold && !m_counterHold;
+	frame.isHeld = m_holds.HitStopped(*m_timeline_playlist);
 	frame.isReactionClipPlaying = current == State::Hurt || current == State::Countered || current == State::Dead;
 	m_bodyReactions.Apply(frame);
 }
@@ -814,9 +806,9 @@ const char* Enemy::StateName() const
 	return kNames[(int)m_state];
 }
 
-// The Status resolver's verdict on last tick's hits (D-03: the verdict enters no state; the enemy's own transitions
-// read the flags set here). Same tick order as before S2a: the hit lambda used to set these flags while the hits
-// were checked, and the state machine read them on the next update; now the board carries them there.
+// The Status resolver's verdict on last tick's hits, read before its behavior ticks: what its body does with each one
+// (a body reaction, the counter hold, Staggered posted for its behavior's rows, the hurt clip again) is its actor
+// file's "verdictReactions".
 void Enemy::ReadVerdicts()
 {
 	m_events.BeginTick();
@@ -824,28 +816,6 @@ void Enemy::ReadVerdicts()
 		Debug::Log(L"Enemy : HP " + std::to_wstring((int)m_stats.Value(m_hpSlot)) + L"/" + std::to_wstring((int)m_stats.Max(m_hpSlot)) +
 			L" (-" + std::to_wstring((int)damaged->payload.value) + L")\n");
 	if (m_events.Has(StatusResolver::kDied)) Debug::Log(L"Enemy : dead\n");
-	if (m_events.Has(StatusResolver::kCountered))
-	{
-		StartReaction(HitReaction::Kind::Countered);
-		// not Countered yet: hold the attacking frame until the knockback starts (ReleaseCounterHold)
-		m_counterHold = true;
-		m_counterHoldFrames = 0;
-		m_timeline_playlist->Freeze(kCounterHoldMaxFrames + 10);
-		Debug::Log(L"Enemy : Counter!\n");
-	}
-	// a forced break while Countered is ignored: the counter's knockback is the player's reward and plays out
-	if (m_events.Has(StatusResolver::kStaggerBroke) && m_state != State::Countered)
-	{
-		m_characterStatus.isHurt = true;
-		StartReaction(HitReaction::Kind::Hurt);
-		Debug::Log(L"Enemy : staggered\n");
-		// already in Hurt, the state machine does not re-enter it: start the clip (and its bend) again from frame 0
-		if (m_state == State::Hurt && !IsDead())
-		{
-			m_timeline_playlist->Play("hurt", true);
-			Debug::Log(L"Enemy : hurt restarted\n");
-		}
-	}
-	if (m_events.Has(StatusResolver::kFlinched)) StartFlinch();
+	m_verdictReactions.Run(m_events); // its actor file's "verdictReactions"
 	m_events.EndTick(ClockSteps{ 1.0f, GameTime::GetTimeScale(), GameTime::GetTimeScale() });
 }

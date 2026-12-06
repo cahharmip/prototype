@@ -53,8 +53,8 @@ state's rows ask for (`current: canRoar` …); the four reactions take it from a
 | strafing | EnemyStrafe | current canStrafe, engage held, not approach pressed | the rows of a next state |
 
 - **Who presses what:** its AI controller presses `engage` (held while it has a target), `roar`, `approach` and
-  `strike` every tick (see Decisions below). Its body posts `Down`, `PhaseLeft`, `Staggered` and `CounterReleased`
-  on its own board every tick they hold (tick lifetime).
+  `strike` every tick (see Decisions below). Its body posts `Down`, `PhaseLeft` and `CounterReleased` on its own
+  board every tick they hold (tick lifetime); `Staggered` is posted by its verdict reactions (below).
 - **Where it steps:** `EnemyBehaviorDriver`, a component in the place the old C++ state machine had, so the behavior
   runs with the time the enemy gives its components (none while a Fury holds it).
 - The Attacking state is two leaves (an OR is two states): after a run-in, or after a roar. Both are named Attacking.
@@ -63,6 +63,14 @@ state's rows ask for (`current: canRoar` …); the four reactions take it from a
 - **Its neck** turns back while a tracking window turns its body, so its face stays on the target, then eases back
   after the lock: `NeckTwist`, numbers in its file's `neckTwist` section (bone, axis, share, return speed; F1 edits
   them in memory).
+- **What it does with a verdict** (`Game/Actor/Body/VerdictReactions.h`): its file's `verdictReactions`, read at the
+  start of its update. `Countered` starts the countered bend and the counter hold; `StaggerBroke` (unless it is
+  Countered: its `counterable` param) posts `Staggered`, starts the hurt bend, and plays the hurt clip again when it is
+  already in it (its `hurtable` param is false there); `Flinched` starts the flinch.
+- **Its holds** (`Game/Actor/Body/HitHolds.h`): the counter hold (frozen on its attacking frame until the Director lets
+  go, at most `counterMaxFrames`) and the Fury hold (no time for its parts while another actor's Fury runs). Attack
+  boxes stay off under both. Numbers: its file's `holds` section. Both parts are generic body parts: the player's
+  ActorBody takes them when the enemy becomes an ActorBody (4c-8).
 
 ```mermaid
 classDiagram
@@ -97,6 +105,23 @@ classDiagram
   }
   Enemy *-- EnemyBehaviorDriver : component
   Enemy *-- NeckTwist : its face stays on the target
+  class HitHolds {
+    Tuning: counterMaxFrames, furyFreezeFrames
+    Read(actorFile)
+    StartCounterHold(playlist)
+    ReleaseCounterHold(playlist)
+    HoldForFury(playlist)
+    ReleaseFuryHold(playlist)
+    AfterUpdate(playlist, attackBoxes, reacting)
+    HitStopped(playlist)
+  }
+  class VerdictReactions {
+    Bind(actor, body, problems)
+    Run(verdicts)
+  }
+  Enemy *-- HitHolds : counter and Fury holds
+  Enemy *-- VerdictReactions : its file's verdictReactions
+  VerdictReactions ..> ActorRuntime : reads verdictReactions, rows, posts
   Enemy --> ActorRuntime : its behavior, input actions, board
   EnemyBehaviorDriver ..> Enemy : TickBehavior
   Task <|-- EnemyTask

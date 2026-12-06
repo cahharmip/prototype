@@ -93,6 +93,7 @@
       { "id": "phase2", "name": "Phase 2: back at full HP; HP 0 is its death" }
     ]
   },
+  "holds": { "counterMaxFrames": 240, "furyFreezeFrames": 2 },
   "neckTwist": { "bone": "mixamorig:Neck", "axis": [0, 1, 0], "share": 1, "returnDegreesPerSecond": 300 },
   "inputActions": [
     {
@@ -165,6 +166,35 @@
     {
       "current": "hurtable",
       "value": true
+    }
+  ],
+  "verdictReactions": [
+    {
+      "event": "Countered",
+      "reaction": "countered",
+      "hold": "counter"
+    },
+    {
+      "event": "StaggerBroke",
+      "when": [
+        {
+          "current": "counterable",
+          "value": true
+        }
+      ],
+      "post": "Staggered",
+      "reaction": "hurt",
+      "replay": "hurt",
+      "replayWhen": [
+        {
+          "current": "hurtable",
+          "value": false
+        }
+      ]
+    },
+    {
+      "event": "Flinched",
+      "reaction": "flinch"
     }
   ],
   "behavior": {

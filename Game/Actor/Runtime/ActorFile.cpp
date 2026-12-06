@@ -599,6 +599,7 @@ namespace
 			ReadBehavior(root);
 			ReadHitRules(root);
 			ReadStaggerWhen(root);
+			ReadVerdictReactions(root);
 		}
 
 		// "modes": [ { "id": "rushGain", "name": "Rush gain", "default": "auto", "headlessFlag": "--rush-mode",
@@ -667,6 +668,44 @@ namespace
 
 		// "staggerWhen": [rows]: a hit adds stagger only while every row holds (no list = always). Same rows as a hit rule
 		// (the enemy takes no stagger while it already reacts: its "hurtable" param)
+		// "verdictReactions": [ { "event": "StaggerBroke", "when": [rows], "reaction": "hurt", "hold": "counter",
+		//                         "post": "Staggered", "replay": "hurt", "replayWhen": [rows] } ]: what the body does with a
+		// verdict on its board. The body checks the names it is given (reaction kinds, timelines) when it attaches.
+		void ReadVerdictReactions(const json& root)
+		{
+			const json* list = r.Array(root, "verdictReactions", "file");
+			if (list == nullptr) return;
+			for (size_t i = 0; i < list->size(); ++i)
+			{
+				const std::string w = "verdictReactions[" + std::to_string(i) + "]";
+				const json& entry = (*list)[i];
+				if (!entry.is_object()) { r.Bad(w, "must be an object"); continue; }
+				VerdictReaction reaction;
+				if (r.Str(entry, "event", reaction.event, w) && !KnownEvent(reaction.event))
+					r.Bad(w, "unknown event \"" + reaction.event + "\" (a verdict, or one of the file's \"events\")");
+				ReadTags(entry, "when", reaction.when, w);
+				r.Str(entry, "reaction", reaction.reaction, w, false);
+				std::string hold;
+				if (r.Str(entry, "hold", hold, w, false))
+				{
+					if (hold == "counter") reaction.counterHold = true;
+					else r.Bad(w, "unknown hold \"" + hold + "\" (counter)");
+				}
+				std::string post;
+				if (r.Str(entry, "post", post, w, false))
+				{
+					reaction.post = actor.FindEventDecl(post);
+					if (reaction.post < 0) r.Bad(w, "\"post\": \"" + post + "\" is not one of the file's \"events\"");
+				}
+				r.Str(entry, "replay", reaction.replay, w, false);
+				ReadTags(entry, "replayWhen", reaction.replayWhen, w);
+				if (reaction.replay.empty() && !reaction.replayWhen.empty()) r.Bad(w, "\"replayWhen\" without a \"replay\" timeline");
+				actor.verdictReactions.push_back(std::move(reaction));
+			}
+			if (actor.behaviorDef.layers.empty()) return;
+			for (VerdictReaction& reaction : actor.verdictReactions) { BindCurrentRows(reaction.when); BindCurrentRows(reaction.replayWhen); }
+		}
+
 		void ReadStaggerWhen(const json& root)
 		{
 			hitRowsAllowed = true;
