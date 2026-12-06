@@ -126,6 +126,9 @@ public:
 	// the body's own step each tick, after the input is read and before the buffer and the behavior run: what the
 	// body does whatever the state (the lock-on toggle, a script overriding the brain). Null = none.
 	std::function<void(ActorRuntime&)> beforeBehavior;
+	// what decides what it presses each tick (the Pawn / Controller split): set = it presses its input actions (the
+	// enemy's AI); null = the pad (the InputManager) when its behavior reads input
+	std::function<void(ActorRuntime&)> controller;
 
 	// after the loader filled the parts: point them at each other
 	void Wire()
@@ -167,7 +170,8 @@ public:
 	// cut-scene); ownerFrozen = its timeline is in hit stop (the buffer waits); deltaTime in seconds on its clock.
 	void Tick(const InputManager* inputSource, bool ownerFrozen, const ClockSteps& steps, float deltaTime)
 	{
-		if (behaviorDef.isReadInput && inputSource != nullptr) input.Read(*inputSource);
+		if (controller) controller(*this);
+		else if (behaviorDef.isReadInput && inputSource != nullptr) input.Read(*inputSource);
 		else input.ClearThisTick();
 		if (beforeBehavior) beforeBehavior(*this);
 		input.TickBuffer(ownerFrozen);

@@ -38,6 +38,7 @@ classDiagram
     GameObject* body
     EventBoard* directorInbox
     Tick(input, frozen, steps, dt)
+    controller (the AI's presses, or null = the pad)
     ClassifyHit(IncomingHit) HitClass
   }
   class HitClass {

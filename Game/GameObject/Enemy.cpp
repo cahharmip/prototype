@@ -339,6 +339,14 @@ bool Enemy::AttachActor(ActorRuntime* actor, std::vector<std::string>& problems)
 		if (m_bodyEvents.back() < 0) problems.push_back(std::string("events: no \"") + id + "\" (its body posts it for its behavior's rows)");
 	}
 	actor->behavior.BindTasks(problems);
+	// its AI presses its input actions; then its body posts what it is (down, a phase left, a counter let go)
+	actor->controller = [this](ActorRuntime& self) { m_ai.PressActions(self.input, m_target != nullptr, DistanceToTarget()); };
+	actor->beforeBehavior = [this](ActorRuntime& self)
+		{
+			const bool holds[] = { IsDead(), m_phases.PhasesLeft() > 0, m_characterStatus.isCountered };
+			for (size_t i = 0; i < m_bodyEvents.size(); ++i)
+				if (holds[i]) self.events.Post(self.eventDecls[m_bodyEvents[i]].Make());
+		};
 	VerdictReactions::Body body;
 	body.startReaction = [this](HitReaction::Kind kind) { StartReaction(kind); };
 	body.startCounterHold = [this] { m_holds.StartCounterHold(*m_timeline_playlist); };
@@ -352,13 +360,8 @@ bool Enemy::AttachActor(ActorRuntime* actor, std::vector<std::string>& problems)
 void Enemy::TickBehavior(float deltaTime)
 {
 	if (m_actor == nullptr || m_bodyEvents.size() != std::size(kBodyEvents)) return;
-	m_ai.PressActions(m_actor->input, m_target != nullptr, DistanceToTarget());
-	const bool holds[] = { IsDead(), m_phases.PhasesLeft() > 0, m_characterStatus.isCountered };
-	for (size_t i = 0; i < m_bodyEvents.size(); ++i)
-		if (holds[i]) m_actor->events.Post(m_actor->eventDecls[m_bodyEvents[i]].Make());
-	m_actor->events.BeginTick();
-	m_actor->behavior.Tick(deltaTime);
-	m_actor->events.EndTick(ClockSteps{});
+	// the same step as every actor's (controller, body, press buffer, board, behavior, effects); no owner clock yet
+	m_actor->Tick(nullptr, false, ClockSteps{}, deltaTime);
 }
 
 bool Enemy::IsStateTimeline(const std::string& name)

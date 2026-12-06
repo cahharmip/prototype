@@ -235,7 +235,9 @@ Enter / pad OPTIONS skips it (and the intro) to its end state.
 
 The controller decides and never moves the body (D-177, the Pawn / Controller split). It presses the enemy's input
 actions for its behavior's rows (`PressActions`, every tick before the behavior steps), and its states' Tasks ask it
-for the picks.
+for the picks. It is plugged in as its actor's `controller` (`ActorRuntime::controller`), so the enemy's behavior step
+is the same `ActorRuntime::Tick` as the player's; its body's posts (Down, PhaseLeft, CounterReleased) are its
+`beforeBehavior`.
 
 ```mermaid
 classDiagram
