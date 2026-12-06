@@ -24,6 +24,7 @@
 #include "../Actor/Body/HitHolds.h"
 #include "../Actor/Body/AttackBoxes.h"
 #include "../Actor/Body/GroundSlam.h"
+#include "../Actor/Body/AttackSet.h"
 #include "../Actor/Body/VerdictReactions.h"
 #include <filesystem>
 #include <unordered_map>
@@ -54,7 +55,7 @@ public:
 	const EnemyAttackEvents::Names& DirectorEventNames() const { return m_directorEventNames; }
 	// the attacks whose timeline file was refused: they never post their hits' names, so the Director skips its rows
 	// naming them instead of refusing its whole file
-	const std::vector<std::string>& RefusedAttacks() const { return m_refusedAttacks; }
+	const std::vector<std::string>& RefusedAttacks() const { return m_attackSet.Refused(); }
 	// its attacks: the files in its timeline folder except the ones its own states play (idle, hurt, run ...)
 	static std::vector<std::string> AttackNames(const std::string& actorId);
 	// Cutscenes (CutscenePlayer's bars; with no target its state machine stays in Idle or holds its phase break):
@@ -134,7 +135,7 @@ public:
 	// tuning help (enemy_attack_test.json): every attack is the same one, so a change can be watched again and again;
 	// each call moves to the next attack (its timeline files, by name), after the last one it is off
 	void CycleRepeatAttack();
-	int RepeatAttackKey() const { return m_test.repeatKey; } // -1 = none (the file was refused)
+	int RepeatAttackKey() const { return m_attackSet.RepeatKey(); } // -1 = none (the file was refused)
 	MeshRenderer* GetLookMesh() { return m_mesh; } // R05/R07: Materials panel (one material per slot)
 	bool SaveMaterials() { return m_materials != nullptr && SaveMaterialSet(*m_materials); } // R09: the panel's Save
 	bool MaterialFileLoaded() const { return m_materials != nullptr && m_materials->loaded; } // R09c: false = defaults shown
@@ -161,17 +162,11 @@ private:
 	float WindUpYawOffset() const override { return m_strikeYawOffset; }
 	void KeepHeadTwist() override { m_neck.Keep(); }
 	void TwistHead(float degrees) override { m_neck.Twist(degrees); }
-	// The attack files while the game runs: a saved file is read again (its save time is checked every
-	// m_test.fileCheckTicks) and plays from that attack's next start; a refused one leaves the old one playing
-	void WatchAttackFiles();
 	Timeline* LoadStateTimeline(const char* name); // its file, or a one-frame stand-in when the file is refused
-	void ReloadAttack(size_t index);
-	void UseReloadedAttack(const std::string& name);
 	void UpdateAttackIds();
 	void EmitSlamRing(DirectX::XMFLOAT3 center);
 	void PostToDirector(const char* id, const std::string& name);
 	EnemyAttackEvents::Names m_directorEventNames;
-	std::vector<std::string> m_refusedAttacks;
 	void MoveForward(float distance);
 	void OrbitTarget(float arcLength);
 	void StartFlinch();
@@ -245,21 +240,9 @@ private:
 	std::unordered_map<const GameObject*, uint32_t> m_lastHitAttackId;
 
 	// its attacks: one per file in its timeline folder, sorted by name (ActorTimelines::NamesOf), so the Director's
-	// beats are added in one stable order
+	// beats are added in one stable order; read at Load, loaded with its timelines at Init
 	std::string m_actorId;
 	std::vector<std::string> m_attackNames;
-	struct AttackFile
-	{
-		std::string path;
-		std::filesystem::file_time_type stamp{}; // the save time it was read at
-		TimelineFile::Doc doc;                   // what plays now
-		Timeline* reloaded = nullptr;            // a newer file, waiting for this attack's next start
-		TimelineFile::Doc reloadedDoc;
-	};
-	std::vector<AttackFile> m_attackFiles;
-	std::vector<AttackHits::Attack> m_attacks; // the same order: the hits the Director's beats were placed from
-	TimelineFile::Bindings m_timelineBindings; // kept: a reloaded file binds to the same colliders and functions
-	EnemyAttackTest::Tuning m_test;
-	int m_fileCheckTick = 0;
-	int m_repeatAttack = -1;                           // index into m_attackNames, -1 = its own picks
+	AttackSet m_attackSet;                     // its attack timelines, their beats, the file watch and the repeat key
+	TimelineFile::Bindings m_timelineBindings; // what its files bind to (its colliders, motions, reactions)
 };

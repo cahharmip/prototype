@@ -77,6 +77,10 @@ state's rows ask for (`current: canRoar` …); the four reactions take it from a
 - **Its slam** (`Game/Actor/Body/GroundSlam.h`): its file's `groundSlam` names the box (`slam`) whose opening meets
   the ground: the Director hears `SlamLanded` there and a dust ring rolls out as wide as that box; the cutscene's
   landing dust is the same call. Every number of the dust is in that section.
+- **Its attacks** (`Game/Actor/Body/AttackSet.h`): every timeline file in its folder that its states don't play,
+  loaded into its playlist by name (a refused file is a one-frame stand-in), with the Director's beats on them
+  (`EnemyAttackEvents`). While it runs, `enemy_attack_test.json` sets how often the files' save times are checked (a
+  saved file plays from that attack's next start) and the repeat key (every pick is the next attack by name).
 
 ```mermaid
 classDiagram
@@ -138,6 +142,15 @@ classDiagram
     Land(center, feetY, radius, particles, inbox, source)
   }
   Enemy *-- AttackBoxes : its attack colliders
+  class AttackSet {
+    NamesOf(actorId, stateTimelines)$
+    Load(actorId, names, bindings, playlist, post)
+    UseReloaded(name)
+    Watch()
+    CycleRepeat()
+    RepeatKey()
+  }
+  Enemy *-- AttackSet : its attack timelines
   Enemy *-- GroundSlam : its file's groundSlam
   Enemy *-- VerdictReactions : its file's verdictReactions
   VerdictReactions ..> ActorRuntime : reads verdictReactions, rows, posts

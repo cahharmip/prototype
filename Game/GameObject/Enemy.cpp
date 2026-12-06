@@ -135,7 +135,6 @@ bool Enemy::Load(const std::string& actorId, const std::string& actorFile, const
 void Enemy::Init(ID3D11Device* device)
 {
 	m_bodyReactions.Load(m_actorFile);
-	EnemyAttackTest::Load(EnemyAttackTest::kPath, m_test);
 	transform->SetRotation(0.0f, m_body.yaw, 0.0f);
 	transform->SetPosition(3.0f, 0.0f, 5.0f);
 	GameObject::Init(device);
@@ -163,7 +162,7 @@ void Enemy::Update(float deltaTime)
 	UpdateCounterBox();         // same timing: on / off for this frame's state, before the hit checks
 	m_neck.Update(*m_skeleton, deltaTime); // after the timeline ran this frame (its tracking keeps the twist); the pose uses it next frame
 	ApplyBodyReactions(deltaTime);
-	WatchAttackFiles();
+	m_attackSet.Watch();
 }
 
 void Enemy::DrawTuningUI()
@@ -368,12 +367,7 @@ float& Enemy::SlamRadius()
 
 std::vector<std::string> Enemy::AttackNames(const std::string& actorId)
 {
-	std::vector<std::string> names = ActorTimelines::NamesOf(actorId);
-	std::erase_if(names, [](const std::string& name)
-		{
-			return std::any_of(std::begin(kStateTimelines), std::end(kStateTimelines), [&](const char* state) { return name == state; });
-		});
-	return names;
+	return AttackSet::NamesOf(actorId, std::vector<std::string>(std::begin(kStateTimelines), std::end(kStateTimelines)));
 }
 
 Timeline* Enemy::LoadStateTimeline(const char* name)
@@ -413,34 +407,10 @@ void Enemy::SetupAnimation()
 	// its states' own: idle (the whole roar, looping), death, hurt and countered (the hurt clip with the body reactions)
 	for (const char* name : { "idle", "death", "hurt", "countered" }) m_timeline_playlist->AddTimeline(LoadStateTimeline(name), name);
 
-	std::vector<AttackHits::Attack>& attacks = m_attacks;
-	for (const std::string& name : m_attackNames)
-	{
-		TimelineFile::Doc doc;
-		AttackFile file;
-		file.path = ActorTimelines::PathOf(m_actorId, name);
-		std::error_code ec;
-		file.stamp = std::filesystem::last_write_time(file.path, ec); // read before the file: a save while loading is seen next check
-		Timeline* timeline = TimelineFile::Load(file.path, bindings, doc);
-		const bool refused = timeline == nullptr;
-		if (refused)
-		{
-			// a one-frame stand-in, so a pick of this attack ends its Attacking state at once instead of waiting forever
-			timeline = new Timeline(1);
-			timeline->isLooping = false;
-			Debug::Log(L"Enemy: the attack \"" + Debug::ToWideString(name.c_str()) + L"\" is skipped (its timeline file was refused)\n");
-		}
-		m_timeline_playlist->AddTimeline(timeline, name);
-		if (refused) m_refusedAttacks.push_back(name);
-		attacks.push_back({ name, timeline, refused ? std::vector<AttackHits::Hit>{} : AttackHits::HitsOf(doc), refused });
-		if (!refused) file.doc = doc;
-		m_attackFiles.push_back(file);
-	}
-
-	m_directorEventNames = EnemyAttackEvents::Attach(EnemyAttackEvents::kPath, m_actorId, attacks,
-		[this](const char* id, const std::string& name) { PostToDirector(id, name); });
+	m_attackSet.Load(m_actorId, m_attackNames, bindings, *m_timeline_playlist, [this](const char* id, const std::string& name) { PostToDirector(id, name); });
+	m_directorEventNames = m_attackSet.BeatNames();
 	m_directorEventNames.push_back({ "EnemyRoar", "" });
-	for (const AttackHits::Attack& a : attacks) m_directorEventNames.push_back({ "EnemyAttackEnded", a.timeline });
+	for (const std::string& name : m_attackSet.Names()) m_directorEventNames.push_back({ "EnemyAttackEnded", name });
 
 	// Between attacks: run / strafe loop until the state leaves; roar_once is the roar cut to its loud part
 	for (const char* name : { "run", "strafe_left", "strafe_right", "roar_once" }) m_timeline_playlist->AddTimeline(LoadStateTimeline(name), name);
@@ -519,7 +489,7 @@ void Enemy::StrafeStep(float deltaTime)
 void Enemy::StartPendingAttack()
 {
 	m_attackBoxes.NewAttack();
-	UseReloadedAttack(m_pendingAttack); // a file saved since its last start plays from this start
+	m_attackSet.UseReloaded(m_pendingAttack); // a file saved since its last start plays from this start
 	m_timeline_playlist->Play(m_pendingAttack);
 }
 
@@ -625,71 +595,7 @@ void Enemy::EmitSlamRing(DirectX::XMFLOAT3 center)
 
 void Enemy::CycleRepeatAttack()
 {
-	const int count = (int)m_attackNames.size();
-	m_repeatAttack = m_repeatAttack + 1 < count ? m_repeatAttack + 1 : -1;
-	m_ai.SetRepeatAttack(m_repeatAttack >= 0 ? m_attackNames[m_repeatAttack] : std::string());
-	if (m_repeatAttack < 0) { Debug::Log(L"Enemy: repeat attack off (it picks its attacks again)\n"); return; }
-	const std::string next = m_repeatAttack + 1 < count ? m_attackNames[m_repeatAttack + 1] : std::string("off");
-	Debug::Log(L"Enemy: repeat attack \"" + Debug::ToWideString(m_attackNames[m_repeatAttack].c_str()) + L"\": every attack is this one (" +
-		Debug::ToWideString(m_test.repeatKeyName.c_str()) + L" again: " + Debug::ToWideString(next.c_str()) + L")\n");
-}
-
-void Enemy::WatchAttackFiles()
-{
-	if (m_test.fileCheckTicks <= 0 || ++m_fileCheckTick % m_test.fileCheckTicks != 0) return;
-	for (size_t i = 0; i < m_attackFiles.size(); ++i)
-	{
-		std::error_code ec;
-		const auto stamp = std::filesystem::last_write_time(m_attackFiles[i].path, ec);
-		if (ec || stamp == m_attackFiles[i].stamp) continue; // gone for a moment (an editor replacing it): next check
-		m_attackFiles[i].stamp = stamp;
-		ReloadAttack(i);
-	}
-}
-
-// The same load as at start (the file's check against the names this enemy offers), then the Director's beats.
-// A refused file: the attack keeps the timeline it plays now.
-void Enemy::ReloadAttack(size_t index)
-{
-	AttackFile& file = m_attackFiles[index];
-	const std::string name = m_attackNames[index];
-	const std::wstring wname = Debug::ToWideString(name.c_str());
-	TimelineFile::Doc doc;
-	Timeline* timeline = TimelineFile::Load(file.path, m_timelineBindings, doc);
-	if (timeline == nullptr)
-	{
-		Debug::Log(L"Enemy: the changed \"" + wname + L"\" file is refused (problems above), the attack keeps the timeline it had\n");
-		return;
-	}
-	std::vector<AttackHits::Attack> attacks = m_attacks;
-	attacks[index] = { name, timeline, AttackHits::HitsOf(doc), false };
-	EnemyAttackEvents::Attach(EnemyAttackEvents::kPath, m_actorId, attacks, [this](const char* id, const std::string& n) { PostToDirector(id, n); }, name);
-	delete file.reloaded; // saved twice before its next start: the newer one wins
-	file.reloaded = timeline;
-	file.reloadedDoc = doc;
-	Debug::Log(L"Enemy: \"" + wname + L"\" reloaded from " + Debug::ToWideString(file.path.c_str()) + L", it plays from its next start\n");
-}
-
-void Enemy::UseReloadedAttack(const std::string& name)
-{
-	for (size_t i = 0; i < m_attackFiles.size(); ++i)
-	{
-		AttackFile& file = m_attackFiles[i];
-		if (name != m_attackNames[i] || file.reloaded == nullptr) continue;
-		if (!m_timeline_playlist->Replace(name, file.reloaded)) { file.reloaded = nullptr; return; } // deleted, logged by the playlist
-		m_attacks[i].target = file.reloaded;
-		m_attacks[i].hits = AttackHits::HitsOf(file.reloadedDoc);
-		m_attacks[i].refused = false;
-		file.doc = file.reloadedDoc;
-		file.reloaded = nullptr;
-		std::wstring reaches;
-		for (const TimelineFile::Track& t : file.doc.tracks)
-			if (t.type == TimelineFile::Type::Tracking)
-				reaches += L" " + Debug::ToWideString(t.id.c_str()) + L" reach " + Fixed2(t.reach.reach);
-		Debug::Log(L"Enemy: \"" + Debug::ToWideString(name.c_str()) + L"\" plays its reloaded file from this attack" +
-			(reaches.empty() ? L"" : L" (tracking:" + reaches + L")") + L"\n");
-		return;
-	}
+	m_ai.SetRepeatAttack(m_attackSet.CycleRepeat());
 }
 
 // Step along the facing (rot.y = 0 faces +Z).
