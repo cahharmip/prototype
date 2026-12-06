@@ -12,7 +12,6 @@ namespace
 		}
 		void Enter(TaskContext&) override
 		{
-			m_enemy->EnterState(Enemy::State::PhaseBreak);
 			m_enemy->EnterPhaseBreak(m_tuning.timeline);
 		}
 		void Update(TaskContext& ctx) override

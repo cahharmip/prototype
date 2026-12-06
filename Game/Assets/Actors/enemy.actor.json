@@ -242,6 +242,30 @@
                 "name": "A stagger break takes it",
                 "type": "bool",
                 "default": true
+              },
+              {
+                "id": "reactionClip",
+                "name": "A hit reaction clip plays (its bend eases with the clip)",
+                "type": "bool",
+                "default": false
+              },
+              {
+                "id": "timeUnderFury",
+                "name": "Its parts get time while a Fury holds it",
+                "type": "bool",
+                "default": false
+              },
+              {
+                "id": "attackBoxesOff",
+                "name": "Its attack boxes stay off",
+                "type": "bool",
+                "default": false
+              },
+              {
+                "id": "roaring",
+                "name": "It roars (the scene shakes the camera when this starts)",
+                "type": "bool",
+                "default": false
               }
             ]
           },
@@ -252,6 +276,14 @@
             "task": "EnemyDeath",
             "forced": true,
             "final": true,
+            "params": [
+              {
+                "id": "reactionClip",
+                "name": "A hit reaction clip plays (its bend eases with the clip)",
+                "type": "bool",
+                "default": true
+              }
+            ],
             "require": [
               {
                 "event": "Down"
@@ -271,6 +303,20 @@
             "parent": "fight",
             "task": "EnemyPhaseBreak",
             "forced": true,
+            "params": [
+              {
+                "id": "timeUnderFury",
+                "name": "Its parts get time while a Fury holds it",
+                "type": "bool",
+                "default": true
+              },
+              {
+                "id": "attackBoxesOff",
+                "name": "Its attack boxes stay off",
+                "type": "bool",
+                "default": true
+              }
+            ],
             "require": [
               {
                 "event": "Down"
@@ -300,6 +346,12 @@
             "task": "EnemyCountered",
             "forced": true,
             "params": [
+              {
+                "id": "reactionClip",
+                "name": "A hit reaction clip plays (its bend eases with the clip)",
+                "type": "bool",
+                "default": true
+              },
               {
                 "id": "counterable",
                 "name": "A released counter takes it",
@@ -342,6 +394,18 @@
             "task": "EnemyHurt",
             "forced": true,
             "params": [
+              {
+                "id": "reactionClip",
+                "name": "A hit reaction clip plays (its bend eases with the clip)",
+                "type": "bool",
+                "default": true
+              },
+              {
+                "id": "timeUnderFury",
+                "name": "Its parts get time while a Fury holds it",
+                "type": "bool",
+                "default": true
+              },
               {
                 "id": "hurtable",
                 "name": "A stagger break takes it",
@@ -417,6 +481,12 @@
             "parent": "fight",
             "task": "EnemyRoar",
             "params": [
+              {
+                "id": "roaring",
+                "name": "It roars (the scene shakes the camera when this starts)",
+                "type": "bool",
+                "default": true
+              },
               {
                 "id": "canIdle",
                 "name": "Idle may follow",

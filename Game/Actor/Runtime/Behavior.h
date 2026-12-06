@@ -130,6 +130,13 @@ public:
 
 	bool IsStarted() const { return m_current >= 0; }
 	const StateDef* Current() const { return m_current >= 0 ? &Layer().states[m_current] : nullptr; }
+	// a bool param of the current state (its own or its group's) is on; false when the state declares no such param
+	bool CurrentParamOn(const std::string& paramId) const
+	{
+		const StateDef* state = Current();
+		const int slot = state != nullptr ? ParamTable::FindIn(state->params, paramId) : -1;
+		return slot >= 0 && slot < (int)m_instance.Size() && m_instance.Number(slot) != 0.0f;
+	}
 	int CurrentIndex() const { return m_current; }
 	// the state left by the last change (the start state before any change): a Task's Enter asks whether it
 	// follows itself (a combo's next hit)

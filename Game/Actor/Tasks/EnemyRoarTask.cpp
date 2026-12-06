@@ -12,7 +12,6 @@ namespace
 		}
 		void Enter(TaskContext&) override
 		{
-			m_enemy->EnterState(Enemy::State::Roaring);
 			m_enemy->SetPendingAttack(m_enemy->Ai().PickCycleAttack());
 			m_enemy->PlayStateTimeline(m_tuning.timeline, true);
 			m_enemy->AnnounceRoar();

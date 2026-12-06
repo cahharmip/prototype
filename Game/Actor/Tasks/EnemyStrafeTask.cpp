@@ -15,7 +15,6 @@ namespace
 		}
 		void Enter(TaskContext&) override
 		{
-			m_enemy->EnterState(Enemy::State::Strafing);
 			const float side = m_enemy->Ai().PickStrafeSide();
 			m_enemy->StartStrafe(side, side > 0.0f ? m_tuning.right : m_tuning.left);
 		}

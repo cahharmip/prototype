@@ -41,11 +41,6 @@ class VfxLibrary;
 class Enemy : public GameObject, public IAttacker, public IHitReceiver, public MotionOwner, public MotionTurner
 {
 public:
-	// Strafing (cooldown) -> far: Approaching (run in) -> Attacking (the hooks)
-	//                     -> in range: Roaring -> Attacking (the cycle)
-	// PhaseBreak: its HP hit 0 in a phase before the last one: it holds its hurt pose and waits for the scene
-	enum class State { Idle, Strafing, Approaching, Roaring, Attacking, Hurt, Countered, Dead, PhaseBreak };
-
 	// S2a: its starting attributes (the enemy is not an actor file yet; enemy tuning JSON is out of tonight's scope)
 
 	// no target (no player in the scene, the intro, look-dev): its states stay in Idle, nothing reads a target
@@ -66,7 +61,7 @@ public:
 	void PlayCutsceneTimeline(const std::string& name, bool letGo);
 	void EmitLandingDust();   // the slam's dust ring at its feet
 	bool IsTimelineFinished() const;
-	bool IsRoaring() const { return m_state == State::Roaring; }
+	bool IsRoaring() const { return StateParamOn("roaring"); } // its current state's "roaring" param
 	// Phases (its actor file's "phases"). HP 0 before the last phase is the phase break, not death: hits stop
 	// counting, it holds its hurt pose; a cutscene roars it, refills its HP and starts the next phase.
 	bool AtPhaseLine() const { return m_phases.AtPhaseLine(IsDead()); }
@@ -99,8 +94,10 @@ public:
 	bool AttachActor(ActorRuntime* actor, std::vector<std::string>& problems);
 	void TickBehavior(float deltaTime); // its behavior's step (EnemyBehaviorDriver, where its components run)
 	static bool IsStateTimeline(const std::string& name); // one of the timelines its states play
-	State CurrentState() const { return m_state; }
-	void EnterState(State state) { m_state = state; }
+	// what its current state says about its body, by the state's bool params in its actor file (its own or its
+	// group's): roaring, reactionClip (a hit reaction clip plays: the bend eases), timeUnderFury (its parts get time
+	// under a Fury hold), attackBoxesOff. False with no behavior or no such param
+	bool StateParamOn(const char* paramId) const { return m_actor != nullptr && m_actor->behavior.CurrentParamOn(paramId); }
 	EnemyAIController& Ai() { return m_ai; }
 	void PlayStateTimeline(const std::string& name, bool restart) { m_timeline_playlist->Play(name, restart); }
 	void TrackTarget() { TurnTowardTarget(m_tracking.degreesPerFrame); }
@@ -125,7 +122,7 @@ public:
 	bool IsDead() const { return m_actor != nullptr && m_actor->stats.Value(m_hpSlot) <= 0.0f; }
 	void DrawTuningUI();
 	// headless (Engine/Core/Headless.h): read-only view for the tick log, and the script's enemy_attack
-	const char* HeadlessStateName() const { static const char* k[] = { "Idle", "Strafing", "Approaching", "Roaring", "Attacking", "Hurt", "Countered", "Dead", "PhaseBreak" }; return k[(int)m_state]; }
+	const char* HeadlessStateName() const { return StateName(); }
 	int HeadlessHp() const { return (int)m_actor->stats.Value(m_hpSlot); }
 	int HeadlessStagger() const { return (int)m_actor->stats.Value(m_staggerSlot); }
 	float HeadlessFrame() const { return m_timeline_playlist->CurrentFrame(); }
@@ -196,7 +193,6 @@ private:
 	Skeleton* m_skeleton = nullptr;
 	Animator* m_animator = nullptr;
 	TimelinePlaylist* m_timeline_playlist = nullptr;
-	State m_state = State::Idle; // set by the Task its behavior entered (its state for the C++ that asks)
 	ActorRuntime* m_actor = nullptr; // its actor file's runtime: its behavior, input actions, event board
 	std::vector<int> m_bodyEvents; // kBodyEvents order: their declarations in its actor file
 

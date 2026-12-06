@@ -121,11 +121,12 @@ void Enemy::Update(float deltaTime)
 	// held for a Fury: its states get no time (no strafe, no run-in, no cooldown), so it stands where it is. A Fury
 	// strike staggers it (status.json), and that reaction plays: in Hurt it gets its time (the world's slow-down
 	// still applies), so the blow shows; when the hurt ends it is held again until the next strike
-	const State now = m_state;
-	const bool reacting = m_holds.IsFuryHeld() && (now == State::Hurt || now == State::PhaseBreak);
+	// read before its behavior ticks: the state it starts this update in
+	const bool reacting = m_holds.IsFuryHeld() && StateParamOn("timeUnderFury");
+	const bool attackBoxesOff = StateParamOn("attackBoxesOff");
 	GameObject::Update(m_holds.BodyTime(deltaTime, reacting));
 	const bool counterHoldRanOut = m_holds.AfterUpdate(*m_timeline_playlist, m_attackBoxes.Boxes(), reacting);
-	if (now == State::PhaseBreak)
+	if (attackBoxesOff)
 		for (BaseCollider* box : m_attackBoxes.Boxes()) box->SetEnable(false);
 	if (counterHoldRanOut) ReleaseCounterHold();
 	UpdateAttackIds();          // after the timeline switched the hitboxes this frame, before DemoScene checks the hits
@@ -525,13 +526,12 @@ void Enemy::StartReaction(HitReaction::Kind kind)
 // after the animation blend (this frame's clip ran in GameObject::Update), before skinning
 void Enemy::ApplyBodyReactions(float deltaTime)
 {
-	const State current = m_state;
 	BodyReactionFrame frame;
 	frame.skeleton = m_skeleton;
 	frame.deltaTime = deltaTime;
 	// the Fury and counter holds also freeze the timeline but are not a hit stop: there a reaction keeps easing off
 	frame.isHeld = m_holds.HitStopped(*m_timeline_playlist);
-	frame.isReactionClipPlaying = current == State::Hurt || current == State::Countered || current == State::Dead;
+	frame.isReactionClipPlaying = StateParamOn("reactionClip");
 	m_bodyReactions.Apply(frame);
 }
 
@@ -542,8 +542,9 @@ void Enemy::TurnTowardTarget(float maxDegrees, float yawOffset)
 
 const char* Enemy::StateName() const
 {
-	static const char* kNames[] = { "Idle", "Strafing", "Approaching", "Roaring", "Attacking", "Hurt", "Countered", "Dead", "PhaseBreak" }; // State order
-	return kNames[(int)m_state];
+	// its behavior's current state's name ("Idle" before its behavior starts, as the C++ enemy began)
+	const StateDef* state = m_actor != nullptr ? m_actor->behavior.Current() : nullptr;
+	return state != nullptr ? state->name.c_str() : "Idle";
 }
 
 // The Status resolver's verdict on last tick's hits, read before its behavior ticks: what its body does with each one

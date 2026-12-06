@@ -8,7 +8,6 @@ namespace
 	public:
 		void Enter(TaskContext&) override
 		{
-			m_enemy->EnterState(Enemy::State::Attacking);
 			m_enemy->StartPendingAttack();
 		}
 		void Exit(TaskContext&) override

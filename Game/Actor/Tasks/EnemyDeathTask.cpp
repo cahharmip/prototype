@@ -12,7 +12,6 @@ namespace
 		}
 		void Enter(TaskContext&) override
 		{
-			m_enemy->EnterState(Enemy::State::Dead);
 			m_enemy->PlayStateTimeline(m_tuning.timeline, true);
 		}
 
