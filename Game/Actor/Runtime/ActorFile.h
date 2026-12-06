@@ -19,7 +19,9 @@
 //                     an axis: { "id": "move", "name": "Move", "axis": { "up": ["W"], "down": ["S"], "left": ["A"], "right": ["D"],
 //                                "stick": "Left" }, "bufferFrames": 0 }   (rows ask only "held")
 //     "events":       [ { "id": "PerfectDodged", "name": "Perfect dodge", "lifetime": "tick", "clock": "world" } ],
-//     "hitRules":     [ { "when": [rows], "hitType": "Absorbed|PerfectDodge" } ]   how the body classifies a hit (first wins)
+//     "hitRules":     [ { "when": [rows], "hitType": "Absorbed|PerfectDodge|Counter" } ]   how the body classifies a hit (first wins)
+//     "staggerWhen":  [rows]   a hit adds stagger only while every row holds (none = always)
+//                     both may use a "hit" row: { "hit": "counterMove" } (the hit reaching the body), nothing else may
 //     "modes":        [ { "id": "rushGain", "name": "Rush gain", "default": "auto", "headlessFlag": "--rush-mode",
 //                         "options": [ { "id": "auto", "name": "Auto-gain" }, { "id": "store", "name": "Store button" } ] } ]
 //                     tester switches (the F1 panel flips them mid-fight; a headless run picks one with the flag)

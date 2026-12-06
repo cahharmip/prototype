@@ -92,6 +92,7 @@ namespace
 		Reader r;
 		ActorRuntime& actor;
 		const ActorLoadContext& ctx;
+		bool hitRowsAllowed = false; // true only while "hitRules" / "staggerWhen" are read: no hit is in view elsewhere
 
 		bool KnownEvent(const std::string& id) const
 		{
@@ -113,10 +114,10 @@ namespace
 		bool ReadTag(const json& j, RequireTag& row, const std::string& w)
 		{
 			if (!j.is_object()) { r.Bad(w, "a row must be an object"); return false; }
-			static const char* kGroups[] = { "input", "stat", "attribute", "effect", "current", "event", "taskDone", "mode" };
+			static const char* kGroups[] = { "input", "stat", "attribute", "effect", "current", "event", "taskDone", "mode", "hit" };
 			int groups = 0;
 			for (const char* g : kGroups) groups += j.contains(g) ? 1 : 0;
-			if (groups != 1) { r.Bad(w, "a row names exactly one of input / stat / effect / current / event / taskDone / mode"); return false; }
+			if (groups != 1) { r.Bad(w, "a row names exactly one of input / stat / effect / current / event / taskDone / mode / hit"); return false; }
 			bool negate = false;
 			r.Bool(j, "not", negate, w);
 			row.expect = !negate;
@@ -209,6 +210,16 @@ namespace
 				if (row.option < 0) { r.Bad(w, "mode \"" + id + "\" has no option \"" + is + "\""); return false; }
 				if (hasOp) { r.Bad(w, "a mode row has no \"op\" (it asks \"is\" one option; \"not\" for the opposite)"); return false; }
 				row.text = prefix + "mode " + id + " is " + is;
+			}
+			else if (j.contains("hit"))
+			{
+				row.group = RequireTag::Group::Hit;
+				if (!hitRowsAllowed) { r.Bad(w, "a hit row is read only in \"hitRules\" and \"staggerWhen\" (no hit is in view anywhere else)"); return false; }
+				if (!r.Str(j, "hit", id, w)) return false;
+				if (id != "counterMove") { r.Bad(w, "unknown hit fact \"" + id + "\" (counterMove)"); return false; }
+				if (hasOp) { r.Bad(w, "a hit row has no \"op\" (\"not\" for the opposite)"); return false; }
+				row.id = id;
+				row.text = prefix + "the hit is a " + id;
 			}
 			else
 			{
@@ -587,6 +598,7 @@ namespace
 			ReadModes(root);
 			ReadBehavior(root);
 			ReadHitRules(root);
+			ReadStaggerWhen(root);
 		}
 
 		// "modes": [ { "id": "rushGain", "name": "Rush gain", "default": "auto", "headlessFlag": "--rush-mode",
@@ -633,22 +645,34 @@ namespace
 		{
 			const json* list = r.Array(root, "hitRules", "file");
 			if (list == nullptr) return;
-			static const char* kTypes[] = { "Absorbed", "PerfectDodge" }; // Normal is what no rule changes
+			static const char* kTypes[] = { "Absorbed", "PerfectDodge", "Counter" }; // Normal is what no rule changes
 			for (size_t i = 0; i < list->size(); ++i)
 			{
 				const std::string w = "hitRules[" + std::to_string(i) + "]";
 				const json& h = (*list)[i];
 				if (!h.is_object()) { r.Bad(w, "must be an object"); continue; }
 				HitRule rule;
+				hitRowsAllowed = true;
 				ReadTags(h, "when", rule.when, w);
+				hitRowsAllowed = false;
 				if (rule.when.empty()) r.Bad(w, "a hit rule needs at least one \"when\" row");
 				if (!r.Str(h, "hitType", rule.hitType, w)) continue;
 				if (std::find_if(std::begin(kTypes), std::end(kTypes), [&](const char* t) { return rule.hitType == t; }) == std::end(kTypes))
-					r.Bad(w, "\"hitType\" must be Absorbed / PerfectDodge");
+					r.Bad(w, "\"hitType\" must be Absorbed / PerfectDodge / Counter");
 				actor.hitRules.push_back(std::move(rule));
 			}
 			if (actor.behaviorDef.layers.empty()) return;
 			for (HitRule& rule : actor.hitRules) BindCurrentRows(rule.when);
+		}
+
+		// "staggerWhen": [rows]: a hit adds stagger only while every row holds (no list = always). Same rows as a hit rule
+		// (the enemy takes no stagger while it already reacts: its "hurtable" param)
+		void ReadStaggerWhen(const json& root)
+		{
+			hitRowsAllowed = true;
+			ReadTags(root, "staggerWhen", actor.staggerWhen, "file");
+			hitRowsAllowed = false;
+			if (!actor.behaviorDef.layers.empty()) BindCurrentRows(actor.staggerWhen);
 		}
 	};
 }

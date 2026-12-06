@@ -15,9 +15,11 @@ flowchart LR
 
 ## Hit types and priority
 
-- `EventResolver` asks each victim to classify its own hit. The victim's `hitRules` (actor file) are checked top
-  down and the first one that holds wins: armor → `Absorbed`, the dodge window → `PerfectDodge`. A counter move
-  hitting an attacking enemy → `Counter`. Otherwise `Normal`.
+- `EventResolver` asks each victim to classify its own hit, the same call for every actor (`ActorRuntime::ClassifyHit`,
+  RF-4c-3). The victim's `hitRules` (actor file) are checked top down and the first one that holds wins: the player's
+  armor → `Absorbed`, its dodge window → `PerfectDodge`; the enemy's `{ "hit": "counterMove" }` + its `attacking`
+  param → `Counter`. Otherwise `Normal`. The victim's `staggerWhen` rows say whether the hit adds stagger (the enemy:
+  its `hurtable` param, false while Hurt or Countered; no list = always).
 - The hit types are the C++ enum `HitType` (`Engine/Component/HitData.h`): None, Normal, Absorbed, Counter,
   PerfectDodge. Their names are copied in 6 places today (D-135 wants them declared in a tool).
 

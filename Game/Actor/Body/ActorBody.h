@@ -104,6 +104,8 @@ public:
 	// true = `attacker`'s blow passes through our `collider` (a "counter" collider takes only a counter move)
 	static bool PassesThrough(const std::vector<BaseCollider*>& boxes, const std::vector<ColliderDef>& defs, const BaseCollider* collider,
 		const IAttacker& attacker);
+	// a "hitRules" hitType word as the hit type ("" = no rule held: Normal)
+	static HitType HitTypeOf(const std::string& hitType);
 
 	// reads the "body" section of an actor file; false = refused, every problem in `problems` (call before Init)
 	bool Load(const std::string& actorFile, std::vector<std::string>& problems);

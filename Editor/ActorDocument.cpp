@@ -132,7 +132,7 @@ namespace ActorFormat
 	{
 		// the order of Game/Assets/Actors/player.actor.json
 		static const std::vector<std::string> order = { "version", "id", "name", "body", "stats", "reactions", "phases", "neckTwist", "inputActions",
-			"effects", "events", "modes", "hitRules", "behavior" };
+			"effects", "events", "modes", "hitRules", "staggerWhen", "behavior" };
 		return order;
 	}
 

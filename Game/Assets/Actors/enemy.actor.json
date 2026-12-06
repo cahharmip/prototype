@@ -147,6 +147,26 @@
       "clock": "world"
     }
   ],
+  "hitRules": [
+    {
+      "when": [
+        {
+          "hit": "counterMove"
+        },
+        {
+          "current": "attacking",
+          "value": true
+        }
+      ],
+      "hitType": "Counter"
+    }
+  ],
+  "staggerWhen": [
+    {
+      "current": "hurtable",
+      "value": true
+    }
+  ],
   "behavior": {
     "isReadInput": true,
     "layers": [
@@ -416,6 +436,14 @@
             "name": "Attacking",
             "parent": "fight",
             "task": "EnemyAttack",
+            "params": [
+              {
+                "id": "attacking",
+                "name": "Attacking: a counter move counters it",
+                "type": "bool",
+                "default": true
+              }
+            ],
             "require": [
               {
                 "current": "canRunInStrike",
@@ -437,6 +465,14 @@
             "name": "Attacking",
             "parent": "fight",
             "task": "EnemyAttack",
+            "params": [
+              {
+                "id": "attacking",
+                "name": "Attacking: a counter move counters it",
+                "type": "bool",
+                "default": true
+              }
+            ],
             "require": [
               {
                 "current": "canRoarStrike",

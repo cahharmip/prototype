@@ -31,10 +31,19 @@ classDiagram
     BehaviorDef behaviorDef
     Behavior behavior
     vector~HitRule~ hitRules
+    vector~RequireTag~ staggerWhen
     ModeSet modes
     GameObject* body
     EventBoard* directorInbox
     Tick(input, frozen, steps, dt)
+    ClassifyHit(IncomingHit) HitClass
+  }
+  class HitClass {
+    hitType
+    staggerable
+  }
+  class IncomingHit {
+    counterMove
   }
   class Behavior {
     selects one state per tick
@@ -84,9 +93,13 @@ classDiagram
   ActorRuntime *-- EffectSet
   ActorRuntime *-- EventBoard
   ActorRuntime *-- InputActionSet
+  ActorRuntime ..> HitClass : ClassifyHit returns
+  ActorRuntime ..> IncomingHit : the hit rows see it during ClassifyHit
 ```
 
-- **Require tags** (`RequireTag`: input, stat, effect, event, current param, mode) are the only conditions. A state enters when
+- **Require tags** (`RequireTag`: input, stat, effect, event, current param, mode, hit) are the only conditions. A
+  `hit` row (`{ "hit": "counterMove" }`) is read only by `hitRules` and `staggerWhen`, where the hit reaching the body is in
+  view (`IncomingHit`); anywhere else the loader refuses it. A state enters when
   all its `require` rows hold and the current state may be left (`leaveWhen`, or `forced` for Hurt and Dead).
 - **Tasks** are the C++ part a state runs (`Game/Actor/Tasks/*Task.cpp`). One file per Task plus one line in
   `TaskList.cpp`. A state whose Task isn't written yet is a TODO: the selector logs "would enter" and skips it.

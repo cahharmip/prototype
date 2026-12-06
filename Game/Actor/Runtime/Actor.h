@@ -101,6 +101,7 @@ public:
 	BehaviorDef behaviorDef;
 	Behavior behavior;
 	std::vector<HitRule> hitRules;
+	std::vector<RequireTag> staggerWhen; // a hit adds stagger only while every row holds (empty = always)
 	// tester switches (see ModeDecl); rows read them, play never writes them. Per actor because the actor's own file
 	// declares the switch next to the rows that read it (where a mode lives is an open Director question, S3)
 	ModeSet modes;
@@ -118,6 +119,29 @@ public:
 		stats.SetEffects(&effects);
 		behavior.Bind(this, &behaviorDef);
 	}
+	// how this actor's body classifies a hit that reaches it, the same for every actor: the first "hitRules"
+	// entry whose rows hold names its type ("" = none: Normal), and the "staggerWhen" rows say whether it adds stagger.
+	// The "hit" rows see `hit` during this call only.
+	struct HitClass
+	{
+		std::string hitType;
+		bool staggerable = true;
+	};
+	HitClass ClassifyHit(const IncomingHit& hit)
+	{
+		behavior.SetIncomingHit(&hit);
+		HitClass result;
+		for (const HitRule& rule : hitRules)
+		{
+			if (!behavior.AllTrue(rule.when)) continue;
+			result.hitType = rule.hitType;
+			break;
+		}
+		result.staggerable = behavior.AllTrue(staggerWhen);
+		behavior.SetIncomingHit(nullptr);
+		return result;
+	}
+
 	int FindEventDecl(const std::string& eventId) const
 	{
 		for (size_t i = 0; i < eventDecls.size(); ++i) if (eventDecls[i].id == eventId) return (int)i;

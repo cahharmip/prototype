@@ -234,6 +234,11 @@ bool Behavior::TagTrue(const RequireTag& row, std::string* value) const
 		v = m_actor->modes.Choice(row.index) == row.option;
 		if (value) *value = m_actor->modes.Chosen(row.index).id;
 		break;
+	case RequireTag::Group::Hit:
+		// counterMove is the only hit fact today (the loader refuses any other)
+		v = m_incomingHit != nullptr && m_incomingHit->counterMove;
+		if (value) *value = m_incomingHit == nullptr ? "no hit in view" : v ? "yes" : "no";
+		break;
 	}
 	return v == row.expect;
 }

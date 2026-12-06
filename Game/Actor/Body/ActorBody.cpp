@@ -360,6 +360,7 @@ HitResult ActorBody::ClassifyHit(const std::vector<HitInfo>& hits)
 {
 	if (IsDead() || m_actor == nullptr) return HitResult{}; // a body on the floor takes no more hits
 	GameObject* hitBy = nullptr;
+	bool hitByCounterMove = false;
 	for (const HitInfo& info : hits)
 	{
 		if (IsAttackCollider(info.owner)) continue; // our own fists / knee
@@ -372,22 +373,27 @@ HitResult ActorBody::ClassifyHit(const std::vector<HitInfo>& hits)
 		if (it != m_lastHitAttackId.end() && it->second == attackId) continue;
 		m_lastHitAttackId[other] = attackId;
 		hitBy = info.collide->owner;
+		hitByCounterMove = otherAttacker->IsCounterAttack();
 	}
 	HitResult result{};
 	if (hitBy == nullptr) return result;
 	result.attacker = hitBy;
 	result.victim = this;
-	result.type = HitType::Normal;
-	for (const HitRule& rule : m_actor->hitRules)
-	{
-		if (!m_actor->behavior.AllTrue(rule.when)) continue;
-		result.type = rule.hitType == "Absorbed" ? HitType::Absorbed : HitType::PerfectDodge;
-		break;
-	}
+	const ActorRuntime::HitClass hitClass = m_actor->ClassifyHit(IncomingHit{ hitByCounterMove });
+	result.type = HitTypeOf(hitClass.hitType);
+	result.staggerable = hitClass.staggerable;
 	static const wchar_t* kNames[] = { L"None", L"Normal", L"Absorbed", L"Counter", L"PerfectDodge" };
 	Debug::Log(L"Actor " + Debug::ToWideString(m_actor->id.c_str()) + L": hit, " + kNames[(int)result.type] + L" (state " +
 		Debug::ToWideString(StateName()) + L")\n");
 	return result;
+}
+
+HitType ActorBody::HitTypeOf(const std::string& hitType)
+{
+	if (hitType == "Absorbed") return HitType::Absorbed;
+	if (hitType == "PerfectDodge") return HitType::PerfectDodge;
+	if (hitType == "Counter") return HitType::Counter;
+	return HitType::Normal; // the loader allows only those three words, and "" when no rule held
 }
 
 BaseCollider* ActorBody::FindCollider(const std::string& id) const

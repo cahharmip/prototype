@@ -19,16 +19,17 @@ class ActorRuntime;
 //   event      PerfectDodged is on the board this tick
 //   taskDone   the current state's Task says it is done
 //   mode       the tester mode rushGain is store (a switch the F1 panel flips; see ModeDecl in Actor.h)
+//   hit        the hit reaching the body is a counterMove (only in "hitRules" / "staggerWhen": see IncomingHit)
 // Everything is bound to an index at load (Q-12: ids, never display names), so a typo is a load problem.
 struct RequireTag
 {
-	enum class Group { Input, Stat, Effect, Current, Event, TaskDone, Mode };
+	enum class Group { Input, Stat, Effect, Current, Event, TaskDone, Mode, Hit };
 	enum class InputIs { Pressed, Held, Released };
 	enum class Op { Eq, Ne, Lt, Le, Gt, Ge };
 	Group group = Group::TaskDone;
 	int index = -1;               // input action / attribute / effect / mode
 	int option = -1;              // mode: the option the row asks for
-	std::string id;               // event id, current-state param id
+	std::string id;               // event id, current-state param id, hit fact
 	std::vector<int> currentSlot; // Current only: that param's slot in each state's schema (-1 = not declared there)
 	InputIs inputIs = InputIs::Pressed;
 	bool compare = false;         // attribute / current: compare with op + value; effect: compare stacks
@@ -37,6 +38,13 @@ struct RequireTag
 	bool valueIsMax = false;      // attribute: compare with the attribute's own max ("value": "max"), never a copy of it
 	bool expect = true;           // "not": true = the row holds when the thing is NOT so
 	std::string text;             // how the why-not trace names it, e.g. "effect adrenalineRush stacks >= 3"
+};
+
+// What a "hit" row can ask about the hit reaching the body. It is in view only while the body classifies that hit
+// (ActorRuntime::ClassifyHit); anywhere else no hit is in view and a "hit" row is false.
+struct IncomingHit
+{
+	bool counterMove = false; // the attacker's move is a counter move (IAttacker::IsCounterAttack)
 };
 
 // Data actions (D-10: the inspector's actions are data; the Task owns enter / update / exit).
@@ -136,6 +144,8 @@ public:
 	// for Tasks and the editor's sandbox
 	bool TagTrue(const RequireTag& row, std::string* value = nullptr) const;
 	bool AllTrue(const std::vector<RequireTag>& rows) const;
+	// the hit the "hit" rows see; null = none in view (ActorRuntime::ClassifyHit sets it for its own call only)
+	void SetIncomingHit(const IncomingHit* hit) { m_incomingHit = hit; }
 
 private:
 	LayerDef& Layer() const { return m_def->layers[0]; }
@@ -153,6 +163,7 @@ private:
 	int m_tick = 0;
 	bool m_trace = false;
 	std::string* m_traceSink = nullptr;
+	const IncomingHit* m_incomingHit = nullptr;
 	std::vector<bool> m_todoReported; // "would enter" once per time it becomes the winner, not every tick
 	float m_deltaTime = 0.0f;
 };

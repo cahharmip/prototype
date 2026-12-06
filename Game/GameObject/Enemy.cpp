@@ -333,18 +333,18 @@ void Enemy::SetupCollider()
 				Debug::ToWideString(SwingSideName(hitBySwing)) + L"), pushed toward its right " + Fixed2(seen.towardRight) +
 				L", back " + Fixed2(seen.towardBack) + L"\n");
 
-			// pure classification (S2a): what KIND of hit this is for this body. The damage, the stagger gauge and
-			// what follows are the Status resolver's verdict, read back in ReadVerdicts.
-			if (hitbyCounterMove && m_state == State::Attacking)
+			// pure classification: what type of hit this is for this body, by its actor file's "hitRules" and
+			// "staggerWhen" (a counter move while it attacks = Counter; no stagger while it already reacts), the same
+			// call as the player's body. The damage, the stagger gauge and what follows are the Status resolver's
+			// verdict, read back in ReadVerdicts.
+			if (m_actor == nullptr)
 			{
-				result.type = HitType::Counter;
+				result.type = HitType::Normal;
 				return result;
 			}
-			result.type = HitType::Normal;
-			// Stagger gauge: only a FULL gauge sends it to Hurt (even out of an attack: that's the reward).
-			// Already reacting (Hurt / Countered): the hit does damage only, unless the attacker's mode breaks it anyway.
-			State current = m_state;
-			result.staggerable = current != State::Hurt && current != State::Countered;
+			const ActorRuntime::HitClass hitClass = m_actor->ClassifyHit(IncomingHit{ hitbyCounterMove });
+			result.type = ActorBody::HitTypeOf(hitClass.hitType);
+			result.staggerable = hitClass.staggerable;
 			return result;
 		}
 	);
