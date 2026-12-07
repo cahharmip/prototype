@@ -50,7 +50,7 @@ namespace
 		case Type::Hitbox: return EditorStyle::kChipMode;
 		case Type::Tracking: return EditorStyle::kChipAttribute;
 		case Type::Param: return EditorStyle::kChipCurrent;
-		case Type::Vfx: return EditorStyle::kChipEvent;
+		case Type::Vfx: return EditorStyle::kChipSignal;
 		case Type::BodyReaction: return EditorStyle::kChipInput;
 		default: return EditorStyle::kChipEffect;
 		}

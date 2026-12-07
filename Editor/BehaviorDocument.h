@@ -17,8 +17,8 @@ namespace BehaviorFormat
 		std::vector<Pick> inputs;
 		std::vector<Pick> stats;
 		std::vector<Pick> effects;
-		std::vector<Pick> events;
-		size_t ownEvents = 0;
+		std::vector<Pick> signals;
+		size_t ownSignals = 0;
 		std::vector<Pick> params;
 		std::vector<Pick> modes;
 		std::vector<std::vector<Pick>> modeOptions;
@@ -52,7 +52,7 @@ namespace BehaviorFormat
 
 	std::string RowText(const OrderedJson& row, const Vocabulary& v);
 	std::string ActionText(const OrderedJson& action, const Vocabulary& v, const OrderedJson& state);
-	enum class RowKind { Input, Stat, Effect, Current, Event, TaskDone, Mode, Unknown };
+	enum class RowKind { Input, Stat, Effect, Current, Signal, TaskDone, Mode, Unknown };
 	RowKind KindOf(const OrderedJson& row);
 
 	std::vector<std::string> Warnings(const OrderedJson& doc);

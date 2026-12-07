@@ -143,10 +143,10 @@ flowchart TB
 
 | File | What it holds | Read by | Written by |
 |---|---|---|---|
-| `Actors/*.actor.json` | body, stats, reactions (push, bone bend), phases, holds, neck twist, tracking, controller and ground slam (the enemy), effects, events, input actions, behavior states, hit rules, stagger rows, counter box rows, verdict reactions | `ActorFile`, `FightCast`, `Enemy` (phases), `NeckTwist`, `HitHolds`, `GroundSlam`, `TargetMoves`, `EnemyAIController` | Actor tab (Settings card: those sections and every state's Task tuning) |
+| `Actors/*.actor.json` | body, stats, reactions (push, bone bend), phases, holds, neck twist, tracking, controller and ground slam (the enemy), effects, signals, input actions, behavior states, hit rules, stagger rows, counter box rows, damage reactions | `ActorFile`, `FightCast`, `Enemy` (phases), `NeckTwist`, `HitHolds`, `GroundSlam`, `TargetMoves`, `EnemyAIController` | Actor tab (Settings card: those sections and every state's Task tuning) |
 | `Timelines/<actor>/*.timeline` | clips + bars of one move | `TimelineFile` (Tasks, `ActorBody`) | Timeline tab |
 | `Cutscenes/*.cutscene` | beats + bars, end state, release, skip (the intro, the phase change) (**DataFile**) | `CutscenePlayer` | by hand |
-| `Tuning/status.json` | attack rows, hit type rows, Rage gains, verdict events | `StatusResolver` | by hand |
+| `Tuning/status.json` | attack rows, hit type rows, Rage gains, damage signals | `StatusResolver` | by hand |
 | `Tuning/director.json` | slow-motion numbers, contact, cue rows | `ScenarioDirector` | by hand |
 | `Tuning/screen_fx.json` | screen profiles (slow-mo look), hurt flash (**DataFile**) | `ScreenFxTuning` | F1 panel save |
 | `Tuning/hit_vfx.json` | hit VFX and splash per hit weight, spark brightness (**DataFile**) | `HitVfxTuning` | F1 panel save |

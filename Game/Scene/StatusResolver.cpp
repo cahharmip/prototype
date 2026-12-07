@@ -36,7 +36,7 @@ bool StatusResolver::Load(const std::string& path)
 
 	std::vector<AttackRow> attacks;
 	HitTypeRow hitTypes[5] = {};
-	std::vector<EventDecl> verdicts;
+	std::vector<SignalDecl> damageSignals;
 	RageRow rage;
 	if (problems.empty())
 	{
@@ -115,26 +115,26 @@ bool StatusResolver::Load(const std::string& path)
 				}
 			}
 		}
-		auto events = root.find("verdictEvents");
-		if (events == root.end() || !events->is_array()) problems.push_back("file: \"verdictEvents\" is missing");
+		auto signals = root.find("damageSignals");
+		if (signals == root.end() || !signals->is_array()) problems.push_back("file: \"damageSignals\" is missing");
 		else
-			for (size_t i = 0; i < events->size(); ++i)
+			for (size_t i = 0; i < signals->size(); ++i)
 			{
-				const std::string w = "verdictEvents[" + std::to_string(i) + "]";
-				const json& e = (*events)[i];
-				EventDecl d;
+				const std::string w = "damageSignals[" + std::to_string(i) + "]";
+				const json& e = (*signals)[i];
+				SignalDecl d;
 				std::string lifetime, clock;
 				if (!(text(e, "id", d.id, w) & text(e, "name", d.name, w) & text(e, "lifetime", lifetime, w) & text(e, "clock", clock, w))) continue;
-				if (!ParseLifetime(lifetime, d.lifetime) || d.lifetime == EventLifetime::DurationFrames)
-					problems.push_back(w + ": a verdict lives \"tick\" or \"untilConsumed\"");
+				if (!ParseLifetime(lifetime, d.lifetime) || d.lifetime == SignalLifetime::DurationFrames)
+					problems.push_back(w + ": a damage signal lives \"tick\" or \"untilConsumed\"");
 				if (!ParseClock(clock, d.clock)) problems.push_back(w + ": \"clock\" must be real / world / owner");
-				verdicts.push_back(d);
+				damageSignals.push_back(d);
 			}
 		for (const char* id : { kDamaged, kDied, kStaggerBroke, kFlinched, kCountered, kCounterLanded, kPerfectDodged, kAbsorbed, kHitLanded })
 		{
 			bool found = false;
-			for (const EventDecl& d : verdicts) found |= d.id == id;
-			if (!found) problems.push_back(std::string("verdictEvents: \"") + id + "\" is missing (the resolver posts it)");
+			for (const SignalDecl& d : damageSignals) found |= d.id == id;
+			if (!found) problems.push_back(std::string("damageSignals: \"") + id + "\" is missing (the resolver posts it)");
 		}
 	}
 
@@ -147,7 +147,7 @@ bool StatusResolver::Load(const std::string& path)
 	}
 	m_attacks = attacks;
 	for (int t = 0; t < 5; ++t) m_hitTypes[t] = hitTypes[t];
-	m_verdicts = verdicts;
+	m_damageSignals = damageSignals;
 	m_rage = rage;
 	m_draining.clear();
 	m_loaded = true;
@@ -181,10 +181,10 @@ bool StatusResolver::CheckActors(const std::vector<std::unique_ptr<ActorRuntime>
 	return false;
 }
 
-std::vector<std::string> StatusResolver::VerdictEventIds() const
+std::vector<std::string> StatusResolver::DamageSignalIds() const
 {
 	std::vector<std::string> ids;
-	for (const EventDecl& d : m_verdicts) ids.push_back(d.id);
+	for (const SignalDecl& d : m_damageSignals) ids.push_back(d.id);
 	return ids;
 }
 
@@ -198,12 +198,12 @@ const StatusResolver::AttackRow* StatusResolver::FindAttack(const std::string& t
 	return nullptr;
 }
 
-void StatusResolver::Post(GameObject* who, const char* eventId, const EventPayload& payload) const
+void StatusResolver::Post(GameObject* who, const char* signalId, const SignalPayload& payload) const
 {
 	IHitReceiver* receiver = dynamic_cast<IHitReceiver*>(who);
-	if (receiver == nullptr || receiver->Events() == nullptr) return;
-	for (const EventDecl& d : m_verdicts)
-		if (d.id == eventId) { receiver->Events()->Post(d.Make(payload)); return; }
+	if (receiver == nullptr || receiver->Signals() == nullptr) return;
+	for (const SignalDecl& d : m_damageSignals)
+		if (d.id == signalId) { receiver->Signals()->Post(d.Make(payload)); return; }
 }
 
 void StatusResolver::Write(GameObject* body, ActorStats& attributes, int slot, float value, const StatWriteKey& key) const
@@ -275,9 +275,9 @@ void StatusResolver::RefillHp(GameObject* body) const
 	Debug::Log(L"Status: " + Debug::ToWideString(r->ActorId()) + L" hp refilled to " + std::to_wstring((int)attrs->Max(slot)) + L"\n");
 }
 
-std::vector<StatusResult> StatusResolver::Resolve(const std::vector<HitResult>& hits)
+std::vector<DamageEvent> StatusResolver::Resolve(const std::vector<HitResult>& hits)
 {
-	std::vector<StatusResult> results;
+	std::vector<DamageEvent> results;
 	if (!m_loaded) return results;
 	const StatWriteKey key;
 
@@ -297,7 +297,7 @@ std::vector<StatusResult> StatusResolver::Resolve(const std::vector<HitResult>& 
 		IHitReceiver* victim = dynamic_cast<IHitReceiver*>(hit.victim);
 		if (hit.type == HitType::None || victim == nullptr || victim->Stats() == nullptr) continue;
 		ActorStats& attrs = *victim->Stats();
-		StatusResult result;
+		DamageEvent result;
 		result.attacker = hit.attacker;
 		result.victim = hit.victim;
 		result.type = hit.type;
@@ -327,8 +327,8 @@ std::vector<StatusResult> StatusResolver::Resolve(const std::vector<HitResult>& 
 		result.died = hpSlot >= 0 && hpJustBefore > 0.0f && result.hpAfter <= 0.0f;
 		result.phaseEnded = result.died && victim->PhasesLeft() > 0;
 
-		const EventPayload toVictim{ hit.attacker, hit.victim, victim->BodyCenter(), result.damage };
-		const EventPayload toAttacker{ hit.victim, hit.attacker, victim->BodyCenter(), result.damage };
+		const SignalPayload toVictim{ hit.attacker, hit.victim, victim->BodyCenter(), result.damage };
+		const SignalPayload toAttacker{ hit.victim, hit.attacker, victim->BodyCenter(), result.damage };
 		if (result.damage > 0.0f) Post(hit.victim, kDamaged, toVictim);
 		if (result.died) Post(hit.victim, kDied, toVictim);
 		if (result.staggerBroke) Post(hit.victim, kStaggerBroke, toVictim);

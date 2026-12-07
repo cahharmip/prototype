@@ -1,5 +1,5 @@
 #pragma once
-#include "Event.h"
+#include "Signal.h"
 #include "ParamTable.h"
 #include "Task.h"
 #include <memory>
@@ -10,7 +10,7 @@ class ActorRuntime;
 
 struct RequireTag
 {
-	enum class Group { Input, Stat, Effect, Current, Event, TaskDone, Mode, Hit };
+	enum class Group { Input, Stat, Effect, Current, Signal, TaskDone, Mode, Hit };
 	enum class InputIs { Pressed, Held, Released };
 	enum class Op { Eq, Ne, Lt, Le, Gt, Ge };
 	Group group = Group::TaskDone;

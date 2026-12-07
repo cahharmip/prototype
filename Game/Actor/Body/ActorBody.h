@@ -17,7 +17,7 @@
 #include "HitHolds.h"
 #include "NeckTwist.h"
 #include "TargetMoves.h"
-#include "VerdictReactions.h"
+#include "DamageReactions.h"
 #include <memory>
 #include <optional>
 #include <unordered_map>
@@ -29,7 +29,7 @@ class Animator;
 class BaseCollider;
 class BodyMotor;
 class Collider;
-class EventBoard;
+class SignalBoard;
 class MeshRenderer;
 class ParticleSystem;
 class Skeleton;
@@ -121,7 +121,7 @@ public:
 
 	ActorStats* Stats() override;
 	const EffectSet* Effects() const override;
-	EventBoard* Events() override;
+	SignalBoard* Signals() override;
 	const char* StateName() const override;
 	const char* ActorId() const override;
 	DirectX::XMFLOAT3 BodyCenter() const override;
@@ -144,7 +144,7 @@ public:
 
 	void SetTarget(GameObject* target) { m_target = target; }
 	void SetParticles(ParticleSystem* particles) { m_particles = particles; }
-	void SetDirectorInbox(EventBoard* inbox) { m_directorInbox = inbox; }
+	void SetDirectorInbox(SignalBoard* inbox) { m_directorInbox = inbox; }
 	const EnemyAttackEvents::Names& DirectorEventNames() const { return m_directorEventNames; }
 	const std::vector<std::string>& RefusedAttacks() const { return m_attackSet.Refused(); }
 	bool HasController() const { return m_controller != nullptr; }
@@ -194,7 +194,7 @@ private:
 	void AssembleParts();
 	Timeline* LoadStateTimeline(const std::string& name);
 	void UpdateComponentsInOldOrder(float deltaTime);
-	void ReadVerdicts();
+	void ReadDamageSignals();
 	void ApplyBodyReactions(float deltaTime);
 	void UpdateCounterBoxes();
 	void StartReaction(HitReaction::Kind kind);
@@ -234,7 +234,7 @@ private:
 	AttackSet m_attackSet;
 	TimelineFile::Bindings m_timelineBindings;
 	EnemyAttackEvents::Names m_directorEventNames;
-	VerdictReactions m_verdictReactions;
+	DamageReactions m_damageReactions;
 	HitHolds m_holds;
 	GroundSlam m_groundSlam;
 	BaseCollider* m_slamHitbox = nullptr;
@@ -247,12 +247,12 @@ private:
 	BodyReactionSet m_bodyReactions;
 	BodyBlow m_lastBlow{};
 	bool m_hasBlow = false;
-	std::vector<int> m_bodyEvents;
+	std::vector<int> m_bodySignals;
 	bool m_counterReleased = false;
 
 	GameObject* m_target = nullptr;
 	ParticleSystem* m_particles = nullptr;
-	EventBoard* m_directorInbox = nullptr;
+	SignalBoard* m_directorInbox = nullptr;
 	std::string m_pendingAttack = "attack";
 	float m_strafeSign = 1.0f;
 };

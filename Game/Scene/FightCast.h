@@ -22,10 +22,10 @@ struct FightCast
 	std::unique_ptr<ActorBody> enemy;
 	std::vector<RefusedActorFile> refused;
 
-	void Build(ID3D11Device* device, const std::vector<std::string>& externalEvents);
-	void Check(const std::vector<std::string>& externalEvents);
+	void Build(ID3D11Device* device, const std::vector<std::string>& externalSignals);
+	void Check(const std::vector<std::string>& externalSignals);
 	static std::vector<RefusedActorFile> RefusedFiles();
 
 private:
-	void Run(ID3D11Device* device, const std::vector<std::string>& externalEvents);
+	void Run(ID3D11Device* device, const std::vector<std::string>& externalSignals);
 };

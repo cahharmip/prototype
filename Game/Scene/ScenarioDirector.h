@@ -1,6 +1,6 @@
 #pragma once
 #include "../../Engine/Component/HitData.h"
-#include "../Actor/Runtime/Event.h"
+#include "../Actor/Runtime/Signal.h"
 #include "HitVfxTuning.h"
 #include "HitSparks.h"
 #include "ScreenFx.h"
@@ -27,11 +27,11 @@ public:
 	void SetScreenFx(ScreenFx* screen) { m_screen = screen; }
 	void SetAura(BodyAura* aura) { m_aura = aura; }
 	void SetCutscenes(CutscenePlayer* cutscenes) { m_cutscenes = cutscenes; }
-	void SetEventNames(std::vector<std::pair<std::string, std::string>> names) { m_eventNames = std::move(names); }
+	void SetEventNames(std::vector<std::pair<std::string, std::string>> names) { m_signalNames = std::move(names); }
 	void SetRefusedSources(std::vector<std::string> sources) { m_refusedSources = std::move(sources); }
 
-	EventBoard& Inbox() { return m_inbox; }
-	void Resolve(const std::vector<HitResult>& hits, const std::vector<StatusResult>& verdict);
+	SignalBoard& Inbox() { return m_inbox; }
+	void Resolve(const std::vector<HitResult>& hits, const std::vector<DamageEvent>& damageEvents);
 	void Update(float realDeltaTime);
 	void Reset();
 	void DrawTuningUI();
@@ -54,9 +54,9 @@ private:
 		std::string victimState;
 		std::string victimActor;
 		std::vector<std::string> victimEffects;
-		std::string verdict;
-		std::string event;
-		std::string eventName;
+		std::string damage;
+		std::string signal;
+		std::string signalName;
 		bool hasValue = false;
 		float value = 0.0f;
 		std::vector<DirectorAction> actions;
@@ -66,14 +66,14 @@ private:
 	{
 		GameObject* attacker = nullptr;
 		GameObject* victim = nullptr;
-		const Event* event = nullptr;
+		const Signal* signal = nullptr;
 		int hitStopFrames = 0;
 		DirectX::XMFLOAT3 hitDirection{};
 		bool hasSlowWindow = false;
 		SlowWindow slowWindow;
 	};
 
-	bool Matches(const Cue& cue, const HitResult& hit, const StatusResult* verdict) const;
+	bool Matches(const Cue& cue, const HitResult& hit, const DamageEvent* damage) const;
 	void Play(const Cue& cue, Context& ctx);
 	void PlayAction(const DirectorAction& action, Context& ctx);
 	DirectX::XMFLOAT3 ContactPoint(GameObject* attacker, GameObject* victim) const;
@@ -116,7 +116,7 @@ private:
 	CounterRun m_counter;
 	DodgeRun m_dodge;
 	WorldSlow m_worldSlow;
-	EventBoard m_inbox;
+	SignalBoard m_inbox;
 	MainCamera* m_camera = nullptr;
 	HitSparks m_sparks;
 	VfxLibrary* m_vfx = nullptr;
@@ -124,7 +124,7 @@ private:
 	ScreenFx* m_screen = nullptr;
 	BodyAura* m_aura = nullptr;
 	CutscenePlayer* m_cutscenes = nullptr;
-	std::vector<std::pair<std::string, std::string>> m_eventNames;
+	std::vector<std::pair<std::string, std::string>> m_signalNames;
 	std::vector<std::string> m_refusedSources;
 	std::string m_path;
 	std::string m_fileStatus;

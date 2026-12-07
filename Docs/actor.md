@@ -26,17 +26,17 @@ classDiagram
     id, name, file
     ActorStats stats
     EffectSet effects
-    EventBoard events
+    SignalBoard signals
     InputActionSet input
     BehaviorDef behaviorDef
     Behavior behavior
     vector~HitRule~ hitRules
     vector~RequireTag~ staggerWhen
-    vector~VerdictReaction~ verdictReactions
+    vector~DamageReaction~ damageReactions
     vector~RequireTag~ counterBoxWhen
     ModeSet modes
     GameObject* body
-    EventBoard* directorInbox
+    SignalBoard* directorInbox
     Tick(input, frozen, steps, dt)
     controller (the AI's presses, or null = the pad)
     ClassifyHit(IncomingHit) HitClass
@@ -48,7 +48,7 @@ classDiagram
   class IncomingHit {
     counterMove
   }
-  class VerdictReaction {
+  class DamageReaction {
     event, when
     reaction, counterHold
     post, replay, replayWhen
@@ -99,13 +99,13 @@ classDiagram
   ActorRuntime --> ActorBody : body
   ActorRuntime *-- ActorStats
   ActorRuntime *-- EffectSet
-  ActorRuntime *-- EventBoard
+  ActorRuntime *-- SignalBoard
   ActorRuntime *-- InputActionSet
   ActorRuntime ..> HitClass : ClassifyHit returns
   ActorRuntime ..> IncomingHit : the hit rows see it during ClassifyHit
 ```
 
-- **Require tags** (`RequireTag`: input, stat, effect, event, current param, mode, hit) are the only conditions. A
+- **Require tags** (`RequireTag`: input, stat, effect, signal, current param, mode, hit) are the only conditions. A
   `hit` row (`{ "hit": "counterMove" }`) is read only by `hitRules` and `staggerWhen`, where the hit reaching the body is in
   view (`IncomingHit`); anywhere else the loader refuses it. A state enters when
   all its `require` rows hold and the current state may be left (`leaveWhen`, or `forced` for Hurt and Dead).
@@ -147,7 +147,7 @@ classDiagram
 - Files written before the rename (`attributes`, `base`, `attribute`) still load in the game; the editor upgrades
   them to the new keys when it opens them (`ActorFormat::UpgradeKeys`), so the next save writes the new keys.
 - The editor's Actor tab shows every stat on one card (name, start value, unit, range).
-- **Events** have a lifetime and a clock; actors post to the Director's inbox and read verdict events next tick.
+- **Signals** have a lifetime and a clock; actors post to the Director's inbox and read damage signals next tick.
 - **Hierarchy:** `StateDef` has `parent` and `group`, and the file format has `layers[]`, but the runtime runs
   `layers[0]` only and the player's states are one flat list. The layered HFSM is designed, not built.
 
@@ -179,7 +179,7 @@ stateDiagram-v2
 | State | Task | Enters when |
 |---|---|---|
 | dead | Death | hp ≤ 0 (forced, final) |
-| hurt | Hurt | event Damaged (forced) |
+| hurt | Hurt | signal Damaged (forced) |
 | countering | Counter | counter pressed |
 | rageActivating | Pose | rage pressed, rage ≥ max, no Rage Mode |
 | fury | FuryStrike | attack pressed with 3 Adrenaline Rush stacks |

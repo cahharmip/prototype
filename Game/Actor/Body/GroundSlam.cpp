@@ -1,5 +1,5 @@
 #include "GroundSlam.h"
-#include "../Runtime/Event.h"
+#include "../Runtime/Signal.h"
 #include "../../../Engine/Core/ParticleSystem.h"
 #include "../../Data/DataProblems.h"
 #include "../../Data/DataReader.h"
@@ -52,7 +52,7 @@ void GroundSlam::Read(const std::string& actorFile)
 		const nlohmann::json& section = root["groundSlam"];
 		DataReader reader(section, "groundSlam", problems);
 		reader.Text("box", m_tuning.box);
-		reader.Text("event", m_tuning.event);
+		reader.Text("signal", m_tuning.signal);
 		reader.Color("color", m_tuning.color);
 		reader.Number("feetLift", m_tuning.feetLift, 0.0f, 1.0f);
 		reader.Whole("ringPoints", m_tuning.ringPoints, 0, 64);
@@ -67,16 +67,16 @@ void GroundSlam::Read(const std::string& actorFile)
 	m_on = true;
 }
 
-void GroundSlam::Land(DirectX::XMFLOAT3 center, float feetY, float radius, ParticleSystem* particles, EventBoard* directorInbox,
+void GroundSlam::Land(DirectX::XMFLOAT3 center, float feetY, float radius, ParticleSystem* particles, SignalBoard* directorInbox,
 	GameObject* source) const
 {
 	if (particles == nullptr) return;
 	const float groundY = feetY + m_tuning.feetLift;
 	if (directorInbox != nullptr)
 	{
-		Event landed;
-		landed.id = m_tuning.event;
-		landed.lifetime = EventLifetime::Tick;
+		Signal landed;
+		landed.id = m_tuning.signal;
+		landed.lifetime = SignalLifetime::Tick;
 		landed.clock = DurationClock::World;
 		landed.payload = { source, nullptr, { center.x, groundY, center.z }, 0.0f };
 		directorInbox->Post(landed);

@@ -55,11 +55,11 @@ sequenceDiagram
   ER-->>D: HitResults (each victim classifies its own hit)
   D->>SR: Resolve(hits)
   SR-->>D: StatusResults (HP, stagger, Rage written here only)
-  D->>SD: Resolve(hits, verdict)
+  D->>SD: Resolve(hits, damageEvents)
   SD->>SD: first matching cue row → actions on receivers
   D->>D: Director.Update, HitMotion, VFX, particles, ScreenFx, HUD
 ```
 
 Why this order: every hit of the tick is collected before anything is decided, so a trade or a counter never
 depends on which object updated first. Only the Status resolver writes stats; the Director only tells
-receivers what to play. Events posted this tick (verdict events) are read by the actors' rows on the next tick.
+receivers what to play. Signals posted this tick (damage signals) are read by the actors' rows on the next tick.

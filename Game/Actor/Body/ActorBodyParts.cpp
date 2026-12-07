@@ -22,7 +22,7 @@
 
 namespace
 {
-	const char* kBodyEvents[] = { "Down", "PhaseLeft", "CounterReleased" };
+	const char* kBodySignals[] = { "Down", "PhaseLeft", "CounterReleased" };
 
 	HitReaction::Kind ReactionKind(const std::string& name)
 	{
@@ -174,11 +174,11 @@ bool ActorBody::BindParts(std::vector<std::string>& problems)
 	const size_t before = problems.size();
 	if (m_actor == nullptr) return true;
 	ActorRuntime& actor = *m_actor;
-	m_bodyEvents.clear();
-	for (const char* id : kBodyEvents)
+	m_bodySignals.clear();
+	for (const char* id : kBodySignals)
 	{
-		m_bodyEvents.push_back(actor.FindEventDecl(id));
-		if (m_controller != nullptr && m_bodyEvents.back() < 0) problems.push_back(std::string("events: no \"") + id + "\" (its body posts it for its behavior's rows)");
+		m_bodySignals.push_back(actor.FindSignalDecl(id));
+		if (m_controller != nullptr && m_bodySignals.back() < 0) problems.push_back(std::string("signals: no \"") + id + "\" (its body posts it for its behavior's rows)");
 	}
 	if (m_controller != nullptr)
 	{
@@ -187,22 +187,22 @@ bool ActorBody::BindParts(std::vector<std::string>& problems)
 		for (const char* id : { "hp", "stagger", "staggerMax" })
 			if (actor.stats.Find(id) < 0) problems.push_back(std::string("stats: no \"") + id + "\" (its stagger gauge and HP)");
 	}
-	if (!actor.verdictReactions.empty())
+	if (!actor.damageReactions.empty())
 	{
-		VerdictReactions::Body body;
+		DamageReactions::Body body;
 		body.startReaction = [this](HitReaction::Kind kind) { StartReaction(kind); };
 		body.startCounterHold = [this] { m_holds.StartCounterHold(*m_playlist); };
 		body.hasTimeline = [this](const std::string& timeline) { return IsStateTimeline(timeline); };
 		body.replay = [this](const std::string& timeline) { m_playlist->Play(timeline, true); };
 		body.isDead = [this] { return IsDead(); };
-		m_verdictReactions.Bind(actor, body, problems);
+		m_damageReactions.Bind(actor, body, problems);
 	}
 	return problems.size() == before;
 }
 
 void ActorBody::Update(float deltaTime)
 {
-	if (m_actor != nullptr && !m_actor->verdictReactions.empty()) ReadVerdicts();
+	if (m_actor != nullptr && !m_actor->damageReactions.empty()) ReadDamageSignals();
 	const bool reacting = m_holds.IsFuryHeld() && StateParamOn("timeUnderFury");
 	const bool attackBoxesOff = StateParamOn("attackBoxesOff");
 	const float bodyTime = m_holds.BodyTime(deltaTime, reacting);
@@ -233,17 +233,17 @@ void ActorBody::UpdateComponentsInOldOrder(float deltaTime)
 	m_motor->Update(deltaTime);
 }
 
-void ActorBody::ReadVerdicts()
+void ActorBody::ReadDamageSignals()
 {
-	EventBoard& board = m_actor->events;
+	SignalBoard& board = m_actor->signals;
 	board.BeginTick();
 	const std::wstring who = Debug::ToWideString(m_actor->id.c_str());
 	const int hp = m_actor->stats.Find(kHpStat);
-	if (const Event* damaged = board.Find(StatusResolver::kDamaged); damaged != nullptr && hp >= 0)
+	if (const Signal* damaged = board.Find(StatusResolver::kDamaged); damaged != nullptr && hp >= 0)
 		Debug::Log(who + L" : HP " + std::to_wstring((int)m_actor->stats.Value(hp)) + L"/" + std::to_wstring((int)m_actor->stats.Max(hp)) +
 			L" (-" + std::to_wstring((int)damaged->payload.value) + L")\n");
 	if (board.Has(StatusResolver::kDied)) Debug::Log(who + L" : dead\n");
-	m_verdictReactions.Run(board);
+	m_damageReactions.Run(board);
 }
 
 void ActorBody::UpdateCounterBoxes()
@@ -369,9 +369,9 @@ float& ActorBody::SlamRadius()
 void ActorBody::PostToDirector(const char* id, const std::string& name)
 {
 	if (m_directorInbox == nullptr) return;
-	Event e;
+	Signal e;
 	e.id = id;
-	e.lifetime = EventLifetime::Tick;
+	e.lifetime = SignalLifetime::Tick;
 	e.clock = DurationClock::World;
 	e.payload.source = this;
 	e.payload.other = m_target;

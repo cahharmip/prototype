@@ -1,7 +1,7 @@
 #pragma once
 #include "../../Engine/Component/HitData.h"
 #include "../Actor/Runtime/ActorStats.h"
-#include "../Actor/Runtime/Event.h"
+#include "../Actor/Runtime/Signal.h"
 #include <memory>
 #include <string>
 #include <vector>
@@ -9,7 +9,7 @@
 class ActorRuntime;
 class EventBus;
 
-struct StatusResult
+struct DamageEvent
 {
 	GameObject* attacker = nullptr;
 	GameObject* victim = nullptr;
@@ -30,13 +30,13 @@ public:
 	bool IsLoaded() const { return m_loaded; }
 	void SetEventBus(EventBus* bus) { m_eventBus = bus; }
 	bool CheckActors(const std::vector<std::unique_ptr<ActorRuntime>>& actors);
-	std::vector<StatusResult> Resolve(const std::vector<HitResult>& hits);
+	std::vector<DamageEvent> Resolve(const std::vector<HitResult>& hits);
 	void DrainMeters(const std::vector<GameObject*>& bodies);
 	void RefillHp(GameObject* body) const;
 	const std::string& RageStat() const { return m_rage.stat; }
 	const std::string& ModeEffectTag() const { return m_rage.modeEffectTag; }
 
-	std::vector<std::string> VerdictEventIds() const;
+	std::vector<std::string> DamageSignalIds() const;
 
 	static constexpr const char* kDamaged = "Damaged";
 	static constexpr const char* kDied = "Died";
@@ -52,7 +52,7 @@ private:
 	struct AttackRow { std::string tag; float damage = 1.0f; float stagger = 1.0f; bool breaksStagger = false; };
 	struct HitTypeRow { float damageScale = 1.0f; bool addsStagger = false; };
 	const AttackRow* FindAttack(const std::string& tag) const;
-	void Post(GameObject* who, const char* eventId, const EventPayload& payload) const;
+	void Post(GameObject* who, const char* signalId, const SignalPayload& payload) const;
 	void Write(GameObject* body, ActorStats& attributes, int slot, float value, const StatWriteKey& key) const;
 
 	struct RageRow
@@ -75,5 +75,5 @@ private:
 	std::string m_damageDealt = "damageDealt", m_damageTaken = "damageTaken";
 	std::vector<AttackRow> m_attacks;
 	HitTypeRow m_hitTypes[5];
-	std::vector<EventDecl> m_verdicts;
+	std::vector<SignalDecl> m_damageSignals;
 };

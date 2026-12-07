@@ -17,7 +17,7 @@ namespace
 			std::string handOver;
 			if (TaskTuning::Text(tuning, "handOverParam", handOver, problems)) m_handOver.Bind(schema, instance, handOver, problems);
 			TaskTuning::Text(tuning, "attackTag", m_tuning.attackTag, problems);
-			TaskTuning::Text(tuning, "endEvent", m_tuning.endEvent, problems);
+			TaskTuning::Text(tuning, "endSignal", m_tuning.endSignal, problems);
 			TaskTuning::Num(tuning, "turnSpeed", m_tuning.turnSpeed, problems);
 			TaskTuning::Num(tuning, "strikeRange", m_tuning.strikeRange, problems);
 			auto strikes = tuning.find("strikes");
@@ -36,8 +36,8 @@ namespace
 			m_actor = &actor;
 			m_body = TaskTuning::BodyOf(actor);
 			if (m_body == nullptr) return;
-			if (actor.FindEventDecl(m_tuning.endEvent) < 0)
-				problems.push_back("tuning \"endEvent\": \"" + m_tuning.endEvent + "\" is not one of the actor's events");
+			if (actor.FindSignalDecl(m_tuning.endSignal) < 0)
+				problems.push_back("tuning \"endSignal\": \"" + m_tuning.endSignal + "\" is not one of the actor's signals");
 			for (size_t i = 0; i < m_tuning.strikes.size(); ++i)
 			{
 				Strike& s = m_tuning.strikes[i];
@@ -65,9 +65,9 @@ namespace
 
 		void Exit(TaskContext&) override
 		{
-			const int decl = m_actor != nullptr ? m_actor->FindEventDecl(m_tuning.endEvent) : -1;
+			const int decl = m_actor != nullptr ? m_actor->FindSignalDecl(m_tuning.endSignal) : -1;
 			if (decl >= 0 && m_actor->directorInbox != nullptr)
-				m_actor->directorInbox->Post(m_actor->eventDecls[decl].Make({ m_actor->body, nullptr, {}, 0.0f }));
+				m_actor->directorInbox->Post(m_actor->signalDecls[decl].Make({ m_actor->body, nullptr, {}, 0.0f }));
 		}
 
 		bool Done() const override
@@ -113,7 +113,7 @@ namespace
 		struct Tuning
 		{
 			std::string attackTag;
-			std::string endEvent;
+			std::string endSignal;
 			float turnSpeed = 0.0f;
 			float strikeRange = 0.0f;
 			std::vector<Strike> strikes;

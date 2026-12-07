@@ -12,7 +12,7 @@ A feature as the player or the designer sees it → the files that make it.
 | Fury Attack | `Game/Actor/Tasks/FuryStrikeTask.cpp`, `Timelines/player/fury_*.timeline`, `fury_started` row in `director.json` |
 | Rage Mode | `rageMode` effect + `rageActivating` state in `player.actor.json`, `Game/Actor/Tasks/PoseTask.cpp`, `Game/Scene/RageGauge.h`, rage rows in `status.json` |
 | Hurt, death | `Game/Actor/Tasks/HurtTask.cpp`, `Game/Actor/Tasks/DeathTask.cpp` |
-| Damage, stagger, verdicts | `Game/Scene/StatusResolver.cpp`, `Tuning/status.json` |
+| Damage, stagger, damage signals | `Game/Scene/StatusResolver.cpp`, `Tuning/status.json` |
 | Hit stop, slow-mo, camera hits, VFX | `Game/Scene/ScenarioDirector.cpp`, `Tuning/director.json`, `Game/Scene/ScreenFx.cpp`, `Engine/Core/VfxLibrary.h` |
 | World slow (Time Channel) | `Engine/Core/GameTime.h`, `time.WorldSlow` in `ScenarioDirector.cpp` |
 | Enemy AI and attacks | `behavior` in `enemy.actor.json` (its states), `Game/Actor/Tasks/Enemy*Task.cpp`, `Game/GameObject/EnemyAIController.cpp` (its presses and picks), `Game/Actor/Body/TargetMoves.cpp` (run, strafe, turn), `Game/Actor/Body/ActorBodyParts.cpp` (its body's parts), `Timelines/enemy/*.timeline`, `Game/Actor/Motions/TargetTracking.cpp` |

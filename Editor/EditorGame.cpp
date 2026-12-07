@@ -49,7 +49,7 @@ public:
 		MotionRegistry::RegisterGameMotions();
 		m_status.Load(kStatusPath);
 		ActorLoadContext actorContext;
-		actorContext.externalEvents = m_status.VerdictEventIds();
+		actorContext.externalSignals = m_status.DamageSignalIds();
 		m_workspace.Configure(actorContext);
 		m_preview.Init(device, context, renderer);
 		m_workspace.LoadFolder(kActorsFolder);

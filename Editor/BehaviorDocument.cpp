@@ -81,8 +81,8 @@ namespace BehaviorFormat
 		AddPicks(doc, "inputActions", v.inputs);
 		AddPicks(doc, "stats", v.stats);
 		AddPicks(doc, "effects", v.effects);
-		AddPicks(doc, "events", v.events);
-		v.ownEvents = v.events.size();
+		AddPicks(doc, "signals", v.signals);
+		v.ownSignals = v.signals.size();
 		AddPicks(doc, "modes", v.modes);
 		if (auto ms = doc.find("modes"); ms != doc.end() && ms->is_array())
 			for (const auto& m : *ms)
@@ -91,8 +91,8 @@ namespace BehaviorFormat
 					v.modeOptions.emplace_back();
 					AddPicks(m, "options", v.modeOptions.back());
 				}
-		for (const std::string& e : context.externalEvents)
-			if (std::none_of(v.events.begin(), v.events.end(), [&](const Pick& p) { return p.id == e; })) v.events.push_back({ e, e });
+		for (const std::string& e : context.externalSignals)
+			if (std::none_of(v.signals.begin(), v.signals.end(), [&](const Pick& p) { return p.id == e; })) v.signals.push_back({ e, e });
 		if (const OrderedJson* states = States(doc, layer))
 			for (const auto& s : *states)
 				if (auto ps = s.find("params"); ps != s.end() && ps->is_array())
@@ -294,7 +294,7 @@ namespace BehaviorFormat
 		if (row.contains("stat")) return RowKind::Stat;
 		if (row.contains("effect")) return RowKind::Effect;
 		if (row.contains("current")) return RowKind::Current;
-		if (row.contains("event")) return RowKind::Event;
+		if (row.contains("signal")) return RowKind::Signal;
 		if (row.contains("taskDone")) return RowKind::TaskDone;
 		if (row.contains("mode")) return RowKind::Mode;
 		return RowKind::Unknown;
@@ -323,7 +323,7 @@ namespace BehaviorFormat
 		case RowKind::Current:
 			t = v.NameOf(v.params, Text(row, "current")) + Compare(row, row.value("value", OrderedJson())) + Number(row.value("value", OrderedJson()));
 			break;
-		case RowKind::Event: t = v.NameOf(v.events, Text(row, "event")) + " happened"; break;
+		case RowKind::Signal: t = v.NameOf(v.signals, Text(row, "signal")) + " happened"; break;
 		case RowKind::TaskDone: t = std::string(kTaskLabel) + " finished"; break;
 		case RowKind::Mode: t = v.NameOf(v.modes, Text(row, "mode")) + " is " + v.NameOf(v.OptionsOf(Text(row, "mode")), Text(row, "is")); break;
 		default: t = "(unreadable condition)"; break;
@@ -336,8 +336,8 @@ namespace BehaviorFormat
 		const std::string what = Text(action, "do");
 		if (what == "AddEffect") return "Add effect " + v.NameOf(v.effects, Text(action, "effect"));
 		if (what == "RemoveEffect") return "Remove effect " + v.NameOf(v.effects, Text(action, "effect"));
-		if (what == "Post") return "Send " + v.NameOf(v.events, Text(action, "event")) + (Text(action, "to") == "director" ? " to the Director" : " to itself");
-		if (what == "Consume") return "Use up " + v.NameOf(v.events, Text(action, "event"));
+		if (what == "Post") return "Send " + v.NameOf(v.signals, Text(action, "signal")) + (Text(action, "to") == "director" ? " to the Director" : " to itself");
+		if (what == "Consume") return "Use up " + v.NameOf(v.signals, Text(action, "signal"));
 		if (what == "SetParam") return "Set " + v.NameOf(v.params, Text(action, "param")) + " to " + Number(action.value("value", OrderedJson()));
 		if (what == "ClearInputBuffer") return "Forget buffered buttons";
 		(void)state;
@@ -424,7 +424,7 @@ namespace BehaviorFormat
 		case RowKind::Stat: return has(v.stats, Text(row, "stat"));
 		case RowKind::Effect: return has(v.effects, Text(row, "effect"));
 		case RowKind::Current: return has(v.params, Text(row, "current"));
-		case RowKind::Event: return has(v.events, Text(row, "event"));
+		case RowKind::Signal: return has(v.signals, Text(row, "signal"));
 		case RowKind::TaskDone: return true;
 		case RowKind::Mode: return has(v.OptionsOf(Text(row, "mode")), Text(row, "is"));
 		default: return false;

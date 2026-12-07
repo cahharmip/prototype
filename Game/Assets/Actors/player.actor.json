@@ -202,7 +202,7 @@
       ]
     }
   ],
-  "events": [
+  "signals": [
     { "id": "FuryEnded", "name": "Fury ended", "lifetime": "tick", "clock": "real" },
     { "id": "FuryStarted", "name": "Fury started", "lifetime": "tick", "clock": "real" },
     { "id": "PlayerAttackStarted", "name": "Attack started", "lifetime": "tick", "clock": "real" },
@@ -265,7 +265,7 @@
             "task": "Hurt",
             "forced": true,
             "leaveWhen": "never",
-            "require": [{ "event": "Damaged" }],
+            "require": [{ "signal": "Damaged" }],
             "onEnter": [{ "do": "ClearInputBuffer" }],
             "exit": [{ "taskDone": true }],
             "tuning": { "clip": "hurt" }
@@ -302,7 +302,7 @@
               "clip": "counter_prepare",
               "frames": 36,
               "releaseFrame": 14,
-              "releaseEvent": "RageStarted",
+              "releaseSignal": "RageStarted",
               "turnSpeed": 30,
               "armorParam": "armor",
               "armor": { "start": 0, "end": 36 }
@@ -327,11 +327,11 @@
             ],
             "onEnter": [
               { "do": "RemoveEffect", "effect": "adrenalineRush" },
-              { "do": "Post", "event": "FuryStarted", "to": "director" }
+              { "do": "Post", "signal": "FuryStarted", "to": "director" }
             ],
             "tuning": {
               "attackTag": "player.fury",
-              "endEvent": "FuryEnded",
+              "endSignal": "FuryEnded",
               "turnSpeed": 30,
               "strikeRange": 1.0,
               "handOverParam": "handOver",
@@ -361,7 +361,7 @@
             ],
             "require": [{ "input": "attack", "is": "pressed" }],
             "leaveWhen": [{ "current": "cancelWindow", "value": true }],
-            "onEnter": [{ "do": "Post", "event": "PlayerAttackStarted", "to": "director" }],
+            "onEnter": [{ "do": "Post", "signal": "PlayerAttackStarted", "to": "director" }],
             "exit": [{ "taskDone": true }],
             "tuning": {
               "comboParam": "comboStep",
@@ -395,7 +395,7 @@
             ],
             "require": [{ "input": "heavy", "is": "pressed" }],
             "leaveWhen": [{ "current": "cancelWindow", "value": true }],
-            "onEnter": [{ "do": "Post", "event": "PlayerAttackStarted", "to": "director" }],
+            "onEnter": [{ "do": "Post", "signal": "PlayerAttackStarted", "to": "director" }],
             "exit": [{ "taskDone": true }],
             "tuning": {
               "comboParam": "comboStep",
@@ -429,28 +429,28 @@
             "exit": [{ "taskDone": true }],
             "reactions": [
               {
-                "when": [{ "event": "PerfectDodged" }, { "mode": "rushGain", "is": "auto" }],
+                "when": [{ "signal": "PerfectDodged" }, { "mode": "rushGain", "is": "auto" }],
                 "do": [
                   { "do": "AddEffect", "effect": "adrenalineRush" },
-                  { "do": "Consume", "event": "PerfectDodged" }
+                  { "do": "Consume", "signal": "PerfectDodged" }
                 ]
               },
               {
-                "when": [{ "event": "PerfectDodged" }, { "mode": "rushGain", "is": "store" }],
+                "when": [{ "signal": "PerfectDodged" }, { "mode": "rushGain", "is": "store" }],
                 "do": [
-                  { "do": "Post", "event": "RushReady", "to": "self" },
-                  { "do": "Consume", "event": "PerfectDodged" }
+                  { "do": "Post", "signal": "RushReady", "to": "self" },
+                  { "do": "Consume", "signal": "PerfectDodged" }
                 ]
               },
               {
                 "when": [
-                  { "event": "RushReady" },
+                  { "signal": "RushReady" },
                   { "input": "store", "is": "pressed" },
                   { "mode": "rushGain", "is": "store" }
                 ],
                 "do": [
                   { "do": "AddEffect", "effect": "adrenalineRush" },
-                  { "do": "Consume", "event": "RushReady" }
+                  { "do": "Consume", "signal": "RushReady" }
                 ]
               }
             ],

@@ -5,9 +5,9 @@
 #include <vector>
 
 class ActorRuntime;
-class EventBoard;
+class SignalBoard;
 
-class VerdictReactions
+class DamageReactions
 {
 public:
 	struct Body
@@ -20,7 +20,7 @@ public:
 	};
 
 	void Bind(ActorRuntime& actor, const Body& body, std::vector<std::string>& problems);
-	void Run(const EventBoard& verdicts);
+	void Run(const SignalBoard& board);
 
 private:
 	ActorRuntime* m_actor = nullptr;

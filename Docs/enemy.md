@@ -43,10 +43,10 @@ state's rows ask for (`current: canRoar` …); the four reactions take it from a
 
 | State (id) | Task | Rows (all must hold) | Leaves by |
 |---|---|---|---|
-| dead | EnemyDeath | event Down, not PhaseLeft | never (final) |
-| phaseBreak | EnemyPhaseBreak | event Down, event PhaseLeft | exit: not Down, engage held |
-| countered | EnemyCountered | event CounterReleased, not Down, current counterable | exit: task done |
-| hurt | EnemyHurt | event Staggered, not Down, current hurtable | exit: task done |
+| dead | EnemyDeath | signal Down, not PhaseLeft | never (final) |
+| phaseBreak | EnemyPhaseBreak | signal Down, signal PhaseLeft | exit: not Down, engage held |
+| countered | EnemyCountered | signal CounterReleased, not Down, current counterable | exit: task done |
+| hurt | EnemyHurt | signal Staggered, not Down, current hurtable | exit: task done |
 | idle | EnemyIdle | current canIdle, not engage held | the rows of a next state |
 | roaring | EnemyRoar | current canRoar, roar pressed | the rows of a next state |
 | approaching | EnemyApproach | current canApproach, engage held, approach pressed | the rows of a next state |
@@ -56,7 +56,7 @@ state's rows ask for (`current: canRoar` …); the four reactions take it from a
 
 - **Who presses what:** its AI controller presses `engage` (held while it has a target), `roar`, `approach` and
   `strike` every tick (see Decisions below). Its body posts `Down`, `PhaseLeft` and `CounterReleased` on its own
-  board every tick they hold (tick lifetime); "Staggered" is posted by its verdict reactions (below).
+  board every tick they hold (tick lifetime); "Staggered" is posted by its damage reactions (below).
 - **Where it steps:** inside its body's update (its body key `behaviorInBody`, until RF-4c-8b): between its animator and
   its timelines, with the time its parts get (none while a Fury holds it), and its colliders before its pose.
 - The Attacking state is two leaves (an OR is two states): after a run-in, or after a roar. Both are named Attacking.
@@ -72,7 +72,7 @@ state's rows ask for (`current: canRoar` …); the four reactions take it from a
   wind-up yaw offset), `controller` (attack range, cooldown, run-in distance), `neckTwist`, `holds`, `groundSlam`,
   `phases`, and its states' Task tuning (Approaching `runSpeed`, Strafing `speed` / `flip`). The F1 Enemy panel keeps
   only test tools and read-outs (Next attack, Test slam ring, Test flinch, the stagger points, the bend panel).
-- **What it does with a verdict** (`Game/Actor/Body/VerdictReactions.h`): its file's `verdictReactions`, read at the
+- **What it does with a damage signal** (`Game/Actor/Body/DamageReactions.h`): its file's `damageReactions`, read at the
   start of its update. `Countered` starts the countered bend and the counter hold; `StaggerBroke` (unless it is
   Countered: its `counterable` param) posts "Staggered", starts the hurt bend, and plays the hurt clip again when it is
   already in it (its `hurtable` param is false there); `Flinched` starts the flinch.
@@ -134,9 +134,9 @@ classDiagram
     AfterUpdate(playlist, attackBoxes, reacting)
     HitStopped(playlist)
   }
-  class VerdictReactions {
+  class DamageReactions {
     Bind(actor, body, problems)
-    Run(verdicts)
+    Run(board)
   }
   ActorBody *-- HitHolds : counter and Fury holds
   class AttackBoxes {
@@ -146,7 +146,7 @@ classDiagram
     AfterTimeline(opened)
   }
   class GroundSlam {
-    Tuning: box, event, color, ringPoints, bursts
+    Tuning: box, signal, color, ringPoints, bursts
     Read(actorFile)
     Land(center, feetY, radius, particles, inbox, source)
   }
@@ -171,8 +171,8 @@ classDiagram
   }
   ActorBody *-- BodyPhases : its phases
   ActorBody *-- GroundSlam : its file's groundSlam
-  ActorBody *-- VerdictReactions : its file's verdictReactions
-  VerdictReactions ..> ActorRuntime : reads verdictReactions, rows, posts
+  ActorBody *-- DamageReactions : its file's damageReactions
+  DamageReactions ..> ActorRuntime : reads damageReactions, rows, posts
   ActorBody --> ActorRuntime : its behavior, input actions, board
   Task <|-- EnemyTask
   EnemyTask <|-- EnemyIdleTask
@@ -200,7 +200,7 @@ sequenceDiagram
   participant E as ActorBody (enemy)
   participant D as ScenarioDirector
   participant C as CutscenePlayer
-  S->>D: verdict died + phaseEnded (PhasesLeft() > 0)
+  S->>D: damage event died + phaseEnded (PhasesLeft() > 0)
   D->>C: phase_line row: cutscene.Play("phase2")
   E->>E: PhaseBreak (hurt clip, held)
   C->>E: break: both placed on their spots, a cut (1.0 s)
@@ -281,7 +281,7 @@ classDiagram
 
 `HitReaction::Push` turns the attacker → enemy direction toward the attack's side (left / right / straight, set per
 attack) by `reactions.push.sideSwingDegrees`; that push is also the hit's `direction` (the Director's knockback). The
-enemy keeps the last blow (push + the way it faced) and, when the verdict says how it takes it (flinch, hurt,
+enemy keeps the last blow (push + the way it faced) and, when the damage signal says how it takes it (flinch, hurt,
 countered), starts its body reactions from it (`BodyReactionSet`). Today the only one is the bone bend.
 
 ```mermaid
@@ -322,7 +322,7 @@ sequenceDiagram
   participant B as BoneBend
   participant T as hurt / countered clip track
   E->>E: hit lambda: push (sideSwingDegrees), keep the blow
-  E->>S: verdict read: Start(blow, flinch / hurt / countered)
+  E->>S: damage signal read: Start(blow, flinch / hurt / countered)
   S->>B: Start: HitReaction::Read → the lean for that kind
   T->>S: ApplyClip(kind, progress) at the clip's frame (holds with the clip)
   S->>B: Pose the listed bones, in file order

@@ -35,7 +35,7 @@ namespace
 		std::initializer_list<const char*> numbers;
 		std::initializer_list<const char*> texts;
 		bool forHits;
-		bool forEvents;
+		bool forSignals;
 	};
 	const ActionSpec kActions[] = {
 		{ "time.HitStop", { "frames" }, {}, true, true },
@@ -162,7 +162,7 @@ bool ScenarioDirector::Load(const std::string& path)
 					const std::string& k = it.key();
 					if (k == "value")
 					{
-						if (!it->is_number()) { problems.push_back(where + ".when.value must be a number (the event's value)"); continue; }
+						if (!it->is_number()) { problems.push_back(where + ".when.value must be a number (the signal's value)"); continue; }
 						cue.hasValue = true;
 						cue.value = it->get<float>();
 						continue;
@@ -185,32 +185,32 @@ bool ScenarioDirector::Load(const std::string& path)
 					else if (k == "attackTag") cue.attackTag = v;
 					else if (k == "victimState") cue.victimState = v;
 					else if (k == "victimActor") cue.victimActor = v;
-					else if (k == "verdict")
+					else if (k == "damage")
 					{
 						if (v != "died" && v != "phaseEnded" && v != "staggerBroke" && v != "flinched" && v != "hpLost")
-							problems.push_back(where + ": verdict must be died / phaseEnded / staggerBroke / flinched / hpLost");
-						cue.verdict = v;
+							problems.push_back(where + ": damage must be died / phaseEnded / staggerBroke / flinched / hpLost");
+						cue.damage = v;
 					}
-					else if (k == "event") cue.event = v;
-					else if (k == "name") cue.eventName = v;
+					else if (k == "signal") cue.signal = v;
+					else if (k == "name") cue.signalName = v;
 					else problems.push_back(where + ": unknown \"when\" key \"" + k + "\"");
 				}
-				const bool isEvent = !cue.event.empty();
+				const bool isSignal = !cue.signal.empty();
 				const bool hitColumns = cue.hitType != HitType::None || !cue.attackTag.empty() || !cue.victimState.empty() ||
-					!cue.victimActor.empty() || !cue.victimEffects.empty() || !cue.verdict.empty();
-				if (cue.hasValue && !isEvent) problems.push_back(where + ": \"value\" belongs to an event row (the event's number)");
-				if (!cue.eventName.empty() && !isEvent) problems.push_back(where + ": \"name\" belongs to an event row (the event's name)");
-				else if (!cue.eventName.empty() &&
-					std::none_of(m_eventNames.begin(), m_eventNames.end(), [&](const auto& n) { return n.first == cue.event && !n.second.empty() && TagMatches(cue.eventName, n.second); }) &&
-					std::find(m_refusedSources.begin(), m_refusedSources.end(), cue.eventName.substr(0, cue.eventName.find('.'))) != m_refusedSources.end())
-					skipped.push_back(cue.id + " (" + cue.eventName + ")");
-				else if (!cue.eventName.empty() &&
-					std::none_of(m_eventNames.begin(), m_eventNames.end(), [&](const auto& n) { return n.first == cue.event && !n.second.empty() && TagMatches(cue.eventName, n.second); }))
-					problems.push_back(where + ": no " + cue.event + " is ever named \"" + cue.eventName + "\"" +
-						(std::any_of(m_eventNames.begin(), m_eventNames.end(), [&](const auto& n) { return n.first == cue.event && !n.second.empty(); })
-							? " (a typo? the names are \"<timeline>\" or \"<timeline>.<hit>\", e.g. attack_pattern3.slam)" : " (that event carries no name)"));
-				if (isEvent && hitColumns) problems.push_back(where + ": an event row names no hit column (hitType, attackTag, victimState, victimActor, victimEffects, verdict)");
-				if (!isEvent && !hitColumns) problems.push_back(where + ": \"when\" needs an event, or at least one hit column (hitType, attackTag, victimState, victimActor, victimEffects, verdict)");
+					!cue.victimActor.empty() || !cue.victimEffects.empty() || !cue.damage.empty();
+				if (cue.hasValue && !isSignal) problems.push_back(where + ": \"value\" belongs to an signal row (the signal's number)");
+				if (!cue.signalName.empty() && !isSignal) problems.push_back(where + ": \"name\" belongs to an signal row (the signal's name)");
+				else if (!cue.signalName.empty() &&
+					std::none_of(m_signalNames.begin(), m_signalNames.end(), [&](const auto& n) { return n.first == cue.signal && !n.second.empty() && TagMatches(cue.signalName, n.second); }) &&
+					std::find(m_refusedSources.begin(), m_refusedSources.end(), cue.signalName.substr(0, cue.signalName.find('.'))) != m_refusedSources.end())
+					skipped.push_back(cue.id + " (" + cue.signalName + ")");
+				else if (!cue.signalName.empty() &&
+					std::none_of(m_signalNames.begin(), m_signalNames.end(), [&](const auto& n) { return n.first == cue.signal && !n.second.empty() && TagMatches(cue.signalName, n.second); }))
+					problems.push_back(where + ": no " + cue.signal + " is ever named \"" + cue.signalName + "\"" +
+						(std::any_of(m_signalNames.begin(), m_signalNames.end(), [&](const auto& n) { return n.first == cue.signal && !n.second.empty(); })
+							? " (a typo? the names are \"<timeline>\" or \"<timeline>.<hit>\", e.g. attack_pattern3.slam)" : " (that signal carries no name)"));
+				if (isSignal && hitColumns) problems.push_back(where + ": an signal row names no hit column (hitType, attackTag, victimState, victimActor, victimEffects, damage)");
+				if (!isSignal && !hitColumns) problems.push_back(where + ": \"when\" needs an signal, or at least one hit column (hitType, attackTag, victimState, victimActor, victimEffects, damage)");
 				if (auto also = cj.find("also"); also != cj.end())
 				{
 					if (!also->is_boolean()) problems.push_back(where + ": \"also\" must be true / false");
@@ -230,8 +230,8 @@ bool ScenarioDirector::Load(const std::string& path)
 					action.name = vj.is_object() ? vj.value("action", std::string()) : std::string();
 					const ActionSpec* spec = FindSpec(action.name);
 					if (spec == nullptr) { problems.push_back(vw + ": unknown action \"" + action.name + "\""); continue; }
-					if (isEvent ? !spec->forEvents : !spec->forHits)
-						problems.push_back(vw + ": \"" + action.name + (isEvent ? "\" needs a hit (attacker + victim)" : "\" needs an inbox event"));
+					if (isSignal ? !spec->forSignals : !spec->forHits)
+						problems.push_back(vw + ": \"" + action.name + (isSignal ? "\" needs a hit (attacker + victim)" : "\" needs an inbox signal"));
 					for (const char* n : spec->numbers)
 					{
 						float x = 0.0f;
@@ -351,9 +351,9 @@ bool ScenarioDirector::Save(const std::string& path) const
 		if (!c.victimState.empty()) when["victimState"] = c.victimState;
 		if (!c.victimActor.empty()) when["victimActor"] = c.victimActor;
 		if (!c.victimEffects.empty()) when["victimEffects"] = c.victimEffects;
-		if (!c.verdict.empty()) when["verdict"] = c.verdict;
-		if (!c.event.empty()) when["event"] = c.event;
-		if (!c.eventName.empty()) when["name"] = c.eventName;
+		if (!c.damage.empty()) when["damage"] = c.damage;
+		if (!c.signal.empty()) when["signal"] = c.signal;
+		if (!c.signalName.empty()) when["name"] = c.signalName;
 		if (c.hasValue) when["value"] = c.value;
 		json actions = json::array();
 		for (const DirectorAction& action : c.actions)
@@ -383,9 +383,9 @@ void ScenarioDirector::RequestHitStop(GameObject* who, int frames)
 	if (TimelinePlaylist* playlist = who->GetComponent<TimelinePlaylist>()) playlist->Freeze(frames);
 }
 
-bool ScenarioDirector::Matches(const Cue& cue, const HitResult& hit, const StatusResult* verdict) const
+bool ScenarioDirector::Matches(const Cue& cue, const HitResult& hit, const DamageEvent* damage) const
 {
-	if (!cue.event.empty()) return false;
+	if (!cue.signal.empty()) return false;
 	if (cue.hitType != HitType::None && cue.hitType != hit.type) return false;
 	if (!cue.attackTag.empty())
 	{
@@ -397,26 +397,26 @@ bool ScenarioDirector::Matches(const Cue& cue, const HitResult& hit, const Statu
 	if (!cue.victimActor.empty() && (victim == nullptr || cue.victimActor != victim->ActorId())) return false;
 	for (const std::string& tag : cue.victimEffects)
 		if (victim == nullptr || victim->Effects() == nullptr || !victim->Effects()->HasTag(tag)) return false;
-	if (!cue.verdict.empty())
+	if (!cue.damage.empty())
 	{
-		if (verdict == nullptr) return false;
-		if (cue.verdict == "died" && !verdict->died) return false;
-		if (cue.verdict == "phaseEnded" && !verdict->phaseEnded) return false;
-		if (cue.verdict == "staggerBroke" && !verdict->staggerBroke) return false;
-		if (cue.verdict == "flinched" && !verdict->flinched) return false;
-		if (cue.verdict == "hpLost" && !(verdict->hpAfter < verdict->hpBefore)) return false;
+		if (damage == nullptr) return false;
+		if (cue.damage == "died" && !damage->died) return false;
+		if (cue.damage == "phaseEnded" && !damage->phaseEnded) return false;
+		if (cue.damage == "staggerBroke" && !damage->staggerBroke) return false;
+		if (cue.damage == "flinched" && !damage->flinched) return false;
+		if (cue.damage == "hpLost" && !(damage->hpAfter < damage->hpBefore)) return false;
 	}
 	return true;
 }
 
-void ScenarioDirector::Resolve(const std::vector<HitResult>& hits, const std::vector<StatusResult>& verdict)
+void ScenarioDirector::Resolve(const std::vector<HitResult>& hits, const std::vector<DamageEvent>& damageEvents)
 {
 	if (!m_loaded) return;
 	for (const HitResult& hit : hits)
 	{
 		if (hit.type == HitType::None) continue;
-		const StatusResult* v = nullptr;
-		for (const StatusResult& s : verdict) if (s.attacker == hit.attacker && s.victim == hit.victim && s.type == hit.type) v = &s;
+		const DamageEvent* v = nullptr;
+		for (const DamageEvent& s : damageEvents) if (s.attacker == hit.attacker && s.victim == hit.victim && s.type == hit.type) v = &s;
 		bool decided = false;
 		for (const Cue& cue : m_cues)
 		{
@@ -429,13 +429,13 @@ void ScenarioDirector::Resolve(const std::vector<HitResult>& hits, const std::ve
 	}
 
 	m_inbox.BeginTick();
-	for (const Event* e : m_inbox.Visible())
+	for (const Signal* e : m_inbox.Visible())
 	{
 		bool decided = false;
 		for (const Cue& cue : m_cues)
 		{
-			if ((decided && !cue.also) || cue.event != e->id || (cue.hasValue && e->payload.value != cue.value) ||
-				!TagMatches(cue.eventName, e->payload.name)) continue;
+			if ((decided && !cue.also) || cue.signal != e->id || (cue.hasValue && e->payload.value != cue.value) ||
+				!TagMatches(cue.signalName, e->payload.name)) continue;
 			Context ctx{ e->payload.source, e->payload.other, e, 0 };
 			Play(cue, ctx);
 			decided |= !cue.also;
@@ -567,9 +567,9 @@ void ScenarioDirector::PlayAction(const DirectorAction& action, Context& ctx)
 	}
 	else if (name == "vfx.PlayAtEvent")
 	{
-		if (m_vfx == nullptr || ctx.event == nullptr) return;
+		if (m_vfx == nullptr || ctx.signal == nullptr) return;
 		VfxContext vc;
-		vc.position = ctx.event->payload.position;
+		vc.position = ctx.signal->payload.position;
 		vc.position.y += action.Num("offsetY");
 		vc.direction = { 0.0f, 0.0f, 1.0f };
 		m_vfx->Play(action.Text("effect"), vc);
@@ -603,7 +603,7 @@ void ScenarioDirector::PlayAction(const DirectorAction& action, Context& ctx)
 	else if (name == "screenFx.PlayHurtFlash") { if (m_screen != nullptr) m_screen->PlayHurtFlash(); }
 	else if (name == "aura.Follow")
 	{
-		if (m_aura != nullptr && ctx.event != nullptr) m_aura->Show(action.Text("profile"), ctx.attacker, (int)lroundf(ctx.event->payload.value));
+		if (m_aura != nullptr && ctx.signal != nullptr) m_aura->Show(action.Text("profile"), ctx.attacker, (int)lroundf(ctx.signal->payload.value));
 	}
 	else if (name == "vfx.PlayAtSource")
 	{

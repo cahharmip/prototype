@@ -212,8 +212,8 @@ bool Behavior::TagTrue(const RequireTag& row, std::string* value) const
 		if (value) *value = Number(x);
 		break;
 	}
-	case RequireTag::Group::Event:
-		v = m_actor->events.Has(row.id);
+	case RequireTag::Group::Signal:
+		v = m_actor->signals.Has(row.id);
 		if (value) *value = v ? "on the board" : "not on the board";
 		break;
 	case RequireTag::Group::TaskDone:
@@ -270,12 +270,12 @@ void Behavior::RunActions(const std::vector<DataAction>& actions)
 		case DataAction::Do::RemoveEffect: m_actor->effects.Remove(a.index); break;
 		case DataAction::Do::Post:
 		{
-			Event e = m_actor->eventDecls[a.index].Make({ m_actor->body, nullptr, {}, 0.0f });
+			Signal e = m_actor->signalDecls[a.index].Make({ m_actor->body, nullptr, {}, 0.0f });
 			if (a.toDirector) { if (m_actor->directorInbox != nullptr) m_actor->directorInbox->Post(e); }
-			else m_actor->events.Post(e);
+			else m_actor->signals.Post(e);
 			break;
 		}
-		case DataAction::Do::Consume: m_actor->events.Consume(a.id); break;
+		case DataAction::Do::Consume: m_actor->signals.Consume(a.id); break;
 		case DataAction::Do::SetParam: if (a.index >= 0 && a.index < (int)m_instance.Size()) m_instance.SetNumber(a.index, a.value); break;
 		case DataAction::Do::ClearInputBuffer: m_actor->input.Consume(); break;
 		}

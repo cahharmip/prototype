@@ -21,7 +21,7 @@ namespace
 	constexpr float kLabelWidth = 130.0f;
 	constexpr float kIndent = 20.0f;
 	constexpr float kChipGap = 6.0f;
-	constexpr float kVerdictMaxHeight = 150.0f;
+	constexpr float kProblemListMaxHeight = 150.0f;
 	constexpr float kStateColumn = 180.0f, kLeaveColumn = 210.0f, kTaskColumn = 120.0f, kNumberColumn = 26.0f;
 
 	std::unordered_map<ImGuiID, std::string> g_textDrafts;
@@ -125,7 +125,7 @@ namespace
 		case RowKind::Stat: return EditorStyle::kChipAttribute;
 		case RowKind::Effect: return EditorStyle::kChipEffect;
 		case RowKind::Current: return EditorStyle::kChipCurrent;
-		case RowKind::Event: return EditorStyle::kChipEvent;
+		case RowKind::Signal: return EditorStyle::kChipSignal;
 		case RowKind::TaskDone: return EditorStyle::kChipTask;
 		case RowKind::Mode: return EditorStyle::kChipMode;
 		default: return EditorStyle::kBad;
@@ -177,7 +177,7 @@ namespace
 		k.push_back({ "stat", "Stat" });
 		k.push_back({ "effect", "Effect" });
 		k.push_back({ "current", "State value" });
-		k.push_back({ "event", "Event" });
+		k.push_back({ "signal", "Signal" });
 		k.push_back({ "taskDone", std::string(kTaskLabel) + " finished" });
 		if (hasModes) k.push_back({ "mode", "Test mode" });
 		return k;
@@ -191,7 +191,7 @@ namespace
 		case RowKind::Stat: return "stat";
 		case RowKind::Effect: return "effect";
 		case RowKind::Current: return "current";
-		case RowKind::Event: return "event";
+		case RowKind::Signal: return "signal";
 		case RowKind::TaskDone: return "taskDone";
 		case RowKind::Mode: return "mode";
 		default: return "";
@@ -205,7 +205,7 @@ namespace
 		if (kind == "stat") return OrderedJson{ { "stat", first(v.stats) }, { "op", "<=" }, { "value", 0 } };
 		if (kind == "effect") return OrderedJson{ { "effect", first(v.effects) } };
 		if (kind == "current") return OrderedJson{ { "current", first(v.params) }, { "value", true } };
-		if (kind == "event") return OrderedJson{ { "event", first(v.events) } };
+		if (kind == "signal") return OrderedJson{ { "signal", first(v.signals) } };
 		if (kind == "mode")
 		{
 			const std::string mode = first(v.modes);
@@ -217,8 +217,8 @@ namespace
 	const std::vector<std::pair<std::string, std::string>>& ActionKinds()
 	{
 		static const std::vector<std::pair<std::string, std::string>> kinds = {
-			{ "AddEffect", "Add effect" }, { "RemoveEffect", "Remove effect" }, { "Post", "Send event" },
-			{ "Consume", "Use up event" }, { "SetParam", "Set state value" }, { "ClearInputBuffer", "Forget buffered buttons" } };
+			{ "AddEffect", "Add effect" }, { "RemoveEffect", "Remove effect" }, { "Post", "Send signal" },
+			{ "Consume", "Use up signal" }, { "SetParam", "Set state value" }, { "ClearInputBuffer", "Forget buffered buttons" } };
 		return kinds;
 	}
 
@@ -226,8 +226,8 @@ namespace
 	{
 		auto first = [](const std::vector<Pick>& l) { return l.empty() ? std::string() : l.front().id; };
 		if (what == "AddEffect" || what == "RemoveEffect") return OrderedJson{ { "do", what }, { "effect", first(v.effects) } };
-		if (what == "Post") return OrderedJson{ { "do", what }, { "event", v.ownEvents > 0 ? v.events.front().id : std::string() }, { "to", "self" } };
-		if (what == "Consume") return OrderedJson{ { "do", what }, { "event", first(v.events) } };
+		if (what == "Post") return OrderedJson{ { "do", what }, { "signal", v.ownSignals > 0 ? v.signals.front().id : std::string() }, { "to", "self" } };
+		if (what == "Consume") return OrderedJson{ { "do", what }, { "signal", first(v.signals) } };
 		if (what == "SetParam") return OrderedJson{ { "do", what }, { "param", first(v.params) }, { "value", true } };
 		return OrderedJson{ { "do", "ClearInputBuffer" } };
 	}
@@ -433,13 +433,13 @@ void BehaviorTab::DrawTopBar(int a, float width)
 	}
 }
 
-void BehaviorTab::DrawVerdict(const ActorDocument& d, const std::vector<std::string>& warnings)
+void BehaviorTab::DrawProblems(const ActorDocument& d, const std::vector<std::string>& warnings)
 {
 	if (!d.problems.empty())
 	{
 		ImGui::PushStyleColor(ImGuiCol_ChildBg, EditorStyle::kProblemCard);
 		ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(14, 10));
-		ImGui::SetNextWindowSizeConstraints(ImVec2(0, 0), ImVec2(FLT_MAX, kVerdictMaxHeight));
+		ImGui::SetNextWindowSizeConstraints(ImVec2(0, 0), ImVec2(FLT_MAX, kProblemListMaxHeight));
 		ImGui::BeginChild("##problems", ImVec2(0, 0), ImGuiChildFlags_Border | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysUseWindowPadding);
 		ImGui::TextColored(EditorStyle::kBad, "The game would refuse this actor: %d problem%s. Save is refused until all are fixed.", (int)d.problems.size(), d.problems.size() == 1 ? "" : "s");
 		for (const std::string& p : d.problems)
@@ -455,7 +455,7 @@ void BehaviorTab::DrawVerdict(const ActorDocument& d, const std::vector<std::str
 	{
 		ImGui::PushStyleColor(ImGuiCol_ChildBg, EditorStyle::kWarningCard);
 		ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(14, 8));
-		ImGui::SetNextWindowSizeConstraints(ImVec2(0, 0), ImVec2(FLT_MAX, kVerdictMaxHeight * 0.75f));
+		ImGui::SetNextWindowSizeConstraints(ImVec2(0, 0), ImVec2(FLT_MAX, kProblemListMaxHeight * 0.75f));
 		ImGui::BeginChild("##warnings", ImVec2(0, 0), ImGuiChildFlags_Border | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysUseWindowPadding);
 		ImGui::TextColored(EditorStyle::kWarn, "The game loads it, but:");
 		for (const std::string& w : warnings) ImGui::BulletText("%s", w.c_str());
@@ -472,7 +472,7 @@ void BehaviorTab::DrawSheet(int a, ImVec2 size)
 	m_words = BehaviorFormat::Collect(d.doc, m_layer, m_ws->Context());
 	const std::vector<std::string> warnings = BehaviorFormat::Warnings(d.doc);
 
-	DrawVerdict(d, warnings);
+	DrawProblems(d, warnings);
 	ImGui::BeginChild("##sheet_scroll", ImVec2(0, ImGui::GetContentRegionAvail().y - kEffectsHeight), ImGuiChildFlags_None);
 	const OrderedJson* layers = BehaviorFormat::Layers(d.doc);
 	if (!layers || layers->empty()) EditorStyle::Hint("This behavior has no layers yet. Press \"+ Layer\" to start.");
@@ -1077,8 +1077,8 @@ void BehaviorTab::DrawRows(int a, Place place, const char* list, const char* add
 			valueField("value", IsBoolParam(states, param));
 			break;
 		}
-		case RowKind::Event:
-			if (PickCombo("##subject", m_words.events, Text(row, "event"), text, 200)) editRow(i, [&](OrderedJson& r) { r["event"] = text; });
+		case RowKind::Signal:
+			if (PickCombo("##subject", m_words.signals, Text(row, "signal"), text, 200)) editRow(i, [&](OrderedJson& r) { r["signal"] = text; });
 			break;
 		case RowKind::TaskDone:
 			ImGui::AlignTextToFramePadding();
@@ -1119,7 +1119,7 @@ void BehaviorTab::DrawRows(int a, Place place, const char* list, const char* add
 	ImGui::PopStyleVar();
 	if (EditorStyle::QuietButton(addLabel))
 	{
-		const std::string kind = m_words.readInput && !m_words.inputs.empty() ? "input" : !m_words.stats.empty() ? "stat" : "event";
+		const std::string kind = m_words.readInput && !m_words.inputs.empty() ? "input" : !m_words.stats.empty() ? "stat" : "signal";
 		m_ws->Edit(a, [&](OrderedJson& d) { if (OrderedJson* o = Owner(d, place)) BehaviorFormat::AddRow(*o, list, NewRow(kind, m_words)); });
 	}
 	ImGui::PopID();
@@ -1135,7 +1135,7 @@ void BehaviorTab::DrawActions(int a, Place place, const char* list, const char* 
 	{
 		m_ws->Edit(a, [&](OrderedJson& d) { if (OrderedJson* o = Owner(d, place)) change((*o)[list][i]); });
 	};
-	std::vector<Pick> ownEvents(m_words.events.begin(), m_words.events.begin() + std::min(m_words.ownEvents, m_words.events.size()));
+	std::vector<Pick> ownSignals(m_words.signals.begin(), m_words.signals.begin() + std::min(m_words.ownSignals, m_words.signals.size()));
 	const int n = actions ? (int)actions->size() : 0;
 	ImGui::PushID(list);
 	ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(6, ImGui::GetStyle().ItemSpacing.y));
@@ -1153,7 +1153,7 @@ void BehaviorTab::DrawActions(int a, Place place, const char* list, const char* 
 		}
 		else if (what == "Post")
 		{
-			if (PickCombo("##arg", ownEvents, Text(act, "event"), text, 150, "(declare an event)")) editAction(i, [&](OrderedJson& x) { x["event"] = text; });
+			if (PickCombo("##arg", ownSignals, Text(act, "signal"), text, 150, "(declare an signal)")) editAction(i, [&](OrderedJson& x) { x["signal"] = text; });
 			ImGui::SameLine();
 			static const std::vector<std::pair<std::string, std::string>> to = { { "self", "to itself" }, { "director", "to the Director" } };
 			std::string cur = Text(act, "to");
@@ -1161,7 +1161,7 @@ void BehaviorTab::DrawActions(int a, Place place, const char* list, const char* 
 		}
 		else if (what == "Consume")
 		{
-			if (PickCombo("##arg", m_words.events, Text(act, "event"), text, 180)) editAction(i, [&](OrderedJson& x) { x["event"] = text; });
+			if (PickCombo("##arg", m_words.signals, Text(act, "signal"), text, 180)) editAction(i, [&](OrderedJson& x) { x["signal"] = text; });
 		}
 		else if (what == "SetParam")
 		{
@@ -1240,7 +1240,7 @@ void BehaviorTab::DrawReactions(int a, int l, int s)
 	}
 	if (EditorStyle::QuietButton("+ Add reaction"))
 	{
-		const std::string kind = !m_words.events.empty() ? "event" : "stat";
+		const std::string kind = !m_words.signals.empty() ? "signal" : "stat";
 		const OrderedJson reaction{ { "when", OrderedJson::array({ NewRow(kind, m_words) }) },
 			{ "do", OrderedJson::array({ NewAction(!m_words.effects.empty() ? "AddEffect" : "ClearInputBuffer", m_words) }) } };
 		EditState(a, l, s, [&](OrderedJson& j) { BehaviorFormat::AddRow(j, "reactions", reaction); });

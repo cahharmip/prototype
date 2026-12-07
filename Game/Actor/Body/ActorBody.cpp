@@ -346,8 +346,8 @@ void ActorBody::BeforeBehavior(ActorRuntime& actor)
 	m_motor->ReadMove(m_moveAction >= 0 ? actor.input.Axis(m_moveAction) : InputAxisValue{});
 	if (m_lockOnAction >= 0 && actor.input.PressedNow(m_lockOnAction)) m_motor->ToggleLockOn();
 	const bool holds[] = { IsDead(), m_phases.PhasesLeft() > 0, m_counterReleased };
-	for (size_t i = 0; i < m_bodyEvents.size() && i < std::size(holds); ++i)
-		if (holds[i] && m_bodyEvents[i] >= 0) actor.events.Post(actor.eventDecls[m_bodyEvents[i]].Make());
+	for (size_t i = 0; i < m_bodySignals.size() && i < std::size(holds); ++i)
+		if (holds[i] && m_bodySignals[i] >= 0) actor.signals.Post(actor.signalDecls[m_bodySignals[i]].Make());
 }
 
 bool ActorBody::IsDead() const
@@ -496,7 +496,7 @@ bool ActorBody::StrikePoint(DirectX::XMFLOAT3& out) const
 
 ActorStats* ActorBody::Stats() { return m_actor != nullptr ? &m_actor->stats : nullptr; }
 const EffectSet* ActorBody::Effects() const { return m_actor != nullptr ? &m_actor->effects : nullptr; }
-EventBoard* ActorBody::Events() { return m_actor != nullptr ? &m_actor->events : nullptr; }
+SignalBoard* ActorBody::Signals() { return m_actor != nullptr ? &m_actor->signals : nullptr; }
 
 const char* ActorBody::StateName() const
 {

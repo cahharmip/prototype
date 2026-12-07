@@ -2,7 +2,7 @@
 #include "ActorStats.h"
 #include "Behavior.h"
 #include "Effects.h"
-#include "Event.h"
+#include "Signal.h"
 #include "InputActions.h"
 #include <functional>
 #include <memory>
@@ -66,9 +66,9 @@ struct HitRule
 	std::string hitType;
 };
 
-struct VerdictReaction
+struct DamageReaction
 {
-	std::string event;
+	std::string signal;
 	std::vector<RequireTag> when;
 	std::string reaction;
 	bool counterHold = false;
@@ -89,21 +89,21 @@ public:
 	std::string file;
 
 	std::vector<EffectDef> effectDefs;
-	std::vector<EventDecl> eventDecls;
+	std::vector<SignalDecl> signalDecls;
 	ActorStats stats;
 	EffectSet effects;
-	EventBoard events;
+	SignalBoard signals;
 	InputActionSet input;
 	BehaviorDef behaviorDef;
 	Behavior behavior;
 	std::vector<HitRule> hitRules;
 	std::vector<RequireTag> staggerWhen;
-	std::vector<VerdictReaction> verdictReactions;
+	std::vector<DamageReaction> damageReactions;
 	std::vector<RequireTag> counterBoxWhen;
 	ModeSet modes;
 
 	GameObject* body = nullptr;
-	EventBoard* directorInbox = nullptr;
+	SignalBoard* directorInbox = nullptr;
 	std::function<void(ActorRuntime&)> beforeBehavior;
 	std::function<void(ActorRuntime&)> controller;
 
@@ -133,9 +133,9 @@ public:
 		return result;
 	}
 
-	int FindEventDecl(const std::string& eventId) const
+	int FindSignalDecl(const std::string& signalId) const
 	{
-		for (size_t i = 0; i < eventDecls.size(); ++i) if (eventDecls[i].id == eventId) return (int)i;
+		for (size_t i = 0; i < signalDecls.size(); ++i) if (signalDecls[i].id == signalId) return (int)i;
 		return -1;
 	}
 
@@ -148,9 +148,9 @@ public:
 		input.TickBuffer(ownerFrozen);
 		m_stacksBefore.resize(effectDefs.size());
 		for (size_t i = 0; i < effectDefs.size(); ++i) m_stacksBefore[i] = effects.Stacks((int)i);
-		events.BeginTick();
+		signals.BeginTick();
 		behavior.Tick(deltaTime);
-		events.EndTick(steps);
+		signals.EndTick(steps);
 		effects.Tick(steps);
 		AnnounceEffectChanges(m_stacksBefore);
 	}
@@ -163,8 +163,8 @@ private:
 		{
 			const int now = effects.Stacks((int)i);
 			if (effectDefs[i].announce.empty() || now == stacksBefore[i]) continue;
-			const int decl = FindEventDecl(effectDefs[i].announce);
-			if (decl >= 0) directorInbox->Post(eventDecls[decl].Make({ body, nullptr, {}, (float)now }));
+			const int decl = FindSignalDecl(effectDefs[i].announce);
+			if (decl >= 0) directorInbox->Post(signalDecls[decl].Make({ body, nullptr, {}, (float)now }));
 		}
 	}
 	std::vector<int> m_stacksBefore;

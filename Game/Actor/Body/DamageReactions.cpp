@@ -1,16 +1,16 @@
-#include "VerdictReactions.h"
+#include "DamageReactions.h"
 #include "../Runtime/Actor.h"
 #include "../../../Engine/pch.h"
 
-void VerdictReactions::Bind(ActorRuntime& actor, const Body& body, std::vector<std::string>& problems)
+void DamageReactions::Bind(ActorRuntime& actor, const Body& body, std::vector<std::string>& problems)
 {
 	m_actor = &actor;
 	m_body = body;
-	m_kinds.assign(actor.verdictReactions.size(), -1);
-	for (size_t i = 0; i < actor.verdictReactions.size(); ++i)
+	m_kinds.assign(actor.damageReactions.size(), -1);
+	for (size_t i = 0; i < actor.damageReactions.size(); ++i)
 	{
-		const VerdictReaction& entry = actor.verdictReactions[i];
-		const std::string where = "verdictReactions[" + std::to_string(i) + "]";
+		const DamageReaction& entry = actor.damageReactions[i];
+		const std::string where = "damageReactions[" + std::to_string(i) + "]";
 		if (!entry.reaction.empty())
 		{
 			for (int kind = 0; kind < (int)HitReaction::Kind::Count; ++kind)
@@ -22,18 +22,18 @@ void VerdictReactions::Bind(ActorRuntime& actor, const Body& body, std::vector<s
 	}
 }
 
-void VerdictReactions::Run(const EventBoard& verdicts)
+void DamageReactions::Run(const SignalBoard& board)
 {
 	if (m_actor == nullptr) return;
-	for (size_t i = 0; i < m_actor->verdictReactions.size(); ++i)
+	for (size_t i = 0; i < m_actor->damageReactions.size(); ++i)
 	{
-		const VerdictReaction& entry = m_actor->verdictReactions[i];
-		if (!verdicts.Has(entry.event) || !m_actor->behavior.AllTrue(entry.when)) continue;
-		std::wstring log = Debug::ToWideString((m_actor->id + ": " + entry.event).c_str());
+		const DamageReaction& entry = m_actor->damageReactions[i];
+		if (!board.Has(entry.signal) || !m_actor->behavior.AllTrue(entry.when)) continue;
+		std::wstring log = Debug::ToWideString((m_actor->id + ": " + entry.signal).c_str());
 		if (entry.post >= 0)
 		{
-			m_actor->events.Post(m_actor->eventDecls[entry.post].Make());
-			log += L", posts " + Debug::ToWideString(m_actor->eventDecls[entry.post].id.c_str());
+			m_actor->signals.Post(m_actor->signalDecls[entry.post].Make());
+			log += L", posts " + Debug::ToWideString(m_actor->signalDecls[entry.post].id.c_str());
 		}
 		if (m_kinds[i] >= 0)
 		{

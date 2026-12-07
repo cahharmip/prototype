@@ -35,7 +35,7 @@ namespace EditorStyle
 	inline constexpr ImVec4 kChipAttribute{ 0.028f, 0.346f, 0.384f, 1.0f };
 	inline constexpr ImVec4 kChipEffect{ 0.356f, 0.184f, 0.610f, 1.0f };
 	inline constexpr ImVec4 kChipCurrent{ 0.134f, 0.336f, 0.141f, 1.0f };
-	inline constexpr ImVec4 kChipEvent = kWarn;
+	inline constexpr ImVec4 kChipSignal = kWarn;
 	inline constexpr ImVec4 kChipTask{ 0.265f, 0.300f, 0.346f, 1.0f };
 	inline constexpr ImVec4 kChipMode{ 0.540f, 0.120f, 0.340f, 1.0f };
 	inline constexpr float kChipTint = 0.06f;

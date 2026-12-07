@@ -107,7 +107,7 @@
   },
   "groundSlam": {
     "box": "slam",
-    "event": "SlamLanded",
+    "signal": "SlamLanded",
     "color": [1, 0.55, 0.2, 1],
     "feetLift": 0.05,
     "ringPoints": 16,
@@ -143,7 +143,7 @@
     }
   ],
   "effects": [],
-  "events": [
+  "signals": [
     {
       "id": "Down",
       "name": "Its HP is 0",
@@ -195,14 +195,14 @@
       "value": true
     }
   ],
-  "verdictReactions": [
+  "damageReactions": [
     {
-      "event": "Countered",
+      "signal": "Countered",
       "reaction": "countered",
       "hold": "counter"
     },
     {
-      "event": "StaggerBroke",
+      "signal": "StaggerBroke",
       "when": [
         {
           "current": "counterable",
@@ -220,7 +220,7 @@
       ]
     },
     {
-      "event": "Flinched",
+      "signal": "Flinched",
       "reaction": "flinch"
     }
   ],
@@ -293,10 +293,10 @@
             ],
             "require": [
               {
-                "event": "Down"
+                "signal": "Down"
               },
               {
-                "event": "PhaseLeft",
+                "signal": "PhaseLeft",
                 "not": true
               }
             ],
@@ -326,15 +326,15 @@
             ],
             "require": [
               {
-                "event": "Down"
+                "signal": "Down"
               },
               {
-                "event": "PhaseLeft"
+                "signal": "PhaseLeft"
               }
             ],
             "exit": [
               {
-                "event": "Down",
+                "signal": "Down",
                 "not": true
               },
               {
@@ -374,10 +374,10 @@
             ],
             "require": [
               {
-                "event": "CounterReleased"
+                "signal": "CounterReleased"
               },
               {
-                "event": "Down",
+                "signal": "Down",
                 "not": true
               },
               {
@@ -422,10 +422,10 @@
             ],
             "require": [
               {
-                "event": "Staggered"
+                "signal": "Staggered"
               },
               {
-                "event": "Down",
+                "signal": "Down",
                 "not": true
               },
               {

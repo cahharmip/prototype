@@ -815,7 +815,7 @@ void ActorTab::DrawSettings(int a)
 		{ "tracking", "Tracking (how fast it turns toward its target)" },
 		{ "controller", "Controller (when its AI attacks)" },
 		{ "holds", "Holds (counter hold, Fury hold)" },
-		{ "groundSlam", "Ground slam (its event and dust ring)" },
+		{ "groundSlam", "Ground slam (its signal and dust ring)" },
 		{ "phases", "Phases" } };
 	const OrderedJson& doc = m_ws->At(a).doc;
 	const OrderedJson* states = doc.contains("behavior") && doc["behavior"].contains("layers") && doc["behavior"]["layers"].is_array() &&

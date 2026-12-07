@@ -124,7 +124,7 @@ sequenceDiagram
   participant D as ScenarioDirector
   participant CP as CutscenePlayer
   participant S as DemoScene
-  SR->>D: verdict: died + phaseEnded (the enemy has a phase left)
+  SR->>D: damage event: died + phaseEnded (the enemy has a phase left)
   D->>CP: phase_line row: cutscene.Play("phase2")
   S->>S: flow: a cutscene plays → Flow::Cutscene
   S->>CP: Update(dt) every tick (Skip on Enter / OPTIONS)
@@ -133,6 +133,6 @@ sequenceDiagram
 
 - `phaseEnded` is the Status resolver's: the victim died and `IHitReceiver::PhasesLeft()` says it has a phase left.
   The enemy's phases are its actor file's `phases` section ([enemy.md](enemy.md)).
-- The `phase_line` row matches the verdict alone: only an actor with a phase left produces it. (`enemy_down` names
+- The `phase_line` row matches the damage event alone: only an actor with a phase left produces it. (`enemy_down` names
   `victimActor: "enemy"`, which the enemy doesn't report yet, so that row never fires: as before this task.)
 - The intro is started by the scene itself when a fight begins.

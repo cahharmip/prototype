@@ -110,7 +110,7 @@ void DemoScene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Rendere
 	m_playerScript = nullptr;
 	m_status.Load(FightCast::kStatusPath);
 	FightCast cast;
-	cast.Build(device, m_status.VerdictEventIds());
+	cast.Build(device, m_status.DamageSignalIds());
 	ActorBody* playerBody = nullptr;
 	for (FightCast::Member& member : cast.members)
 	{
@@ -251,12 +251,12 @@ void DemoScene::Update(uint64_t deltaTime)
 		for (const auto& actor : m_actors) if (actor->body != nullptr) bodies.push_back(actor->body);
 		m_status.DrainMeters(bodies);
 	}
-	const std::vector<StatusResult> verdict = m_status.Resolve(hits);
-	for (const StatusResult& v : verdict)
+	const std::vector<DamageEvent> damageEvents = m_status.Resolve(hits);
+	for (const DamageEvent& v : damageEvents)
 		if (v.victim != nullptr && v.victim == m_playerBody)
 			Debug::Log(L"Status: player took " + std::to_wstring(v.damage) + L", hp " + std::to_wstring((int)v.hpBefore) + L" -> " + std::to_wstring((int)v.hpAfter) +
 				(v.died ? L", died" : L"") + L"\n");
-	m_director.Resolve(hits, verdict);
+	m_director.Resolve(hits, damageEvents);
 	for (const HitResult& r : hits)
 	{
 		static const char* kHit[] = { "None", "Normal", "Absorbed", "Counter", "PerfectDodge" };

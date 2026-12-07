@@ -32,7 +32,7 @@
     {
       "id": "player_hurt", "name": "The player loses HP (any hit): the red edge flash, on top of that hit's own cue",
       "also": true,
-      "when": { "victimActor": "player", "verdict": "hpLost" },
+      "when": { "victimActor": "player", "damage": "hpLost" },
       "do": [
         { "action": "screenFx.PlayHurtFlash" },
         { "action": "camera.Kick", "kick": "hitTaken" }
@@ -41,7 +41,7 @@
     {
       "id": "enemy_down", "name": "The enemy's HP hits 0 (its phase break, or its death): a long freeze and a heavy shake, on top of that hit's own cue",
       "also": true,
-      "when": { "victimActor": "enemy", "verdict": "died" },
+      "when": { "victimActor": "enemy", "damage": "died" },
       "do": [
         { "action": "time.HitStop", "frames": 18 },
         { "action": "camera.Shake", "seconds": 0.4, "amplitude": 0.3 }
@@ -50,7 +50,7 @@
     {
       "id": "phase_line", "name": "The boss's HP hits 0 before its last phase: the phase change cutscene (only an actor with a phase left ends one)",
       "also": true,
-      "when": { "verdict": "phaseEnded" },
+      "when": { "damage": "phaseEnded" },
       "do": [
         { "action": "cutscene.Play", "cutscene": "phase2" }
       ]
@@ -87,7 +87,7 @@
     },
     {
       "id": "fury_started", "name": "Fury starts: hold the target, slow the world (not the one in Fury)",
-      "when": { "event": "FuryStarted" },
+      "when": { "signal": "FuryStarted" },
       "do": [
         { "action": "target.HoldForFury" },
         { "action": "time.WorldSlow", "scale": 0.25 },
@@ -96,7 +96,7 @@
     },
     {
       "id": "fury_ended", "name": "Fury ends: let the target go, the world's time back",
-      "when": { "event": "FuryEnded" },
+      "when": { "signal": "FuryEnded" },
       "do": [
         { "action": "target.ReleaseFuryHold" },
         { "action": "time.WorldNormal" },
@@ -105,14 +105,14 @@
     },
     {
       "id": "rush_aura", "name": "The Rush stacks changed: the blue-white aura follows them (bigger per stack, gone at 0)",
-      "when": { "event": "RushStacksChanged" },
+      "when": { "signal": "RushStacksChanged" },
       "do": [
         { "action": "aura.Follow", "profile": "rush" }
       ]
     },
     {
       "id": "rage_started", "name": "Rage Mode is released: a burst from the body, a short freeze, a camera hit, the red screen edge",
-      "when": { "event": "RageStarted" },
+      "when": { "signal": "RageStarted" },
       "do": [
         { "action": "vfx.PlayAtSource", "effect": "rage_burst", "offsetY": 1.0 },
         { "action": "time.HitStop", "frames": 10 },
@@ -123,7 +123,7 @@
     },
     {
       "id": "rage_over", "name": "Rage Mode is over: the flame and the red screen edge go (keep this row ABOVE rage_aura: the first matching row wins)",
-      "when": { "event": "RageModeChanged", "value": 0 },
+      "when": { "signal": "RageModeChanged", "value": 0 },
       "do": [
         { "action": "aura.Follow", "profile": "rage" },
         { "action": "screenFx.Stop", "profile": "rage" }
@@ -131,70 +131,70 @@
     },
     {
       "id": "rage_aura", "name": "Rage Mode is on: the red flame aura",
-      "when": { "event": "RageModeChanged" },
+      "when": { "signal": "RageModeChanged" },
       "do": [
         { "action": "aura.Follow", "profile": "rage" }
       ]
     },
     {
       "id": "player_attack_started", "name": "The player starts a swing (each combo hit)",
-      "when": { "event": "PlayerAttackStarted" },
+      "when": { "signal": "PlayerAttackStarted" },
       "do": [
         { "action": "camera.Kick", "kick": "attack" }
       ]
     },
     {
       "id": "slam_landed", "name": "The enemy's slam hits the ground",
-      "when": { "event": "SlamLanded" },
+      "when": { "signal": "SlamLanded" },
       "do": [
         { "action": "vfx.PlayAtEvent", "effect": "slam_dust", "offsetY": 0.06 }
       ]
     },
     {
       "id": "enemy_windup_swipe", "name": "The enemy winds up its swipe: the camera pulls back and up so the whole movement reads",
-      "when": { "event": "EnemyHitWindup", "name": "attack.swipe" },
+      "when": { "signal": "EnemyHitWindup", "name": "attack.swipe" },
       "do": [
         { "action": "camera.Frame", "profile": "enemyWindup" }
       ]
     },
     {
       "id": "enemy_windup_combo_swipe", "name": "The enemy winds up the swipe that ends pattern 2: pull back and up",
-      "when": { "event": "EnemyHitWindup", "name": "attack_pattern2.swipe" },
+      "when": { "signal": "EnemyHitWindup", "name": "attack_pattern2.swipe" },
       "do": [
         { "action": "camera.Frame", "profile": "enemyWindup" }
       ]
     },
     {
       "id": "enemy_windup_slam", "name": "The enemy winds up its slam: pull back and up",
-      "when": { "event": "EnemyHitWindup", "name": "attack_pattern3.slam" },
+      "when": { "signal": "EnemyHitWindup", "name": "attack_pattern3.slam" },
       "do": [
         { "action": "camera.Frame", "profile": "enemyWindup" }
       ]
     },
     {
       "id": "enemy_hit_active", "name": "An enemy blow is live (its collider is open): the framing leans toward the striking limb",
-      "when": { "event": "EnemyHitActive" },
+      "when": { "signal": "EnemyHitActive" },
       "do": [
         { "action": "camera.Frame", "profile": "enemyActive" }
       ]
     },
     {
       "id": "enemy_slam_impact", "name": "The enemy's slam hits the ground: a camera kick",
-      "when": { "event": "EnemyImpact", "name": "attack_pattern3.slam" },
+      "when": { "signal": "EnemyImpact", "name": "attack_pattern3.slam" },
       "do": [
         { "action": "camera.Kick", "kick": "slam" }
       ]
     },
     {
       "id": "enemy_attack_ended", "name": "The enemy's attack is over (finished, countered, hurt or dead): a wind-up pull back still on lets go",
-      "when": { "event": "EnemyAttackEnded" },
+      "when": { "signal": "EnemyAttackEnded" },
       "do": [
         { "action": "camera.Release", "profile": "enemyWindup" }
       ]
     },
     {
       "id": "enemy_roar", "name": "The enemy roars before an attack: a small push in",
-      "when": { "event": "EnemyRoar" },
+      "when": { "signal": "EnemyRoar" },
       "do": [
         { "action": "camera.Frame", "profile": "roarPushIn" }
       ]

@@ -23,7 +23,7 @@ private:
 	void FollowSelection();
 	void Clamp(const OrderedJson& doc);
 	void DrawTopBar(int actor, float width);
-	void DrawVerdict(const ActorDocument& d, const std::vector<std::string>& warnings);
+	void DrawProblems(const ActorDocument& d, const std::vector<std::string>& warnings);
 	void DrawSheet(int actor, ImVec2 size);
 	void DrawLayerHeader(int actor, int layer);
 	void DrawStateRow(int actor, int layer, int state, float condWidth);

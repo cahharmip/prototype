@@ -15,7 +15,7 @@ namespace
 			TaskTuning::Text(tuning, "clip", m_tuning.clip, problems);
 			TaskTuning::Int(tuning, "frames", m_tuning.frames, problems);
 			TaskTuning::Int(tuning, "releaseFrame", m_tuning.releaseFrame, problems);
-			TaskTuning::Text(tuning, "releaseEvent", m_tuning.releaseEvent, problems);
+			TaskTuning::Text(tuning, "releaseSignal", m_tuning.releaseSignal, problems);
 			TaskTuning::Num(tuning, "turnSpeed", m_tuning.turnSpeed, problems);
 			if (m_tuning.frames < 1) problems.push_back("tuning \"frames\" must be >= 1");
 			if (m_tuning.releaseFrame < 0 || m_tuning.releaseFrame >= m_tuning.frames) problems.push_back("tuning \"releaseFrame\" must be inside the pose (0 .. frames - 1)");
@@ -37,8 +37,8 @@ namespace
 		{
 			m_actor = &actor;
 			m_body = TaskTuning::BodyOf(actor);
-			if (actor.FindEventDecl(m_tuning.releaseEvent) < 0)
-				problems.push_back("tuning \"releaseEvent\": \"" + m_tuning.releaseEvent + "\" is not one of the actor's events");
+			if (actor.FindSignalDecl(m_tuning.releaseSignal) < 0)
+				problems.push_back("tuning \"releaseSignal\": \"" + m_tuning.releaseSignal + "\" is not one of the actor's signals");
 			if (m_body == nullptr || !TaskTuning::Clip(*m_body, "clip", m_tuning.clip, problems)) return;
 			Timeline* tl = new Timeline(m_tuning.frames);
 			tl->isLooping = false;
@@ -48,7 +48,7 @@ namespace
 			tl->AddTrack(new EventTimelineTrack(m_tuning.releaseFrame, m_tuning.releaseFrame + 1, [this] { Release(); }, nullptr));
 			if (m_hasArmor)
 				tl->AddTrack(TaskTuning::ArmorTrack(m_tuning.armor, m_armor));
-			m_timeline = "pose." + m_tuning.clip + "." + m_tuning.releaseEvent;
+			m_timeline = "pose." + m_tuning.clip + "." + m_tuning.releaseSignal;
 			m_body->Playlist()->AddTimeline(tl, m_timeline);
 		}
 
@@ -59,9 +59,9 @@ namespace
 	private:
 		void Release()
 		{
-			const int decl = m_actor != nullptr ? m_actor->FindEventDecl(m_tuning.releaseEvent) : -1;
+			const int decl = m_actor != nullptr ? m_actor->FindSignalDecl(m_tuning.releaseSignal) : -1;
 			if (decl >= 0 && m_actor->directorInbox != nullptr)
-				m_actor->directorInbox->Post(m_actor->eventDecls[decl].Make({ m_actor->body, nullptr, {}, 0.0f }));
+				m_actor->directorInbox->Post(m_actor->signalDecls[decl].Make({ m_actor->body, nullptr, {}, 0.0f }));
 		}
 
 		struct Tuning
@@ -69,7 +69,7 @@ namespace
 			std::string clip;
 			int frames = 0;
 			int releaseFrame = 0;
-			std::string releaseEvent;
+			std::string releaseSignal;
 			float turnSpeed = 0.0f;
 			TaskTuning::Window armor;
 		} m_tuning;

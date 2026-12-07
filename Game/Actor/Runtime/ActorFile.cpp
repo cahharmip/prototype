@@ -92,9 +92,9 @@ namespace
 		const ActorLoadContext& ctx;
 		bool hitRowsAllowed = false;
 
-		bool KnownEvent(const std::string& id) const
+		bool KnownSignal(const std::string& id) const
 		{
-			return actor.FindEventDecl(id) >= 0 || std::find(ctx.externalEvents.begin(), ctx.externalEvents.end(), id) != ctx.externalEvents.end();
+			return actor.FindSignalDecl(id) >= 0 || std::find(ctx.externalSignals.begin(), ctx.externalSignals.end(), id) != ctx.externalSignals.end();
 		}
 
 		void ReadTags(const json& owner, const char* key, std::vector<RequireTag>& out, const std::string& where)
@@ -112,10 +112,10 @@ namespace
 		bool ReadTag(const json& j, RequireTag& row, const std::string& w)
 		{
 			if (!j.is_object()) { r.Bad(w, "a row must be an object"); return false; }
-			static const char* kGroups[] = { "input", "stat", "attribute", "effect", "current", "event", "taskDone", "mode", "hit" };
+			static const char* kGroups[] = { "input", "stat", "attribute", "effect", "current", "signal", "taskDone", "mode", "hit" };
 			int groups = 0;
 			for (const char* g : kGroups) groups += j.contains(g) ? 1 : 0;
-			if (groups != 1) { r.Bad(w, "a row names exactly one of input / stat / effect / current / event / taskDone / mode / hit"); return false; }
+			if (groups != 1) { r.Bad(w, "a row names exactly one of input / stat / effect / current / signal / taskDone / mode / hit"); return false; }
 			bool negate = false;
 			r.Bool(j, "not", negate, w);
 			row.expect = !negate;
@@ -187,13 +187,13 @@ namespace
 				row.compare = true;
 				row.text = prefix + "current " + id + " " + opText + " " + Shown(row.value);
 			}
-			else if (j.contains("event"))
+			else if (j.contains("signal"))
 			{
-				row.group = RequireTag::Group::Event;
-				if (!r.Str(j, "event", id, w)) return false;
-				if (!KnownEvent(id)) { r.Bad(w, "unknown event \"" + id + "\" (declare it in \"events\")"); return false; }
+				row.group = RequireTag::Group::Signal;
+				if (!r.Str(j, "signal", id, w)) return false;
+				if (!KnownSignal(id)) { r.Bad(w, "unknown signal \"" + id + "\" (declare it in \"signals\")"); return false; }
 				row.id = id;
-				row.text = prefix + "event " + id + " is on the board";
+				row.text = prefix + "signal " + id + " is on the board";
 			}
 			else if (j.contains("mode"))
 			{
@@ -251,9 +251,9 @@ namespace
 				else if (what == "Post")
 				{
 					a.what = DataAction::Do::Post;
-					if (!r.Str(j, "event", id, w)) continue;
-					a.index = actor.FindEventDecl(id);
-					if (a.index < 0) { r.Bad(w, "Post needs an event declared in \"events\" (it carries the lifetime): \"" + id + "\""); continue; }
+					if (!r.Str(j, "signal", id, w)) continue;
+					a.index = actor.FindSignalDecl(id);
+					if (a.index < 0) { r.Bad(w, "Post needs an signal declared in \"signals\" (it carries the lifetime): \"" + id + "\""); continue; }
 					std::string to = "self";
 					if (j.contains("to")) r.Str(j, "to", to, w);
 					if (to != "self" && to != "director") { r.Bad(w, "\"to\" must be self / director"); continue; }
@@ -262,8 +262,8 @@ namespace
 				else if (what == "Consume")
 				{
 					a.what = DataAction::Do::Consume;
-					if (!r.Str(j, "event", id, w)) continue;
-					if (!KnownEvent(id)) { r.Bad(w, "unknown event \"" + id + "\""); continue; }
+					if (!r.Str(j, "signal", id, w)) continue;
+					if (!KnownSignal(id)) { r.Bad(w, "unknown signal \"" + id + "\""); continue; }
 					a.id = id;
 				}
 				else if (what == "SetParam")
@@ -562,36 +562,36 @@ namespace
 					actor.effectDefs.push_back(d);
 				}
 
-			if (const json* list = r.Array(root, "events", "file"))
+			if (const json* list = r.Array(root, "signals", "file"))
 				for (size_t i = 0; i < list->size(); ++i)
 				{
-					const std::string w = "events[" + std::to_string(i) + "]";
+					const std::string w = "signals[" + std::to_string(i) + "]";
 					const json& e = (*list)[i];
-					EventDecl d;
+					SignalDecl d;
 					std::string lifetime, clock;
 					if (!e.is_object()) { r.Bad(w, "must be an object"); continue; }
 					bool ok = r.Str(e, "id", d.id, w) & r.Str(e, "name", d.name, w) & r.Str(e, "lifetime", lifetime, w) & r.Str(e, "clock", clock, w);
 					if (!ParseLifetime(lifetime, d.lifetime)) { r.Bad(w, "\"lifetime\" must be tick / untilConsumed / durationFrames"); ok = false; }
 					if (!ParseClock(clock, d.clock)) { r.Bad(w, "\"clock\" must be real / world / owner"); ok = false; }
-					if (d.lifetime == EventLifetime::DurationFrames)
+					if (d.lifetime == SignalLifetime::DurationFrames)
 					{
 						int frames = 0;
 						if (r.Int(e, "durationFrames", frames, w, true, 1)) d.durationFrames = (float)frames; else ok = false;
 					}
 					if (!ok) continue;
-					if (actor.FindEventDecl(d.id) >= 0) { r.Bad(w, "event \"" + d.id + "\" is declared twice"); continue; }
-					actor.eventDecls.push_back(d);
+					if (actor.FindSignalDecl(d.id) >= 0) { r.Bad(w, "signal \"" + d.id + "\" is declared twice"); continue; }
+					actor.signalDecls.push_back(d);
 				}
 
 			for (const EffectDef& d : actor.effectDefs)
-				if (!d.announce.empty() && actor.FindEventDecl(d.announce) < 0)
-					r.Bad("effect " + d.id, "\"announce\": \"" + d.announce + "\" is not one of the file's \"events\"");
+				if (!d.announce.empty() && actor.FindSignalDecl(d.announce) < 0)
+					r.Bad("effect " + d.id, "\"announce\": \"" + d.announce + "\" is not one of the file's \"signals\"");
 
 			ReadModes(root);
 			ReadBehavior(root);
 			ReadHitRules(root);
 			ReadStaggerWhen(root);
-			ReadVerdictReactions(root);
+			ReadDamageReactions(root);
 			ReadTags(root, "counterBoxWhen", actor.counterBoxWhen, "file");
 			if (!actor.behaviorDef.layers.empty()) BindCurrentRows(actor.counterBoxWhen);
 		}
@@ -655,18 +655,18 @@ namespace
 			for (HitRule& rule : actor.hitRules) BindCurrentRows(rule.when);
 		}
 
-		void ReadVerdictReactions(const json& root)
+		void ReadDamageReactions(const json& root)
 		{
-			const json* list = r.Array(root, "verdictReactions", "file");
+			const json* list = r.Array(root, "damageReactions", "file");
 			if (list == nullptr) return;
 			for (size_t i = 0; i < list->size(); ++i)
 			{
-				const std::string w = "verdictReactions[" + std::to_string(i) + "]";
+				const std::string w = "damageReactions[" + std::to_string(i) + "]";
 				const json& entry = (*list)[i];
 				if (!entry.is_object()) { r.Bad(w, "must be an object"); continue; }
-				VerdictReaction reaction;
-				if (r.Str(entry, "event", reaction.event, w) && !KnownEvent(reaction.event))
-					r.Bad(w, "unknown event \"" + reaction.event + "\" (a verdict, or one of the file's \"events\")");
+				DamageReaction reaction;
+				if (r.Str(entry, "signal", reaction.signal, w) && !KnownSignal(reaction.signal))
+					r.Bad(w, "unknown signal \"" + reaction.signal + "\" (a damage signal, or one of the file's \"signals\")");
 				ReadTags(entry, "when", reaction.when, w);
 				r.Str(entry, "reaction", reaction.reaction, w, false);
 				std::string hold;
@@ -678,16 +678,16 @@ namespace
 				std::string post;
 				if (r.Str(entry, "post", post, w, false))
 				{
-					reaction.post = actor.FindEventDecl(post);
-					if (reaction.post < 0) r.Bad(w, "\"post\": \"" + post + "\" is not one of the file's \"events\"");
+					reaction.post = actor.FindSignalDecl(post);
+					if (reaction.post < 0) r.Bad(w, "\"post\": \"" + post + "\" is not one of the file's \"signals\"");
 				}
 				r.Str(entry, "replay", reaction.replay, w, false);
 				ReadTags(entry, "replayWhen", reaction.replayWhen, w);
 				if (reaction.replay.empty() && !reaction.replayWhen.empty()) r.Bad(w, "\"replayWhen\" without a \"replay\" timeline");
-				actor.verdictReactions.push_back(std::move(reaction));
+				actor.damageReactions.push_back(std::move(reaction));
 			}
 			if (actor.behaviorDef.layers.empty()) return;
-			for (VerdictReaction& reaction : actor.verdictReactions) { BindCurrentRows(reaction.when); BindCurrentRows(reaction.replayWhen); }
+			for (DamageReaction& reaction : actor.damageReactions) { BindCurrentRows(reaction.when); BindCurrentRows(reaction.replayWhen); }
 		}
 
 		void ReadStaggerWhen(const json& root)
@@ -758,12 +758,12 @@ std::vector<std::unique_ptr<ActorRuntime>> LoadActorFolder(const std::string& fo
 	std::sort(files.begin(), files.end());
 	for (const std::filesystem::path& p : files)
 	{
-		RefusedActorFile verdict(p);
-		std::unique_ptr<ActorRuntime> actor = LoadActorFile(p.string(), ctx, verdict.problems);
+		RefusedActorFile refusal(p);
+		std::unique_ptr<ActorRuntime> actor = LoadActorFile(p.string(), ctx, refusal.problems);
 		if (!actor)
 		{
-			LogRefusedActor(verdict);
-			if (refused != nullptr) refused->push_back(std::move(verdict));
+			LogRefusedActor(refusal);
+			if (refused != nullptr) refused->push_back(std::move(refusal));
 			continue;
 		}
 		if (ctx.startBehavior) actor->behavior.Start();

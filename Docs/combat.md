@@ -5,10 +5,10 @@ Three steps run once per tick, after every object has moved (see the frame in [a
 ```mermaid
 flowchart LR
   C["Colliders<br/>this tick's contacts"] --> ER["EventResolver<br/>HitResult per hit"]
-  ER --> SR["StatusResolver<br/>verdict: damage, stagger, Rage<br/>(the only writer of stats)"]
+  ER --> SR["StatusResolver<br/>damage events: damage, stagger, Rage<br/>(the only writer of stats)"]
   SR --> SD["ScenarioDirector<br/>first matching cue row → actions"]
   SD --> R["Receivers<br/>camera · GameTime · ScreenFx · VFX · sound · HitMotion · aura"]
-  SR -. "verdict events (Damaged, PerfectDodged …)" .-> Actors["actors' rows, next tick"]
+  SR -. "damage signals (Damaged, PerfectDodged …)" .-> Actors["actors' rows, next tick"]
   SR -->|"StatChanged (every value it writes)"| Bus["EventBus"]
   Bus --> HUD["HudGauges<br/>one GaugeView per hud.json gauge"]
 ```
@@ -28,10 +28,10 @@ flowchart LR
 ```mermaid
 classDiagram
   class StatusResolver {
-    Resolve(hits) StatusResult[]
+    Resolve(hits) DamageEvent[]
     DrainMeters(bodies)
   }
-  class StatusResult {
+  class DamageEvent {
     attacker, victim, type
     damage, hpBefore, hpAfter
     died, phaseEnded, staggerBroke
@@ -42,11 +42,11 @@ classDiagram
   StatusResolver *-- AttackRow
   StatusResolver *-- HitTypeRow
   StatusResolver *-- RageRow
-  StatusResolver ..> StatusResult : makes
+  StatusResolver ..> DamageEvent : makes
 ```
 
 An attack row is picked by the attacker's attack tag (`player.strike`, `player.fury`, `*`); its damage is scaled
-by the hit type row; Rage gains come from the rage rows. Verdict events go to both sides' event boards.
+by the hit type row; Rage gains come from the rage rows. Damage signals go to both sides' signal boards.
 
 ## Event bus and HUD gauges (`Tuning/hud.json`)
 
@@ -132,7 +132,7 @@ sequenceDiagram
 
 ## ScenarioDirector (`Tuning/director.json`)
 
-A cue row = `when` (a hit type and attack tag, or an event with a name/value) + `do` (actions in order). The first
+A cue row = `when` (a hit type and attack tag, or an inbox signal with a name/value) + `do` (actions in order). The first
 matching row decides; rows marked `also` play on top and never decide. Row order is the priority.
 
 | Action group | Actions | Receiver |

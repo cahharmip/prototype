@@ -2,7 +2,7 @@
 #include <DirectXMath.h>
 #include <string>
 
-class EventBoard;
+class SignalBoard;
 class GameObject;
 class ParticleSystem;
 
@@ -22,7 +22,7 @@ public:
 	struct Tuning
 	{
 		std::string box = "slam";
-		std::string event = "SlamLanded";
+		std::string signal = "SlamLanded";
 		DirectX::XMFLOAT4 color{ 1.0f, 0.55f, 0.2f, 1.0f };
 		float feetLift = 0.05f;
 		int ringPoints = 16;
@@ -36,7 +36,7 @@ public:
 	bool IsOn() const { return m_on; }
 	Tuning& GetTuning() { return m_tuning; }
 
-	void Land(DirectX::XMFLOAT3 center, float feetY, float radius, ParticleSystem* particles, EventBoard* directorInbox,
+	void Land(DirectX::XMFLOAT3 center, float feetY, float radius, ParticleSystem* particles, SignalBoard* directorInbox,
 		GameObject* source) const;
 
 private:

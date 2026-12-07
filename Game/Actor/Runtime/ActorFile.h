@@ -7,7 +7,7 @@
 
 struct ActorLoadContext
 {
-	std::vector<std::string> externalEvents;
+	std::vector<std::string> externalSignals;
 	bool startBehavior = true;
 };
 

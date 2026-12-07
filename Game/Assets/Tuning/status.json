@@ -17,7 +17,7 @@
     "onTaken": { "Normal": 5, "Counter": 5, "Absorbed": 0, "PerfectDodge": 10 },
     "onParry": 30,
     "modeBreaksStagger": true },
-  "verdictEvents": [
+  "damageSignals": [
     { "id": "Damaged", "name": "Took damage", "lifetime": "tick", "clock": "world" },
     { "id": "Died", "name": "Died", "lifetime": "tick", "clock": "world" },
     { "id": "StaggerBroke", "name": "Stagger gauge broke", "lifetime": "tick", "clock": "world" },

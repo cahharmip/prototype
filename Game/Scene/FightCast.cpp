@@ -4,57 +4,57 @@
 #include "../Actor/Runtime/Motion.h"
 #include <algorithm>
 
-void FightCast::Build(ID3D11Device* device, const std::vector<std::string>& externalEvents) { Run(device, externalEvents); }
+void FightCast::Build(ID3D11Device* device, const std::vector<std::string>& externalSignals) { Run(device, externalSignals); }
 
-void FightCast::Check(const std::vector<std::string>& externalEvents) { Run(nullptr, externalEvents); }
+void FightCast::Check(const std::vector<std::string>& externalSignals) { Run(nullptr, externalSignals); }
 
-void FightCast::Run(ID3D11Device* device, const std::vector<std::string>& externalEvents)
+void FightCast::Run(ID3D11Device* device, const std::vector<std::string>& externalSignals)
 {
 	{
 		static bool s_registered = false;
 		if (!s_registered) { TaskRegistry::RegisterGameTasks(); MotionRegistry::RegisterGameMotions(); s_registered = true; }
 	}
 	ActorLoadContext ctx;
-	ctx.externalEvents = externalEvents;
+	ctx.externalSignals = externalSignals;
 	ctx.startBehavior = false;
 	std::vector<std::unique_ptr<ActorRuntime>> actors = LoadActorFolder(kActorsFolder, ctx, &refused);
 	for (std::unique_ptr<ActorRuntime>& actor : actors)
 	{
 		if (actor->id == kEnemyActorId) { enemyActor = std::move(actor); continue; }
-		RefusedActorFile verdict(actor->file);
+		RefusedActorFile refusal(actor->file);
 		std::unique_ptr<ActorBody> body = std::make_unique<ActorBody>();
-		if (body->Load(actor->file, verdict.problems))
+		if (body->Load(actor->file, refusal.problems))
 		{
 			if (device != nullptr) body->Init(device);
 			else body->Assemble();
 			body->AttachActor(actor.get());
-			body->BindParts(verdict.problems);
-			actor->behavior.BindTasks(verdict.problems);
+			body->BindParts(refusal.problems);
+			actor->behavior.BindTasks(refusal.problems);
 		}
-		if (!verdict.problems.empty())
+		if (!refusal.problems.empty())
 		{
-			LogRefusedActor(verdict);
+			LogRefusedActor(refusal);
 			body.reset();
-			refused.push_back(std::move(verdict));
+			refused.push_back(std::move(refusal));
 			continue;
 		}
 		members.push_back({ std::move(actor), std::move(body) });
 	}
 	if (enemyActor != nullptr)
 	{
-		RefusedActorFile verdict(enemyActor->file);
+		RefusedActorFile refusal(enemyActor->file);
 		enemy = std::make_unique<ActorBody>();
-		if (enemy->Load(enemyActor->file, verdict.problems))
+		if (enemy->Load(enemyActor->file, refusal.problems))
 		{
 			enemy->AttachActor(enemyActor.get());
-			enemy->BindParts(verdict.problems);
-			enemyActor->behavior.BindTasks(verdict.problems);
+			enemy->BindParts(refusal.problems);
+			enemyActor->behavior.BindTasks(refusal.problems);
 		}
-		if (!verdict.problems.empty())
+		if (!refusal.problems.empty())
 		{
-			LogRefusedActor(verdict);
+			LogRefusedActor(refusal);
 			enemy.reset();
-			refused.push_back(std::move(verdict));
+			refused.push_back(std::move(refusal));
 		}
 	}
 	std::stable_sort(refused.begin(), refused.end(), [](const RefusedActorFile& a, const RefusedActorFile& b) { return a.file < b.file; });
@@ -65,6 +65,6 @@ std::vector<RefusedActorFile> FightCast::RefusedFiles()
 	StatusResolver status;
 	status.Load(kStatusPath);
 	FightCast cast;
-	cast.Check(status.VerdictEventIds());
+	cast.Check(status.DamageSignalIds());
 	return std::move(cast.refused);
 }

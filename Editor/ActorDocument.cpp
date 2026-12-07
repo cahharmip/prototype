@@ -125,7 +125,7 @@ namespace ActorFormat
 	const std::vector<std::string>& TopLevelOrder()
 	{
 		static const std::vector<std::string> order = { "version", "id", "name", "body", "stats", "reactions", "phases", "holds", "neckTwist", "tracking", "controller", "timelines", "groundSlam", "inputActions",
-			"effects", "events", "modes", "hitRules", "staggerWhen", "counterBoxWhen", "verdictReactions", "behavior" };
+			"effects", "signals", "modes", "hitRules", "staggerWhen", "counterBoxWhen", "damageReactions", "behavior" };
 		return order;
 	}
 
@@ -310,7 +310,7 @@ int ActorWorkspace::AddActor(const std::string& displayName)
 	d.doc["stats"] = OrderedJson::array();
 	d.doc["inputActions"] = OrderedJson::array();
 	d.doc["effects"] = OrderedJson::array();
-	d.doc["events"] = OrderedJson::array();
+	d.doc["signals"] = OrderedJson::array();
 	d.doc["behavior"] = OrderedJson{ { "isReadInput", false }, { "layers", OrderedJson::array() } };
 	Refresh(d);
 	m_docs.push_back(std::move(d));
