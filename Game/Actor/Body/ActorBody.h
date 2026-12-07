@@ -14,7 +14,7 @@
 #include "BodyPhases.h"
 #include "BodyReactionSet.h"
 #include "GroundSlam.h"
-#include "HitHolds.h"
+#include "TimelineFreezes.h"
 #include "NeckTwist.h"
 #include "TargetMoves.h"
 #include "DamageReactions.h"
@@ -126,9 +126,9 @@ public:
 	const char* ActorId() const override;
 	DirectX::XMFLOAT3 BodyCenter() const override;
 	int PhasesLeft() const override { return m_phases.PhasesLeft(); }
-	void ReleaseCounterHold() override;
-	void HoldForFury() override;
-	void ReleaseFuryHold() override;
+	void EndCounterFreeze() override;
+	void FreezeForFury() override;
+	void EndFuryFreeze() override;
 
 	GameObject& MovedBody() override { return *this; }
 	const GameObject* MotionTarget() const override;
@@ -235,7 +235,7 @@ private:
 	TimelineFile::Bindings m_timelineBindings;
 	EnemyAttackEvents::Names m_directorEventNames;
 	DamageReactions m_damageReactions;
-	HitHolds m_holds;
+	TimelineFreezes m_freezes;
 	GroundSlam m_groundSlam;
 	BaseCollider* m_slamHitbox = nullptr;
 	int m_slamIndex = -1;

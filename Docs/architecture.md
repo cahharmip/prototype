@@ -27,7 +27,7 @@ flowchart LR
 ```mermaid
 flowchart TB
   Game --> Actor["Actor/<br/>Runtime · Body · Tasks · Motions"]
-  Game --> GameObject["GameObject/<br/>Enemy · EnemyAIController · Arena · HitReaction · StageMover"]
+  Game --> GameObject["GameObject/<br/>Enemy · EnemyAIController · Arena · HitReaction · ArenaMover"]
   Game --> Scene["Scene/<br/>DemoScene · TitleScene · resolvers · Director · ScreenFx"]
   Game --> Timeline["Timeline/<br/>TimelineFile · ActorTimelines · AttackHits · C++ timelines (the Tasks)"]
   Game --> Camera["Camera/<br/>MainCamera · LockOnRig · FramingLayer · CameraImpulses"]

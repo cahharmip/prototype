@@ -12,7 +12,7 @@
 #include "../../../Engine/Library/imgui/imgui.h"
 #include "../../../Engine/Library/nlohmann/json.hpp"
 #include "../../GameObject/HitMotion.h"
-#include "../../GameObject/StageMover.h"
+#include "../../GameObject/ArenaMover.h"
 #include <algorithm>
 #include <cassert>
 #include <cfloat>
@@ -119,7 +119,7 @@ void ActorBody::LoadParts(const std::string& actorFile, std::vector<std::string>
 	m_hasTracking = root.is_object() && root.contains("tracking");
 	if (m_hasTracking) m_tracking = TargetMoves::ReadTracking(actorFile);
 	m_neck.Read(actorFile);
-	m_holds.Read(actorFile);
+	m_freezes.Read(actorFile);
 	m_hasReactions = root.is_object() && root.contains("reactions");
 	if (m_hasReactions) m_bodyReactions.Load(actorFile);
 }
@@ -191,7 +191,7 @@ bool ActorBody::BindParts(std::vector<std::string>& problems)
 	{
 		DamageReactions::Body body;
 		body.startReaction = [this](HitReaction::Kind kind) { StartReaction(kind); };
-		body.startCounterHold = [this] { m_holds.StartCounterHold(*m_playlist); };
+		body.startCounterFreeze = [this] { m_freezes.StartCounterFreeze(*m_playlist); };
 		body.hasTimeline = [this](const std::string& timeline) { return IsStateTimeline(timeline); };
 		body.replay = [this](const std::string& timeline) { m_playlist->Play(timeline, true); };
 		body.isDead = [this] { return IsDead(); };
@@ -203,15 +203,15 @@ bool ActorBody::BindParts(std::vector<std::string>& problems)
 void ActorBody::Update(float deltaTime)
 {
 	if (m_actor != nullptr && !m_actor->damageReactions.empty()) ReadDamageSignals();
-	const bool reacting = m_holds.IsFuryHeld() && StateParamOn("timeUnderFury");
+	const bool getsTimeUnderFury = m_freezes.IsFuryFrozen() && StateParamOn("timeUnderFury");
 	const bool attackBoxesOff = StateParamOn("attackBoxesOff");
-	const float bodyTime = m_holds.BodyTime(deltaTime, reacting);
+	const float bodyTime = m_freezes.BodyTime(deltaTime, getsTimeUnderFury);
 	if (m_def.behaviorInBody) UpdateComponentsInOldOrder(bodyTime);
 	else GameObject::Update(bodyTime);
-	const bool counterHoldRanOut = m_holds.AfterUpdate(*m_playlist, m_attackBoxes.Boxes(), reacting);
+	const bool counterFreezeRanOut = m_freezes.AfterUpdate(*m_playlist, m_attackBoxes.Boxes(), getsTimeUnderFury);
 	if (attackBoxesOff)
 		for (BaseCollider* box : m_attackBoxes.Boxes()) box->SetEnable(false);
-	if (counterHoldRanOut) ReleaseCounterHold();
+	if (counterFreezeRanOut) EndCounterFreeze();
 	if (m_def.newAttackPerBoxOpening)
 		m_attackBoxes.AfterTimeline([this](BaseCollider& box) { if (&box == m_slamHitbox) EmitSlamRing(m_slamHitbox->GetCenterPosition()); });
 	UpdateCounterBoxes();
@@ -229,7 +229,7 @@ void ActorBody::UpdateComponentsInOldOrder(float deltaTime)
 	if (m_actor != nullptr) m_actor->Tick(nullptr, false, ClockSteps{}, deltaTime);
 	m_playlist->Update(deltaTime);
 	GetComponent<HitMotion>()->Update(deltaTime);
-	GetComponent<StageMover>()->Update(deltaTime);
+	GetComponent<ArenaMover>()->Update(deltaTime);
 	m_motor->Update(deltaTime);
 }
 
@@ -269,7 +269,7 @@ void ActorBody::ApplyBodyReactions(float deltaTime)
 	BodyReactionFrame frame;
 	frame.skeleton = m_skeleton;
 	frame.deltaTime = deltaTime;
-	frame.isHeld = m_holds.HitStopped(*m_playlist);
+	frame.isHeld = m_freezes.HitStopped(*m_playlist);
 	frame.isReactionClipPlaying = StateParamOn("reactionClip");
 	m_bodyReactions.Apply(frame);
 }
@@ -325,7 +325,7 @@ void ActorBody::EndPendingAttack()
 void ActorBody::EnterPhaseBreak(const std::string& timeline)
 {
 	m_target = nullptr;
-	ReleaseFuryHold();
+	EndFuryFreeze();
 	m_phases.EnterBreak(*m_playlist, timeline);
 }
 
@@ -340,14 +340,14 @@ void ActorBody::StartNextPhase()
 	if (m_controller != nullptr) m_controller->RestartCooldown();
 }
 
-void ActorBody::ReleaseCounterHold()
+void ActorBody::EndCounterFreeze()
 {
-	if (!m_holds.ReleaseCounterHold(*m_playlist)) return;
+	if (!m_freezes.EndCounterFreeze(*m_playlist)) return;
 	if (!IsDead()) m_counterReleased = true;
 }
 
-void ActorBody::HoldForFury() { m_holds.HoldForFury(*m_playlist); }
-void ActorBody::ReleaseFuryHold() { m_holds.ReleaseFuryHold(*m_playlist); }
+void ActorBody::FreezeForFury() { m_freezes.FreezeForFury(*m_playlist); }
+void ActorBody::EndFuryFreeze() { m_freezes.EndFuryFreeze(*m_playlist); }
 
 void ActorBody::CycleRepeatAttack()
 {

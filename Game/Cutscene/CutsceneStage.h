@@ -20,16 +20,16 @@ struct CutsceneStage
 	VfxLibrary* vfx = nullptr;
 	StatusResolver* status = nullptr;
 	std::function<void(bool scripted, DirectX::XMFLOAT3 move)> playerScript;
-	DirectX::XMFLOAT3 playerSpot{};
-	DirectX::XMFLOAT3 enemySpot{};
+	DirectX::XMFLOAT3 playerSpawnPoint{};
+	DirectX::XMFLOAT3 enemySpawnPoint{};
 	float releaseSeconds = 0.0f;
 
-	DirectX::XMFLOAT2 SpotDirection() const
+	DirectX::XMFLOAT2 SpawnDirection() const
 	{
-		const float dx = enemySpot.x - playerSpot.x, dz = enemySpot.z - playerSpot.z;
+		const float dx = enemySpawnPoint.x - playerSpawnPoint.x, dz = enemySpawnPoint.z - playerSpawnPoint.z;
 		const float length = sqrtf(dx * dx + dz * dz);
 		return { length > 0.001f ? dx / length : 0.0f, length > 0.001f ? dz / length : 1.0f };
 	}
 	GameObject* Actor(const std::string& name) const;
-	const DirectX::XMFLOAT3* Spot(const std::string& name) const;
+	const DirectX::XMFLOAT3* SpawnPoint(const std::string& name) const;
 };

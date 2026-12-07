@@ -672,7 +672,7 @@ namespace
 				std::string hold;
 				if (r.Str(entry, "hold", hold, w, false))
 				{
-					if (hold == "counter") reaction.counterHold = true;
+					if (hold == "counter") reaction.counterFreeze = true;
 					else r.Bad(w, "unknown hold \"" + hold + "\" (counter)");
 				}
 				std::string post;

@@ -15,8 +15,8 @@ public:
 	virtual const char* StateName() const = 0;
 	virtual const char* ActorId() const { return ""; }
 	virtual DirectX::XMFLOAT3 BodyCenter() const = 0;
-	virtual void ReleaseCounterHold() {}
-	virtual void HoldForFury() {}
-	virtual void ReleaseFuryHold() {}
+	virtual void EndCounterFreeze() {}
+	virtual void FreezeForFury() {}
+	virtual void EndFuryFreeze() {}
 	virtual int PhasesLeft() const { return 0; }
 };

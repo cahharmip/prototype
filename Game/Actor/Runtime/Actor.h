@@ -71,7 +71,7 @@ struct DamageReaction
 	std::string signal;
 	std::vector<RequireTag> when;
 	std::string reaction;
-	bool counterHold = false;
+	bool counterFreeze = false;
 	int post = -1;
 	std::string replay;
 	std::vector<RequireTag> replayWhen;

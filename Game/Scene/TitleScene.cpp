@@ -5,7 +5,7 @@
 #include "../../Engine/Core/ImGuiLayer.h"
 #include "../../Engine/Library/imgui/imgui.h"
 #include "../Actor/Body/ActorBody.h"
-#include "FightCast.h"
+#include "ActorSpawner.h"
 #include <algorithm>
 #include <cmath>
 
@@ -38,7 +38,7 @@ void TitleScene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Render
 	m_fighter->transform->SetScale(0.08f, 0.08f, 0.08f);
 	m_fighter->transform->SetRotation(0.0f, m_fighterYaw, 0.0f);
 
-	m_refused = FightCast::RefusedFiles();
+	m_refused = ActorSpawner::RefusedFiles();
 	m_refusedFitWidth = m_refusedFitHeight = 0;
 }
 

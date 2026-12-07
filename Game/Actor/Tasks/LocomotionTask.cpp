@@ -1,6 +1,6 @@
 #include "TaskTuning.h"
 #include "../Body/BodyMotor.h"
-#include "../../GameObject/StageMover.h"
+#include "../../GameObject/ArenaMover.h"
 #include "../../../Engine/Component/TimelinePlaylist.h"
 #include "../../../Engine/Component/BlendSpaceTrack.h"
 #include "../../../Engine/Core/ResourceManager.h"
@@ -81,7 +81,7 @@ namespace
 			DirectX::XMFLOAT3 pos = m_body->transform->GetPosition();
 			pos.x += dir.x * step;
 			pos.z += dir.z * step;
-			StageMover::Move(m_body, pos);
+			ArenaMover::Move(m_body, pos);
 			if (motor->UseStrafe()) motor->TurnTowardLockTarget(ctx.deltaTime, m_tuning.turnSpeed);
 			else motor->TurnToward(DirectX::XMConvertToDegrees(atan2f(dir.x, dir.z)), ctx.deltaTime, m_tuning.turnSpeed);
 		}

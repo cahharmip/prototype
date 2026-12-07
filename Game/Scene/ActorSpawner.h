@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-struct FightCast
+struct ActorSpawner
 {
 	static constexpr const char* kActorsFolder = "Game/Assets/Actors/";
 	static constexpr const char* kStatusPath = "Game/Assets/Tuning/status.json";

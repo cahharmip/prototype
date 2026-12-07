@@ -1,6 +1,6 @@
 #include "../Runtime/Motion.h"
 #include "../../../Engine/Core/GameObject.h"
-#include "../../GameObject/StageMover.h"
+#include "../../GameObject/ArenaMover.h"
 #include <algorithm>
 #include <cfloat>
 #include <cmath>
@@ -33,7 +33,7 @@ namespace
 		const float step = (std::max)(0.0f, distance - numbers.reach) * share;
 		pos.x += dx / distance * step;
 		pos.z += dz / distance * step;
-		StageMover::Move(&body, pos);
+		ArenaMover::Move(&body, pos);
 	}
 
 	void Forget(MotionOwner&, MotionState& state) { static_cast<FlightDone&>(state).eased = 0.0f; }

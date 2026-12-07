@@ -4,7 +4,7 @@
 #include "../../Engine/Core/AssetCache.h"
 #include "../../Engine/Library/nlohmann/json.hpp"
 #include "../GameObject/HitReaction.h"
-#include "../Scene/FightCast.h"
+#include "../Scene/ActorSpawner.h"
 #include <algorithm>
 #include <filesystem>
 
@@ -30,7 +30,7 @@ std::vector<std::string> ActorTimelines::HitboxNames(const ActorBody::BodyDef& b
 	return names;
 }
 
-bool ActorTimelines::BodyTurnsForMotions(const std::string& actorId) { return actorId == FightCast::kEnemyActorId; }
+bool ActorTimelines::BodyTurnsForMotions(const std::string& actorId) { return actorId == ActorSpawner::kEnemyActorId; }
 
 TimelineFile::Offer ActorTimelines::OfferOf(const ActorBody::BodyDef& body, const std::string& actorId)
 {

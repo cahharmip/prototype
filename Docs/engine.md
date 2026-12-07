@@ -122,7 +122,7 @@ classDiagram
 | `ImGuiLayer` | the debug panels and the HUD font |
 | `Headless` | `--script --seed --log` runs (the golden test) |
 | `Perlin1D` | 1D noise for camera shake |
-| `StaticCollisionMesh` | the arena's triangles in a grid, swept by `StageMover` |
+| `StaticCollisionMesh` | the arena's triangles in a grid, swept by `ArenaMover` |
 | `Debug` | the log |
 
 ## Platform

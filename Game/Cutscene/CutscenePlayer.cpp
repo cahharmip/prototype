@@ -134,8 +134,8 @@ bool CutscenePlayer::BeatIsOver(const Cutscene::Beat& beat, bool barsDone) const
 	{
 		if (m_stage.player == nullptr) return true;
 		const DirectX::XMFLOAT3 position = m_stage.player->transform->GetPosition();
-		const DirectX::XMFLOAT2 direction = m_stage.SpotDirection();
-		const float along = (position.x - m_stage.playerSpot.x) * direction.x + (position.z - m_stage.playerSpot.z) * direction.y;
+		const DirectX::XMFLOAT2 direction = m_stage.SpawnDirection();
+		const float along = (position.x - m_stage.playerSpawnPoint.x) * direction.x + (position.z - m_stage.playerSpawnPoint.z) * direction.y;
 		return along >= 0.0f || m_time > beat.until.seconds;
 	}
 	case Cutscene::Until::Type::ClipDone: return m_stage.enemy == nullptr || m_stage.enemy->IsTimelineFinished();

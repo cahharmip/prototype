@@ -29,7 +29,7 @@ flowchart LR
 classDiagram
   class StatusResolver {
     Resolve(hits) DamageEvent[]
-    DrainMeters(bodies)
+    DecayMeters(bodies)
   }
   class DamageEvent {
     attacker, victim, type
@@ -144,7 +144,7 @@ matching row decides; rows marked `also` play on top and never decide. Row order
 | motion | `motion.Pushback` | `HitMotion` on the victim |
 | look | `sparks.Burst`, `sparks.KneePressure`, `vfx.PlayHit`, `vfx.PlaySplash`, `vfx.PlayAtEvent`, `vfx.PlayAtSource`, `aura.Follow`, `screenFx.Play`, `screenFx.PlayHurtFlash`, `screenFx.Stop` | `HitSparks`, `VfxLibrary`, `BodyAura`, `ScreenFx` |
 | sound | `sound.Play` | `Sound` |
-| fury | `target.HoldForFury`, `target.ReleaseFuryHold` | the enemy |
+| fury | `target.FreezeForFury`, `target.EndFuryFreeze` | the enemy |
 
 ## Game time (`Engine/Core/GameTime.h`)
 

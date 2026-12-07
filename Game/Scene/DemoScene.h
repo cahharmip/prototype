@@ -11,7 +11,7 @@
 #include "../../Engine/Core/VfxLibrary.h"
 #include "../../Engine/Core/LookProfile.h"
 #include "FightTuning.h"
-#include "../GameObject/StageMover.h"
+#include "../GameObject/ArenaMover.h"
 #include <functional>
 #include <random>
 #include "ScenarioDirector.h"
@@ -47,8 +47,8 @@ protected:
 	void SetUpCutscenes(ActorBody* enemy);
 	static bool SkipPressed();
 	bool m_playIntro = true;
-	DirectX::XMFLOAT3 m_playerSpot{ 0.0f, 0.0f, 0.0f };
-	DirectX::XMFLOAT3 m_enemySpot{ 5.0f, 0.0f, 5.0f };
+	DirectX::XMFLOAT3 m_playerSpawnPoint{ 0.0f, 0.0f, 0.0f };
+	DirectX::XMFLOAT3 m_enemySpawnPoint{ 5.0f, 0.0f, 5.0f };
 	bool m_enemyWasRoaring = false;
 	float m_fightRoarShakeAmplitude = 0.07f;
 	float m_roarShakeRampIn = 0.25f;
@@ -141,11 +141,11 @@ protected:
 	bool m_showPlayerBoxes = true;
 	bool m_showEnemyBoxes = true;
 
-	StageBody m_playerStageBody;
-	StageBody m_enemyStageBody;
-	StageBody StageBodyOf(const ActorRuntime& actor) const;
-	struct PushTouchedStage { bool player = false, enemy = false; };
-	PushTouchedStage ResolveBodyPush(float playerShare);
+	ArenaCollider m_playerArenaCollider;
+	ArenaCollider m_enemyArenaCollider;
+	ArenaCollider ArenaColliderOf(const ActorRuntime& actor) const;
+	struct PushTouchedArena { bool player = false, enemy = false; };
+	PushTouchedArena ResolveBodyPush(float playerShare);
 	void ResolveWalls();
 	float m_playerPushShare = 0.9f;
 

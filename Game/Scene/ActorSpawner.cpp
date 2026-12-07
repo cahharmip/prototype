@@ -1,14 +1,14 @@
-#include "FightCast.h"
+#include "ActorSpawner.h"
 #include "StatusResolver.h"
 #include "../Actor/Runtime/Task.h"
 #include "../Actor/Runtime/Motion.h"
 #include <algorithm>
 
-void FightCast::Build(ID3D11Device* device, const std::vector<std::string>& externalSignals) { Run(device, externalSignals); }
+void ActorSpawner::Build(ID3D11Device* device, const std::vector<std::string>& externalSignals) { Run(device, externalSignals); }
 
-void FightCast::Check(const std::vector<std::string>& externalSignals) { Run(nullptr, externalSignals); }
+void ActorSpawner::Check(const std::vector<std::string>& externalSignals) { Run(nullptr, externalSignals); }
 
-void FightCast::Run(ID3D11Device* device, const std::vector<std::string>& externalSignals)
+void ActorSpawner::Run(ID3D11Device* device, const std::vector<std::string>& externalSignals)
 {
 	{
 		static bool s_registered = false;
@@ -60,11 +60,11 @@ void FightCast::Run(ID3D11Device* device, const std::vector<std::string>& extern
 	std::stable_sort(refused.begin(), refused.end(), [](const RefusedActorFile& a, const RefusedActorFile& b) { return a.file < b.file; });
 }
 
-std::vector<RefusedActorFile> FightCast::RefusedFiles()
+std::vector<RefusedActorFile> ActorSpawner::RefusedFiles()
 {
 	StatusResolver status;
 	status.Load(kStatusPath);
-	FightCast cast;
-	cast.Check(status.DamageSignalIds());
-	return std::move(cast.refused);
+	ActorSpawner spawner;
+	spawner.Check(status.DamageSignalIds());
+	return std::move(spawner.refused);
 }

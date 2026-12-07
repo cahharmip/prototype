@@ -233,7 +233,7 @@ void StatusResolver::GainRage(GameObject* body, float amount, const StatWriteKey
 		Debug::Log(L"Status: " + Debug::ToWideString(r->ActorId()) + L" rage full (" + std::to_wstring((int)attrs->Max(slot)) + L")\n");
 }
 
-void StatusResolver::DrainMeters(const std::vector<GameObject*>& bodies)
+void StatusResolver::DecayMeters(const std::vector<GameObject*>& bodies)
 {
 	if (!m_loaded) return;
 	const StatWriteKey key;

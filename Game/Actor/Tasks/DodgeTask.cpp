@@ -1,6 +1,6 @@
 #include "TaskTuning.h"
 #include "../Body/BodyMotor.h"
-#include "../../GameObject/StageMover.h"
+#include "../../GameObject/ArenaMover.h"
 #include "../../../Engine/Component/TimelinePlaylist.h"
 #include "../../../Engine/Component/BaseCollider.h"
 #include "../../../Engine/Component/AnimationTimelineTrack.h"
@@ -138,7 +138,7 @@ namespace
 			DirectX::XMFLOAT3 pos = m_body->transform->GetPosition();
 			pos.x += m_memory.direction.x * step;
 			pos.z += m_memory.direction.z * step;
-			StageMover::Move(m_body, pos);
+			ArenaMover::Move(m_body, pos);
 		}
 
 		DirectX::XMFLOAT3 NoStickDirection() const

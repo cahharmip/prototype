@@ -2,14 +2,14 @@
 #include "EmberTuning.h"
 #include "HitVfxTuning.h"
 #include "ScreenFxTuning.h"
-#include "../GameObject/StageCollisionTuning.h"
+#include "../GameObject/ArenaCollisionTuning.h"
 
 struct FightTuning
 {
 	ScreenFxTuning screen;
 	HitVfxTuning hitVfx;
 	EmberTuning embers;
-	StageCollisionTuning stage;
+	ArenaCollisionTuning stage;
 
 	static constexpr const char* kScreenFxPath = "Game/Assets/Tuning/screen_fx.json";
 	static constexpr const char* kHitVfxPath = "Game/Assets/Tuning/hit_vfx.json";

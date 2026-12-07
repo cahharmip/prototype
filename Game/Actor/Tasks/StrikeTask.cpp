@@ -1,7 +1,7 @@
 #include "TaskTuning.h"
 #include "TaskTimelines.h"
 #include "../Body/BodyMotor.h"
-#include "../../GameObject/StageMover.h"
+#include "../../GameObject/ArenaMover.h"
 #include "../../../Engine/Component/TimelinePlaylist.h"
 #include <cfloat>
 #include <cmath>
@@ -144,7 +144,7 @@ namespace
 			--m_memory.stepFramesLeft;
 			pos.x += dx / distance * step;
 			pos.z += dz / distance * step;
-			StageMover::Move(m_body, pos);
+			ArenaMover::Move(m_body, pos);
 		}
 
 		struct Tuning

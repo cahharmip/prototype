@@ -53,8 +53,8 @@ namespace
 		{ "vfx.PlaySplash", { "swingDegrees", "liftDegrees", "screenSideways" }, { "weight" }, true, false },
 		{ "vfx.PlayAtEvent", { "offsetY" }, { "effect" }, false, true },
 		{ "sound.Play", {}, { "file" }, true, true },
-		{ "target.HoldForFury", {}, {}, false, true },
-		{ "target.ReleaseFuryHold", {}, {}, false, true },
+		{ "target.FreezeForFury", {}, {}, false, true },
+		{ "target.EndFuryFreeze", {}, {}, false, true },
 		{ "time.WorldSlow", { "scale" }, {}, false, true },
 		{ "time.WorldNormal", {}, {}, false, true },
 		{ "screenFx.Play", {}, { "profile", "length" }, true, true },
@@ -575,13 +575,13 @@ void ScenarioDirector::PlayAction(const DirectorAction& action, Context& ctx)
 		m_vfx->Play(action.Text("effect"), vc);
 	}
 	else if (name == "sound.Play") Sound::PlaySe(Debug::ToWideString(action.Text("file").c_str()));
-	else if (name == "target.HoldForFury" || name == "target.ReleaseFuryHold")
+	else if (name == "target.FreezeForFury" || name == "target.EndFuryFreeze")
 	{
 		const IAttacker* source = dynamic_cast<const IAttacker*>(ctx.attacker);
 		IHitReceiver* target = source != nullptr ? dynamic_cast<IHitReceiver*>(source->CurrentTarget()) : nullptr;
 		if (target == nullptr) return;
-		if (name == "target.HoldForFury") target->HoldForFury();
-		else target->ReleaseFuryHold();
+		if (name == "target.FreezeForFury") target->FreezeForFury();
+		else target->EndFuryFreeze();
 	}
 	else if (name == "time.WorldSlow")
 	{
@@ -652,7 +652,7 @@ void ScenarioDirector::Update(float realDeltaTime)
 		if (t >= slowEnd && m_counter.victim != nullptr && !m_counter.knockbackTold)
 		{
 			m_counter.knockbackTold = true;
-			if (IHitReceiver* victim = dynamic_cast<IHitReceiver*>(m_counter.victim)) victim->ReleaseCounterHold();
+			if (IHitReceiver* victim = dynamic_cast<IHitReceiver*>(m_counter.victim)) victim->EndCounterFreeze();
 			if (HitMotion* motion = m_counter.victim->GetComponent<HitMotion>())
 				motion->PlayKnockback(m_counter.knockbackDir, m_counter.knockbackDistance, m_counter.knockbackSeconds, t, slowEnd);
 		}

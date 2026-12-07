@@ -13,7 +13,7 @@ public:
 	struct Body
 	{
 		std::function<void(HitReaction::Kind kind)> startReaction;
-		std::function<void()> startCounterHold;
+		std::function<void()> startCounterFreeze;
 		std::function<bool(const std::string& timeline)> hasTimeline;
 		std::function<void(const std::string& timeline)> replay;
 		std::function<bool()> isDead;

@@ -1,5 +1,5 @@
 #include "TargetMoves.h"
-#include "../../GameObject/StageMover.h"
+#include "../../GameObject/ArenaMover.h"
 #include "../../../Engine/Core/GameObject.h"
 #include "../../Data/DataProblems.h"
 #include "../../Data/DataReader.h"
@@ -33,7 +33,7 @@ void TargetMoves::MoveForward(GameObject& body, float distance)
 	float yawRad = DirectX::XMConvertToRadians(body.transform->GetRotation().y);
 	pos.x += sinf(yawRad) * distance;
 	pos.z += cosf(yawRad) * distance;
-	StageMover::Move(&body, pos);
+	ArenaMover::Move(&body, pos);
 }
 
 void TargetMoves::Orbit(GameObject& body, const GameObject& target, float arcLength)
@@ -50,7 +50,7 @@ void TargetMoves::Orbit(GameObject& body, const GameObject& target, float arcLen
 	float sine = sinf(angle);
 	pos.x = targetPos.x + dx * cosine + dz * sine;
 	pos.z = targetPos.z - dx * sine + dz * cosine;
-	StageMover::Move(&body, pos);
+	ArenaMover::Move(&body, pos);
 }
 
 void TargetMoves::TurnToward(GameObject& body, const GameObject& target, float maxDegrees, float yawOffset)

@@ -50,7 +50,7 @@ classDiagram
   class CutsceneStage {
     camera, player, enemy
     aura, vfx, status, playerScript
-    playerSpot, enemySpot, releaseSeconds
+    playerSpawnPoint, enemySpawnPoint, releaseSeconds
   }
   class ICutsceneBar {
     <<interface>>

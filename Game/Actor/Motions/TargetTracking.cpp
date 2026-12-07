@@ -1,6 +1,6 @@
 #include "../Runtime/Motion.h"
 #include "../../../Engine/Core/GameObject.h"
-#include "../../GameObject/StageMover.h"
+#include "../../GameObject/ArenaMover.h"
 #include <algorithm>
 #include <cfloat>
 #include <cmath>
@@ -25,7 +25,7 @@ namespace
 		float step = std::clamp((distance - reach) * framesLeftShare, -maxStep, maxStep);
 		pos.x += dx / distance * step;
 		pos.z += dz / distance * step;
-		StageMover::Move(&body, pos);
+		ArenaMover::Move(&body, pos);
 	}
 
 	void WarpToReach(MotionOwner& owner, const MotionNumbers& numbers)
@@ -46,7 +46,7 @@ namespace
 
 		pos.x += dx / distance * step;
 		pos.z += dz / distance * step;
-		StageMover::Move(&body, pos);
+		ArenaMover::Move(&body, pos);
 	}
 
 	struct LastProgress : MotionState

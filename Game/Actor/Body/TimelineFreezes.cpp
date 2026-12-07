@@ -1,4 +1,4 @@
-#include "HitHolds.h"
+#include "TimelineFreezes.h"
 #include "../../../Engine/Component/BaseCollider.h"
 #include "../../../Engine/Component/TimelinePlaylist.h"
 #include "../../Data/DataProblems.h"
@@ -7,7 +7,7 @@
 #include <fstream>
 #include <sstream>
 
-void HitHolds::Read(const std::string& actorFile)
+void TimelineFreezes::Read(const std::string& actorFile)
 {
 	std::ifstream file(actorFile, std::ios::binary);
 	std::stringstream text;
@@ -23,47 +23,47 @@ void HitHolds::Read(const std::string& actorFile)
 	problems.Log(actorFile + " (holds)");
 }
 
-void HitHolds::StartCounterHold(TimelinePlaylist& playlist)
+void TimelineFreezes::StartCounterFreeze(TimelinePlaylist& playlist)
 {
-	m_counterHeld = true;
-	m_counterHeldFrames = 0;
+	m_counterFrozen = true;
+	m_counterFrozenFrames = 0;
 	playlist.Freeze(m_tuning.counterMaxFrames + kCounterFreezeMargin);
 }
 
-bool HitHolds::ReleaseCounterHold(TimelinePlaylist& playlist)
+bool TimelineFreezes::EndCounterFreeze(TimelinePlaylist& playlist)
 {
-	if (!m_counterHeld) return false;
-	m_counterHeld = false;
+	if (!m_counterFrozen) return false;
+	m_counterFrozen = false;
 	playlist.Unfreeze();
 	return true;
 }
 
-void HitHolds::HoldForFury(TimelinePlaylist& playlist)
+void TimelineFreezes::FreezeForFury(TimelinePlaylist& playlist)
 {
-	m_furyHeld = true;
+	m_furyFrozen = true;
 	playlist.Freeze(m_tuning.furyFreezeFrames);
 }
 
-void HitHolds::ReleaseFuryHold(TimelinePlaylist& playlist)
+void TimelineFreezes::EndFuryFreeze(TimelinePlaylist& playlist)
 {
-	if (!m_furyHeld) return;
-	m_furyHeld = false;
+	if (!m_furyFrozen) return;
+	m_furyFrozen = false;
 	playlist.Unfreeze();
 }
 
-bool HitHolds::AfterUpdate(TimelinePlaylist& playlist, const std::vector<BaseCollider*>& attackBoxes, bool reacting)
+bool TimelineFreezes::AfterUpdate(TimelinePlaylist& playlist, const std::vector<BaseCollider*>& attackBoxes, bool getsTimeUnderFury)
 {
-	if (m_furyHeld)
+	if (m_furyFrozen)
 	{
-		if (!reacting && !playlist.IsFrozen()) playlist.Freeze(m_tuning.furyFreezeFrames);
+		if (!getsTimeUnderFury && !playlist.IsFrozen()) playlist.Freeze(m_tuning.furyFreezeFrames);
 		for (BaseCollider* box : attackBoxes) box->SetEnable(false);
 	}
-	if (!m_counterHeld) return false;
+	if (!m_counterFrozen) return false;
 	for (BaseCollider* box : attackBoxes) box->SetEnable(false);
-	return ++m_counterHeldFrames >= m_tuning.counterMaxFrames;
+	return ++m_counterFrozenFrames >= m_tuning.counterMaxFrames;
 }
 
-bool HitHolds::HitStopped(const TimelinePlaylist& playlist) const
+bool TimelineFreezes::HitStopped(const TimelinePlaylist& playlist) const
 {
-	return playlist.IsFrozen() && !m_furyHeld && !m_counterHeld;
+	return playlist.IsFrozen() && !m_furyFrozen && !m_counterFrozen;
 }

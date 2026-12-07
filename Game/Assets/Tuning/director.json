@@ -89,7 +89,7 @@
       "id": "fury_started", "name": "Fury starts: hold the target, slow the world (not the one in Fury)",
       "when": { "signal": "FuryStarted" },
       "do": [
-        { "action": "target.HoldForFury" },
+        { "action": "target.FreezeForFury" },
         { "action": "time.WorldSlow", "scale": 0.25 },
         { "action": "screenFx.Play", "profile": "slowMo", "length": "untilStop" }
       ]
@@ -98,7 +98,7 @@
       "id": "fury_ended", "name": "Fury ends: let the target go, the world's time back",
       "when": { "signal": "FuryEnded" },
       "do": [
-        { "action": "target.ReleaseFuryHold" },
+        { "action": "target.EndFuryFreeze" },
         { "action": "time.WorldNormal" },
         { "action": "screenFx.Stop", "profile": "slowMo" }
       ]

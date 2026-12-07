@@ -2,7 +2,7 @@
 #include "../../Engine/Library/nlohmann/json_fwd.hpp"
 #include "../Data/ISectionReader.h"
 
-class StageCollisionTuning : public ISectionReader
+class ArenaCollisionTuning : public ISectionReader
 {
 public:
 	static constexpr float kMinBodyAboveStep = 0.1f;

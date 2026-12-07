@@ -12,7 +12,7 @@
 #include "../../../Engine/Component/CapsuleCollider.h"
 #include "../../../Engine/Component/SphereCollider.h"
 #include "../../GameObject/HitMotion.h"
-#include "../../GameObject/StageMover.h"
+#include "../../GameObject/ArenaMover.h"
 #include "../../Timeline/ClipTimeline.h"
 #include <filesystem>
 #include <fstream>
@@ -28,7 +28,7 @@ ActorBody::ActorBody()
 	m_playlist = AddComponent<TimelinePlaylist>();
 	m_collider = AddComponent<Collider>();
 	AddComponent<HitMotion>();
-	AddComponent<StageMover>();
+	AddComponent<ArenaMover>();
 	m_motor = AddComponent<BodyMotor>();
 }
 

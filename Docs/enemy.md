@@ -61,7 +61,7 @@ state's rows ask for (`current: canRoar` …); the four reactions take it from a
   its timelines, with the time its parts get (none while a Fury holds it), and its colliders before its pose.
 - The Attacking state is two leaves (an OR is two states): after a run-in, or after a roar. Both are named Attacking.
 - **Its moves** (run forward, strafe round the target, turn toward it at most `Track deg/frame`) are `TargetMoves`
-  (`Game/Actor/Body/TargetMoves.h`): body moves any actor's Tasks can use, every step through the one StageMover.
+  (`Game/Actor/Body/TargetMoves.h`): body moves any actor's Tasks can use, every step through the one ArenaMover.
 - **Its neck** turns back while a tracking window turns its body, so its face stays on the target, then eases back
   after the lock: `NeckTwist`, numbers in its file's `neckTwist` section (bone, axis, share, return speed).
 - **What its body asks its state** is the current state's bool params (on the `fight` group, off by default):
@@ -76,7 +76,7 @@ state's rows ask for (`current: canRoar` …); the four reactions take it from a
   start of its update. `Countered` starts the countered bend and the counter hold; `StaggerBroke` (unless it is
   Countered: its `counterable` param) posts "Staggered", starts the hurt bend, and plays the hurt clip again when it is
   already in it (its `hurtable` param is false there); `Flinched` starts the flinch.
-- **Its holds** (`Game/Actor/Body/HitHolds.h`): the counter hold (frozen on its attacking frame until the Director lets
+- **Its holds** (`Game/Actor/Body/TimelineFreezes.h`): the counter hold (frozen on its attacking frame until the Director lets
   go, at most `counterMaxFrames`) and the Fury hold (no time for its parts while another actor's Fury runs). Attack
   boxes stay off under both. Numbers: its file's `holds` section. Both parts are generic body parts: the player's
   ActorBody takes them when the enemy becomes an ActorBody (4c-8).
@@ -124,21 +124,21 @@ classDiagram
     Update(skeleton, deltaTime)
   }
   ActorBody *-- NeckTwist : its face stays on the target
-  class HitHolds {
+  class TimelineFreezes {
     Tuning: counterMaxFrames, furyFreezeFrames
     Read(actorFile)
-    StartCounterHold(playlist)
-    ReleaseCounterHold(playlist)
-    HoldForFury(playlist)
-    ReleaseFuryHold(playlist)
-    AfterUpdate(playlist, attackBoxes, reacting)
+    StartCounterFreeze(playlist)
+    EndCounterFreeze(playlist)
+    FreezeForFury(playlist)
+    EndFuryFreeze(playlist)
+    AfterUpdate(playlist, attackBoxes, getsTimeUnderFury)
     HitStopped(playlist)
   }
   class DamageReactions {
     Bind(actor, body, problems)
     Run(board)
   }
-  ActorBody *-- HitHolds : counter and Fury holds
+  ActorBody *-- TimelineFreezes : counter and Fury holds
   class AttackBoxes {
     Set(boxes)
     NewAttack()

@@ -40,9 +40,9 @@ void DamageReactions::Run(const SignalBoard& board)
 			m_body.startReaction((HitReaction::Kind)m_kinds[i]);
 			log += L", reaction " + Debug::ToWideString(entry.reaction.c_str());
 		}
-		if (entry.counterHold)
+		if (entry.counterFreeze)
 		{
-			m_body.startCounterHold();
+			m_body.startCounterFreeze();
 			log += L", counter hold";
 		}
 		if (!entry.replay.empty() && !m_body.isDead() && m_actor->behavior.AllTrue(entry.replayWhen))

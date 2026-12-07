@@ -5,8 +5,8 @@ an `ActorBody` too, with the parts its file switches on, and its states are pres
 
 ## Loading
 
-`FightCast` reads every actor file, checks it the same way the title screen does, and builds what passes.
-A refused file is listed on the title screen with every problem (`TitleScene`, `FightCast::RefusedFiles`).
+`ActorSpawner` reads every actor file, checks it the same way the title screen does, and builds what passes.
+A refused file is listed on the title screen with every problem (`TitleScene`, `ActorSpawner::RefusedFiles`).
 
 ```mermaid
 flowchart LR
@@ -14,7 +14,7 @@ flowchart LR
   Loader --> Runtime["ActorRuntime<br/>brain side: rows, states, numbers"]
   Loader --> Body["ActorBody<br/>body side: model, colliders, clips"]
   Body --> Tasks["each state's Task binds to the body"]
-  Cast["FightCast"] --> Loader
+  Cast["ActorSpawner"] --> Loader
   Cast --> Scene["DemoScene owns them"]
 ```
 
@@ -50,7 +50,7 @@ classDiagram
   }
   class DamageReaction {
     event, when
-    reaction, counterHold
+    reaction, counterFreeze
     post, replay, replayWhen
   }
   class Behavior {

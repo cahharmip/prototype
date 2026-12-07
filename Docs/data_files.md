@@ -19,14 +19,14 @@ classDiagram
   class ScreenFxTuning { screen profiles, hurt flash }
   class HitVfxTuning { rows by hit weight, sparkEmissive }
   class EmberTuning { embers }
-  class StageCollisionTuning { isOn, stepHeight, skin, maxSlides }
+  class ArenaCollisionTuning { isOn, stepHeight, skin, maxSlides }
   FightTuning *-- ScreenFxTuning : screen_fx.json
   FightTuning *-- HitVfxTuning : hit_vfx.json
   FightTuning *-- EmberTuning : arena.json embers
-  FightTuning *-- StageCollisionTuning : stage.json
+  FightTuning *-- ArenaCollisionTuning : stage.json
   ScreenFx ..> ScreenFxTuning : plays
   ScenarioDirector ..> HitVfxTuning : VFX actions
-  StageMover ..> StageCollisionTuning : sweeps
+  ArenaMover ..> ArenaCollisionTuning : sweeps
   DemoScene ..> EmberTuning : UpdateEmbers
 ```
 
@@ -34,7 +34,7 @@ classDiagram
 - The four were one `fight.json`. A part whose own file is missing is read from an old `fight.json` once (logged per
   part), and the next Save writes its own file; the old file's `player` / `enemy` body sizes are not read (actor stats).
 - Save writes `arena.json` back with only its `embers` replaced, its hidden parts kept.
-- `DemoScene::StageBodyOf` builds each fighter's body cylinder from its stats; a height that doesn't stand 0.1 m clear
+- `DemoScene::ArenaColliderOf` builds each fighter's body cylinder from its stats; a height that doesn't stand 0.1 m clear
   of the stage's step is raised (logged), or the walls would not stop that body.
 
 ## Camera numbers: camera.json (`Game/Camera/`)
@@ -143,14 +143,14 @@ flowchart TB
 
 | File | What it holds | Read by | Written by |
 |---|---|---|---|
-| `Actors/*.actor.json` | body, stats, reactions (push, bone bend), phases, holds, neck twist, tracking, controller and ground slam (the enemy), effects, signals, input actions, behavior states, hit rules, stagger rows, counter box rows, damage reactions | `ActorFile`, `FightCast`, `Enemy` (phases), `NeckTwist`, `HitHolds`, `GroundSlam`, `TargetMoves`, `EnemyAIController` | Actor tab (Settings card: those sections and every state's Task tuning) |
+| `Actors/*.actor.json` | body, stats, reactions (push, bone bend), phases, holds, neck twist, tracking, controller and ground slam (the enemy), effects, signals, input actions, behavior states, hit rules, stagger rows, counter box rows, damage reactions | `ActorFile`, `ActorSpawner`, `Enemy` (phases), `NeckTwist`, `TimelineFreezes`, `GroundSlam`, `TargetMoves`, `EnemyAIController` | Actor tab (Settings card: those sections and every state's Task tuning) |
 | `Timelines/<actor>/*.timeline` | clips + bars of one move | `TimelineFile` (Tasks, `ActorBody`) | Timeline tab |
 | `Cutscenes/*.cutscene` | beats + bars, end state, release, skip (the intro, the phase change) (**DataFile**) | `CutscenePlayer` | by hand |
 | `Tuning/status.json` | attack rows, hit type rows, Rage gains, damage signals | `StatusResolver` | by hand |
 | `Tuning/director.json` | slow-motion numbers, contact, cue rows | `ScenarioDirector` | by hand |
 | `Tuning/screen_fx.json` | screen profiles (slow-mo look), hurt flash (**DataFile**) | `ScreenFxTuning` | F1 panel save |
 | `Tuning/hit_vfx.json` | hit VFX and splash per hit weight, spark brightness (**DataFile**) | `HitVfxTuning` | F1 panel save |
-| `Tuning/stage.json` | how bodies meet the arena: on, step height, skin, slides (**DataFile**) | `StageCollisionTuning` | F1 panel save |
+| `Tuning/stage.json` | how bodies meet the arena: on, step height, skin, slides (**DataFile**) | `ArenaCollisionTuning` | F1 panel save |
 | `Tuning/camera.json` | every camera number: start view, free orbit, follow springs, spring arm, fade, counter, focus, dodge zoom, shake, kicks, lock-on framing / composer (**DataFile**) | `CameraTuning` | by hand |
 | `Tuning/enemy_attack_events.json` | the Director beats around enemy hits | `EnemyAttackEvents` | by hand |
 | `Tuning/enemy_attack_test.json` | the repeat-one-attack test key | `EnemyAttackTest` | by hand |

@@ -1,23 +1,23 @@
 #pragma once
 #include "../../Engine/Component/Component.h"
 #include "../../Engine/Core/StaticCollisionMesh.h"
-#include "StageCollisionTuning.h"
+#include "ArenaCollisionTuning.h"
 #include <DirectXMath.h>
 
 class GameObject;
 
-struct StageBody
+struct ArenaCollider
 {
 	float radius = 0.7f;
 	float height = 1.8f;
 };
 
-class StageMover : public Component
+class ArenaMover : public Component
 {
 public:
-	void SetStage(const StaticCollisionMesh* stage, const StageCollisionTuning* tuning, const StageBody* body)
+	void SetArena(const StaticCollisionMesh* stage, const ArenaCollisionTuning* tuning, const ArenaCollider* body)
 	{
-		m_stage = stage;
+		m_arenaMesh = stage;
 		m_tuning = tuning;
 		m_body = body;
 	}
@@ -25,7 +25,7 @@ public:
 
 private:
 	bool MoveTo(const DirectX::XMFLOAT3& wanted);
-	const StaticCollisionMesh* m_stage = nullptr;
-	const StageCollisionTuning* m_tuning = nullptr;
-	const StageBody* m_body = nullptr;
+	const StaticCollisionMesh* m_arenaMesh = nullptr;
+	const ArenaCollisionTuning* m_tuning = nullptr;
+	const ArenaCollider* m_body = nullptr;
 };

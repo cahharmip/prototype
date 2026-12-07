@@ -14,11 +14,11 @@
 #include "../../Engine/Core/Headless.h"
 #include <cstdio>
 #include "../../Engine/Core/GpuProfiler.h"
-#include "FightCast.h"
+#include "ActorSpawner.h"
 #include "../Actor/Body/ActorBody.h"
 #include "../Actor/Body/BodyMotor.h"
 #include "../GameObject/HitMotion.h"
-#include "../GameObject/StageMover.h"
+#include "../GameObject/ArenaMover.h"
 #include "../GameObject/IHitReceiver.h"
 #include "EventResolver.h"
 #include "TesterModes.h"
@@ -108,14 +108,14 @@ void DemoScene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Rendere
 
 	m_playerBody = nullptr;
 	m_playerScript = nullptr;
-	m_status.Load(FightCast::kStatusPath);
-	FightCast cast;
-	cast.Build(device, m_status.DamageSignalIds());
+	m_status.Load(ActorSpawner::kStatusPath);
+	ActorSpawner spawner;
+	spawner.Build(device, m_status.DamageSignalIds());
 	ActorBody* playerBody = nullptr;
-	for (FightCast::Member& member : cast.members)
+	for (ActorSpawner::Member& member : spawner.members)
 	{
 		ActorBody* body = member.body.get();
-		body->transform->SetPosition(m_playerSpot.x, m_playerSpot.y, m_playerSpot.z);
+		body->transform->SetPosition(m_playerSpawnPoint.x, m_playerSpawnPoint.y, m_playerSpawnPoint.z);
 		const float scale = body->DefaultScale();
 		body->transform->SetScale(scale, scale, scale);
 		body->Motor()->SetCamera(m_camera);
@@ -124,8 +124,8 @@ void DemoScene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Rendere
 		if (member.actor->id == kPlayerActorId)
 		{
 			playerBody = body;
-			m_playerStageBody = StageBodyOf(*member.actor);
-			body->GetComponent<StageMover>()->SetStage(&m_arenaPtr->GetCollision(), &m_tune.stage, &m_playerStageBody);
+			m_playerArenaCollider = ArenaColliderOf(*member.actor);
+			body->GetComponent<ArenaMover>()->SetArena(&m_arenaPtr->GetCollision(), &m_tune.stage, &m_playerArenaCollider);
 		}
 		m_actors.push_back(std::move(member.actor));
 		m_objects.push_back(std::move(member.body));
@@ -139,26 +139,26 @@ void DemoScene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Rendere
 	}
 
 	ActorBody* enemyPtr = nullptr;
-	if (cast.enemyActor == nullptr) Debug::Log(L"DemoScene: no \"" + Debug::ToWideString(FightCast::kEnemyActorId) + L"\" actor in " + Debug::ToWideString(FightCast::kActorsFolder) + L": the fight has no enemy\n");
-	else if (cast.enemy != nullptr)
+	if (spawner.enemyActor == nullptr) Debug::Log(L"DemoScene: no \"" + Debug::ToWideString(ActorSpawner::kEnemyActorId) + L"\" actor in " + Debug::ToWideString(ActorSpawner::kActorsFolder) + L": the fight has no enemy\n");
+	else if (spawner.enemy != nullptr)
 	{
-		m_enemy = std::move(cast.enemy);
+		m_enemy = std::move(spawner.enemy);
 		m_enemy->Init(device);
-		cast.enemyActor->behavior.Start();
+		spawner.enemyActor->behavior.Start();
 		m_enemy->SetVfx(&m_vfx);
 		const float scale = m_enemy->DefaultScale();
 		m_enemy->transform->SetScale(scale, scale, scale);
 		m_enemy->transform->SetPosition(5.0f, 0.0f, 5.0f);
-		m_enemyStageBody = StageBodyOf(*cast.enemyActor);
-		m_enemyActor = std::move(cast.enemyActor);
-		m_enemy->GetComponent<StageMover>()->SetStage(&m_arenaPtr->GetCollision(), &m_tune.stage, &m_enemyStageBody);
+		m_enemyArenaCollider = ArenaColliderOf(*spawner.enemyActor);
+		m_enemyActor = std::move(spawner.enemyActor);
+		m_enemy->GetComponent<ArenaMover>()->SetArena(&m_arenaPtr->GetCollision(), &m_tune.stage, &m_enemyArenaCollider);
 		enemyPtr = m_enemy.get();
 		m_objects.push_back(std::move(m_enemy));
 	}
 
 	m_main_camera->SetTargets(m_playerBody, enemyPtr);
 	m_main_camera->SetCollisionWorld(&m_arenaPtr->GetCollision());
-	m_main_camera->SetEnemyBody(m_enemyStageBody.radius, m_enemyStageBody.height);
+	m_main_camera->SetEnemyBody(m_enemyArenaCollider.radius, m_enemyArenaCollider.height);
 	if (playerBody != nullptr)
 	{
 		BodyMotor* motor = playerBody->Motor();
@@ -184,7 +184,7 @@ void DemoScene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Rendere
 	m_rageGauge.Load(kRageGaugePath);
 	m_director.SetAura(&m_aura);
 	m_director.SetEventNames(enemyPtr != nullptr ? enemyPtr->DirectorEventNames() : EnemyAttackEvents::Names{});
-	m_director.SetRefusedSources(enemyPtr != nullptr ? enemyPtr->RefusedAttacks() : ActorBody::AttackNamesOf(FightCast::kEnemyActorId, std::string(FightCast::kActorsFolder) + FightCast::kEnemyActorId + ".actor.json"));
+	m_director.SetRefusedSources(enemyPtr != nullptr ? enemyPtr->RefusedAttacks() : ActorBody::AttackNamesOf(ActorSpawner::kEnemyActorId, std::string(ActorSpawner::kActorsFolder) + ActorSpawner::kEnemyActorId + ".actor.json"));
 	SetUpCutscenes(enemyPtr);
 	m_director.SetCutscenes(&m_cutscenes);
 	m_director.Load(kDirectorPath);
@@ -210,7 +210,7 @@ void DemoScene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Rendere
 	else if (m_playerBody == nullptr && enemyPtr != nullptr)
 	{
 		m_main_camera->BeginCinematic();
-		m_main_camera->SetCinematicShot({ m_playerSpot.x, m_playerSpot.y + m_playerStageBody.height, m_playerSpot.z }, enemyPtr, m_enemyStageBody.height * 0.5f, 0.0f);
+		m_main_camera->SetCinematicShot({ m_playerSpawnPoint.x, m_playerSpawnPoint.y + m_playerArenaCollider.height, m_playerSpawnPoint.z }, enemyPtr, m_enemyArenaCollider.height * 0.5f, 0.0f);
 	}
 	m_lookTick = 0;
 	if (m_lookDev && !ImGuiLayer::Get().IsDebugVisible()) ImGuiLayer::Get().ToggleDebug();
@@ -238,18 +238,18 @@ void DemoScene::Update(uint64_t deltaTime)
 	if (roaring && !m_enemyWasRoaring && m_flow == Flow::Playing)
 		m_main_camera->Shake(2.0f, m_fightRoarShakeAmplitude, 0.6f, m_roarShakeRampIn);
 	m_enemyWasRoaring = roaring;
-	m_main_camera->SetEnemyBody(m_enemyStageBody.radius, m_enemyStageBody.height);
+	m_main_camera->SetEnemyBody(m_enemyArenaCollider.radius, m_enemyArenaCollider.height);
 	m_main_camera->SetAspect(m_height > 0 ? (float)m_width / (float)m_height : 1.0f);
 	m_main_camera->Update(dT_f);
 	if (MeshRenderer* mesh = m_playerBody != nullptr ? m_playerBody->GetComponent<MeshRenderer>() : nullptr)
-		mesh->SetFade(m_main_camera->OcclusionFade(m_playerBody->transform->GetPosition(), m_playerStageBody.radius, m_playerStageBody.height));
-	if (m_enemyPtr != nullptr && m_enemyPtr->GetLookMesh()) m_enemyPtr->GetLookMesh()->SetFade(m_main_camera->OcclusionFade(m_enemyPtr->transform->GetPosition(), m_enemyStageBody.radius, m_enemyStageBody.height));
+		mesh->SetFade(m_main_camera->OcclusionFade(m_playerBody->transform->GetPosition(), m_playerArenaCollider.radius, m_playerArenaCollider.height));
+	if (m_enemyPtr != nullptr && m_enemyPtr->GetLookMesh()) m_enemyPtr->GetLookMesh()->SetFade(m_main_camera->OcclusionFade(m_enemyPtr->transform->GetPosition(), m_enemyArenaCollider.radius, m_enemyArenaCollider.height));
 
 	const std::vector<HitResult> hits = EventResolver::Resolve(GetComponents<Collider>());
 	{
 		std::vector<GameObject*> bodies;
 		for (const auto& actor : m_actors) if (actor->body != nullptr) bodies.push_back(actor->body);
-		m_status.DrainMeters(bodies);
+		m_status.DecayMeters(bodies);
 	}
 	const std::vector<DamageEvent> damageEvents = m_status.Resolve(hits);
 	for (const DamageEvent& v : damageEvents)
@@ -361,8 +361,8 @@ void DemoScene::SetUpCutscenes(ActorBody* enemy)
 	stage.vfx = &m_vfx;
 	stage.status = &m_status;
 	stage.playerScript = m_playerScript;
-	stage.playerSpot = m_playerSpot;
-	stage.enemySpot = m_enemySpot;
+	stage.playerSpawnPoint = m_playerSpawnPoint;
+	stage.enemySpawnPoint = m_enemySpawnPoint;
 	m_cutscenes.SetStage(stage);
 	m_cutscenes.Load();
 }
@@ -690,7 +690,7 @@ void DemoScene::DrawHud()
 	}
 }
 
-DemoScene::PushTouchedStage DemoScene::ResolveBodyPush(float playerShare)
+DemoScene::PushTouchedArena DemoScene::ResolveBodyPush(float playerShare)
 {
 	if (m_playerBody == nullptr || m_enemyPtr == nullptr) return {};
 	if (PlayerDead() || m_enemyPtr->IsDead()) return {};
@@ -700,7 +700,7 @@ DemoScene::PushTouchedStage DemoScene::ResolveBodyPush(float playerShare)
 	float dx = p.x - e.x;
 	float dz = p.z - e.z;
 	float distance = sqrtf(dx * dx + dz * dz);
-	float overlap = m_playerStageBody.radius + m_enemyStageBody.radius - distance;
+	float overlap = m_playerArenaCollider.radius + m_enemyArenaCollider.radius - distance;
 	if (overlap <= 0.0f) return {};
 
 	float nx = 0.0f, nz = 1.0f;
@@ -715,15 +715,15 @@ DemoScene::PushTouchedStage DemoScene::ResolveBodyPush(float playerShare)
 	float enemyPush = overlap - playerPush;
 	p.x += nx * playerPush; p.z += nz * playerPush;
 	e.x -= nx * enemyPush;  e.z -= nz * enemyPush;
-	PushTouchedStage touched;
-	touched.player = StageMover::Move(m_playerBody, p);
-	touched.enemy = StageMover::Move(m_enemyPtr, e);
+	PushTouchedArena touched;
+	touched.player = ArenaMover::Move(m_playerBody, p);
+	touched.enemy = ArenaMover::Move(m_enemyPtr, e);
 	return touched;
 }
 
 void DemoScene::ResolveWalls()
 {
-	const PushTouchedStage touched = ResolveBodyPush(m_playerPushShare);
+	const PushTouchedArena touched = ResolveBodyPush(m_playerPushShare);
 	if (touched.player && !touched.enemy) ResolveBodyPush(0.0f);
 	else if (touched.enemy && !touched.player) ResolveBodyPush(1.0f);
 }
@@ -770,7 +770,7 @@ void DemoScene::DrawDebugUI()
 	if (ImGui::CollapsingHeader("Body push"))
 	{
 		ImGui::SliderFloat("Player share of the push", &m_playerPushShare, 0.0f, 1.0f);
-		m_tune.stage.DrawUI((std::min)(m_playerStageBody.height, m_enemyStageBody.height));
+		m_tune.stage.DrawUI((std::min)(m_playerArenaCollider.height, m_enemyArenaCollider.height));
 	}
 	if (ImGui::CollapsingHeader("VFX effects") && m_playerBody && m_enemyPtr)
 	{
@@ -857,21 +857,21 @@ float DemoScene::PlayerHpRatio() const
 
 GameObject* DemoScene::FindActorBody(const std::string& actorId) const
 {
-	if (actorId == FightCast::kEnemyActorId) return m_enemyPtr;
+	if (actorId == ActorSpawner::kEnemyActorId) return m_enemyPtr;
 	for (const std::unique_ptr<ActorRuntime>& actor : m_actors) if (actor->id == actorId) return actor->body;
 	return nullptr;
 }
 
-StageBody DemoScene::StageBodyOf(const ActorRuntime& actor) const
+ArenaCollider DemoScene::ArenaColliderOf(const ActorRuntime& actor) const
 {
-	StageBody body;
+	ArenaCollider body;
 	const int radius = actor.stats.Find("bodyRadius"), height = actor.stats.Find("bodyHeight");
 	if (radius < 0 || height < 0)
 		Debug::Log(Debug::ToWideString(("DemoScene: actor \"" + actor.id + "\" has no bodyRadius / bodyHeight stats: its body is " +
 			std::to_string(body.radius) + " x " + std::to_string(body.height) + " m\n").c_str()));
 	if (radius >= 0) body.radius = actor.stats.Value(radius);
 	if (height >= 0) body.height = actor.stats.Value(height);
-	const float lowest = m_tune.stage.stepHeight + StageCollisionTuning::kMinBodyAboveStep;
+	const float lowest = m_tune.stage.stepHeight + ArenaCollisionTuning::kMinBodyAboveStep;
 	if (body.height < lowest)
 	{
 		Debug::Log(Debug::ToWideString(("DemoScene: actor \"" + actor.id + "\" bodyHeight is below the stage's step + 0.1 m: raised to " +
