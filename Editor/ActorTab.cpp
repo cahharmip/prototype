@@ -814,7 +814,7 @@ void ActorTab::DrawSettings(int a)
 		{ "neckTwist", "Neck twist (its face stays on the target in a wind-up)" },
 		{ "tracking", "Tracking (how fast it turns toward its target)" },
 		{ "controller", "Controller (when its AI attacks)" },
-		{ "holds", "Holds (counter hold, Fury hold)" },
+		{ "freezes", "Holds (counter freeze, Fury hold)" },
 		{ "groundSlam", "Ground slam (its signal and dust ring)" },
 		{ "phases", "Phases" } };
 	const OrderedJson& doc = m_ws->At(a).doc;

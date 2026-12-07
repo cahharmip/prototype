@@ -755,7 +755,7 @@ void DemoScene::DrawDebugUI()
 	if (ImGui::CollapsingHeader("Intro"))
 	{
 		ImGui::Checkbox("Play intro (next restart)", &m_playIntro);
-		ImGui::TextDisabled("its beats and numbers: Game/Assets/Cutscenes/intro.cutscene (phase2.cutscene: the phase change)");
+		ImGui::TextDisabled("its steps and numbers: Game/Assets/Cutscenes/intro.cutscene (phase2.cutscene: the phase change)");
 		if (ImGui::Button("Reload cutscenes")) m_cutscenes.Load();
 		ImGui::SameLine();
 		if (ImGui::Button("Replay intro")) m_pendingScene = "DemoScene";

@@ -39,7 +39,7 @@ The diagram above is what `behavior.layers[0]` of `enemy.actor.json` does. File 
 state whose rows all hold is entered. Each state lets only its own next states in, through bool params the next
 state's rows ask for (`current: canRoar` …); the four reactions take it from any state through the `fight` group's
 `counterable` / `hurtable` (Countered and Hurt turn them off for themselves). `initial` is Idle, `fallback` (where an
-`exit` goes) is Strafing.
+`exitGuard` goes) is Strafing.
 
 | State (id) | Task | Rows (all must hold) | Leaves by |
 |---|---|---|---|
@@ -81,7 +81,7 @@ state's rows ask for (`current: canRoar` …); the four reactions take it from a
   boxes stay off under both. Numbers: its file's `holds` section. Both parts are generic body parts: the player's
   ActorBody takes them when the enemy becomes an ActorBody (4c-8).
 - **Its attack boxes** (`Game/Actor/Body/AttackBoxes.h`): every box its timeline opens is a new attack id (each hit of
-  a combo can land) and is placed at once. Its counter box is on while its file's `counterBoxWhen` rows hold (its
+  a combo can land) and is placed at once. Its counter box is on while its file's `counterBoxConditions` rows hold (its
   `attacking` param) and it is alive (`ActorBody::SetCounterBoxes`).
 - **Its slam** (`Game/Actor/Body/GroundSlam.h`): its file's `groundSlam` names the box (`slam`) whose opening meets
   the ground: the Director hears `SlamLanded` there and a dust ring rolls out as wide as that box; the cutscene's
@@ -90,7 +90,7 @@ state's rows ask for (`current: canRoar` …); the four reactions take it from a
   phase line it plays the break clip, holds at `breakHoldFrame` until a cutscene lets go; the cutscene plays its clips on
   it and starts the next phase.
 - **Its attacks** (`Game/Actor/Body/AttackSet.h`): every timeline file in its folder that its states don't play,
-  loaded into its playlist by name (a refused file is a one-frame stand-in), with the Director's beats on them
+  loaded into its playlist by name (a refused file is a one-frame stand-in), with the Director's steps on them
   (`EnemyAttackEvents`). While it runs, `enemy_attack_test.json` sets how often the files' save times are checked (a
   saved file plays from that attack's next start) and the repeat key (every pick is the next attack by name).
 
@@ -226,7 +226,7 @@ Enter / pad OPTIONS skips it (and the intro) to its end state.
   controller's (below).
 - Tracking bars (`hookReach`, `thrustReach`, `comboReach`, `swipeLand`, `punchReach`, `closeReach`, `swipe`) move
   the body toward the player during the wind-up; their reach numbers are on each bar.
-- Director beats (`EnemyHitWindup`, `EnemyHitActive`, `EnemyImpact`, `EnemyAttackEnded`, `EnemyRoar`) are placed
+- Director steps (`EnemyHitWindup`, `EnemyHitActive`, `EnemyImpact`, `EnemyAttackEnded`, `EnemyRoar`) are placed
   from the hits (`EnemyAttackEvents`, `Tuning/enemy_attack_events.json`).
 
 ## Decisions (`EnemyAIController`)

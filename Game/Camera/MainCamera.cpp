@@ -136,7 +136,7 @@ void MainCamera::DrawTuningUI()
 			if (ImGui::Button(("Test framing: " + p.name).c_str())) m_framing.Play(p, m_enemy);
 		}
 	}
-	ImGui::SeparatorText("Impact (beat 1)");
+	ImGui::SeparatorText("Impact (step 1)");
 	ImGui::SliderFloat("Shake seconds", &tuning.counterImpact.shakeSeconds, 0.0f, 1.0f);
 	ImGui::SliderFloat("Shake amplitude", &tuning.counterImpact.shakeAmplitude, 0.0f, 2.0f);
 	ImGui::SliderFloat("Shake frequency", &tuning.counterImpact.shakeFrequency, 1.0f, 40.0f);
@@ -144,7 +144,7 @@ void MainCamera::DrawTuningUI()
 	ImGui::SliderFloat("Zoom seconds", &tuning.counterImpact.zoomSeconds, 0.0f, 1.0f);
 	ImGui::SliderFloat("Zoom amount", &tuning.counterImpact.zoomAmount, 0.0f, 3.0f);
 	ImGui::SliderFloat("Impact yaw", &tuning.counterImpact.yawDeg, -45.0f, 45.0f);
-	ImGui::SeparatorText("Counter shot (beats 2-3)");
+	ImGui::SeparatorText("Counter shot (steps 2-3)");
 	ImGui::SliderFloat("Yaw offset", &tuning.counterShot.yawOffsetDeg, 0.0f, 180.0f);
 	ImGui::SliderFloat("Pitch", &tuning.counterShot.pitchDeg, -30.0f, 30.0f);
 	ImGui::SliderFloat("Distance", &tuning.counterShot.distance, 1.0f, 10.0f);

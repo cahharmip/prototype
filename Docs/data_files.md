@@ -145,14 +145,14 @@ flowchart TB
 |---|---|---|---|
 | `Actors/*.actor.json` | body, stats, reactions (push, bone bend), phases, holds, neck twist, tracking, controller and ground slam (the enemy), effects, signals, input actions, behavior states, hit rules, stagger rows, counter box rows, damage reactions | `ActorFile`, `ActorSpawner`, `Enemy` (phases), `NeckTwist`, `TimelineFreezes`, `GroundSlam`, `TargetMoves`, `EnemyAIController` | Actor tab (Settings card: those sections and every state's Task tuning) |
 | `Timelines/<actor>/*.timeline` | clips + bars of one move | `TimelineFile` (Tasks, `ActorBody`) | Timeline tab |
-| `Cutscenes/*.cutscene` | beats + bars, end state, release, skip (the intro, the phase change) (**DataFile**) | `CutscenePlayer` | by hand |
+| `Cutscenes/*.cutscene` | steps + bars, end state, release, skip (the intro, the phase change) (**DataFile**) | `CutscenePlayer` | by hand |
 | `Tuning/status.json` | attack rows, hit type rows, Rage gains, damage signals | `StatusResolver` | by hand |
 | `Tuning/director.json` | slow-motion numbers, contact, cue rows | `ScenarioDirector` | by hand |
 | `Tuning/screen_fx.json` | screen profiles (slow-mo look), hurt flash (**DataFile**) | `ScreenFxTuning` | F1 panel save |
 | `Tuning/hit_vfx.json` | hit VFX and splash per hit weight, spark brightness (**DataFile**) | `HitVfxTuning` | F1 panel save |
 | `Tuning/stage.json` | how bodies meet the arena: on, step height, skin, slides (**DataFile**) | `ArenaCollisionTuning` | F1 panel save |
 | `Tuning/camera.json` | every camera number: start view, free orbit, follow springs, spring arm, fade, counter, focus, dodge zoom, shake, kicks, lock-on framing / composer (**DataFile**) | `CameraTuning` | by hand |
-| `Tuning/enemy_attack_events.json` | the Director beats around enemy hits | `EnemyAttackEvents` | by hand |
+| `Tuning/enemy_attack_events.json` | the Director steps around enemy hits | `EnemyAttackEvents` | by hand |
 | `Tuning/enemy_attack_test.json` | the repeat-one-attack test key | `EnemyAttackTest` | by hand |
 | `Tuning/aura.json` | Rush and Rage aura looks | `BodyAura` | by hand |
 | `Tuning/rage_gauge.json` | the HUD Rage bar look (**DataFile**) | `RageGauge` | by hand |

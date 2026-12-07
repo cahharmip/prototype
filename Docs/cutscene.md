@@ -1,6 +1,6 @@
 # Cutscenes (`Game/Cutscene/`, `Game/Assets/Cutscenes/`)
 
-A cutscene is a file (D-159): beats in order, an end state and a release. One C++ player plays any of them; what
+A cutscene is a file (D-159): steps in order, an end state and a release. One C++ player plays any of them; what
 happens is bars, each of a type registered by name. Two today: `intro.cutscene` (the player runs in, the boss drops
 and roars) and `phase2.cutscene` (the boss's HP hit 0 in phase 1: it rises in a red burst, roars, back at full HP).
 
@@ -8,22 +8,22 @@ and roars) and `phase2.cutscene` (the boss's HP hit 0 in phase 1: it rises in a 
 
 ```mermaid
 flowchart LR
-  Play["Play(name)<br/>beat 0 starts"] --> Beat["a beat starts:<br/>its bars play once"]
-  Beat --> Wait{"its until holds?<br/>seconds · reached · clipDone · barsDone"}
+  Play["Play(name)<br/>step 0 starts"] --> Step["a step starts:<br/>its bars play once"]
+  Step --> Wait{"its until holds?<br/>seconds · reached · clipDone · barsDone"}
   Wait -->|"not yet: running bars tick (fall)"| Wait
-  Wait -->|yes| Next{"another beat?"}
-  Next -->|yes| Beat
+  Wait -->|yes| Next{"another step?"}
+  Next -->|yes| Step
   Next -->|no| End["end state: the end bars<br/>(camera back, input back, HP …)"]
-  Skip["Skip (Enter / pad OPTIONS)"] -.->|"later beats' placements settle,<br/>the skip bars, then"| End
+  Skip["Skip (Enter / pad OPTIONS)"] -.->|"later steps' placements settle,<br/>the skip bars, then"| End
   End --> Release["release: release.seconds"] --> Fight["the scene's flow: Playing"]
 ```
 
-- **Each beat has its own clock** (real seconds from the beat's start), as the C++ steps it replaced had. Every second
+- **Each step has its own clock** (real seconds from the step's start), as the C++ steps it replaced had. Every second
   here is real time: a hit stop or slow motion never stretches a cutscene.
 - **until:** `seconds`; `reached` (the player walked past his spot along the spots' line, or `timeoutSeconds`);
   `clipDone` (the enemy's current timeline finished); `barsDone` (every bar that takes time is done: the fall).
-- **Skip = jump to the end state** with `release.skipSeconds` for its camera blends: a `place` bar a later beat would
-  have played still puts its actor there (Settle), then the file's `skip` bars, then the end bars. The release beat
+- **Skip = jump to the end state** with `release.skipSeconds` for its camera blends: a `place` bar a later step would
+  have played still puts its actor there (Settle), then the file's `skip` bars, then the end bars. The release step
   still lasts `release.seconds`.
 
 ## The classes
@@ -43,7 +43,7 @@ classDiagram
   class Cutscene {
     <<ISectionReader>>
     displayName
-    beats: id, until, bars
+    steps: id, until, bars
     endBars, skipBars
     releaseSeconds, skipSeconds
   }
@@ -78,7 +78,7 @@ classDiagram
   class PlayerControlBar
   CutscenePlayer *-- Cutscene : one per file
   CutscenePlayer --> CutsceneStage : plays on
-  Cutscene *-- ICutsceneBar : beats, end, skip
+  Cutscene *-- ICutsceneBar : steps, end, skip
   CutsceneBars ..> ICutsceneBar : makes by type
   ICutsceneBar <|-- PlaceBar
   ICutsceneBar <|-- CameraShotBar

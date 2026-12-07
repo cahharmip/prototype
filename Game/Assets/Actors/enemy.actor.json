@@ -97,7 +97,7 @@
       { "id": "phase2", "name": "Phase 2: back at full HP; HP 0 is its death" }
     ]
   },
-  "holds": { "counterMaxFrames": 240, "furyFreezeFrames": 2 },
+  "freezes": { "counterMaxFrames": 240, "furyFreezeFrames": 2 },
   "neckTwist": { "bone": "mixamorig:Neck", "axis": [0, 1, 0], "share": 1, "returnDegreesPerSecond": 300 },
   "tracking": { "degreesPerFrame": 6, "windUpYawOffset": 45.6 },
   "controller": { "attackRange": 4, "cooldownSeconds": 1, "runInDistance": 2.5 },
@@ -183,13 +183,13 @@
       "hitType": "Counter"
     }
   ],
-  "counterBoxWhen": [
+  "counterBoxConditions": [
     {
       "current": "attacking",
       "value": true
     }
   ],
-  "staggerWhen": [
+  "staggerConditions": [
     {
       "current": "hurtable",
       "value": true
@@ -199,7 +199,7 @@
     {
       "signal": "Countered",
       "reaction": "countered",
-      "hold": "counter"
+      "freeze": "counter"
     },
     {
       "signal": "StaggerBroke",
@@ -212,7 +212,7 @@
       "post": "Staggered",
       "reaction": "hurt",
       "replay": "hurt",
-      "replayWhen": [
+      "replayConditions": [
         {
           "current": "hurtable",
           "value": false
@@ -332,7 +332,7 @@
                 "signal": "PhaseLeft"
               }
             ],
-            "exit": [
+            "exitGuard": [
               {
                 "signal": "Down",
                 "not": true
@@ -385,7 +385,7 @@
                 "value": true
               }
             ],
-            "exit": [
+            "exitGuard": [
               {
                 "taskDone": true
               }
@@ -433,7 +433,7 @@
                 "value": true
               }
             ],
-            "exit": [
+            "exitGuard": [
               {
                 "taskDone": true
               }
@@ -582,7 +582,7 @@
                 "is": "pressed"
               }
             ],
-            "exit": [
+            "exitGuard": [
               {
                 "taskDone": true
               }
@@ -614,7 +614,7 @@
                 "is": "held"
               }
             ],
-            "exit": [
+            "exitGuard": [
               {
                 "taskDone": true
               }

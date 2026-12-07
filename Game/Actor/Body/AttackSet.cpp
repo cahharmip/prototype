@@ -46,7 +46,7 @@ void AttackSet::Load(const std::string& actorId, const std::vector<std::string>&
 		if (!refused) file.doc = doc;
 		m_files.push_back(file);
 	}
-	m_beatNames = EnemyAttackEvents::Attach(EnemyAttackEvents::kPath, m_actorId, m_attacks, m_post);
+	m_stepNames = EnemyAttackEvents::Attach(EnemyAttackEvents::kPath, m_actorId, m_attacks, m_post);
 	EnemyAttackTest::Load(EnemyAttackTest::kPath, m_test);
 }
 

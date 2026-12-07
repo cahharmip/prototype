@@ -59,7 +59,7 @@ EnemyAttackEvents::Names EnemyAttackEvents::Attach(const std::string& path, cons
 	if (!problems.empty())
 	{
 		std::wstring msg = L"ENEMY ATTACK EVENTS REFUSED " + Debug::ToWideString(path.c_str()) + L" (" + std::to_wstring(problems.size()) +
-			L" problems, no EnemyImpact is posted; the other beats still are):\n";
+			L" problems, no EnemyImpact is posted; the other steps still are):\n";
 		for (const std::string& p : problems) msg += L"  - " + Debug::ToWideString(p.c_str()) + L"\n";
 		Debug::Log(msg);
 	}

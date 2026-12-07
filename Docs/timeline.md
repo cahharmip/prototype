@@ -28,7 +28,7 @@ flowchart LR
 | `vfx` | `EventTimelineTrack` (fires once at the bar's start) | an effect in `Game/Assets/Vfx/` (`effect`, `offsetY`, `scale`), played through the owner's `VfxLibrary` |
 | `bodyReaction` | `InterpolationTimelineTrack` over [start, min(end, start + the reactions' length)) | the owner's `BodyReactionSet` by kind (`reaction`: flinch, hurt, countered): its `ClipFrames`, `ApplyClip`, and the bone-offset clear |
 
-`EventTimelineTrack` is also used by code (enemy attack beats, the Pose Task).
+`EventTimelineTrack` is also used by code (enemy attack steps, the Pose Task).
 
 ## Classes
 
@@ -86,7 +86,7 @@ classDiagram
 - **VFX bars:** `TimelineFile::VfxNames` lists the effect files, so the game and the editor accept the same names.
   `ActorBody` binds `vfx` to the scene's `VfxLibrary` (`SetVfx`, set by `DemoScene`) and play at
   `VfxLibrary::AtFeet`, the same placement as the Director's `vfx.PlayAtSource`. Visual only: the fight logs don't change.
-- **AttackHits** lists an attack's hitbox bars; the enemy's Director beats are placed from them
+- **AttackHits** lists an attack's hitbox bars; the enemy's Director steps are placed from them
   (`EnemyAttackEvents`, `Tuning/enemy_attack_events.json`).
 - **Still C++ timelines:** Dodge, Pose and Locomotion build theirs in their Task. Every enemy
   timeline is a file.

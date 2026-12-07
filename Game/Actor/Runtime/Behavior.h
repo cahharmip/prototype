@@ -61,13 +61,13 @@ struct StateDef
 	std::vector<RequireTag> require;
 	enum class Leave { Inherit, Always, Rows, Never };
 	Leave leaveKind = Leave::Inherit;
-	std::vector<RequireTag> leaveWhen;
+	std::vector<RequireTag> leaveConditions;
 	bool forced = false;
 	bool restartable = false;
 	bool final = false;
 	bool consumesInput = false;
 	bool selectable = false;
-	std::vector<RequireTag> exit;
+	std::vector<RequireTag> exitGuard;
 	std::vector<DataAction> onEnter;
 	std::vector<Reaction> reactions;
 };

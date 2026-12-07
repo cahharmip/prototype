@@ -30,9 +30,9 @@ namespace
 		}
 	}
 
-	void ReadUntil(DataReader& beat, Cutscene::Until& until)
+	void ReadUntil(DataReader& step, Cutscene::Until& until)
 	{
-		DataReader reader = beat.Child("until");
+		DataReader reader = step.Child("until");
 		const int named = (int)reader.Has("seconds") + (int)reader.Has("reached") + (int)reader.Has("clipDone") + (int)reader.Has("barsDone");
 		if (named != 1) reader.Problems().Warn(reader.Where() + " needs exactly one of seconds, reached, clipDone, barsDone (read in that order)");
 		if (reader.Has("seconds"))
@@ -68,13 +68,13 @@ namespace
 void Cutscene::Read(DataReader& file)
 {
 	file.Text("displayName", displayName);
-	for (DataReader& beatReader : file.Items("beats"))
+	for (DataReader& stepReader : file.Items("steps"))
 	{
-		Beat beat;
-		beatReader.Text("id", beat.id);
-		ReadUntil(beatReader, beat.until);
-		ReadBars(beatReader, "bars", beat.bars);
-		beats.push_back(std::move(beat));
+		Step step;
+		stepReader.Text("id", step.id);
+		ReadUntil(stepReader, step.until);
+		ReadBars(stepReader, "bars", step.bars);
+		steps.push_back(std::move(step));
 	}
 	ReadBars(file, "end", endBars);
 	ReadBars(file, "skip", skipBars);
@@ -98,7 +98,7 @@ void CutscenePlayer::Load()
 		DataFile file("cutscene", kVersion);
 		file.SetRootReader(&cutscene);
 		if (!file.Load(path.generic_string())) continue;
-		Debug::Log(Debug::ToWideString(("Cutscene " + path.stem().string() + ": " + std::to_string(cutscene.beats.size()) + " beats, " +
+		Debug::Log(Debug::ToWideString(("Cutscene " + path.stem().string() + ": " + std::to_string(cutscene.steps.size()) + " steps, " +
 			std::to_string(cutscene.endBars.size()) + " end bars\n").c_str()));
 		m_cutscenes.emplace(path.stem().string(), std::move(cutscene));
 	}
@@ -114,29 +114,29 @@ void CutscenePlayer::Play(const std::string& name)
 	}
 	m_current = &found->second;
 	m_isReleasing = false;
-	StartBeat(0);
+	StartStep(0);
 }
 
-void CutscenePlayer::StartBeat(size_t index)
+void CutscenePlayer::StartStep(size_t index)
 {
-	m_beat = index;
+	m_step = index;
 	m_time = 0.0f;
-	if (m_beat >= m_current->beats.size()) { EnterEnd(m_current->releaseSeconds); return; }
-	for (std::unique_ptr<ICutsceneBar>& bar : m_current->beats[m_beat].bars) bar->Start(m_stage);
+	if (m_step >= m_current->steps.size()) { EnterEnd(m_current->releaseSeconds); return; }
+	for (std::unique_ptr<ICutsceneBar>& bar : m_current->steps[m_step].bars) bar->Start(m_stage);
 }
 
-bool CutscenePlayer::BeatIsOver(const Cutscene::Beat& beat, bool barsDone) const
+bool CutscenePlayer::StepIsOver(const Cutscene::Step& step, bool barsDone) const
 {
-	switch (beat.until.type)
+	switch (step.until.type)
 	{
-	case Cutscene::Until::Type::Seconds: return m_time >= beat.until.seconds;
+	case Cutscene::Until::Type::Seconds: return m_time >= step.until.seconds;
 	case Cutscene::Until::Type::Reached:
 	{
 		if (m_stage.player == nullptr) return true;
 		const DirectX::XMFLOAT3 position = m_stage.player->transform->GetPosition();
 		const DirectX::XMFLOAT2 direction = m_stage.SpawnDirection();
 		const float along = (position.x - m_stage.playerSpawnPoint.x) * direction.x + (position.z - m_stage.playerSpawnPoint.z) * direction.y;
-		return along >= 0.0f || m_time > beat.until.seconds;
+		return along >= 0.0f || m_time > step.until.seconds;
 	}
 	case Cutscene::Until::Type::ClipDone: return m_stage.enemy == nullptr || m_stage.enemy->IsTimelineFinished();
 	default: return barsDone;
@@ -153,10 +153,10 @@ bool CutscenePlayer::Update(float deltaTime)
 		m_current = nullptr;
 		return true;
 	}
-	Cutscene::Beat& beat = m_current->beats[m_beat];
+	Cutscene::Step& step = m_current->steps[m_step];
 	bool barsDone = true;
-	for (std::unique_ptr<ICutsceneBar>& bar : beat.bars) barsDone &= bar->Update(m_stage, deltaTime);
-	if (BeatIsOver(beat, barsDone)) StartBeat(m_beat + 1);
+	for (std::unique_ptr<ICutsceneBar>& bar : step.bars) barsDone &= bar->Update(m_stage, deltaTime);
+	if (StepIsOver(step, barsDone)) StartStep(m_step + 1);
 	return false;
 }
 
@@ -171,8 +171,8 @@ void CutscenePlayer::EnterEnd(float releaseSeconds)
 void CutscenePlayer::Skip()
 {
 	if (m_current == nullptr || m_isReleasing) return;
-	for (size_t later = m_beat + 1; later < m_current->beats.size(); ++later)
-		for (std::unique_ptr<ICutsceneBar>& bar : m_current->beats[later].bars) bar->Settle(m_stage);
+	for (size_t later = m_step + 1; later < m_current->steps.size(); ++later)
+		for (std::unique_ptr<ICutsceneBar>& bar : m_current->steps[later].bars) bar->Settle(m_stage);
 	for (std::unique_ptr<ICutsceneBar>& bar : m_current->skipBars) bar->Start(m_stage);
 	EnterEnd(m_current->skipSeconds);
 }

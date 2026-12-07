@@ -43,9 +43,9 @@ void DamageReactions::Run(const SignalBoard& board)
 		if (entry.counterFreeze)
 		{
 			m_body.startCounterFreeze();
-			log += L", counter hold";
+			log += L", counter freeze";
 		}
-		if (!entry.replay.empty() && !m_body.isDead() && m_actor->behavior.AllTrue(entry.replayWhen))
+		if (!entry.replay.empty() && !m_body.isDead() && m_actor->behavior.AllTrue(entry.replayConditions))
 		{
 			m_body.replay(entry.replay);
 			log += L", " + Debug::ToWideString(entry.replay.c_str()) + L" played again";

@@ -31,9 +31,9 @@ classDiagram
     BehaviorDef behaviorDef
     Behavior behavior
     vector~HitRule~ hitRules
-    vector~RequireTag~ staggerWhen
+    vector~RequireTag~ staggerConditions
     vector~DamageReaction~ damageReactions
-    vector~RequireTag~ counterBoxWhen
+    vector~RequireTag~ counterBoxConditions
     ModeSet modes
     GameObject* body
     SignalBoard* directorInbox
@@ -51,7 +51,7 @@ classDiagram
   class DamageReaction {
     event, when
     reaction, counterFreeze
-    post, replay, replayWhen
+    post, replay, replayConditions
   }
   class Behavior {
     selects one state per tick
@@ -70,7 +70,7 @@ classDiagram
     id, name, parent, group
     taskId, Task task
     params
-    require, leaveWhen, exit
+    require, leaveConditions, exit
     forced, restartable, final
     onEnter, reactions
   }
@@ -106,9 +106,9 @@ classDiagram
 ```
 
 - **Require tags** (`RequireTag`: input, stat, effect, signal, current param, mode, hit) are the only conditions. A
-  `hit` row (`{ "hit": "counterMove" }`) is read only by `hitRules` and `staggerWhen`, where the hit reaching the body is in
+  `hit` row (`{ "hit": "counterMove" }`) is read only by `hitRules` and `staggerConditions`, where the hit reaching the body is in
   view (`IncomingHit`); anywhere else the loader refuses it. A state enters when
-  all its `require` rows hold and the current state may be left (`leaveWhen`, or `forced` for Hurt and Dead).
+  all its `require` rows hold and the current state may be left (`leaveConditions`, or `forced` for Hurt and Dead).
 - **Tasks** are the C++ part a state runs (`Game/Actor/Tasks/*Task.cpp`). One file per Task plus one line in
   `TaskList.cpp`. A state whose Task isn't written yet is a TODO: the selector logs "would enter" and skips it.
 - **Params** are per-state instance data (`ParamTable`), copied on enter and dropped on exit. Timeline param bars

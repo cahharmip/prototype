@@ -110,7 +110,7 @@ namespace BehaviorFormat
 	const std::vector<std::string>& StateOrder()
 	{
 		static const std::vector<std::string> order = { "id", "name", "parent", "group", kTaskFileKey, "todoNote", "forced", "restartable",
-			"final", "leaveWhen", "params", "require", "onEnter", "reactions", "exit", "tuning" };
+			"final", "leaveConditions", "params", "require", "onEnter", "reactions", "exitGuard", "tuning" };
 		return order;
 	}
 
@@ -389,7 +389,7 @@ namespace BehaviorFormat
 			if (rest < problem.size() && problem[rest] == ' ') rest = problem.find(')', rest) + 1;
 		}
 		static const struct { const char* key; const char* words; const char* item; } kLists[] = {
-			{ ".require[", "Enters when", "row" }, { ".exit[", "Ends when", "row" }, { ".leaveWhen[", "Can be left", "row" },
+			{ ".require[", "Enters when", "row" }, { ".exitGuard[", "Ends when", "row" }, { ".leaveConditions[", "Can be left", "row" },
 			{ ".onEnter[", "On enter", "action" }, { ".params[", "State values", "value" }, { ".when[", "When", "row" }, { ".do[", "Do", "action" } };
 		while (rest < problem.size() && problem[rest] == '.')
 		{

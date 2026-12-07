@@ -124,8 +124,8 @@ namespace ActorFormat
 
 	const std::vector<std::string>& TopLevelOrder()
 	{
-		static const std::vector<std::string> order = { "version", "id", "name", "body", "stats", "reactions", "phases", "holds", "neckTwist", "tracking", "controller", "timelines", "groundSlam", "inputActions",
-			"effects", "signals", "modes", "hitRules", "staggerWhen", "counterBoxWhen", "damageReactions", "behavior" };
+		static const std::vector<std::string> order = { "version", "id", "name", "body", "stats", "reactions", "phases", "freezes", "neckTwist", "tracking", "controller", "timelines", "groundSlam", "inputActions",
+			"effects", "signals", "modes", "hitRules", "staggerConditions", "counterBoxConditions", "damageReactions", "behavior" };
 		return order;
 	}
 

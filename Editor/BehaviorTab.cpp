@@ -618,7 +618,7 @@ void BehaviorTab::DrawStateRow(int a, int l, int s, float condWidth)
 	if (!group)
 	{
 		std::string leave = "always";
-		if (auto lw = st.find("leaveWhen"); lw != st.end())
+		if (auto lw = st.find("leaveConditions"); lw != st.end())
 		{
 			if (lw->is_string()) leave = lw->get<std::string>();
 			else if (lw->is_array()) leave = "while " + std::to_string(lw->size()) + " condition" + (lw->size() == 1 ? "" : "s");
@@ -852,7 +852,7 @@ void BehaviorTab::DrawStateInspector(int a, int l, int s)
 		EditorStyle::BeginCard("##exit_card");
 		EditorStyle::SectionTitle("Ends when");
 		EditorStyle::Hint(("All rows true: back to " + (fb >= 0 ? Text(states[fb], "name") : std::string("the layer's return state (not set)")) + ". No rows: it never ends this way.").c_str());
-		DrawRows(a, Place{ l, s, -1 }, "exit", "+ Add row");
+		DrawRows(a, Place{ l, s, -1 }, "exitGuard", "+ Add row");
 		EditorStyle::EndCard();
 	}
 	if (!group)
@@ -861,7 +861,7 @@ void BehaviorTab::DrawStateInspector(int a, int l, int s)
 		EditorStyle::SectionTitle("Interrupting");
 		Label("Can be left");
 		std::string mode = "inherit";
-		if (auto lw = st.find("leaveWhen"); lw != st.end()) mode = lw->is_array() ? "rows" : lw->is_string() ? lw->get<std::string>() : "inherit";
+		if (auto lw = st.find("leaveConditions"); lw != st.end()) mode = lw->is_array() ? "rows" : lw->is_string() ? lw->get<std::string>() : "inherit";
 		const std::vector<std::pair<std::string, std::string>> modes = {
 			{ "inherit", st.contains("parent") ? "As its group" : "Always (default)" }, { "always", "Always" },
 			{ "never", "Never (only a forced state)" }, { "rows", "While these rows hold" } };
@@ -869,9 +869,9 @@ void BehaviorTab::DrawStateInspector(int a, int l, int s)
 			EditState(a, l, s, [&](OrderedJson& j)
 				{
 					OrderedJson v = text == "inherit" ? OrderedJson() : text == "rows" ? OrderedJson::array() : OrderedJson(text);
-					BehaviorFormat::SetStateKey(j, "leaveWhen", v);
+					BehaviorFormat::SetStateKey(j, "leaveConditions", v);
 				});
-		if (mode == "rows") DrawRows(a, Place{ l, s, -1 }, "leaveWhen", "+ Add row");
+		if (mode == "rows") DrawRows(a, Place{ l, s, -1 }, "leaveConditions", "+ Add row");
 		auto flag = [&](const char* key, const char* label, const char* help)
 		{
 			bool on = st.value(key, false);
@@ -1109,7 +1109,7 @@ void BehaviorTab::DrawRows(int a, Place place, const char* list, const char* add
 					OrderedJson* o = Owner(d, place);
 					if (!o) return;
 					(*o)[list].erase((*o)[list].begin() + i);
-					if ((*o)[list].empty() && std::string(list) != "leaveWhen" && std::string(list) != "when") o->erase(list);
+					if ((*o)[list].empty() && std::string(list) != "leaveConditions" && std::string(list) != "when") o->erase(list);
 				});
 			ImGui::PopID();
 			break;

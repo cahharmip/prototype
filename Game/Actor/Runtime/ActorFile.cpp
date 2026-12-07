@@ -212,7 +212,7 @@ namespace
 			else if (j.contains("hit"))
 			{
 				row.group = RequireTag::Group::Hit;
-				if (!hitRowsAllowed) { r.Bad(w, "a hit row is read only in \"hitRules\" and \"staggerWhen\" (no hit is in view anywhere else)"); return false; }
+				if (!hitRowsAllowed) { r.Bad(w, "a hit row is read only in \"hitRules\" and \"staggerConditions\" (no hit is in view anywhere else)"); return false; }
 				if (!r.Str(j, "hit", id, w)) return false;
 				if (id != "counterMove") { r.Bad(w, "unknown hit fact \"" + id + "\" (counterMove)"); return false; }
 				if (hasOp) { r.Bad(w, "a hit row has no \"op\" (\"not\" for the opposite)"); return false; }
@@ -330,14 +330,14 @@ namespace
 			}
 
 			ReadTags(s, "require", state.require, where);
-			ReadTags(s, "exit", state.exit, where);
-			if (s.contains("leaveWhen"))
+			ReadTags(s, "exitGuard", state.exitGuard, where);
+			if (s.contains("leaveConditions"))
 			{
-				const json& lw = s["leaveWhen"];
+				const json& lw = s["leaveConditions"];
 				if (lw.is_string() && lw.get<std::string>() == "always") state.leaveKind = StateDef::Leave::Always;
 				else if (lw.is_string() && lw.get<std::string>() == "never") state.leaveKind = StateDef::Leave::Never;
-				else if (lw.is_array()) { state.leaveKind = StateDef::Leave::Rows; ReadTags(s, "leaveWhen", state.leaveWhen, where); }
-				else r.Bad(where, "\"leaveWhen\" must be rows, \"always\" or \"never\"");
+				else if (lw.is_array()) { state.leaveKind = StateDef::Leave::Rows; ReadTags(s, "leaveConditions", state.leaveConditions, where); }
+				else r.Bad(where, "\"leaveConditions\" must be rows, \"always\" or \"never\"");
 			}
 			r.Bool(s, "forced", state.forced, where);
 			r.Bool(s, "restartable", state.restartable, where);
@@ -362,7 +362,7 @@ namespace
 			if (state.group)
 			{
 				if (hasTask) r.Bad(where, std::string("a group runs no ") + kTaskLabel + " (only leaves do)");
-				if (!state.exit.empty() || state.forced || state.restartable || state.final || !state.onEnter.empty())
+				if (!state.exitGuard.empty() || state.forced || state.restartable || state.final || !state.onEnter.empty())
 					r.Bad(where, "a group has no exit / forced / restartable / final / onEnter: it is never the current state");
 			}
 			else if (!hasTask) r.Bad(where, std::string("a leaf names its ") + kTaskLabel + " (\"" + kTaskFileKey + "\": an id, or \"" + kTodoTaskId + "\")");
@@ -425,14 +425,14 @@ namespace
 				};
 				leaf("initial", layer.initial, !layer.states.empty());
 				leaf("fallback", layer.fallback, false);
-				bool anyExit = std::any_of(layer.states.begin(), layer.states.end(), [](const StateDef& s) { return !s.exit.empty(); });
+				bool anyExit = std::any_of(layer.states.begin(), layer.states.end(), [](const StateDef& s) { return !s.exitGuard.empty(); });
 				if (anyExit && layer.fallback < 0) r.Bad(lw, "exit rows need a \"fallback\" state to go to");
 			}
 
 			if (actor.behaviorDef.layers.empty()) return;
 			for (StateDef& s : actor.behaviorDef.layers[0].states)
 			{
-				BindCurrentRows(s.require); BindCurrentRows(s.exit); BindCurrentRows(s.leaveWhen);
+				BindCurrentRows(s.require); BindCurrentRows(s.exitGuard); BindCurrentRows(s.leaveConditions);
 				for (Reaction& re : s.reactions) BindCurrentRows(re.when);
 			}
 		}
@@ -590,10 +590,10 @@ namespace
 			ReadModes(root);
 			ReadBehavior(root);
 			ReadHitRules(root);
-			ReadStaggerWhen(root);
+			ReadStaggerConditions(root);
 			ReadDamageReactions(root);
-			ReadTags(root, "counterBoxWhen", actor.counterBoxWhen, "file");
-			if (!actor.behaviorDef.layers.empty()) BindCurrentRows(actor.counterBoxWhen);
+			ReadTags(root, "counterBoxConditions", actor.counterBoxConditions, "file");
+			if (!actor.behaviorDef.layers.empty()) BindCurrentRows(actor.counterBoxConditions);
 		}
 
 		void ReadModes(const json& root)
@@ -669,11 +669,11 @@ namespace
 					r.Bad(w, "unknown signal \"" + reaction.signal + "\" (a damage signal, or one of the file's \"signals\")");
 				ReadTags(entry, "when", reaction.when, w);
 				r.Str(entry, "reaction", reaction.reaction, w, false);
-				std::string hold;
-				if (r.Str(entry, "hold", hold, w, false))
+				std::string freeze;
+				if (r.Str(entry, "freeze", freeze, w, false))
 				{
-					if (hold == "counter") reaction.counterFreeze = true;
-					else r.Bad(w, "unknown hold \"" + hold + "\" (counter)");
+					if (freeze == "counter") reaction.counterFreeze = true;
+					else r.Bad(w, "unknown freeze \"" + freeze + "\" (counter)");
 				}
 				std::string post;
 				if (r.Str(entry, "post", post, w, false))
@@ -682,20 +682,20 @@ namespace
 					if (reaction.post < 0) r.Bad(w, "\"post\": \"" + post + "\" is not one of the file's \"signals\"");
 				}
 				r.Str(entry, "replay", reaction.replay, w, false);
-				ReadTags(entry, "replayWhen", reaction.replayWhen, w);
-				if (reaction.replay.empty() && !reaction.replayWhen.empty()) r.Bad(w, "\"replayWhen\" without a \"replay\" timeline");
+				ReadTags(entry, "replayConditions", reaction.replayConditions, w);
+				if (reaction.replay.empty() && !reaction.replayConditions.empty()) r.Bad(w, "\"replayConditions\" without a \"replay\" timeline");
 				actor.damageReactions.push_back(std::move(reaction));
 			}
 			if (actor.behaviorDef.layers.empty()) return;
-			for (DamageReaction& reaction : actor.damageReactions) { BindCurrentRows(reaction.when); BindCurrentRows(reaction.replayWhen); }
+			for (DamageReaction& reaction : actor.damageReactions) { BindCurrentRows(reaction.when); BindCurrentRows(reaction.replayConditions); }
 		}
 
-		void ReadStaggerWhen(const json& root)
+		void ReadStaggerConditions(const json& root)
 		{
 			hitRowsAllowed = true;
-			ReadTags(root, "staggerWhen", actor.staggerWhen, "file");
+			ReadTags(root, "staggerConditions", actor.staggerConditions, "file");
 			hitRowsAllowed = false;
-			if (!actor.behaviorDef.layers.empty()) BindCurrentRows(actor.staggerWhen);
+			if (!actor.behaviorDef.layers.empty()) BindCurrentRows(actor.staggerConditions);
 		}
 	};
 }

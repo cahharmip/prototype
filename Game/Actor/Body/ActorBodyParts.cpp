@@ -145,7 +145,7 @@ void ActorBody::AssembleParts()
 
 	const std::string actorId = m_actor != nullptr ? m_actor->id : std::string();
 	m_attackSet.Load(actorId, m_attackNames, m_timelineBindings, *m_playlist, [this](const char* id, const std::string& name) { PostToDirector(id, name); });
-	m_directorEventNames = m_attackSet.BeatNames();
+	m_directorEventNames = m_attackSet.StepNames();
 	m_directorEventNames.push_back({ "EnemyRoar", "" });
 	for (const std::string& name : m_attackSet.Names()) m_directorEventNames.push_back({ "EnemyAttackEnded", name });
 
@@ -248,8 +248,8 @@ void ActorBody::ReadDamageSignals()
 
 void ActorBody::UpdateCounterBoxes()
 {
-	if (m_actor == nullptr || m_actor->counterBoxWhen.empty()) return;
-	SetCounterBoxes(m_colliders, m_def.colliders, !IsDead() && m_actor->behavior.AllTrue(m_actor->counterBoxWhen));
+	if (m_actor == nullptr || m_actor->counterBoxConditions.empty()) return;
+	SetCounterBoxes(m_colliders, m_def.colliders, !IsDead() && m_actor->behavior.AllTrue(m_actor->counterBoxConditions));
 }
 
 void ActorBody::StartReaction(HitReaction::Kind kind)

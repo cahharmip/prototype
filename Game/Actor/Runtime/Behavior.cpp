@@ -107,7 +107,7 @@ void Behavior::Tick(float deltaTime)
 		}
 
 		const StateDef& cur = layer.states[m_current];
-		if (!changed && !cur.exit.empty() && layer.fallback >= 0 && AllTrue(cur.exit))
+		if (!changed && !cur.exitGuard.empty() && layer.fallback >= 0 && AllTrue(cur.exitGuard))
 		{
 			StateDef& fb = layer.states[layer.fallback];
 			if (fb.task) Change(layer.fallback);
@@ -158,7 +158,7 @@ bool Behavior::LeaveAllowed() const
 		case StateDef::Leave::Inherit: continue;
 		case StateDef::Leave::Always: return true;
 		case StateDef::Leave::Never: return false;
-		case StateDef::Leave::Rows: return AllTrue(d.leaveWhen);
+		case StateDef::Leave::Rows: return AllTrue(d.leaveConditions);
 		}
 	}
 	return true;

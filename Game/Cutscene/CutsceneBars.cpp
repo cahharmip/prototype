@@ -40,8 +40,8 @@ namespace
 		{
 			bar.Number("forward", m_forward, -30.0f, 30.0f);
 			bar.Number("height", m_height, -5.0f, 60.0f);
-			return ReadName(bar, "actor", m_actor, { "player", "enemy" }) & ReadName(bar, "spot", m_spawnPoint, { "playerSpot", "enemySpot" })
-				& ReadName(bar, "face", m_face, { "playerSpot", "enemySpot" });
+			return ReadName(bar, "actor", m_actor, { "player", "enemy" }) & ReadName(bar, "spawnPoint", m_spawnPoint, { "playerSpawnPoint", "enemySpawnPoint" })
+				& ReadName(bar, "face", m_face, { "playerSpawnPoint", "enemySpawnPoint" });
 		}
 		void Start(CutsceneStage& stage) override { Apply(stage); }
 		void Settle(CutsceneStage& stage) override { Apply(stage); }
@@ -53,8 +53,8 @@ namespace
 			const DirectX::XMFLOAT2 direction = stage.SpawnDirection();
 			const DirectX::XMFLOAT3& spawnPoint = *stage.SpawnPoint(m_spawnPoint);
 			actor->transform->SetPosition(spawnPoint.x + direction.x * m_forward, m_height, spawnPoint.z + direction.y * m_forward);
-			const float faceX = m_face == "enemySpot" ? direction.x : -direction.x;
-			const float faceZ = m_face == "enemySpot" ? direction.y : -direction.y;
+			const float faceX = m_face == "enemySpawnPoint" ? direction.x : -direction.x;
+			const float faceZ = m_face == "enemySpawnPoint" ? direction.y : -direction.y;
 			actor->transform->SetRotation(0.0f, DirectX::XMConvertToDegrees(atan2f(faceX, faceZ)), 0.0f);
 		}
 		std::string m_actor, m_spawnPoint, m_face;
@@ -71,7 +71,7 @@ namespace
 			bar.Number("height", m_height, -5.0f, 60.0f);
 			bar.Number("lookHeight", m_lookHeight, 0.0f, 10.0f);
 			bar.Number("blendSeconds", m_blendSeconds, 0.0f, 5.0f);
-			return ReadName(bar, "anchor", m_anchor, { "playerSpot", "enemySpot", "player", "enemy" }) & ReadName(bar, "look", m_look, { "player", "enemy" });
+			return ReadName(bar, "anchor", m_anchor, { "playerSpawnPoint", "enemySpawnPoint", "player", "enemy" }) & ReadName(bar, "look", m_look, { "player", "enemy" });
 		}
 		void Start(CutsceneStage& stage) override
 		{
@@ -263,14 +263,14 @@ namespace
 		bool Read(DataReader& bar) override
 		{
 			if (!ReadName(bar, "control", m_control, { "script", "player" })) return false;
-			return m_control == "player" || ReadName(bar, "move", m_move, { "towardEnemySpot", "stand" });
+			return m_control == "player" || ReadName(bar, "move", m_move, { "towardEnemySpawnPoint", "stand" });
 		}
 		void Start(CutsceneStage& stage) override
 		{
 			if (!stage.playerScript) return;
 			if (m_control == "player") { stage.playerScript(false, { 0.0f, 0.0f, 0.0f }); return; }
 			const DirectX::XMFLOAT2 direction = stage.SpawnDirection();
-			stage.playerScript(true, m_move == "towardEnemySpot" ? DirectX::XMFLOAT3{ direction.x, 0.0f, direction.y } : DirectX::XMFLOAT3{ 0.0f, 0.0f, 0.0f });
+			stage.playerScript(true, m_move == "towardEnemySpawnPoint" ? DirectX::XMFLOAT3{ direction.x, 0.0f, direction.y } : DirectX::XMFLOAT3{ 0.0f, 0.0f, 0.0f });
 		}
 	private:
 		std::string m_control, m_move;
@@ -317,7 +317,7 @@ GameObject* CutsceneStage::Actor(const std::string& name) const
 
 const DirectX::XMFLOAT3* CutsceneStage::SpawnPoint(const std::string& name) const
 {
-	if (name == "playerSpot") return &playerSpawnPoint;
-	if (name == "enemySpot") return &enemySpawnPoint;
+	if (name == "playerSpawnPoint") return &playerSpawnPoint;
+	if (name == "enemySpawnPoint") return &enemySpawnPoint;
 	return nullptr;
 }

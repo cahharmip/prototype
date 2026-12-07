@@ -74,7 +74,7 @@ struct DamageReaction
 	bool counterFreeze = false;
 	int post = -1;
 	std::string replay;
-	std::vector<RequireTag> replayWhen;
+	std::vector<RequireTag> replayConditions;
 };
 
 class ActorRuntime
@@ -97,9 +97,9 @@ public:
 	BehaviorDef behaviorDef;
 	Behavior behavior;
 	std::vector<HitRule> hitRules;
-	std::vector<RequireTag> staggerWhen;
+	std::vector<RequireTag> staggerConditions;
 	std::vector<DamageReaction> damageReactions;
-	std::vector<RequireTag> counterBoxWhen;
+	std::vector<RequireTag> counterBoxConditions;
 	ModeSet modes;
 
 	GameObject* body = nullptr;
@@ -128,7 +128,7 @@ public:
 			result.hitType = rule.hitType;
 			break;
 		}
-		result.staggerable = behavior.AllTrue(staggerWhen);
+		result.staggerable = behavior.AllTrue(staggerConditions);
 		behavior.SetIncomingHit(nullptr);
 		return result;
 	}

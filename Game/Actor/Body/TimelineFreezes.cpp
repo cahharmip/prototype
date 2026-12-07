@@ -13,10 +13,10 @@ void TimelineFreezes::Read(const std::string& actorFile)
 	std::stringstream text;
 	if (file) text << file.rdbuf();
 	const nlohmann::json root = nlohmann::json::parse(text.str(), nullptr, false);
-	if (!root.is_object() || !root.contains("holds")) return;
+	if (!root.is_object() || !root.contains("freezes")) return;
 	DataProblems problems;
 	{
-		DataReader section(root["holds"], "holds", problems);
+		DataReader section(root["freezes"], "freezes", problems);
 		section.Whole("counterMaxFrames", m_tuning.counterMaxFrames, 1, 3600);
 		section.Whole("furyFreezeFrames", m_tuning.furyFreezeFrames, 1, 60);
 	}

@@ -18,7 +18,7 @@ public:
 		TimelinePlaylist& playlist, const EnemyAttackEvents::Post& post);
 	const std::vector<std::string>& Names() const { return m_names; }
 	const std::vector<std::string>& Refused() const { return m_refused; }
-	const EnemyAttackEvents::Names& BeatNames() const { return m_beatNames; }
+	const EnemyAttackEvents::Names& StepNames() const { return m_stepNames; }
 
 	void UseReloaded(const std::string& name);
 	void Watch();
@@ -41,7 +41,7 @@ private:
 	std::vector<std::string> m_refused;
 	std::vector<AttackFile> m_files;
 	std::vector<AttackHits::Attack> m_attacks;
-	EnemyAttackEvents::Names m_beatNames;
+	EnemyAttackEvents::Names m_stepNames;
 	EnemyAttackEvents::Post m_post;
 	TimelineFile::Bindings m_bindings;
 	TimelinePlaylist* m_playlist = nullptr;

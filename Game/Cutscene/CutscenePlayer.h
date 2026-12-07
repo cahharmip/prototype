@@ -16,7 +16,7 @@ struct Cutscene : public ISectionReader
 		float seconds = 0.0f;
 		std::string actor = "enemy";
 	};
-	struct Beat
+	struct Step
 	{
 		std::string id;
 		Until until;
@@ -24,7 +24,7 @@ struct Cutscene : public ISectionReader
 	};
 
 	std::string displayName;
-	std::vector<Beat> beats;
+	std::vector<Step> steps;
 	std::vector<std::unique_ptr<ICutsceneBar>> endBars;
 	std::vector<std::unique_ptr<ICutsceneBar>> skipBars;
 	float releaseSeconds = 0.9f;
@@ -50,14 +50,14 @@ public:
 	bool InRelease() const { return m_current != nullptr && m_isReleasing; }
 
 private:
-	void StartBeat(size_t index);
-	bool BeatIsOver(const Cutscene::Beat& beat, bool barsDone) const;
+	void StartStep(size_t index);
+	bool StepIsOver(const Cutscene::Step& step, bool barsDone) const;
 	void EnterEnd(float releaseSeconds);
 
 	std::map<std::string, Cutscene> m_cutscenes;
 	CutsceneStage m_stage;
 	Cutscene* m_current = nullptr;
-	size_t m_beat = 0;
+	size_t m_step = 0;
 	float m_time = 0.0f;
 	bool m_isReleasing = false;
 };
