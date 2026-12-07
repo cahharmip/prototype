@@ -4,12 +4,6 @@
 #include <string>
 #include <vector>
 
-// The procedural hit reaction: after the animation blend, the listed bones turn away from the blow, by how hard and
-// from which side it came. One hurt clip gives many reactions (4 directions x 3 kinds). The data is the actor file's
-// "reactions.boneBend": per kind its timing, and per bone its role, share and degrees by direction.
-//   flinch     a hit that doesn't stagger: its own clock (seconds of the body's time), held by a hit stop
-//   hurt       the stagger: on the hurt clip's track, rises over riseFrames, settled by frames
-//   countered  on the countered clip's track, settled by frames
 class BoneBend : public IActorBodyReaction
 {
 public:
@@ -36,8 +30,7 @@ private:
 	int m_hurtFrames = 18;
 	int m_hurtRiseFrames = 3;
 	int m_counteredFrames = 120;
-	std::vector<BendBone> m_bones; // file order = the order they are posed in
-	// a reaction that starts keeps that blow's lean until it is over, so a later hit never swings a bend mid-way
+	std::vector<BendBone> m_bones;
 	HitReaction::Lean m_lean[(int)HitReaction::Kind::Count];
-	float m_flinchTime = -1.0f; // < 0 = no flinch running
+	float m_flinchTime = -1.0f;
 };

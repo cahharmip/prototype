@@ -23,7 +23,6 @@ json StageCollisionTuning::ToJson() const
 void StageCollisionTuning::DrawUI(float lowestBodyHeight)
 {
 	ImGui::Checkbox("Stage collision (walls stop the fighters)", &isOn);
-	// the step can't reach a body's height: walls would be off for that body
 	ImGui::SliderFloat("Step height (m, lower is walked over)", &stepHeight, 0.0f, (std::min)(1.0f, lowestBodyHeight - kMinBodyAboveStep));
 	ImGui::SliderFloat("Skin (m left to the wall)", &skin, 0.001f, 0.05f);
 	ImGui::SliderInt("Slides per step", &maxSlides, 1, 4);

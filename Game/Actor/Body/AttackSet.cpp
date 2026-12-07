@@ -31,12 +31,11 @@ void AttackSet::Load(const std::string& actorId, const std::vector<std::string>&
 		AttackFile file;
 		file.path = ActorTimelines::PathOf(m_actorId, name);
 		std::error_code error;
-		file.stamp = std::filesystem::last_write_time(file.path, error); // read before the file: a save while loading is seen next check
+		file.stamp = std::filesystem::last_write_time(file.path, error);
 		Timeline* timeline = TimelineFile::Load(file.path, m_bindings, doc);
 		const bool refused = timeline == nullptr;
 		if (refused)
 		{
-			// a one-frame stand-in, so a pick of this attack ends its attacking state at once instead of waiting forever
 			timeline = new Timeline(1);
 			timeline->isLooping = false;
 			Debug::Log(Wide(m_actorId) + L": the attack \"" + Wide(name) + L"\" is skipped (its timeline file was refused)\n");
@@ -57,7 +56,7 @@ void AttackSet::UseReloaded(const std::string& name)
 	{
 		AttackFile& file = m_files[i];
 		if (name != m_names[i] || file.reloaded == nullptr) continue;
-		if (!m_playlist->Replace(name, file.reloaded)) { file.reloaded = nullptr; return; } // deleted, logged by the playlist
+		if (!m_playlist->Replace(name, file.reloaded)) { file.reloaded = nullptr; return; }
 		m_attacks[i].target = file.reloaded;
 		m_attacks[i].hits = AttackHits::HitsOf(file.reloadedDoc);
 		m_attacks[i].refused = false;
@@ -80,14 +79,12 @@ void AttackSet::Watch()
 	{
 		std::error_code error;
 		const auto stamp = std::filesystem::last_write_time(m_files[i].path, error);
-		if (error || stamp == m_files[i].stamp) continue; // gone for a moment (an editor replacing it): next check
+		if (error || stamp == m_files[i].stamp) continue;
 		m_files[i].stamp = stamp;
 		Reload(i);
 	}
 }
 
-// The same load as at start (the file's check against the names this body offers), then the Director's beats.
-// A refused file: the attack keeps the timeline it plays now.
 void AttackSet::Reload(size_t index)
 {
 	AttackFile& file = m_files[index];
@@ -102,7 +99,7 @@ void AttackSet::Reload(size_t index)
 	std::vector<AttackHits::Attack> attacks = m_attacks;
 	attacks[index] = { name, timeline, AttackHits::HitsOf(doc), false };
 	EnemyAttackEvents::Attach(EnemyAttackEvents::kPath, m_actorId, attacks, m_post, name);
-	delete file.reloaded; // saved twice before its next start: the newer one wins
+	delete file.reloaded;
 	file.reloaded = timeline;
 	file.reloadedDoc = doc;
 	Debug::Log(Wide(m_actorId) + L": \"" + Wide(name) + L"\" reloaded from " + Wide(file.path) + L", it plays from its next start\n");

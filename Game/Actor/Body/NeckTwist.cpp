@@ -20,7 +20,7 @@ void NeckTwist::Read(const std::string& actorFile)
 	{
 		DataReader section(root["neckTwist"], "neckTwist", problems);
 		section.Text("bone", m_tuning.bone);
-		section.Color3("axis", m_tuning.axis, -1.0f, 1.0f); // [x, y, z]
+		section.Color3("axis", m_tuning.axis, -1.0f, 1.0f);
 		section.Number("share", m_tuning.share, -1.5f, 1.5f);
 		section.Number("returnDegreesPerSecond", m_tuning.returnDegreesPerSecond, 0.0f, 3600.0f);
 	}
@@ -41,7 +41,6 @@ void NeckTwist::Update(Skeleton& skeleton, float deltaTime)
 
 	if (m_degrees == 0.0f)
 	{
-		// a hurt / countered bend may still be running on other bones: drop only the neck's offset
 		if (m_applied) { skeleton.RemoveBoneOffset(m_tuning.bone); m_applied = false; }
 		return;
 	}
@@ -51,6 +50,6 @@ void NeckTwist::Update(Skeleton& skeleton, float deltaTime)
 	offset.position = { 0.0f, 0.0f, 0.0f };
 	offset.scale = { 1.0f, 1.0f, 1.0f };
 	DirectX::XMStoreFloat4(&offset.rotation, quat);
-	skeleton.SetBoneOffset(m_tuning.bone, offset); // applied after the clip's rotation, round an axis in the parent's space
+	skeleton.SetBoneOffset(m_tuning.bone, offset);
 	m_applied = true;
 }

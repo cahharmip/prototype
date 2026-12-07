@@ -1,6 +1,5 @@
 #include "EnemyTask.h"
 
-// PhaseBreak: HP 0 before its last phase. No target; the clip up to the actor file's hold frame, then held until a cutscene lets go.
 namespace
 {
 	class EnemyPhaseBreakTask : public EnemyTask
@@ -22,7 +21,7 @@ namespace
 	private:
 		struct Tuning
 		{
-			std::string timeline; // the state timeline it plays
+			std::string timeline;
 		} m_tuning;
 	};
 }

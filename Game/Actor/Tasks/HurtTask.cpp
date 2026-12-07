@@ -2,9 +2,6 @@
 #include "../../../Engine/Component/TimelinePlaylist.h"
 #include "../../Timeline/ClipTimeline.h"
 
-// Hurt: the hit reaction plays once; the Task is done when it has played (the state's exit row goes back to the
-// fallback). The rows that bring it in (a Damaged verdict) and clear the input buffer are data.
-// Ported from the legacy Player's Hurt (onEnter Play("hurt"), -> Neutral when the timeline finished).
 namespace
 {
 	class HurtTask : public Task
@@ -24,7 +21,7 @@ namespace
 
 	private:
 		static constexpr const char* kTimeline = "hurt.reaction";
-		struct Tuning { std::string clip; } m_tuning; // played once, then it holds the last frame
+		struct Tuning { std::string clip; } m_tuning;
 		ActorBody* m_body = nullptr;
 	};
 }

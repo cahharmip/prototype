@@ -68,12 +68,10 @@ void Behavior::Tick(float deltaTime)
 	m_deltaTime = deltaTime;
 	LayerDef& layer = Layer();
 
-	// 1. reactions: the current leaf's, then its parents' (a group's reaction covers every leaf under it)
 	for (int s = m_current; s >= 0; s = layer.states[s].parent)
 		for (const Reaction& r : layer.states[s].reactions)
 			if (AllTrue(r.when)) RunActions(r.actions);
 
-	// 2. selection
 	bool changed = false;
 	std::vector<bool> todoNow(layer.states.size(), false);
 	if (!layer.states[m_current].final)
@@ -89,7 +87,7 @@ void Behavior::Tick(float deltaTime)
 				if (m_trace) Trace(c, whyNot);
 				continue;
 			}
-			if (i == m_current && !c.restartable) break; // already here: stay (no re-enter)
+			if (i == m_current && !c.restartable) break;
 			if (!c.forced && !leaveAllowed)
 			{
 				if (m_trace) Trace(c, "\"reason\":\"leave\",\"row\":\"the current state does not allow leaving now\"");
@@ -108,7 +106,6 @@ void Behavior::Tick(float deltaTime)
 			break;
 		}
 
-		// 3. exit rows -> the fallback
 		const StateDef& cur = layer.states[m_current];
 		if (!changed && !cur.exit.empty() && layer.fallback >= 0 && AllTrue(cur.exit))
 		{
@@ -124,7 +121,6 @@ void Behavior::Tick(float deltaTime)
 	}
 	m_todoReported = todoNow;
 
-	// 4. the current Task
 	if (StateDef& cur = layer.states[m_current]; cur.task)
 	{
 		TaskContext ctx{ *m_actor, m_instance, deltaTime };
@@ -182,8 +178,6 @@ bool Behavior::TagTrue(const RequireTag& row, std::string* value) const
 	case RequireTag::Group::Input:
 	{
 		const InputActionSet& in = m_actor->input;
-		// "pressed": a buffered action is read from the buffer slot (a press a little early still counts); an action
-		// with bufferFrames 0 never enters the slot, so for it "pressed" means pressed on this tick
 		if (row.inputIs == RequireTag::InputIs::Pressed)
 			v = in.Defs()[row.index].bufferFrames > 0 ? in.Buffered(row.index) : in.PressedNow(row.index);
 		else v = row.inputIs == RequireTag::InputIs::Held ? in.Held(row.index) : in.Released(row.index);
@@ -211,7 +205,6 @@ bool Behavior::TagTrue(const RequireTag& row, std::string* value) const
 		{
 			v = false;
 			if (value) *value = "the current state has no such param";
-			// "not" on a param the current state does not have is still false: absent is never a yes
 			return false;
 		}
 		const float x = m_instance.Number(slot);
@@ -235,7 +228,6 @@ bool Behavior::TagTrue(const RequireTag& row, std::string* value) const
 		if (value) *value = m_actor->modes.Chosen(row.index).id;
 		break;
 	case RequireTag::Group::Hit:
-		// counterMove is the only hit fact today (the loader refuses any other)
 		v = m_incomingHit != nullptr && m_incomingHit->counterMove;
 		if (value) *value = m_incomingHit == nullptr ? "no hit in view" : v ? "yes" : "no";
 		break;
@@ -256,15 +248,13 @@ void Behavior::Change(int to)
 	m_current = to;
 	StateDef& next = layer.states[to];
 	Debug::Log(L"Behavior " + Wide(m_actor->id) + L": " + Wide(from.id) + L" -> " + Wide(next.id) + L"\n");
-	// a fresh instance: the old state's values are dropped (D-10). A restart keeps only the params declared
-	// keepOnRestart (same schema, same slots)
 	std::vector<std::pair<int, float>> kept;
 	if (to == m_previous)
 		for (int i = 0; i < (int)m_instance.Size(); ++i)
 			if (next.params[i].keepOnRestart) kept.push_back({ i, m_instance.Number(i) });
 	m_instance.Reset(&next.params);
 	for (const auto& [slot, value] : kept) m_instance.SetNumber(slot, value);
-	if (next.consumesInput) m_actor->input.Consume(); // the press that chose it is used up (one press, one action)
+	if (next.consumesInput) m_actor->input.Consume();
 	RunActions(next.onEnter);
 	TaskContext ctx{ *m_actor, m_instance, m_deltaTime };
 	next.task->Enter(ctx);

@@ -12,7 +12,6 @@ using nlohmann::json;
 
 namespace
 {
-	// One reader per file: every check appends a line to `problems` and goes on, so the refusal lists them all.
 	struct Reader
 	{
 		std::vector<std::string>& problems;
@@ -30,7 +29,7 @@ namespace
 		{
 			auto it = j.find(key);
 			if (it == j.end()) { if (required) Bad(where, std::string("\"") + key + "\" is missing"); return false; }
-			if (it->is_boolean()) { out = it->get<bool>() ? 1.0f : 0.0f; return true; } // a bool param compares 1 / 0
+			if (it->is_boolean()) { out = it->get<bool>() ? 1.0f : 0.0f; return true; }
 			if (!it->is_number()) { Bad(where, std::string("\"") + key + "\" must be a number"); return false; }
 			out = it->get<float>();
 			return true;
@@ -71,7 +70,6 @@ namespace
 		return -1;
 	}
 
-	// how a row's number reads in the why-not trace: 0, 0.25, 3 (not 0.000000)
 	std::string Shown(float v)
 	{
 		char buf[32];
@@ -92,7 +90,7 @@ namespace
 		Reader r;
 		ActorRuntime& actor;
 		const ActorLoadContext& ctx;
-		bool hitRowsAllowed = false; // true only while "hitRules" / "staggerWhen" are read: no hit is in view elsewhere
+		bool hitRowsAllowed = false;
 
 		bool KnownEvent(const std::string& id) const
 		{
@@ -322,14 +320,13 @@ namespace
 				else if (!layer.states[state.parent].group) r.Bad(where, "parent \"" + parent + "\" is not a group");
 			}
 			ReadParams(s, state, where);
-			// the instance schema: the parent's first (same slots as in the parent), then this state's own
 			if (state.parent >= 0) state.params = layer.states[state.parent].params;
 			for (const ParamDecl& d : state.ownParams)
 			{
 				int at = ParamTable::FindIn(state.params, d.id);
 				if (at < 0) state.params.push_back(d);
 				else if (state.params[at].type != d.type) r.Bad(where, "param \"" + d.id + "\" changes its parent's type");
-				else state.params[at].defaultValue = d.defaultValue; // a child overrides the inherited default only
+				else state.params[at].defaultValue = d.defaultValue;
 			}
 
 			ReadTags(s, "require", state.require, where);
@@ -388,8 +385,6 @@ namespace
 			state.selectable = !state.require.empty();
 			for (int p = state.parent; p >= 0; p = layer.states[p].parent)
 				state.selectable |= !layer.states[p].require.empty();
-			// only a BUFFERED press is used up on enter: an unbuffered action never fills the slot, and clearing the
-			// slot for it would throw away another action's waiting press
 			const auto usesSlot = [this](const RequireTag& row)
 			{
 				return row.group == RequireTag::Group::Input && row.inputIs == RequireTag::InputIs::Pressed && row.expect &&
@@ -434,7 +429,6 @@ namespace
 				if (anyExit && layer.fallback < 0) r.Bad(lw, "exit rows need a \"fallback\" state to go to");
 			}
 
-			// current-state rows: one slot per state of layer 0 (a candidate asks whatever state is current)
 			if (actor.behaviorDef.layers.empty()) return;
 			for (StateDef& s : actor.behaviorDef.layers[0].states)
 			{
@@ -468,7 +462,6 @@ namespace
 			r.Str(root, "id", actor.id, "file");
 			r.Str(root, "name", actor.name, "file");
 
-			// files written before the rename say "attributes", and "base" for the default: still read
 			const char* statsKey = root.contains("stats") || !root.contains("attributes") ? "stats" : "attributes";
 			if (const json* list = r.Array(root, statsKey, "file"))
 				for (size_t index = 0; index < list->size(); ++index)
@@ -482,7 +475,7 @@ namespace
 						r.Num(entry, defaultKey, decl.defaultValue, where) & r.Num(entry, "min", decl.min, where) & r.Num(entry, "max", decl.max, where);
 					if (const auto unit = entry.find("unit"); unit != entry.end())
 					{
-						if (unit->is_string()) decl.unit = unit->get<std::string>(); // empty = a plain count
+						if (unit->is_string()) decl.unit = unit->get<std::string>();
 						else r.Bad(where, "\"unit\" must be text");
 					}
 					if (!isValid) continue;
@@ -502,7 +495,6 @@ namespace
 					d.isAxis = a.is_object() && a.contains("axis");
 					if (d.isAxis)
 					{
-						// { "up": ["W"], "down": ["S"], "left": ["A"], "right": ["D"], "stick": "Left" }
 						const json& ax = a["axis"];
 						if (!ax.is_object()) { r.Bad(w, "\"axis\" must be an object"); ok = false; }
 						else
@@ -552,7 +544,7 @@ namespace
 					bool ok = r.Str(e, "id", d.id, w) & r.Str(e, "name", d.name, w) & r.Str(e, "tag", d.tag, w) &
 						r.Int(e, "durationFrames", d.durationFrames, w, true, 0) & r.Int(e, "maxStacks", d.maxStacks, w, true, 1) & r.Str(e, "clock", clock, w);
 					if (!ParseClock(clock, d.clock)) { r.Bad(w, "\"clock\" must be real / world / owner"); ok = false; }
-					r.Str(e, "announce", d.announce, w, false); // checked against "events" once they are read
+					r.Str(e, "announce", d.announce, w, false);
 					if (const json* mods = r.Array(e, "modifiers", w))
 						for (size_t m = 0; m < mods->size(); ++m)
 						{
@@ -604,9 +596,6 @@ namespace
 			if (!actor.behaviorDef.layers.empty()) BindCurrentRows(actor.counterBoxWhen);
 		}
 
-		// "modes": [ { "id": "rushGain", "name": "Rush gain", "default": "auto", "headlessFlag": "--rush-mode",
-		//              "options": [ { "id": "auto", "name": "Auto-gain" }, { "id": "store", "name": "Store button" } ] } ]
-		// before the behavior: its rows bind to the mode and option ids
 		void ReadModes(const json& root)
 		{
 			const json* list = r.Array(root, "modes", "file");
@@ -642,13 +631,11 @@ namespace
 			}
 		}
 
-		// "hitRules": [ { "when": [rows], "hitType": "PerfectDodge" } ]: how the body classifies a hit that reaches it
-		// (the victim's own business, S2a: pure, no attribute write). File order: the first rule that holds wins.
 		void ReadHitRules(const json& root)
 		{
 			const json* list = r.Array(root, "hitRules", "file");
 			if (list == nullptr) return;
-			static const char* kTypes[] = { "Absorbed", "PerfectDodge", "Counter" }; // Normal is what no rule changes
+			static const char* kTypes[] = { "Absorbed", "PerfectDodge", "Counter" };
 			for (size_t i = 0; i < list->size(); ++i)
 			{
 				const std::string w = "hitRules[" + std::to_string(i) + "]";
@@ -668,11 +655,6 @@ namespace
 			for (HitRule& rule : actor.hitRules) BindCurrentRows(rule.when);
 		}
 
-		// "staggerWhen": [rows]: a hit adds stagger only while every row holds (no list = always). Same rows as a hit rule
-		// (the enemy takes no stagger while it already reacts: its "hurtable" param)
-		// "verdictReactions": [ { "event": "StaggerBroke", "when": [rows], "reaction": "hurt", "hold": "counter",
-		//                         "post": "Staggered", "replay": "hurt", "replayWhen": [rows] } ]: what the body does with a
-		// verdict on its board. The body checks the names it is given (reaction kinds, timelines) when it attaches.
 		void ReadVerdictReactions(const json& root)
 		{
 			const json* list = r.Array(root, "verdictReactions", "file");
@@ -726,7 +708,7 @@ std::unique_ptr<ActorRuntime> LoadActorText(const std::string& text, const std::
 	RenamedIds::Check(root, problems);
 	auto actor = std::make_unique<ActorRuntime>();
 	actor->file = fileLabel;
-	actor->Wire(); // before reading: Task Configure binds against the behavior's instance table
+	actor->Wire();
 	Loader loader{ Reader{ problems }, *actor, ctx };
 	loader.Read(root);
 	if (!problems.empty()) return nullptr;
@@ -773,7 +755,7 @@ std::vector<std::unique_ptr<ActorRuntime>> LoadActorFolder(const std::string& fo
 			const std::string name = entry.path().filename().string();
 			if (entry.is_regular_file() && name.size() > 11 && name.compare(name.size() - 11, 11, ".actor.json") == 0) files.push_back(entry.path());
 		}
-	std::sort(files.begin(), files.end()); // a fixed order: the same actor list on every machine
+	std::sort(files.begin(), files.end());
 	for (const std::filesystem::path& p : files)
 	{
 		RefusedActorFile verdict(p);

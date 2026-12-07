@@ -4,7 +4,6 @@
 
 namespace
 {
-    //Index of the last key whose time is <= t
     template <class TKey>
     size_t FindKey(const std::vector<TKey>& keys, double t)
     {
@@ -109,7 +108,7 @@ void AnimationData::SamplePose(double seconds, AnimationFrame& outPose) const
 const AnimationFrame& AnimationData::SampleFrame(float frame, AnimationFrame& scratch) const
 {
     float whole = std::floor(frame);
-    if (frame - whole < FLT_EPSILON) return GetBakedFrame((int)whole); // same shortcut as Animator::ForceUpdateAnimation
+    if (frame - whole < FLT_EPSILON) return GetBakedFrame((int)whole);
     SamplePose(frame * TimestepConfig::kSecondsPerUpdate, scratch);
     return scratch;
 }
@@ -213,5 +212,3 @@ void AnimationData::ComputeModelSpace(AnimationFrame& frame, const BoneNode* nod
         ComputeModelSpace(frame, child.get(), bt, localPose);
     }
 }
-
-

@@ -15,7 +15,7 @@ using nlohmann::json;
 
 namespace
 {
-	const char* kHitTypeNames[] = { "None", "Normal", "Absorbed", "Counter", "PerfectDodge" }; // HitType order
+	const char* kHitTypeNames[] = { "None", "Normal", "Absorbed", "Counter", "PerfectDodge" };
 }
 
 bool StatusResolver::Load(const std::string& path)
@@ -55,7 +55,6 @@ bool StatusResolver::Load(const std::string& path)
 			return true;
 		};
 		if (root.value("version", 0) != 1) problems.push_back("file: \"version\" must be 1");
-		// "stats" names which stat ids hold hp, stagger ...; files written before the rename say "attributes"
 		const char* statsKey = root.contains("stats") || !root.contains("attributes") ? "stats" : "attributes";
 		auto statIds = root.find(statsKey);
 		if (statIds == root.end() || !statIds->is_object()) problems.push_back("file: \"stats\" (which stat ids hold hp, stagger ...) is missing");
@@ -74,7 +73,6 @@ bool StatusResolver::Load(const std::string& path)
 			{
 				const std::string w = "attacks[" + std::to_string(i) + "]";
 				AttackRow row;
-				// optional "breaksStagger": true / false (left out = false)
 				if (auto b = (*list)[i].find("breaksStagger"); b != (*list)[i].end())
 				{
 					if (!b->is_boolean()) problems.push_back(w + ": \"breaksStagger\" must be true / false");
@@ -95,8 +93,6 @@ bool StatusResolver::Load(const std::string& path)
 				if (s == it->end() || !s->is_boolean()) problems.push_back(w + ": \"addsStagger\" must be true / false");
 				else hitTypes[t].addsStagger = s->get<bool>();
 			}
-		// "rage": { "stat", "onLanding": { per hit type }, "onTaken": { per hit type }, "onParry", "modeEffectTag",
-		//           "modeBreaksStagger" }
 		auto rj = root.find("rage");
 		if (rj == root.end() || !rj->is_object()) problems.push_back("file: \"rage\" (the meter's gains, D-61) is missing");
 		else
@@ -194,7 +190,6 @@ std::vector<std::string> StatusResolver::VerdictEventIds() const
 
 const StatusResolver::AttackRow* StatusResolver::FindAttack(const std::string& tag) const
 {
-	// the first row that matches, in file order: put exact tags before "enemy.*" before "*"
 	for (const AttackRow& row : m_attacks)
 	{
 		if (row.tag == "*" || row.tag == tag) return &row;
@@ -231,7 +226,6 @@ void StatusResolver::GainRage(GameObject* body, float amount, const StatWriteKey
 	IHitReceiver* r = dynamic_cast<IHitReceiver*>(body);
 	ActorStats* attrs = r != nullptr ? r->Stats() : nullptr;
 	const int slot = attrs != nullptr ? attrs->Find(m_rage.stat) : -1;
-	// in the mode the meter is its timer (DrainMeters): a hit must not stretch the mode it is paying for
 	if (slot < 0 || amount <= 0.0f || InMode(body)) return;
 	const bool wasFull = attrs->Base(slot) >= attrs->Max(slot);
 	Write(body, *attrs, slot, attrs->Base(slot) + amount, key);
@@ -251,7 +245,6 @@ void StatusResolver::DrainMeters(const std::vector<GameObject*>& bodies)
 		const int slot = attrs != nullptr ? attrs->Find(m_rage.stat) : -1;
 		if (slot < 0 || effects == nullptr) continue;
 		const auto was = std::find(m_draining.begin(), m_draining.end(), body);
-		// the mode's effect, if on: its time left is the meter (one rule, so the bar and the mode end on the same tick)
 		float share = -1.0f;
 		for (const EffectSet::Active& a : effects->ActiveEffects())
 		{
@@ -288,7 +281,6 @@ std::vector<StatusResult> StatusResolver::Resolve(const std::vector<HitResult>& 
 	if (!m_loaded) return results;
 	const StatWriteKey key;
 
-	// 1. snapshot: hp before this tick, per victim (two hits on one victim: both computed from the same start)
 	struct Snapshot { ActorStats* attrs; float hp; };
 	std::vector<std::pair<GameObject*, Snapshot>> snapshots;
 	for (const HitResult& hit : hits)
@@ -310,7 +302,6 @@ std::vector<StatusResult> StatusResolver::Resolve(const std::vector<HitResult>& 
 		result.victim = hit.victim;
 		result.type = hit.type;
 
-		// 3. damage: attack data x hit type x modifiers (attributes with the effects on them; missing = 1)
 		const IAttacker* attacker = dynamic_cast<const IAttacker*>(hit.attacker);
 		const AttackRow* attack = FindAttack(attacker != nullptr ? attacker->AttackTag() : std::string("unknown"));
 		const HitTypeRow& type = m_hitTypes[(int)hit.type];
@@ -318,30 +309,24 @@ std::vector<StatusResult> StatusResolver::Resolve(const std::vector<HitResult>& 
 		const float dealt = attackerBody != nullptr && attackerBody->Stats() != nullptr ? attackerBody->Stats()->ValueOr(m_damageDealt, 1.0f) : 1.0f;
 		result.damage = attack != nullptr ? attack->damage * type.damageScale * dealt * attrs.ValueOr(m_damageTaken, 1.0f) : 0.0f;
 
-		// 4. apply
 		for (auto& s : snapshots) if (s.first == hit.victim) result.hpBefore = s.second.hp;
 		const int hpSlot = attrs.Find(m_hp);
-		const float hpJustBefore = hpSlot >= 0 ? attrs.Value(hpSlot) : 0.0f; // a second hit on a dead victim is no second death
+		const float hpJustBefore = hpSlot >= 0 ? attrs.Value(hpSlot) : 0.0f;
 		if (hpSlot >= 0 && result.damage > 0.0f) Write(hit.victim, attrs, hpSlot, attrs.Base(hpSlot) - result.damage, key);
 		result.hpAfter = hpSlot >= 0 ? attrs.Value(hpSlot) : 0.0f;
 
-		// stagger: only a hit type that adds it, only on a victim not already reacting (its classification); an
-		// attacker in the mode breaks it even then, because in the mode every blow is meant to hurt again
 		const int staggerSlot = attrs.Find(m_stagger);
-		// the attacker's mode, or an attack that always breaks it (a Fury strike), staggers even a victim already reacting
 		const bool modeBreaks = (m_rage.modeBreaksStagger && InMode(hit.attacker)) || (attack != nullptr && attack->breaksStagger);
 		if (type.addsStagger && (hit.staggerable || modeBreaks) && staggerSlot >= 0 && attack != nullptr)
 		{
 			const float next = attrs.Base(staggerSlot) + attack->stagger;
 			const float limit = attrs.ValueOr(m_staggerMax, attrs.Max(staggerSlot));
-			// 5. flags
 			if (next >= limit || modeBreaks) { result.staggerBroke = true; Write(hit.victim, attrs, staggerSlot, 0.0f, key); }
 			else { result.flinched = true; Write(hit.victim, attrs, staggerSlot, next, key); }
 		}
 		result.died = hpSlot >= 0 && hpJustBefore > 0.0f && result.hpAfter <= 0.0f;
 		result.phaseEnded = result.died && victim->PhasesLeft() > 0;
 
-		// 6. verdict events
 		const EventPayload toVictim{ hit.attacker, hit.victim, victim->BodyCenter(), result.damage };
 		const EventPayload toAttacker{ hit.victim, hit.attacker, victim->BodyCenter(), result.damage };
 		if (result.damage > 0.0f) Post(hit.victim, kDamaged, toVictim);
@@ -357,7 +342,6 @@ std::vector<StatusResult> StatusResolver::Resolve(const std::vector<HitResult>& 
 		default: break;
 		}
 
-		// 7. rage (D-61): landing it and taking it both fill the meter; a body without the attribute gains nothing
 		GainRage(hit.attacker, m_rage.onLanding[(int)hit.type], key);
 		GainRage(hit.victim, m_rage.onTaken[(int)hit.type], key);
 		results.push_back(result);

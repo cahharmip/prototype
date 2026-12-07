@@ -14,7 +14,6 @@ Subscription EventBus::Subscribe(const std::string& eventId, IEventListener* lis
 
 void EventBus::Publish(const BusEvent& event) const
 {
-	// a listener may subscribe or unsubscribe while it is called: walk the tokens taken before the first call
 	std::vector<int> tokens;
 	for (const ListenerRegistry::Entry& entry : m_registry->entries)
 		if (entry.eventId == event.id) tokens.push_back(entry.token);

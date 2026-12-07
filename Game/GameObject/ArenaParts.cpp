@@ -13,7 +13,7 @@ std::vector<std::string> LoadArenaHiddenParts(const std::string& path, std::vect
 	else
 	{
 		for (auto it = j.begin(); it != j.end(); ++it)
-			if (it.key() != "hiddenParts" && it.key() != "embers") problems.push_back("unknown key \"" + it.key() + "\""); // embers: EmberTuning reads them
+			if (it.key() != "hiddenParts" && it.key() != "embers") problems.push_back("unknown key \"" + it.key() + "\"");
 		auto list = j.find("hiddenParts");
 		if (list == j.end() || !list->is_array()) problems.push_back("hiddenParts must be a list");
 		else for (size_t i = 0; i < list->size(); ++i)
@@ -37,7 +37,7 @@ std::vector<std::string> LoadArenaHiddenParts(const std::string& path, std::vect
 				v = { (*a)[0].get<float>(), (*a)[1].get<float>(), (*a)[2].get<float>() };
 				return true;
 			};
-			const bool minOk = vec("boxMinCm", part.boxMinCm), maxOk = vec("boxMaxCm", part.boxMaxCm); // both read: both reported
+			const bool minOk = vec("boxMinCm", part.boxMinCm), maxOk = vec("boxMaxCm", part.boxMaxCm);
 			const DirectX::XMFLOAT3& lo = part.boxMinCm; const DirectX::XMFLOAT3& hi = part.boxMaxCm;
 			if (minOk && maxOk && (lo.x > hi.x || lo.y > hi.y || lo.z > hi.z))
 				problems.push_back(where + ": boxMinCm must be <= boxMaxCm on every axis");

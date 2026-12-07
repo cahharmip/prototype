@@ -30,7 +30,7 @@ DataReader::DataReader(DataReader&& other) noexcept
 	: m_value(other.m_value), m_where(std::move(other.m_where)), m_problems(other.m_problems),
 	m_readKeys(std::move(other.m_readKeys)), m_isFinished(other.m_isFinished)
 {
-	other.m_isFinished = true; // the moved-from reader has nothing left to warn about
+	other.m_isFinished = true;
 }
 
 bool DataReader::IsObject() const
@@ -168,7 +168,7 @@ std::vector<DataReader> DataReader::Items(const std::string& key)
 std::vector<DataReader> DataReader::Items()
 {
 	std::vector<DataReader> items;
-	if (m_value->is_object() && m_value->empty()) return items; // a missing list section
+	if (m_value->is_object() && m_value->empty()) return items;
 	if (!m_value->is_array()) { m_problems.Warn(m_where + " is not a list: ignored"); m_isFinished = true; return items; }
 	items.reserve(m_value->size());
 	for (size_t index = 0; index < m_value->size(); ++index)

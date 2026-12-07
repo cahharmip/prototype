@@ -6,8 +6,6 @@
 class EventBus;
 class GameObject;
 
-// one HUD gauge: it shows one actor's stat. It reads the value once when it is made, then only listens to
-// StatChanged; it never asks the actor again
 class GaugeView : public IEventListener
 {
 public:

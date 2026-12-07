@@ -29,7 +29,7 @@ void CapsuleCollider::Update(float deltaTime)
 
 void CapsuleCollider::SetCenter(DirectX::XMMATRIX worldSpace)
 {
-	BaseCollider::SetCenter(worldSpace); // m_center = the capsule's segment midpoint
+	BaseCollider::SetCenter(worldSpace);
 
 	DirectX::XMVECTOR axis = DirectX::XMVector3TransformNormal(DirectX::XMLoadFloat3(&m_localAxis), worldSpace);
 	axis = DirectX::XMVector3Normalize(axis);

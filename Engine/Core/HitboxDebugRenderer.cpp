@@ -78,13 +78,11 @@ void HitboxDebugRenderer::DrawCapsule(XMFLOAT3 pointA, XMFLOAT3 pointB, float ra
 	XMStoreFloat3(&perp1F, perp1);
 	XMStoreFloat3(&perp2F, perp2);
 
-	// collar ring at each end + a circle hinting at each rounded cap
 	AddCircle(pointA, perp1F, perp2F, radius, color);
 	AddCircle(pointB, perp1F, perp2F, radius, color);
 	AddCircle(pointA, axisF, perp1F, radius, color);
 	AddCircle(pointB, axisF, perp1F, radius, color);
 
-	// four straight sides connecting the two caps
 	for (int i = 0; i < 4; ++i)
 	{
 		float a = XM_PIDIV2 * i;

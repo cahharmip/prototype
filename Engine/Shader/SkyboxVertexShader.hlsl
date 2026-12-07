@@ -9,7 +9,7 @@ struct SKYBOX_VS_OUTPUT
 SKYBOX_VS_OUTPUT main(VS_INPUT input)
 {
     SKYBOX_VS_OUTPUT output;
-    output.direction = input.position; // local position on the cube = direction from its center
+    output.direction = input.position;
     float4 worldPosition = mul(float4(input.position, 1.0f), world);
     output.position = mul(mul(worldPosition, view), projection);
     return output;

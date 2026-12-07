@@ -27,10 +27,8 @@
 #include <algorithm>
 #include <cmath>
 
-// headless (Engine/Core/Headless.h): one JSON line per tick, fixed field order, floats %.4f
-static std::string s_headlessHits;   // this tick's HitResult types, filled after the resolver ran
-static std::string s_headlessWhyNot; // --trace: this tick's why-not objects from every actor's behavior
-// the player actor: its body + the actor that owns it; no body = null
+static std::string s_headlessHits;
+static std::string s_headlessWhyNot;
 static std::string HeadlessPlayerJson(GameObject* body, const std::vector<std::unique_ptr<ActorRuntime>>& actors)
 {
 	if (body == nullptr) return "null";
@@ -60,7 +58,7 @@ static std::string HeadlessPlayerJson(GameObject* body, const std::vector<std::u
 }
 static void HeadlessLogTick(const std::string& player, ActorBody* e)
 {
-	char enemy[512] = "null"; // no enemy (its actor file was refused or is missing)
+	char enemy[512] = "null";
 	if (e != nullptr)
 	{
 		const DirectX::XMFLOAT3 ep = e->transform->GetPosition();
@@ -70,7 +68,6 @@ static void HeadlessLogTick(const std::string& player, ActorBody* e)
 	char line[1024];
 	snprintf(line, sizeof(line), "{\"tick\":%d,\"input\":[%s],\"player\":%s,\"enemy\":%s,\"timescale\":%.4f,\"hits\":[%s]",
 		Headless::Tick(), Headless::PressedText().c_str(), player.c_str(), enemy, GameTime::GetTimeScale(), s_headlessHits.c_str());
-	// the trace can be long: it goes after the fixed-size part
 	const std::string whyNot = s_headlessWhyNot.empty() ? std::string() : ",\"whynot\":[" + s_headlessWhyNot + "]";
 	Headless::WriteLine(line + whyNot + "}");
 }
@@ -82,15 +79,12 @@ void DemoScene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Rendere
 	m_device = device;
 	m_context = context;
 	m_renderer = renderer;
-	//DebugRenderer
 	m_HitboxDebugRenderer.Init(device, L"Engine/Shader/");
-	//Particle System
 	m_particles.Init(device, L"Engine/Shader/");
-	m_vfx.Init(device, &m_particles, "Game/Assets/Vfx/"); // the atlas + every effect file (hot reload)
-	// Main camera
+	m_vfx.Init(device, &m_particles, "Game/Assets/Vfx/");
 	m_main_camera = std::make_unique<MainCamera>();
 	m_main_camera->Init(device);
-	m_main_camera->LoadTuning(kCameraPath); // before the Director loads: its camera.Kick cues are checked against it
+	m_main_camera->LoadTuning(kCameraPath);
 	m_camera = m_main_camera->GetComponent<CameraComponent>();
 
 	m_skybox = std::make_unique<Skybox>();
@@ -112,17 +106,9 @@ void DemoScene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Rendere
 	m_arenaPtr = m_arena.get();
 	m_objects.push_back(std::move(m_arena));
 
-	//std::random_device rd;
-	//std::mt19937 gen(rd());
-	//int testloadbalance_player_amount = 1; //200 is the limit that make frame rate drop noticable.
-	//std::uniform_int_distribution<int> distr(0, testloadbalance_player_amount);
-
-	// The actors come from the actor files; each gets a body from its file's "body" section (S2b). The behaviors start
-	// only after that, so a Task's Enter plays on a body that is there.
 	m_playerBody = nullptr;
 	m_playerScript = nullptr;
 	m_status.Load(FightCast::kStatusPath);
-	// every actor file, checked and built the one way the title's list of refused files is made too
 	FightCast cast;
 	cast.Build(device, m_status.VerdictEventIds());
 	ActorBody* playerBody = nullptr;
@@ -142,37 +128,36 @@ void DemoScene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Rendere
 			body->GetComponent<StageMover>()->SetStage(&m_arenaPtr->GetCollision(), &m_tune.stage, &m_playerStageBody);
 		}
 		m_actors.push_back(std::move(member.actor));
-		m_objects.push_back(std::move(member.body)); // before the enemy: the legacy update and hit-check order
+		m_objects.push_back(std::move(member.body));
 	}
 	m_playerBody = playerBody;
-	m_status.CheckActors(m_actors); // the rage names in status.json against the actors that made it (Q-13)
+	m_status.CheckActors(m_actors);
 	if (playerBody != nullptr)
 	{
 		BodyMotor* motor = playerBody->Motor();
 		m_playerScript = [motor](bool scripted, DirectX::XMFLOAT3 move) { motor->SetScripted(scripted, move); };
 	}
 
-	// no enemy (its file refused or missing): the fight runs without one, nothing reads it
 	ActorBody* enemyPtr = nullptr;
 	if (cast.enemyActor == nullptr) Debug::Log(L"DemoScene: no \"" + Debug::ToWideString(FightCast::kEnemyActorId) + L"\" actor in " + Debug::ToWideString(FightCast::kActorsFolder) + L": the fight has no enemy\n");
-	else if (cast.enemy != nullptr) // null: its load check refused it (logged)
+	else if (cast.enemy != nullptr)
 	{
 		m_enemy = std::move(cast.enemy);
 		m_enemy->Init(device);
-		cast.enemyActor->behavior.Start(); // its first state's Task plays on the timelines Init just set up
+		cast.enemyActor->behavior.Start();
 		m_enemy->SetVfx(&m_vfx);
 		const float scale = m_enemy->DefaultScale();
 		m_enemy->transform->SetScale(scale, scale, scale);
 		m_enemy->transform->SetPosition(5.0f, 0.0f, 5.0f);
 		m_enemyStageBody = StageBodyOf(*cast.enemyActor);
-		m_enemyActor = std::move(cast.enemyActor); // its behavior runs on it for the whole fight
+		m_enemyActor = std::move(cast.enemyActor);
 		m_enemy->GetComponent<StageMover>()->SetStage(&m_arenaPtr->GetCollision(), &m_tune.stage, &m_enemyStageBody);
 		enemyPtr = m_enemy.get();
 		m_objects.push_back(std::move(m_enemy));
 	}
 
 	m_main_camera->SetTargets(m_playerBody, enemyPtr);
-	m_main_camera->SetCollisionWorld(&m_arenaPtr->GetCollision()); // R11 spring arm
+	m_main_camera->SetCollisionWorld(&m_arenaPtr->GetCollision());
 	m_main_camera->SetEnemyBody(m_enemyStageBody.radius, m_enemyStageBody.height);
 	if (playerBody != nullptr)
 	{
@@ -182,11 +167,11 @@ void DemoScene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Rendere
 	}
 	if (enemyPtr != nullptr)
 	{
-		if (!m_lookDev) enemyPtr->SetTarget(m_playerBody); // no player / look-dev: no target -> the enemy stays in Idle
+		if (!m_lookDev) enemyPtr->SetTarget(m_playerBody);
 		enemyPtr->SetParticles(&m_particles);
 		enemyPtr->SetDirectorInbox(&m_director.Inbox());
 	}
-	m_vfx.StopAll(); // a restarted run starts with no delayed / looped spawns from the last one
+	m_vfx.StopAll();
 
 	m_director.SetCamera(m_main_camera.get());
 	m_director.SetParticles(&m_particles);
@@ -195,10 +180,9 @@ void DemoScene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Rendere
 	m_screenFx.Reset();
 	m_director.SetScreenFx(&m_screenFx);
 	m_aura.SetVfx(&m_vfx);
-	m_aura.Load(kAuraPath); // after the VFX library: it checks its effect names
+	m_aura.Load(kAuraPath);
 	m_rageGauge.Load(kRageGaugePath);
 	m_director.SetAura(&m_aura);
-	// no enemy: none of its attacks posts, so the Director skips its rows naming them (as for one refused attack file)
 	m_director.SetEventNames(enemyPtr != nullptr ? enemyPtr->DirectorEventNames() : EnemyAttackEvents::Names{});
 	m_director.SetRefusedSources(enemyPtr != nullptr ? enemyPtr->RefusedAttacks() : ActorBody::AttackNamesOf(FightCast::kEnemyActorId, std::string(FightCast::kActorsFolder) + FightCast::kEnemyActorId + ".actor.json"));
 	SetUpCutscenes(enemyPtr);
@@ -206,7 +190,6 @@ void DemoScene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Rendere
 	m_director.Load(kDirectorPath);
 	m_director.Reset();
 	for (auto& actor : m_actors) actor->directorInbox = &m_director.Inbox();
-	// the headless flag, or the mode a tester kept through a Retry; then every game flag has been read
 	Headless::RefuseFlagProblems(TesterModes::Apply(m_actors));
 	if (Headless::TraceOn())
 		for (auto& actor : m_actors) { actor->behavior.SetTrace(true); actor->behavior.SetTraceSink(&s_headlessWhyNot); }
@@ -221,20 +204,17 @@ void DemoScene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Rendere
 	m_enemyWasRoaring = false;
 	if (!Headless::Active() && m_playIntro && !m_lookDev && m_playerBody != nullptr && enemyPtr != nullptr && m_cutscenes.Has("intro"))
 	{
-		// the intro is the player's run-in
 		m_cutscenes.Play("intro");
 		ChangeFlow(Flow::Cutscene);
 	}
 	else if (m_playerBody == nullptr && enemyPtr != nullptr)
 	{
-		// no player to follow: the camera stands where the player would and watches the enemy
 		m_main_camera->BeginCinematic();
 		m_main_camera->SetCinematicShot({ m_playerSpot.x, m_playerSpot.y + m_playerStageBody.height, m_playerSpot.z }, enemyPtr, m_enemyStageBody.height * 0.5f, 0.0f);
 	}
 	m_lookTick = 0;
-	if (m_lookDev && !ImGuiLayer::Get().IsDebugVisible()) ImGuiLayer::Get().ToggleDebug(); // the panel is the point
+	if (m_lookDev && !ImGuiLayer::Get().IsDebugVisible()) ImGuiLayer::Get().ToggleDebug();
 
-	// R09: the look is data, shared with the look-dev scene through the renderer
 	m_look = &m_renderer->Look(kLookName);
 
 }
@@ -246,33 +226,30 @@ void DemoScene::Update(uint64_t deltaTime)
 	s_headlessWhyNot.clear();
 	if (Headless::Active())
 	{
-		std::string forced = Headless::TakeEnemyAttack(); // before the enemy updates: it acts on it this tick
+		std::string forced = Headless::TakeEnemyAttack();
 		if (!forced.empty() && m_enemyPtr != nullptr) m_enemyPtr->ForceNextAttack(forced);
 	}
-	if (m_lookDev) UpdateLookDev(); // before gameDt: the slow-mo hold sets the time scale for this tick
+	if (m_lookDev) UpdateLookDev();
 	float gameDt = dT_f * GameTime::GetTimeScale();
 	UpdateActors(dT_f);
 	UpdateObjectsOnChannels(dT_f); 
 	ResolveWalls(); 
 	bool roaring = m_enemyPtr != nullptr && m_enemyPtr->IsRoaring();
 	if (roaring && !m_enemyWasRoaring && m_flow == Flow::Playing)
-		m_main_camera->Shake(2.0f, m_fightRoarShakeAmplitude, 0.6f, m_roarShakeRampIn); // the roar is cut to 2 s
+		m_main_camera->Shake(2.0f, m_fightRoarShakeAmplitude, 0.6f, m_roarShakeRampIn);
 	m_enemyWasRoaring = roaring;
 	m_main_camera->SetEnemyBody(m_enemyStageBody.radius, m_enemyStageBody.height);
-	m_main_camera->SetAspect(m_height > 0 ? (float)m_width / (float)m_height : 1.0f); // every frame: the window can be resized
-	m_main_camera->Update(dT_f); // must run after UpdateObjects so it orbits the player's position for THIS frame, not last frame's
-	// R11b: a body the camera is nearly inside is dithered away, not drawn over the whole screen
+	m_main_camera->SetAspect(m_height > 0 ? (float)m_width / (float)m_height : 1.0f);
+	m_main_camera->Update(dT_f);
 	if (MeshRenderer* mesh = m_playerBody != nullptr ? m_playerBody->GetComponent<MeshRenderer>() : nullptr)
 		mesh->SetFade(m_main_camera->OcclusionFade(m_playerBody->transform->GetPosition(), m_playerStageBody.radius, m_playerStageBody.height));
 	if (m_enemyPtr != nullptr && m_enemyPtr->GetLookMesh()) m_enemyPtr->GetLookMesh()->SetFade(m_main_camera->OcclusionFade(m_enemyPtr->transform->GetPosition(), m_enemyStageBody.radius, m_enemyStageBody.height));
 
-	// D-02: Event resolver (collisions -> HitResult) -> Status resolver (the verdict, the only HP writer) ->
-	// Director (cues, with the verdict as context, then its inbox)
 	const std::vector<HitResult> hits = EventResolver::Resolve(GetComponents<Collider>());
 	{
 		std::vector<GameObject*> bodies;
 		for (const auto& actor : m_actors) if (actor->body != nullptr) bodies.push_back(actor->body);
-		m_status.DrainMeters(bodies); // before the hits: a mode that ran out this tick empties the meter first
+		m_status.DrainMeters(bodies);
 	}
 	const std::vector<StatusResult> verdict = m_status.Resolve(hits);
 	for (const StatusResult& v : verdict)
@@ -280,7 +257,7 @@ void DemoScene::Update(uint64_t deltaTime)
 			Debug::Log(L"Status: player took " + std::to_wstring(v.damage) + L", hp " + std::to_wstring((int)v.hpBefore) + L" -> " + std::to_wstring((int)v.hpAfter) +
 				(v.died ? L", died" : L"") + L"\n");
 	m_director.Resolve(hits, verdict);
-	for (const HitResult& r : hits) // headless: this tick's hit types for the tick line
+	for (const HitResult& r : hits)
 	{
 		static const char* kHit[] = { "None", "Normal", "Absorbed", "Counter", "PerfectDodge" };
 		if (r.type == HitType::None) continue;
@@ -288,19 +265,17 @@ void DemoScene::Update(uint64_t deltaTime)
 		s_headlessHits += std::string(s_headlessHits.empty() ? "\"" : ",\"") + kHit[(int)r.type] + ":" + victim + "\"";
 	}
 	m_director.Update(dT_f);
-	// the bodies the Director told to move (pushback / knockback) move now, the moment the old resolver moved them
 	for (std::unique_ptr<GameObject>& obj : m_objects)
 		if (HitMotion* motion = obj->GetComponent<HitMotion>()) motion->Advance(dT_f, dT_f * GameTime::ScaleOf(obj.get()));
 	m_particles.emissive = m_tune.hitVfx.sparkEmissive;
-	UpdateEmbers(gameDt); // R08
-	m_aura.Update(); // the auras' loops to where their bodies are now, before they spawn
-	m_vfx.Update(gameDt); // delayed / looped emitters + its file watch, before the particles move
-	m_particles.Update(gameDt, dT_f); // each on its look's clock (flashes on real time, dust on the world's)
-	m_screenFx.Update(dT_f); // after the Director: this tick's tells (hurt, slow-mo) are in
+	UpdateEmbers(gameDt);
+	m_aura.Update();
+	m_vfx.Update(gameDt);
+	m_particles.Update(gameDt, dT_f);
+	m_screenFx.Update(dT_f);
 	m_rageGauge.Update(dT_f);
 
 	if (InputManager::Get().IsKeyPressed(VK_F1)) ImGuiLayer::Get().ToggleDebug();
-	// the enemy repeats one attack (enemy_attack_test.json names the key), so a saved timeline change can be watched again and again
 	if (const int key = m_enemyPtr != nullptr ? m_enemyPtr->RepeatAttackKey() : -1; key >= 0 && InputManager::Get().IsKeyPressed(key)) m_enemyPtr->CycleRepeatAttack();
 	UpdateFlow(dT_f);
 
@@ -325,17 +300,16 @@ void DemoScene::UpdateFlow(float deltaTime)
 	case Flow::Playing:
 		if (PlayerDead())
 		{
-			m_cutscenes.Stop(); // a phase line's cutscene the Director started this same tick doesn't play
+			m_cutscenes.Stop();
 			ChangeFlow(Flow::PlayerDown);
 			if (m_enemyPtr != nullptr) m_enemyPtr->SetTarget(nullptr);
 		}
 		else if (m_cutscenes.IsPlaying())
 		{
-			ChangeFlow(Flow::Cutscene); // the Director's phase_line row started the phase change this tick
+			ChangeFlow(Flow::Cutscene);
 		}
 		else if (m_enemyPtr != nullptr && m_enemyPtr->AtPhaseLine())
 		{
-			// its phase break holds until a cutscene's next phase (none played: no phase_line row in director.json)
 		}
 		else if (m_enemyPtr != nullptr && m_enemyPtr->IsDead())
 		{
@@ -352,7 +326,7 @@ void DemoScene::UpdateFlow(float deltaTime)
 		break;
 	case Flow::Continue:
 		m_continueCount -= deltaTime;
-		if (InputManager::Get().IsKeyPressed('R') || InputManager::Get().GetPad().IsPressed(PadButton::Options)) // pad: OPTIONS (start), as on the title
+		if (InputManager::Get().IsKeyPressed('R') || InputManager::Get().GetPad().IsPressed(PadButton::Options))
 		{
 			m_pendingScene = "DemoScene";
 		}
@@ -372,11 +346,6 @@ void DemoScene::UpdateFlow(float deltaTime)
 	}
 }
 
-// ------------------------------------------------------------------------------------------------
-// Cutscenes (Game/Assets/Cutscenes/). Their bars drive what's already there: the player in scripted mode (his own
-// states run, so he runs, turns and stops as with the keys), the enemy without a target, and the camera's cinematic
-// state + shake + FOV layers. Real seconds (a cutscene isn't slowed by the game's time scale).
-// ------------------------------------------------------------------------------------------------
 bool DemoScene::SkipPressed()
 {
 	return InputManager::Get().IsKeyPressed(VK_RETURN) || InputManager::Get().GetPad().IsPressed(PadButton::Options);
@@ -400,8 +369,6 @@ void DemoScene::SetUpCutscenes(ActorBody* enemy)
 
 void DemoScene::Draw(uint64_t deltaTime)
 {
-	// R09: the scene only describes the view; the Renderer runs the shadow pass, the frame constants, the sky and
-	// tells the post-process about the camera (in that fixed order, no "call before X" rules for the scene)
 	float drain = std::clamp(GetPlayerDownProgress() / m_drainEnd, 0.0f, 1.0f);
 	if (m_lookDev && m_lookDrain > 0.0f) drain = m_lookDrain;
 
@@ -412,12 +379,12 @@ void DemoScene::Draw(uint64_t deltaTime)
 	view.nearZ = m_camera->GetNearZ();
 	view.farZ = m_camera->GetFarZ();
 	view.look = m_look;
-	view.saturation = (std::min)(1.0f - drain, m_screenFx.Saturation()); // whichever takes more colour away
+	view.saturation = (std::min)(1.0f - drain, m_screenFx.Saturation());
 	view.sky = m_skybox.get();
 	view.echo = m_screenFx.Echo();
 	if (DirectX::XMFLOAT3 center{}; FightCenter(center))
 	{
-		view.hasFocus = true; // between the fighters
+		view.hasFocus = true;
 		view.shadowCenter = center;
 		view.focusPoint = { view.shadowCenter.x, view.shadowCenter.y + m_look->focusHeight, view.shadowCenter.z };
 	}
@@ -442,7 +409,6 @@ void DemoScene::Draw(uint64_t deltaTime)
 		}
 	}
 	{
-		// VFX soft particles read this frame's depth (handed in by Main, never kept: a resize re-creates it)
 		ParticleDepthInputs depth{ m_renderer->SceneDepthReadOnly(), m_renderer->SceneDepthSrv(), view.nearZ, view.farZ };
 		m_particles.Draw(m_context, view.cameraPos, depth);
 		GpuProfiler::Get().Mark(m_context, "Particles");
@@ -457,10 +423,8 @@ void DemoScene::Draw(uint64_t deltaTime)
 void DemoScene::UpdateLookDev()
 {
 	++m_lookTick;
-	// slow-mo hold: what a counter's slow motion looks like, for as long as you want to study it
 	if (m_lookSlowHold) GameTime::SetTimeScale(m_lookSlowScale);
 	else if (m_lookSlowWasHolding) GameTime::SetTimeScale(1.0f);
-	// debug tool: the receiver's own actions, the ones the Director's screenFx.Play / Stop call (an open window here)
 	if (m_lookSlowHold && !m_lookSlowWasHolding) m_screenFx.Play(kSlowMoProfile, SlowWindow{});
 	else if (!m_lookSlowHold && m_lookSlowWasHolding) m_screenFx.Stop(kSlowMoProfile);
 	m_lookSlowWasHolding = m_lookSlowHold;
@@ -478,7 +442,7 @@ void DemoScene::UpdateLookOrbit()
 		DirectX::XMFLOAT3 eye{ t.x + sinf(yaw) * cosf(pitch) * m_lookOrbitDistance, t.y + m_lookOrbitHeight + sinf(pitch) * m_lookOrbitDistance,
 			t.z + cosf(yaw) * cosf(pitch) * m_lookOrbitDistance };
 		if (!m_lookOrbitWas) m_main_camera->BeginCinematic();
-		m_main_camera->SetCinematicShot(eye, target, m_lookOrbitHeight, 0.0f); // 0 = no blend: follows the sliders
+		m_main_camera->SetCinematicShot(eye, target, m_lookOrbitHeight, 0.0f);
 	}
 	else if (m_lookOrbitWas) m_main_camera->EndCinematic(0.3f, 0.0f);
 	m_lookOrbitWas = m_lookOrbit && target != nullptr;
@@ -487,7 +451,6 @@ void DemoScene::UpdateLookOrbit()
 void DemoScene::FireLookHit(int type)
 {
 	if (m_playerBody == nullptr || m_enemyPtr == nullptr) return;
-	// through the real Director: hit stop, push back, sparks, camera, slow motion, exactly as in the fight
 	HitResult r{};
 	switch (type)
 	{
@@ -497,16 +460,13 @@ void DemoScene::FireLookHit(int type)
 	case 3: r = { m_enemyPtr, m_playerBody, HitType::PerfectDodge }; break;
 	default: r = { m_playerBody, m_enemyPtr, HitType::Absorbed }; break;
 	}
-	m_director.Resolve({ r }, {}); // presentation only: no verdict, so the look-dev fighters never lose HP
-	// no verdict here, so the player_hurt cue (verdict hpLost) can't match: the debug tool calls the receiver's action itself
+	m_director.Resolve({ r }, {});
 	if (type == 0) m_screenFx.PlayHurtFlash();
 }
 
 void DemoScene::DrawLookDevUI()
 {
-	// its own window on the right: the F1 tuning panel stays on the left, the frame in the middle
 	const ImGuiViewport* vp = ImGui::GetMainViewport();
-	// below the boss HP bar (the HUD draws on top of every window)
 	ImGui::SetNextWindowPos(ImVec2(vp->WorkPos.x + vp->WorkSize.x - 10.0f, vp->WorkPos.y + 70.0f), ImGuiCond_FirstUseEver, ImVec2(1.0f, 0.0f));
 	ImGui::SetNextWindowBgAlpha(0.85f);
 	if (!ImGui::Begin("Look-dev", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) { ImGui::End(); return; }
@@ -532,7 +492,7 @@ void DemoScene::DrawLookDevUI()
 	ImGui::SliderInt("every (ticks)", &m_lookRepeatTicks, 10, 240);
 
 	ImGui::SeparatorText("HUD layers");
-	if (ImGui::Button("Hurt flash")) m_screenFx.PlayHurtFlash(); // debug tool: the action screenFx.PlayHurtFlash calls
+	if (ImGui::Button("Hurt flash")) m_screenFx.PlayHurtFlash();
 	ImGui::Checkbox("Hold slow motion", &m_lookSlowHold);
 	ImGui::SameLine();
 	ImGui::SetNextItemWidth(120);
@@ -566,7 +526,6 @@ void DemoScene::DrawLookDevUI()
 
 void DemoScene::DrawMaterialsUI()
 {
-	// R07: one entry per material slot (each its own shading model); R09: Save writes the character's material file
 	std::string& status = m_fileStatus;
 	auto slots = [&status](const char* who, MeshRenderer* mesh, const std::function<bool()>& save, bool fromFile)
 	{
@@ -592,8 +551,7 @@ void DemoScene::DrawMaterialsUI()
 
 void DemoScene::DrawLookFilesUI()
 {
-	// R09: the look is a file. Presets REPLACE the shared profile (unsaved until Save); Reload drops the edits.
-	std::vector<std::string>& presets = m_presetFiles; // the folder listing, refreshed by the button
+	std::vector<std::string>& presets = m_presetFiles;
 	if (presets.empty() || ImGui::Button("Refresh presets")) presets = m_renderer->ListPresets();
 	for (size_t i = 0; i < presets.size(); ++i)
 	{
@@ -612,8 +570,7 @@ void DemoScene::DrawLookFilesUI()
 
 std::string DemoScene::ReloadTuning()
 {
-	m_tune.Load(); // a file's problems are in the log; what could be read is used
-	// the cue table was checked against the profiles at load: a reload that drops one is said here, by cue
+	m_tune.Load();
 	const std::vector<std::string> missing = m_director.MissingScreenProfiles();
 	if (missing.empty()) return "tuning reloaded";
 	std::wstring msg = L"TUNING RELOAD: " + std::to_wstring(missing.size()) + L" cues name a screen profile the file no longer has (they show nothing):\n";
@@ -624,9 +581,6 @@ std::string DemoScene::ReloadTuning()
 
 void DemoScene::UpdateEmbers(float gameDt)
 {
-	// a steady trickle: N per second of GAME time (slow motion slows the trickle too), each one a tiny glowing
-	// streak rising slowly with a little sideways drift. The particle system's own spark shader + HDR + bloom
-	// make them glow; their own random generator keeps the fight's (replayed) randomness untouched.
 	DirectX::XMFLOAT3 center{};
 	if (!m_tune.embers.isOn || !FightCenter(center)) return;
 	m_emberDebt += m_tune.embers.perSecond * gameDt;
@@ -646,7 +600,7 @@ void DemoScene::UpdateEmbers(float gameDt)
 		ember.width = m_tune.embers.width;
 		ember.color = { m_tune.embers.color.x, m_tune.embers.color.y, m_tune.embers.color.z, 0.8f };
 		ember.drag = 0.1f;
-		ember.gravityScale = -0.02f; // hot: they rise, barely
+		ember.gravityScale = -0.02f;
 		m_particles.Emit(ember);
 	}
 }
@@ -657,7 +611,7 @@ void DemoScene::DrawHud()
 	ImFont* font = ImGuiLayer::Get().GetHudFont() != nullptr ? ImGuiLayer::Get().GetHudFont() : ImGui::GetFont();
 	const float W = (float)m_width;
 	const float H = (float)m_height;
-	m_screenFx.DrawHud(dl, W, H); // first: under the HP bars
+	m_screenFx.DrawHud(dl, W, H);
 
 	auto centeredText = [&](const char* text, float size, float centerY, ImU32 color)
 		{
@@ -665,7 +619,6 @@ void DemoScene::DrawHud()
 			dl->AddText(font, size, ImVec2((W - ts.x) * 0.5f, centerY - ts.y * 0.5f), color, text);
 		};
 
-	// the gauges (hud.json), hidden on the black screens
 	const bool cutsceneReleased = m_flow == Flow::Cutscene && m_cutscenes.InRelease();
 	if (m_flow == Flow::Playing || m_flow == Flow::Victory || m_flow == Flow::PlayerDown || cutsceneReleased)
 	{
@@ -699,13 +652,13 @@ void DemoScene::DrawHud()
 			closed = m_lidsHalfOpen + (1.0f - m_lidsHalfOpen) * (k * k);
 		}
 		float lid = (H * 0.5f) * closed;
-		const float soft = 60.0f; // soft edge so the lid doesn't look like a hard rectangle
+		const float soft = 60.0f;
 		ImU32 black = IM_COL32(0, 0, 0, 255);
 		ImU32 clear = IM_COL32(0, 0, 0, 0);
 
-		dl->AddRectFilled(ImVec2(0, 0), ImVec2(W, lid), black);                                          // top lid
-		dl->AddRectFilledMultiColor(ImVec2(0, lid), ImVec2(W, lid + soft), black, black, clear, clear);  // its soft edge
-		dl->AddRectFilled(ImVec2(0, H - lid), ImVec2(W, H), black);                                      // bottom lid
+		dl->AddRectFilled(ImVec2(0, 0), ImVec2(W, lid), black);
+		dl->AddRectFilledMultiColor(ImVec2(0, lid), ImVec2(W, lid + soft), black, black, clear, clear);
+		dl->AddRectFilled(ImVec2(0, H - lid), ImVec2(W, H), black);
 		dl->AddRectFilledMultiColor(ImVec2(0, H - lid - soft), ImVec2(W, H - lid), clear, clear, black, black);
 		break;
 	}
@@ -721,7 +674,7 @@ void DemoScene::DrawHud()
 	}
 	case Flow::Victory:
 	{
-		float a = std::clamp(m_flowTime / 0.5f, 0.0f, 1.0f); // fade the text in over 0.5 s
+		float a = std::clamp(m_flowTime / 0.5f, 0.0f, 1.0f);
 		centeredText("VICTORY", 112.0f, H * 0.4f, IM_COL32(240, 220, 160, (int)(255 * a)));
 		break;
 	}
@@ -737,24 +690,19 @@ void DemoScene::DrawHud()
 	}
 }
 
-// Pushbox: each character is a circle on the floor. If the two circles overlap, push them apart along the
-// line between their centres by the overlap. Pushing only along that line = "collide and slide": walking at an
-// angle into the enemy slides around it instead of stopping dead. The player is lighter, so it takes most of it.
-// The push is a step like any other (StageMover): a wall stops it.
 DemoScene::PushTouchedStage DemoScene::ResolveBodyPush(float playerShare)
 {
 	if (m_playerBody == nullptr || m_enemyPtr == nullptr) return {};
-	if (PlayerDead() || m_enemyPtr->IsDead()) return {}; // a body on the floor does not block
+	if (PlayerDead() || m_enemyPtr->IsDead()) return {};
 
 	DirectX::XMFLOAT3 p = m_playerBody->transform->GetPosition();
 	DirectX::XMFLOAT3 e = m_enemyPtr->transform->GetPosition();
-	float dx = p.x - e.x; // enemy -> player
+	float dx = p.x - e.x;
 	float dz = p.z - e.z;
 	float distance = sqrtf(dx * dx + dz * dz);
 	float overlap = m_playerStageBody.radius + m_enemyStageBody.radius - distance;
 	if (overlap <= 0.0f) return {};
 
-	// exactly on top of each other: no direction to push along, use the enemy's facing
 	float nx = 0.0f, nz = 1.0f;
 	if (distance > FLT_EPSILON) { nx = dx / distance; nz = dz / distance; }
 	else
@@ -773,21 +721,17 @@ DemoScene::PushTouchedStage DemoScene::ResolveBodyPush(float playerShare)
 	return touched;
 }
 
-// R11c (review 7 R2): the walls win over the body push. A player pinned to a wall can't take his 90% share, so the
-// enemy takes what is left instead (and the other way round); before, they sank into each other.
 void DemoScene::ResolveWalls()
 {
 	const PushTouchedStage touched = ResolveBodyPush(m_playerPushShare);
-	if (touched.player && !touched.enemy) ResolveBodyPush(0.0f);      // the wall holds him: the enemy moves
-	else if (touched.enemy && !touched.player) ResolveBodyPush(1.0f); // the wall holds it: the player moves
-	// both held (a corner, or each against its own wall): the walls win, the circles stay overlapped this tick
+	if (touched.player && !touched.enemy) ResolveBodyPush(0.0f);
+	else if (touched.enemy && !touched.player) ResolveBodyPush(1.0f);
 }
 
 void DemoScene::DrawDebugUI()
 {
 	if (!ImGuiLayer::Get().IsDebugVisible()) return;
 
-	// F1. Tuning while playing (V unlocks the mouse cursor so the sliders can be dragged).
 	ImGui::SetNextWindowPos(ImVec2(10, 10), ImGuiCond_FirstUseEver);
 	if (ImGui::Begin("Tuning (F1)"))
 	{
@@ -812,7 +756,7 @@ void DemoScene::DrawDebugUI()
 	{
 		ImGui::Checkbox("Play intro (next restart)", &m_playIntro);
 		ImGui::TextDisabled("its beats and numbers: Game/Assets/Cutscenes/intro.cutscene (phase2.cutscene: the phase change)");
-		if (ImGui::Button("Reload cutscenes")) m_cutscenes.Load(); // a cutscene playing now is dropped (read again from its start next time)
+		if (ImGui::Button("Reload cutscenes")) m_cutscenes.Load();
 		ImGui::SameLine();
 		if (ImGui::Button("Replay intro")) m_pendingScene = "DemoScene";
 		ImGui::SliderFloat("Fight roar shake amplitude", &m_fightRoarShakeAmplitude, 0.0f, 0.5f);
@@ -825,14 +769,13 @@ void DemoScene::DrawDebugUI()
 	}
 	if (ImGui::CollapsingHeader("Body push"))
 	{
-		ImGui::SliderFloat("Player share of the push", &m_playerPushShare, 0.0f, 1.0f); // 1 = the enemy never moves
-		m_tune.stage.DrawUI((std::min)(m_playerStageBody.height, m_enemyStageBody.height)); // stage.json: how the bodies meet the arena
+		ImGui::SliderFloat("Player share of the push", &m_playerPushShare, 0.0f, 1.0f);
+		m_tune.stage.DrawUI((std::min)(m_playerStageBody.height, m_enemyStageBody.height));
 	}
 	if (ImGui::CollapsingHeader("VFX effects") && m_playerBody && m_enemyPtr)
 	{
 		m_vfx.DrawDebugUI([this]
 			{
-				// at the player's chest, toward the enemy (a test hit / a test fire at his feet)
 				VfxContext ctx;
 				const DirectX::XMFLOAT3 p = m_playerBody->transform->GetPosition(), e = m_enemyPtr->transform->GetPosition();
 				const float dx = e.x - p.x, dz = e.z - p.z, len = sqrtf(dx * dx + dz * dz);
@@ -856,19 +799,18 @@ void DemoScene::DrawDebugUI()
 
 	ImGui::End();
 
-	if (m_lookDev) DrawLookDevUI(); // its own window
+	if (m_lookDev) DrawLookDevUI();
 }
 
 float DemoScene::GetPlayerDownProgress() const
 {
 	if (m_flow == Flow::PlayerDown) return std::clamp(m_flowTime / m_playerDownSeconds, 0.0f, 1.0f);
-	if (m_flow == Flow::Continue) return 1.0f; // stays gray behind the CONTINUE screen
+	if (m_flow == Flow::Continue) return 1.0f;
 	return 0.0f;
 }
 
 void DemoScene::Dispose()
 {
-	// Everything Init creates must go, so SetScene("DemoScene") (restart) starts clean, without duplicates.
 	m_objects.clear();
 	m_main_camera.reset();
 	m_skybox.reset();
@@ -877,7 +819,7 @@ void DemoScene::Dispose()
 	m_playerScript = nullptr;
 	m_hudGauges.Clear();
 	m_actors.clear();
-	m_enemyActor.reset(); // after its body (in m_objects)
+	m_enemyActor.reset();
 	m_enemyPtr = nullptr;
 	m_arenaPtr = nullptr;
 	m_director.SetCamera(nullptr);
@@ -892,14 +834,11 @@ void DemoScene::Dispose()
 	m_director.Reset();
 }
 
-// D-02: input -> each actor's behavior, before the timelines run. ClockSteps: frames each clock advanced this tick
-// (world = GameTime's curve, owner = the actor's own channel: the curve, or 1x while it is off the curve).
 void DemoScene::UpdateActors(float realDeltaTime)
 {
 	const float world = GameTime::CurveScale();
 	for (std::unique_ptr<ActorRuntime>& actor : m_actors)
 	{
-		// owner = the actor's own channel (1x while the world is slowed for its Fury, else the curve)
 		GameTime::Scope scope(actor->body);
 		const float scale = GameTime::GetTimeScale();
 		const ClockSteps steps{ 1.0f, world, scale };
@@ -908,7 +847,6 @@ void DemoScene::UpdateActors(float realDeltaTime)
 	}
 }
 
-// the player's numbers come from its attributes (the Status resolver writes them); no player = full, alive
 float DemoScene::PlayerHpRatio() const
 {
 	IHitReceiver* body = dynamic_cast<IHitReceiver*>(m_playerBody);
@@ -917,7 +855,6 @@ float DemoScene::PlayerHpRatio() const
 	return hp >= 0 && attrs->Max(hp) > 0.0f ? attrs->Value(hp) / attrs->Max(hp) : 1.0f;
 }
 
-// an actor id from the data (hud.json) to its body in this fight; the enemy's actor is kept apart from m_actors
 GameObject* DemoScene::FindActorBody(const std::string& actorId) const
 {
 	if (actorId == FightCast::kEnemyActorId) return m_enemyPtr;
@@ -925,8 +862,6 @@ GameObject* DemoScene::FindActorBody(const std::string& actorId) const
 	return nullptr;
 }
 
-// an actor's body cylinder from its stats; a height that doesn't stand clear of the stage's step would switch the
-// walls off for that body, so it is raised to the least that works (logged)
 StageBody DemoScene::StageBodyOf(const ActorRuntime& actor) const
 {
 	StageBody body;

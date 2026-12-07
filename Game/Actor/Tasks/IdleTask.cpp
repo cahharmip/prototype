@@ -2,8 +2,6 @@
 #include "../Body/BodyMotor.h"
 #include "../../../Engine/Component/TimelinePlaylist.h"
 
-// Neutral: stand in a timeline the body already has (its stand clip) and keep facing the lock-on target.
-// Ported from the legacy Player's Neutral (onEnter Play("idle"), onUpdate TurnTowardLockTarget).
 namespace
 {
 	class IdleTask : public Task
@@ -26,8 +24,8 @@ namespace
 	private:
 		struct Tuning
 		{
-			std::string timeline; // a timeline on the body (its stand clip)
-			float turnSpeed = 0.0f; // 1/s of the exponential turn toward the target (12 = ~90% in 0.19 s)
+			std::string timeline;
+			float turnSpeed = 0.0f;
 		} m_tuning;
 		ActorBody* m_body = nullptr;
 	};

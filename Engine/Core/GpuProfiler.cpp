@@ -44,7 +44,6 @@ void GpuProfiler::EndFrame(ID3D11DeviceContext* context)
 	f.issued = true;
 	m_current = (m_current + 1) % kFrames;
 
-	// the oldest frame in the ring: its results are (almost always) ready by now; if not, just skip this read
 	Frame& old = m_frames[m_current];
 	if (!old.issued) return;
 	D3D11_QUERY_DATA_TIMESTAMP_DISJOINT dj{};

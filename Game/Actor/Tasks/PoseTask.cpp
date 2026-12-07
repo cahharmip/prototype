@@ -5,14 +5,6 @@
 #include "../../../Engine/Component/EventTimelineTrack.h"
 #include "../../../Engine/Core/ResourceManager.h"
 
-// Pose: a short held pose that builds up to one moment (the Rage Mode activation; a taunt or a roar later).
-// One clip on a timeline `frames` long (a shorter clip holds its last pose), the body keeps facing the lock-on
-// target, and at `releaseFrame` the Director is told `releaseEvent` (the burst lands on the release, not on the
-// button press). Done when the timeline has run out. Counting the timeline's frames, not seconds, means a hit stop
-// on the body (the burst's own freeze) holds the pose too.
-// Optional armor, the counter's own mechanism: over the `armor` window the state's bool param `armorParam` is on,
-// and the actor's hitRule that reads that param turns a hit on the body into Absorbed. So a pose that must not be
-// punished while it plays (the activation) needs no second invulnerability system, only its window in data.
 namespace
 {
 	class PoseTask : public Task
@@ -27,7 +19,6 @@ namespace
 			TaskTuning::Num(tuning, "turnSpeed", m_tuning.turnSpeed, problems);
 			if (m_tuning.frames < 1) problems.push_back("tuning \"frames\" must be >= 1");
 			if (m_tuning.releaseFrame < 0 || m_tuning.releaseFrame >= m_tuning.frames) problems.push_back("tuning \"releaseFrame\" must be inside the pose (0 .. frames - 1)");
-			// both or neither: a window with no param to drive (or the reverse) is a half-written armor, refused
 			const bool hasParam = tuning.contains("armorParam"), hasWindow = tuning.contains("armor");
 			if (hasParam != hasWindow) problems.push_back("tuning \"armorParam\" and \"armor\" come together (an armored pose names its param and its window)");
 			else if (hasParam)
@@ -36,7 +27,6 @@ namespace
 				if (TaskTuning::Frames(tuning, "armor", m_tuning.armor, problems))
 				{
 					if (m_tuning.armor.start < 0 || m_tuning.armor.end > m_tuning.frames) problems.push_back("tuning \"armor\" must be inside the pose (0 .. frames)");
-					// an empty window is armor that never turns on: drop "armorParam" + "armor" instead
 					if (m_tuning.armor.end == m_tuning.armor.start) problems.push_back("tuning \"armor\" is empty (end == start): an unarmored pose leaves out armorParam and armor");
 				}
 				m_hasArmor = true;
@@ -58,7 +48,7 @@ namespace
 			tl->AddTrack(new EventTimelineTrack(m_tuning.releaseFrame, m_tuning.releaseFrame + 1, [this] { Release(); }, nullptr));
 			if (m_hasArmor)
 				tl->AddTrack(TaskTuning::ArmorTrack(m_tuning.armor, m_armor));
-			m_timeline = "pose." + m_tuning.clip + "." + m_tuning.releaseEvent; // two Pose states on one body don't share a name
+			m_timeline = "pose." + m_tuning.clip + "." + m_tuning.releaseEvent;
 			m_body->Playlist()->AddTimeline(tl, m_timeline);
 		}
 
@@ -77,11 +67,11 @@ namespace
 		struct Tuning
 		{
 			std::string clip;
-			int frames = 0;           // frames@60 on the body's timeline (a hit stop holds it)
-			int releaseFrame = 0;     // the frame the Director is told releaseEvent
-			std::string releaseEvent; // an event of the actor's file, posted to the Director
-			float turnSpeed = 0.0f;   // 1/s toward the lock-on target
-			TaskTuning::Window armor; // frames@60 of the pose the armor param is on (end exclusive)
+			int frames = 0;
+			int releaseFrame = 0;
+			std::string releaseEvent;
+			float turnSpeed = 0.0f;
+			TaskTuning::Window armor;
 		} m_tuning;
 		bool m_hasArmor = false;
 		Param<bool> m_armor;

@@ -6,12 +6,12 @@
 
 TaskTimelines::~TaskTimelines()
 {
-	for (Entry& e : m_entries) delete e.pending; // never handed to the playlist
+	for (Entry& e : m_entries) delete e.pending;
 }
 
 void TaskTimelines::BindParams(const std::vector<ParamDecl>& schema, ParamTable& instance)
 {
-	std::vector<std::string> unused; // only declared bool ids are bound: a Bind of one cannot fail
+	std::vector<std::string> unused;
 	for (const ParamDecl& d : schema)
 	{
 		if (d.type != ParamType::Bool) continue;
@@ -24,7 +24,7 @@ void TaskTimelines::BindParams(const std::vector<ParamDecl>& schema, ParamTable&
 int TaskTimelines::Add(ActorBody& body, const std::string& actorId, const std::string& name, const std::string& playlistName,
 	const std::string& key, std::vector<std::string>& problems)
 {
-	if (m_body == nullptr) // the body's offer once; the params came from Configure
+	if (m_body == nullptr)
 	{
 		m_body = &body;
 		m_actorId = actorId;
@@ -45,7 +45,7 @@ int TaskTimelines::Add(ActorBody& body, const std::string& actorId, const std::s
 	e.playlistName = playlistName;
 	e.path = ActorTimelines::PathOf(actorId, name);
 	std::error_code ec;
-	e.stamp = std::filesystem::last_write_time(e.path, ec); // read before the file: a save while loading is seen at the next start
+	e.stamp = std::filesystem::last_write_time(e.path, ec);
 	std::vector<std::string> fileProblems;
 	Timeline* timeline = TimelineFile::Build(e.path, m_bindings, e.doc, fileProblems);
 	for (const std::string& p : fileProblems) problems.push_back(where + " (" + e.path + "): " + p);
@@ -69,7 +69,7 @@ void TaskTimelines::ReadAgain(Entry& e)
 		Debug::Log(msg);
 		return;
 	}
-	delete e.pending; // saved twice before its next start: the newer one wins
+	delete e.pending;
 	e.pending = timeline;
 	e.pendingDoc = doc;
 	Debug::Log(who + L" reloaded from " + Debug::ToWideString(e.path.c_str()) + L"\n");
@@ -80,12 +80,11 @@ void TaskTimelines::Play(int index, bool restartIfAlreadyPlaying)
 	Entry& e = m_entries[index];
 	std::error_code ec;
 	const auto stamp = std::filesystem::last_write_time(e.path, ec);
-	if (!ec && stamp != e.stamp) // gone for a moment (an editor replacing it): looked at again at the next start
+	if (!ec && stamp != e.stamp)
 	{
 		e.stamp = stamp;
 		ReadAgain(e);
 	}
-	// the one playing now cannot be swapped under its own tracks: it waits for a start that follows another timeline
 	if (e.pending != nullptr && !m_body->Playlist()->IsCurrent(e.playlistName))
 	{
 		Timeline* next = e.pending;
@@ -109,7 +108,6 @@ int TaskTimelines::FirstHitFrame(const TimelineFile::Doc& doc)
 
 int TaskTimelines::TicksTo(const TimelineFile::Doc& doc, int frame)
 {
-	// the timeline's own advance (Timeline::Update): each tick it moves by the speed of the window it is in, 1 outside
 	float at = 0.0f;
 	int ticks = 0;
 	while (at < (float)frame)

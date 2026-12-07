@@ -14,14 +14,12 @@ class CameraComponent: public Component
 {
 public:
 	void Update(float deltatime) override;
-	// both TRANSPOSED for the shaders' constant buffers (column-major): not for CPU math (use Right / Forward)
 	DirectX::XMMATRIX GetShaderViewMatrix() const;
 	DirectX::XMMATRIX GetProjectionMatrix(UINT width, UINT height) const;
-	// the camera's own world axes, for CPU-side direction math (right-handed: it looks along Forward)
 	DirectX::XMVECTOR Forward() const;
 	DirectX::XMVECTOR Right() const;
 	void SetCameraMode(CameraMode newMode) { m_mode = newMode; }
-	void SetLookAt(DirectX::XMFLOAT3 target) { m_at = target; } // overrides the yaw/pitch-derived look target computed in Update()
+	void SetLookAt(DirectX::XMFLOAT3 target) { m_at = target; }
 	void SetFov(float degrees) { m_fovDegree = degrees; }
 	float GetFov() const { return m_fovDegree; }
 	float GetNearZ() const { return m_nearZ; }

@@ -6,9 +6,6 @@
 #include <string>
 #include <vector>
 
-// What every Task file reads its "tuning" with (Q-10 / Q-13): a missing or mistyped value is ONE problem line, the
-// loader refuses the whole file with all of them. No defaults in C++: a number the designer did not write is an
-// error, never a silent fallback.
 namespace TaskTuning
 {
 	inline bool Num(const nlohmann::json& t, const char* key, float& out, std::vector<std::string>& problems)
@@ -39,7 +36,6 @@ namespace TaskTuning
 		out = it->get<bool>();
 		return true;
 	}
-	// which side the blow comes from: "left" | "right" | "straight" (the victim's reaction follows it)
 	inline bool Swing(const nlohmann::json& t, const char* key, SwingSide& out, std::vector<std::string>& problems)
 	{
 		auto it = t.find(key);
@@ -50,7 +46,6 @@ namespace TaskTuning
 		}
 		return true;
 	}
-	// a frame window [start, end) on the Task's timeline: { "start": 12, "end": 18 }
 	struct Window { int start = 0; int end = 0; };
 	inline bool Frames(const nlohmann::json& t, const char* key, Window& out, std::vector<std::string>& problems)
 	{
@@ -66,26 +61,19 @@ namespace TaskTuning
 		return true;
 	}
 
-	// Armor: over a window of the Task's timeline the state's bool param is on, and the actor's hitRule that reads
-	// that param turns a hit on the body into Absorbed. The counter and an armored pose share these two, so a hit
-	// on either is classified by the same param + hitRule, never by a second invulnerability path.
 	inline void BindArmor(const nlohmann::json& t, const std::vector<ParamDecl>& schema, ParamTable& instance, Param<bool>& armor,
 		std::vector<std::string>& problems)
 	{
 		std::string id;
 		if (Text(t, "armorParam", id, problems)) armor.Bind(schema, instance, id, problems);
 	}
-	// the Task owns `armor` and the body's playlist plays the track only while that Task runs, so the reference holds
 	inline ITimelineTrack* ArmorTrack(const Window& window, const Param<bool>& armor)
 	{
 		return new StateTimelineTrack<bool>(window.start, window.end, true, false, [&armor](const bool& on) { armor.Set(on); });
 	}
 
-	// the body a Task plays on (Bind); null = the actor has no ActorBody (then the Task does nothing)
 	inline ActorBody* BodyOf(ActorRuntime& actor) { return dynamic_cast<ActorBody*>(actor.body); }
 
-	// Bind-time name checks (Q-13): a name the tuning gives that the body does not have is one problem line, so a
-	// typo refuses the actor at load instead of asserting (clips) or silently doing nothing (colliders) in a fight.
 	inline bool Clip(const ActorBody& body, const std::string& key, const std::string& id, std::vector<std::string>& problems)
 	{
 		if (body.HasClip(id)) return true;

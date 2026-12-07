@@ -1,6 +1,5 @@
 #include "EnemyTask.h"
 
-// Idle: before the fight has a target (and after the player is down). Its cooldown runs.
 namespace
 {
 	class EnemyIdleTask : public EnemyTask
@@ -22,7 +21,7 @@ namespace
 	private:
 		struct Tuning
 		{
-			std::string timeline; // the state timeline it plays
+			std::string timeline;
 		} m_tuning;
 	};
 }

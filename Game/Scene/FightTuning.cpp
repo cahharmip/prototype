@@ -22,7 +22,6 @@ namespace
 		return root.is_object() ? root : json();
 	}
 
-	// one part from an object that is not its own file (arena.json's "embers", a section of the old fight.json)
 	void LoadPart(ISectionReader& part, const char* kind, const json& object, const std::string& source)
 	{
 		DataFile file(kind, kVersion);
@@ -32,7 +31,6 @@ namespace
 		problems.Log(source);
 	}
 
-	// the part's own file when there is one, else its keys from the old fight.json
 	void LoadOwnOrOld(ISectionReader& part, const char* kind, const char* path, const json& oldFight, std::initializer_list<const char*> oldKeys)
 	{
 		if (std::filesystem::exists(path))
@@ -75,7 +73,6 @@ void FightTuning::Load()
 	}
 	else if (oldFight.contains("stageCollision"))
 	{
-		// the old file's player / enemy sizes are the actors' bodyRadius / bodyHeight stats now: not read here
 		json collision = oldFight["stageCollision"];
 		collision.erase("player");
 		collision.erase("enemy");
@@ -98,7 +95,6 @@ bool FightTuning::Save() const
 	bool isSaved = WriteJson(kScreenFxPath, screen.ToJson());
 	isSaved &= WriteJson(kHitVfxPath, hitVfx.ToJson());
 	isSaved &= WriteJson(kStagePath, stage.ToJson());
-	// arena.json belongs to the arena (its hidden parts): only "embers" is replaced, in place
 	ordered_json arena = ordered_json::object();
 	{
 		std::ifstream file(kArenaPath, std::ios::binary);

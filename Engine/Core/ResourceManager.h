@@ -22,11 +22,8 @@ public:
 	bool LoadAnimation(std::string filepath, std::string setName, std::string bindMeshFilepath);
 
 	AnimationData& GetAnimationData(const char* name);
-	// nullptr when no clip was loaded under this name: data files name clips, so a typo is refused, not an assert
 	const AnimationData* FindAnimationData(const std::string& name) const;
 
-	// R09 shader cache (シェーダーキャッシュ): a shader file is compiled once; every Material using it shares the
-	// objects. Vertex shaders come with the VERTEX input layout. nullptr = compile failed (a message box says which).
 	struct VertexShaderEntry
 	{
 		Microsoft::WRL::ComPtr<ID3D11VertexShader> shader;
@@ -35,8 +32,6 @@ public:
 	const VertexShaderEntry* GetVertexShader(const std::wstring& path);
 	ID3D11PixelShader* GetPixelShader(const std::wstring& path);
 
-	// R09b material registry: one MaterialSet per material file, read once and shared by every mesh using it
-	// (a missing / broken file = one default slot, logged once)
 	MaterialSet& GetMaterialSet(const std::string& path);
 private:
 	static ResourceManager* m_instance;

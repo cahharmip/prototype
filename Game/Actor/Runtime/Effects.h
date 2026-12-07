@@ -3,17 +3,11 @@
 #include <string>
 #include <vector>
 
-// Effects (D-06: there is no "Status layer"; what was status is an effect set). An effect is data:
-// a tag, how long it lasts (frames on a declared clock), how many times it stacks, and modifiers on attributes.
-// Adding an effect that is already on adds a stack (up to maxStacks) and refreshes its time (refresh-on-add).
-//   modifier ops:  add              value + amount x stacks
-//                  multiply         value x amount
-//                  multiplyPerStack value x (1 + amount x stacks)   e.g. moveSpeed, Rush perStack 0.25 (D-42)
 enum class ModifierOp { Add, Multiply, MultiplyPerStack };
 
 struct ModifierDef
 {
-	std::string stat; // the stat's id
+	std::string stat;
 	ModifierOp op = ModifierOp::Multiply;
 	float amount = 1.0f;
 };
@@ -23,13 +17,10 @@ struct EffectDef
 	std::string id;
 	std::string name;
 	std::string tag;
-	int durationFrames = 0; // 0 = until removed
+	int durationFrames = 0;
 	DurationClock clock = DurationClock::World;
 	int maxStacks = 1;
 	std::vector<ModifierDef> modifiers;
-	// optional: an event of the actor's file, posted to the Director's inbox whenever the stack count changes (added,
-	// stacked, removed, run out), payload value = the stacks now (0 = gone). How the Director learns of a change
-	// without polling (D-31) or each row that adds / removes the effect also posting (an expiry has no row).
 	std::string announce;
 };
 
@@ -39,14 +30,14 @@ public:
 	void SetDefs(const std::vector<EffectDef>* defs) { m_defs = defs; m_active.clear(); }
 	int Find(const std::string& id) const;
 
-	void Add(int def);    // +1 stack (capped), time refreshed
-	void Remove(int def); // all stacks
+	void Add(int def);
+	void Remove(int def);
 	bool Has(int def) const { return Stacks(def) > 0; }
 	int Stacks(int def) const;
 	bool HasTag(const std::string& tag) const;
-	float FramesLeft(int def) const; // -1 = no timer
+	float FramesLeft(int def) const;
 
-	void Tick(const ClockSteps& steps); // timers on each effect's own clock; expired effects are removed
+	void Tick(const ClockSteps& steps);
 	float Modify(const std::string& statId, float value) const;
 
 	struct Active { int def = -1; int stacks = 0; float age = 0.0f; };

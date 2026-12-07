@@ -46,8 +46,6 @@ bool Material::Create(ID3D11Device* device, LPCWSTR vsFilename, ShadingModel mod
 
 bool Material::Create(ID3D11Device* device, LPCWSTR vsFilename, LPCWSTR psFilename)
 {
-	// R09 shader cache: a file is compiled once, every material using it shares the shader objects
-	// (before: 7 compiles at load for the two characters, one per material)
 	ResourceManager& resources = ResourceManager::GetInstance();
 	const ResourceManager::VertexShaderEntry* vs = resources.GetVertexShader(vsFilename);
 	ID3D11PixelShader* ps = resources.GetPixelShader(psFilename);
@@ -89,7 +87,6 @@ void Material::Bind(ID3D11DeviceContext* context) const
 	context->UpdateSubresource(m_materialCBuffer.Get(), 0, nullptr, &matData, 0, 0);
 	context->PSSetConstantBuffers(SLOT_CB_MATERIAL, 1, m_materialCBuffer.GetAddressOf());
 }
-
 
 void Material::ToJson(json& j) const
 {

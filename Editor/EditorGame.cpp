@@ -1,11 +1,7 @@
-// BadassEditor.exe (D-50): the engine's own main loop (Engine/Platform/Main.cpp, wWinMain in dx11-engine.lib) runs
-// this IGame instead of the fight. It links GameCore.lib, so the actor files are checked by the game's own loader,
-// Task registry and Status resolver: "the editor says OK" means "the game loads it".
-// Run it from the repo root (asset + shader paths are relative), like the game.
 #include "../Engine/Core/IGame.h"
 #include "../Engine/Core/InputManager.h"
 #include "../Engine/Core/Renderer.h"
-#include "../Engine/Core/IScene.h" // SceneManager holds unique_ptr<IScene>: the full type is needed
+#include "../Engine/Core/IScene.h"
 #include "../Engine/Core/SceneManager.h"
 #include "../Engine/Library/imgui/imgui.h"
 #include "../Game/Actor/Runtime/Motion.h"
@@ -21,18 +17,16 @@
 
 namespace
 {
-	const char* kActorsFolder = "Game/Assets/Actors/";     // the game's folder (DemoScene::kActorsFolder)
-	const char* kStatusPath = "Game/Assets/Tuning/status.json"; // its verdict events are what actor rows may wait for
-	const char* kEditorLookFolder = "Editor/Assets/";      // the viewport's look profile
-	constexpr int kWindowWidth = 1600, kWindowHeight = 900; // client size: the three Actor panels side by side
+	const char* kActorsFolder = "Game/Assets/Actors/";
+	const char* kStatusPath = "Game/Assets/Tuning/status.json";
+	const char* kEditorLookFolder = "Editor/Assets/";
+	constexpr int kWindowWidth = 1600, kWindowHeight = 900;
 	constexpr float kTopBarHeight = 52.0f;
 	constexpr float kFooterHeight = 30.0f;
 
 	enum Tab { kActor, kTimeline, kBehavior, kScenario, kPlayground, kTabCount };
 	const char* kTabNames[kTabCount] = { "Actor Editor", "Timeline Editor", "Behavior Editor", "Scenario Editor", "Playground (For Test)" };
-	// hidden for now (the Director's call for the montage): their code stays, only the tab bar leaves them out
 	constexpr bool kTabShown[kTabCount] = { true, true, false, false, false };
-	// what an unbuilt tab says it will do (D-50 lists the tabs; S7 builds Scenario + Playground)
 	const char* kTabTodo[kTabCount] = {
 		"",
 		"",
@@ -49,19 +43,16 @@ public:
 	{
 		m_width = (float)width;
 		m_height = (float)height;
-		// the engine's loop forwards window resizes to the SceneManager: it must exist, even with no scene in it
 		SceneManager::Init(device, context, renderer, width, height);
 		renderer->SetLookFolder(kEditorLookFolder);
-		// the same start-up the fight does before it loads actors (DemoScene::Init)
 		TaskRegistry::RegisterGameTasks();
-		MotionRegistry::RegisterGameMotions(); // the Timeline tab offers the motions the game runs
+		MotionRegistry::RegisterGameMotions();
 		m_status.Load(kStatusPath);
 		ActorLoadContext actorContext;
 		actorContext.externalEvents = m_status.VerdictEventIds();
 		m_workspace.Configure(actorContext);
 		m_preview.Init(device, context, renderer);
 		m_workspace.LoadFolder(kActorsFolder);
-		// every tab shows the workspace's one selected actor (the first in file order until one is picked)
 		m_actorTab.Init(&m_workspace, &m_preview);
 		m_behaviorTab.Init(&m_workspace);
 		m_timelineTab.Init(device, context, renderer, &m_workspace);
@@ -74,7 +65,6 @@ public:
 		HWND window = (HWND)ImGui::GetMainViewport()->PlatformHandleRaw;
 		if (window == nullptr) return;
 		SetWindowTextW(window, L"Badass Editor");
-		// a bigger client area than the game's 1280x720: list + parts + viewport need the width
 		RECT r{ 0, 0, kWindowWidth, kWindowHeight };
 		AdjustWindowRect(&r, (DWORD)GetWindowLongW(window, GWL_STYLE), FALSE);
 		SetWindowPos(window, nullptr, 40, 40, r.right - r.left, r.bottom - r.top, SWP_NOZORDER);
@@ -82,7 +72,7 @@ public:
 
 	void Update(uint64_t deltaTime) override
 	{
-		m_preview.Tick(deltaTime / 1000000.0f); // the fixed 60 Hz tick: the clip plays at game speed
+		m_preview.Tick(deltaTime / 1000000.0f);
 		if (m_tab == kTimeline) m_timelineTab.Tick(deltaTime / 1000000.0f);
 	}
 
@@ -112,21 +102,18 @@ public:
 
 	void Dispose() override {}
 
-	// selected on the next frame (ImGui's tab bar takes it there); a hidden tab can't be selected, so asking for one does nothing
 	void Open(int tab) { if (kTabShown[tab]) m_requestTab = tab; }
 
 private:
 	void Shortcuts()
 	{
 		const ImGuiIO& io = ImGui::GetIO();
-		if (io.WantTextInput) return; // Ctrl+Z inside a text field undoes the typing, not the document
+		if (io.WantTextInput) return;
 		if (!ActorFileActions()) return;
 		if (io.KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_Z)) Undo();
 		if (io.KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_S)) Save();
 	}
 
-	// Undo / Reload / Save act on the actor files; the Timeline tab has its own (on its attack files), so there these
-	// would look like they act on what is on screen
 	bool ActorFileActions() const { return m_tab != kTimeline; }
 
 	void Save()
@@ -139,13 +126,13 @@ private:
 	void Undo()
 	{
 		if (!m_workspace.CanUndo()) return;
-		m_workspace.Undo(); // the selection is by id: it stays on its actor, or falls back to the first one
+		m_workspace.Undo();
 		m_message = "Undone";
 	}
 
 	void Reload()
 	{
-		m_workspace.LoadFolder(kActorsFolder); // the selection is by id: it stays on its actor
+		m_workspace.LoadFolder(kActorsFolder);
 		m_actorTab.RescanAssets();
 		m_message = "Reloaded " + std::to_string(m_workspace.Count()) + " actors from disk";
 	}
@@ -177,7 +164,6 @@ private:
 		ImGui::PopStyleColor();
 	}
 
-	// Undo / Reload / Save, right-aligned in the top bar
 	void DrawFileActions()
 	{
 		const float buttons = 3 * 86.0f + 2 * ImGui::GetStyle().ItemSpacing.x;
@@ -225,7 +211,7 @@ private:
 		ImGui::PushStyleColor(ImGuiCol_WindowBg, EditorStyle::kBackground);
 		ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(16, 5));
 		ImGui::Begin("##footer", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoBringToFrontOnFocus);
-		const bool timeline = m_tab == kTimeline; // the footer speaks of the files the tab on screen edits
+		const bool timeline = m_tab == kTimeline;
 		const int dirty = timeline ? m_timelineTab.DirtyCount() : m_workspace.DirtyCount();
 		const ImVec2 p = ImGui::GetCursorScreenPos();
 		ImGui::GetWindowDrawList()->AddCircleFilled(ImVec2(p.x + 5, p.y + ImGui::GetTextLineHeight() * 0.5f + 1), 4.0f,

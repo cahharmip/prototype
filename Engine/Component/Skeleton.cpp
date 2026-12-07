@@ -4,7 +4,7 @@
 void Skeleton::BindMesh(const MeshData* meshData)
 {
 	m_meshData = meshData;
-	m_parentOf.clear(); // another tree
+	m_parentOf.clear();
 }
 
 void Skeleton::Init(ID3D11Device* device)
@@ -24,7 +24,6 @@ DirectX::XMMATRIX Skeleton::GetBoneWorldTransform(std::string name)
 
 namespace
 {
-	// the parent is found by walking the tree, so a tree built without parent links still answers
 	const BoneNode* FindParentNode(const BoneNode* node, const std::string& name)
 	{
 		for (const auto& child : node->m_children)
@@ -72,7 +71,6 @@ void Skeleton::ComputePose(const std::unordered_map<std::string, BoneTransform>&
 
 	if (localPose.empty() && bakePose.empty())
 	{
-		//show model as it is.
 	}
 	else
 	{
@@ -87,7 +85,7 @@ void Skeleton::ComputePose(const std::unordered_map<std::string, BoneTransform>&
 	}
 }
 
-void Skeleton::ComputeWithLocalPoseAndOffset(const BoneNode* node, DirectX::XMMATRIX parentModelSpace, const std::unordered_map<std::string, BoneTransform>& localPose) //localPose * offset * world
+void Skeleton::ComputeWithLocalPoseAndOffset(const BoneNode* node, DirectX::XMMATRIX parentModelSpace, const std::unordered_map<std::string, BoneTransform>& localPose)
 {
 	DirectX::XMMATRIX local = DirectX::XMMatrixIdentity();
 	std::string nodeName = node->nodeName;
@@ -151,7 +149,7 @@ void Skeleton::ComputeWithLocalPoseAndOffset(const BoneNode* node, DirectX::XMMA
 	}
 }
 
-void Skeleton::ComputeWithBakedPose(const std::unordered_map<std::string, BoneTransform>& bakePose) //bakePose * world
+void Skeleton::ComputeWithBakedPose(const std::unordered_map<std::string, BoneTransform>& bakePose)
 {
 	for (auto& bone : bakePose)
 	{
@@ -204,5 +202,5 @@ static void DebugBone(const BoneNode* node, DirectX::XMMATRIX world, DirectX::XM
 	DirectX::XMFLOAT3 myPos, parentPos;
 	DirectX::XMStoreFloat3(&myPos, world.r[3]);
 	DirectX::XMStoreFloat3(&parentPos, boneParentWorld.r[3]);
-	if (node->nodeName != "RootNode") debugRenderer->AddLine(parentPos, myPos, /*color*/{ 1,1,0,1 });
+	if (node->nodeName != "RootNode") debugRenderer->AddLine(parentPos, myPos, { 1,1,0,1 });
 }

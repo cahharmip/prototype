@@ -26,13 +26,13 @@ bool ReadMaterialFile(const std::string& path, MaterialFile& out)
 	JsonUtil::Get(j, "materialIdMap", out.materialIdMap);
 	if (auto s = j.find("slots"); s != j.end() && s->is_array())
 		for (const json& slot : *s) out.slotJson.push_back(slot.is_object() ? slot.dump() : "{}");
-	if (out.slotJson.empty()) out.slotJson.push_back("{}"); // at least the base material
+	if (out.slotJson.empty()) out.slotJson.push_back("{}");
 	return true;
 }
 
 bool ApplyMaterialSet(ID3D11Device* device, MeshRenderer& mesh, MaterialSet& set, LPCWSTR vertexShader)
 {
-	if (!set.built) // first user of the file: build the shared materials + maps once
+	if (!set.built)
 	{
 		set.built = true;
 		set.buildOk = true;
@@ -51,7 +51,7 @@ bool ApplyMaterialSet(ID3D11Device* device, MeshRenderer& mesh, MaterialSet& set
 		if (!set.file.normalMap.empty())
 		{
 			set.normalMap = std::make_shared<Texture>();
-			if (!set.normalMap->Load(device, set.file.normalMap, false)) set.normalMap.reset(); // data: no sRGB decode
+			if (!set.normalMap->Load(device, set.file.normalMap, false)) set.normalMap.reset();
 		}
 		if (!set.file.specularMap.empty())
 		{
@@ -66,7 +66,6 @@ bool ApplyMaterialSet(ID3D11Device* device, MeshRenderer& mesh, MaterialSet& set
 	}
 	else if (set.vertexShader != vertexShader)
 	{
-		// the shared slots carry ONE vertex shader (skinned or static): a mesh of the other kind can't share them
 		Debug::Log(L"Material file " + std::wstring(set.file.path.begin(), set.file.path.end()) + L" is shared by meshes with "
 			L"different vertex shaders: the first one (" + set.vertexShader + L") is used\n");
 	}

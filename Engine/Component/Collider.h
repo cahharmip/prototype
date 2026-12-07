@@ -21,7 +21,6 @@ public:
 	void Init(ID3D11Device* device) override;
 	void Update(float deltatime) override;
 
-	//TODO: Add LayerMask instead of name
 	SphereCollider* AddSphereCollider(std::string name, DirectX::XMMATRIX center, float radius, DirectX::XMFLOAT3 offset = {}, bool enabled = true);
 	CapsuleCollider* AddCapsuleCollider(std::string name, DirectX::XMMATRIX center, float radius, float halfHeight, DirectX::XMFLOAT3 localAxis, DirectX::XMFLOAT3 offset = {}, bool enabled = true);
 

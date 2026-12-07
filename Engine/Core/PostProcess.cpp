@@ -7,12 +7,11 @@
 
 namespace
 {
-	// R09b named constants (not tuning: fixed facts of the method)
-	constexpr float kNoFocus = 1e6f;          // focus distance meaning "no subject": no depth of field
-	constexpr float kSunProjectDistance = 1000.0f; // the sun is placed this far along its direction to find it on screen
-	constexpr float kSunFadeMargin = 0.5f;    // rays fade out over half a screen past the edge (screen-UV units)
-	constexpr float kTimeWrap = 1000.0f;      // the grain's clock wraps (keeps float precision)
-	constexpr float kEchoStepSeconds = 1.0f / 60.0f; // the echo's numbers are per 1/60 s (the game's tick)
+	constexpr float kNoFocus = 1e6f;
+	constexpr float kSunProjectDistance = 1000.0f;
+	constexpr float kSunFadeMargin = 0.5f;
+	constexpr float kTimeWrap = 1000.0f;
+	constexpr float kEchoStepSeconds = 1.0f / 60.0f;
 
 	bool Compile(const wchar_t* path, const char* target, ID3DBlob** out, const D3D_SHADER_MACRO* defines = nullptr)
 	{
@@ -50,7 +49,6 @@ bool PostProcess::Init(ID3D11Device* device, UINT width, UINT height, UINT depth
 	Microsoft::WRL::ComPtr<ID3DBlob> vsBlob;
 	if (!Compile(L"Engine/Shader/FullscreenVS.hlsl", "vs_5_0", &vsBlob)) return false;
 	device->CreateVertexShader(vsBlob->GetBufferPointer(), vsBlob->GetBufferSize(), nullptr, &m_vs);
-	// the passes that read depth are compiled for the depth buffer's kind (multisampled or not)
 	const D3D_SHADER_MACRO depthMs[] = { { "DEPTH_MS", depthSamples > 1 ? "1" : "0" }, { nullptr, nullptr } };
 	if (!CreatePs(device, L"Engine/Shader/ToneMapPS.hlsl", &m_ps, depthMs)) return false;
 	if (!CreatePs(device, L"Engine/Shader/BloomDownPS.hlsl", &m_downPs, depthMs)) return false;
@@ -65,13 +63,13 @@ bool PostProcess::Init(ID3D11Device* device, UINT width, UINT height, UINT depth
 	if (FAILED(device->CreateBuffer(&cbDesc, nullptr, &m_cb))) return false;
 
 	D3D11_SAMPLER_DESC sd = {};
-	sd.Filter = D3D11_FILTER_MIN_MAG_MIP_LINEAR; // each tap already averages 4 texels: half the fetches
+	sd.Filter = D3D11_FILTER_MIN_MAG_MIP_LINEAR;
 	sd.AddressU = sd.AddressV = sd.AddressW = D3D11_TEXTURE_ADDRESS_CLAMP;
 	sd.MaxLOD = D3D11_FLOAT32_MAX;
 	if (FAILED(device->CreateSamplerState(&sd, &m_linearClamp))) return false;
 
 	D3D11_BLEND_DESC bd = {};
-	bd.RenderTarget[0].BlendEnable = TRUE; // upsample: the blurred smaller mip is ADDED onto the bigger one
+	bd.RenderTarget[0].BlendEnable = TRUE;
 	bd.RenderTarget[0].SrcBlend = bd.RenderTarget[0].DestBlend = D3D11_BLEND_ONE;
 	bd.RenderTarget[0].BlendOp = D3D11_BLEND_OP_ADD;
 	bd.RenderTarget[0].SrcBlendAlpha = bd.RenderTarget[0].DestBlendAlpha = D3D11_BLEND_ONE;
@@ -86,17 +84,14 @@ bool PostProcess::Init(ID3D11Device* device, UINT width, UINT height, UINT depth
 bool PostProcess::CreateTargets(ID3D11Device* device, UINT width, UINT height)
 {
 	m_width = width; m_height = height;
-	// the bloom mip chain: half, quarter, ... of the screen. R11G11B10 float: HDR at half the memory of RGBA16F
 	UINT w = width, h = height;
 	for (Target& l : m_levels)
 	{
 		w = (std::max)(1u, w / 2); h = (std::max)(1u, h / 2);
 		if (!l.Create(device, DXGI_FORMAT_R11G11B10_FLOAT, w, h)) return false;
 	}
-	// R08 half-res work targets: prep (rgb + linear depth in a), depth of field (rgb + blur amount), shafts
 	const UINT hw = (std::max)(1u, width / 2), hh = (std::max)(1u, height / 2);
-	m_echoValid = false; // new targets hold nothing yet
-	// D-45 echo: 16-bit float history (a trail is many small blends: R11G11B10 would band), the mix at full res
+	m_echoValid = false;
 	return m_half.Create(device, DXGI_FORMAT_R16G16B16A16_FLOAT, hw, hh) &&
 		m_dof.Create(device, DXGI_FORMAT_R16G16B16A16_FLOAT, hw, hh) &&
 		m_shafts.Create(device, DXGI_FORMAT_R11G11B10_FLOAT, hw, hh) &&
@@ -118,14 +113,12 @@ void PostProcess::ComputeView(const PostView& view)
 	m_nearZ = view.nearZ; m_farZ = view.farZ;
 	XMVECTOR cam = XMLoadFloat3(&view.cameraPos);
 	m_focusDistance = view.hasFocus ? XMVectorGetX(XMVector3Length(XMVectorSubtract(XMLoadFloat3(&view.focusPoint), cam))) : kNoFocus;
-	// the sun on screen: a point far along the direction TO the sun (opposite to the way its light travels)
 	XMVECTOR toSun = XMVectorNegate(XMVector3Normalize(XMLoadFloat3(&view.lightDir)));
 	XMVECTOR clip = XMVector4Transform(XMVectorSetW(XMVectorAdd(cam, XMVectorScale(toSun, kSunProjectDistance)), 1.0f), XMLoadFloat4x4(&view.viewProjCpu));
 	const float wClip = XMVectorGetW(clip);
-	if (wClip <= 0.0f) { m_sunVisible = 0.0f; return; } // behind the camera: no rays
+	if (wClip <= 0.0f) { m_sunVisible = 0.0f; return; }
 	m_sunUv[0] = XMVectorGetX(clip) / wClip * 0.5f + 0.5f;
 	m_sunUv[1] = 0.5f - XMVectorGetY(clip) / wClip * 0.5f;
-	// full strength on screen, fading out to nothing half a screen past the edge (rays still come in from off-screen)
 	const float outside = (std::max)((std::max)(-m_sunUv[0], m_sunUv[0] - 1.0f), (std::max)(-m_sunUv[1], m_sunUv[1] - 1.0f));
 	m_sunVisible = std::clamp(1.0f - outside / kSunFadeMargin, 0.0f, 1.0f);
 }
@@ -176,7 +169,7 @@ void PostProcess::Fullscreen(ID3D11DeviceContext* context, ID3D11PixelShader* ps
 {
 	WriteConstants(context, srcTexelX, srcTexelY, firstPass);
 	ID3D11ShaderResourceView* srvs[4] = {};
-	context->PSSetShaderResources(SLOT_TEX_POST_IN0, 4, srvs); // dst may have been the input of the last pass
+	context->PSSetShaderResources(SLOT_TEX_POST_IN0, 4, srvs);
 	context->OMSetRenderTargets(1, &dst, nullptr);
 	D3D11_VIEWPORT vp{ 0.0f, 0.0f, (float)w, (float)h, 0.0f, 1.0f };
 	context->RSSetViewports(1, &vp);
@@ -195,9 +188,8 @@ void PostProcess::Apply(ID3D11DeviceContext* context, ID3D11ShaderResourceView* 
 	m_depth = depth;
 	m_haveView = false;
 	if (view != nullptr) ComputeView(*view);
-	m_time = std::fmod(m_time + frameSeconds, kTimeWrap); // R09: real frame time (grain moves at the display rate)
+	m_time = std::fmod(m_time + frameSeconds, kTimeWrap);
 
-	// one triangle that covers the target, made in the vertex shader from SV_VertexID: no vertex buffer
 	context->IASetInputLayout(nullptr);
 	context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 	context->VSSetShader(m_vs.Get(), nullptr, 0);
@@ -206,10 +198,9 @@ void PostProcess::Apply(ID3D11DeviceContext* context, ID3D11ShaderResourceView* 
 	context->OMSetDepthStencilState(nullptr, 0);
 	context->RSSetState(nullptr);
 	context->OMSetBlendState(nullptr, nullptr, 0xffffffff);
-	context->OMSetRenderTargets(0, nullptr, nullptr); // the depth buffer leaves the output before it's read
+	context->OMSetRenderTargets(0, nullptr, nullptr);
 	context->PSSetShaderResources(SLOT_TEX_POST_DEPTH, 1, &m_depth);
 
-	// D-45: the echo goes first, so depth of field, bloom and the tone map treat it like the rest of the world
 	if (view != nullptr && view->echo.strength > 0.0f) hdr = ApplyEdgeEcho(context, hdr, view->echo, frameSeconds);
 	else m_echoValid = false;
 
@@ -224,7 +215,6 @@ void PostProcess::Apply(ID3D11DeviceContext* context, ID3D11ShaderResourceView* 
 
 	if (settings.bloomOn)
 	{
-		// down: scene -> 1/2 -> 1/4 ... each a 13-tap filtered shrink (the first also tames single hot pixels)
 		ID3D11ShaderResourceView* src = hdr;
 		float tx = 1.0f / m_width, ty = 1.0f / m_height;
 		for (int i = 0; i < kBloomLevels; ++i)
@@ -233,7 +223,6 @@ void PostProcess::Apply(ID3D11DeviceContext* context, ID3D11ShaderResourceView* 
 			src = m_levels[i].srv.Get();
 			tx = 1.0f / m_levels[i].w; ty = 1.0f / m_levels[i].h;
 		}
-		// up: smallest -> ... -> 1/2, each tent-blurred and added onto the next bigger mip: a wide, smooth glow
 		context->OMSetBlendState(m_additive.Get(), nullptr, 0xffffffff);
 		for (int i = kBloomLevels - 1; i > 0; --i)
 		{
@@ -243,12 +232,9 @@ void PostProcess::Apply(ID3D11DeviceContext* context, ID3D11ShaderResourceView* 
 		context->OMSetBlendState(nullptr, nullptr, 0xffffffff);
 	}
 
-	// final: scene (+ fringing, + depth of field) + shafts + bloom -> exposure -> grade -> tone map -> sRGB -> grain
 	Fullscreen(context, m_ps.Get(), backBuffer, m_width, m_height, 1.0f / m_width, 1.0f / m_height, 0,
 		{ hdr, m_levels[0].srv.Get(), cine && settings.dofOn ? m_dof.srv.Get() : nullptr, cine && settings.shaftsOn ? m_shafts.srv.Get() : nullptr });
 
-	// R09: leave nothing of the post behind for the next frame's scene passes (textures, the post constants,
-	// the post sampler): the scene binds what it needs, nothing reads a stale slot
 	ID3D11ShaderResourceView* nulls[SLOT_TEX_POST_DEPTH + 1] = {};
 	context->PSSetShaderResources(0, SLOT_TEX_POST_DEPTH + 1, nulls);
 	ID3D11Buffer* noCb = nullptr;
@@ -259,7 +245,6 @@ void PostProcess::Apply(ID3D11DeviceContext* context, ID3D11ShaderResourceView* 
 
 ID3D11ShaderResourceView* PostProcess::ApplyEdgeEcho(ID3D11DeviceContext* context, ID3D11ShaderResourceView* hdr, const EdgeEcho& echo, float frameSeconds)
 {
-	// the per-1/60 s numbers become this frame's step (a 30 fps frame keeps less and drifts further)
 	const float steps = std::clamp(frameSeconds / kEchoStepSeconds, 0.0f, echo.maxCatchUpSteps);
 	m_echo = echo;
 	m_echo.persistence = std::pow(echo.persistence, steps);
@@ -274,7 +259,7 @@ ID3D11ShaderResourceView* PostProcess::ApplyEdgeEcho(ID3D11DeviceContext* contex
 	m_echoRead = write;
 	m_echoValid = true;
 	m_echoFirst = 0;
-	m_echo = EdgeEcho{}; // the later passes see strength 0 (they don't read it, but nothing stale is left)
+	m_echo = EdgeEcho{};
 	GpuProfiler::Get().Mark(context, "Edge echo");
 	return m_echoScene.srv.Get();
 }
@@ -307,19 +292,19 @@ void EdgeEcho::DrawTuningUI()
 		ImGui::SliderFloat("Hitch catch-up (max steps)", &maxCatchUpSteps, 1.0f, 10.0f);
 		ImGui::TreePop();
 	}
-	Validate(); // the whole-number counts snap while dragging, as the file would have them
+	Validate();
 }
 
 void EdgeEcho::Validate()
 {
 	using SettingsClamp::Clamp;
 	Clamp(strength, 0.0f, 1.0f);
-	Clamp(persistence, 0.0f, 0.98f); // 1 would never fade: a frozen copy of the first frame
+	Clamp(persistence, 0.0f, 0.98f);
 	Clamp(push, 0.0f, 0.06f);
 	Clamp(wobble, 0.0f, 0.02f);
 	Clamp(inner, 0.0f, 1.4f);
 	Clamp(outer, 0.05f, 1.5f);
-	if (outer <= inner) outer = inner + 0.05f; // smoothstep needs inner < outer
+	if (outer <= inner) outer = inner + 0.05f;
 	Clamp(mix, 0.0f, 1.0f);
 	Clamp(streaks, 0.0f, 1.0f);
 	Clamp(tint, 0.0f, 4.0f);
@@ -399,7 +384,7 @@ void PostSettings::Validate()
 {
 	using SettingsClamp::Clamp;
 	Clamp(exposureEV, -4.0f, 4.0f);
-	int o = (int)op; // the enum goes through an int to be clamped
+	int o = (int)op;
 	Clamp(o, 0, 2);
 	op = (Operator)o;
 	Clamp(bloomIntensity, 0.0f, 0.3f);

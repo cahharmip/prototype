@@ -42,14 +42,13 @@ namespace
 	std::string Number(const OrderedJson& v)
 	{
 		if (v.is_boolean()) return v.get<bool>() ? "yes" : "no";
-		if (v.is_string() && v.get<std::string>() == "max") return "max"; // an attribute row against its own max
+		if (v.is_string() && v.get<std::string>() == "max") return "max";
 		if (!v.is_number()) return "?";
 		char buf[32];
 		snprintf(buf, sizeof(buf), "%g", v.get<double>());
 		return buf;
 	}
 
-	// the comparison as a designer reads it; "==" on a yes / no value reads "is"
 	std::string Compare(const OrderedJson& row, const OrderedJson& value)
 	{
 		const std::string op = BehaviorFormat::Text(row, "op");
@@ -161,7 +160,6 @@ namespace BehaviorFormat
 	int Depth(const OrderedJson& states, int state)
 	{
 		int depth = 0;
-		// bounded: a parent cycle in a hand-edited file must not hang the editor (the loader reports it)
 		for (int p = ParentOf(states, state); p >= 0 && depth < (int)states.size(); p = ParentOf(states, p)) ++depth;
 		return depth;
 	}
@@ -205,8 +203,7 @@ namespace BehaviorFormat
 		s["name"] = name;
 		if (parent >= 0 && parent < (int)states->size()) s["parent"] = Text((*states)[parent], "id");
 		if (group) s["group"] = true;
-		else s[kTaskFileKey] = kTodoTaskId; // D-05: a designer's new state is a wanted action until a Task exists
-		// where: right after `after`'s block; under a group with nothing chosen = at the end of the group
+		else s[kTaskFileKey] = kTodoTaskId;
 		int at = (int)states->size();
 		if (after >= 0 && after < (int)states->size()) at = SubtreeEnd(*states, after);
 		else if (parent >= 0 && parent < (int)states->size()) at = SubtreeEnd(*states, parent);
@@ -223,10 +220,9 @@ namespace BehaviorFormat
 		if (!states || state < 0 || state >= (int)states->size() || direction == 0) return -1;
 		const std::string parent = Text((*states)[state], "parent");
 		auto sibling = [&](int i) { return i >= 0 && i < (int)states->size() && Text((*states)[i], "parent") == parent; };
-		int first, second; // two neighbouring blocks [first, second) and [second, end)
+		int first, second;
 		if (direction < 0)
 		{
-			// walk back over the previous sibling's children; the parent group itself is the wall (first in its group)
 			const int wall = parent.empty() ? -1 : IndexOf(*states, parent);
 			int prev = state - 1;
 			while (prev > wall && !sibling(prev)) --prev;
@@ -246,7 +242,6 @@ namespace BehaviorFormat
 		for (int i = second; i < end; ++i) moved.push_back((*states)[i]);
 		for (int i = first; i < second; ++i) moved.push_back((*states)[i]);
 		for (int i = first; i < end; ++i) (*states)[i] = moved[i - first];
-		// the moved state's new index: up = where the earlier block started; down = after the block it passed
 		return direction < 0 ? first : first + (end - second);
 	}
 
@@ -366,7 +361,6 @@ namespace BehaviorFormat
 					if (!note.empty()) w += ". Note: " + note;
 					out.push_back(w);
 				}
-			// D-10: the file holds layers[], the game runs the first one only for now
 			if (l > 0 && !states->empty())
 				out.push_back("layer " + Text((*layers)[l], "name") + " is checked but not run yet (the game runs the first layer only)");
 		}
@@ -384,17 +378,16 @@ namespace BehaviorFormat
 		int layer = -1, state = -1;
 		const bool inState = ProblemPlace(problem, layer, state);
 		const OrderedJson* layers = Layers(doc);
-		if (layer < 0 || !layers || layer >= (int)layers->size()) return problem; // not a behavior line: as the loader says it
+		if (layer < 0 || !layers || layer >= (int)layers->size()) return problem;
 		std::string place = Text((*layers)[layer], "name");
-		size_t rest = problem.find(']') + 1; // after "layers[L]"
+		size_t rest = problem.find(']') + 1;
 		if (inState)
 		{
 			const OrderedJson* states = States(doc, layer);
 			if (states && state < (int)states->size()) place += " > " + Text((*states)[state], "name");
-			rest = problem.find(']', rest) + 1;                          // after "states[S]"
-			if (rest < problem.size() && problem[rest] == ' ') rest = problem.find(')', rest) + 1; // after " (id)"
+			rest = problem.find(']', rest) + 1;
+			if (rest < problem.size() && problem[rest] == ' ') rest = problem.find(')', rest) + 1;
 		}
-		// the list inside the state, in the inspector's words
 		static const struct { const char* key; const char* words; const char* item; } kLists[] = {
 			{ ".require[", "Enters when", "row" }, { ".exit[", "Ends when", "row" }, { ".leaveWhen[", "Can be left", "row" },
 			{ ".onEnter[", "On enter", "action" }, { ".params[", "State values", "value" }, { ".when[", "When", "row" }, { ".do[", "Do", "action" } };

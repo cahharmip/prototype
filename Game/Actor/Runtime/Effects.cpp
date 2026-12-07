@@ -63,7 +63,6 @@ void EffectSet::Tick(const ClockSteps& steps)
 float EffectSet::Modify(const std::string& statId, float value) const
 {
 	if (m_defs == nullptr) return value;
-	// adds first, then the multipliers: the order a designer expects from "+2, then x1.5"
 	for (const Active& active : m_active)
 		for (const ModifierDef& modifier : (*m_defs)[active.def].modifiers)
 			if (modifier.op == ModifierOp::Add && modifier.stat == statId) value += modifier.amount * (float)active.stacks;

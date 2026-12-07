@@ -7,11 +7,8 @@
 
 namespace
 {
-	// a lean past 90 degrees folds the spine over
 	constexpr float kDegreesMax = 90.0f;
-	// a flinch shorter than a few frames never shows; longer than a second overlaps the next hits of a combo
 	constexpr float kFlinchSecondsMin = 0.05f, kFlinchSecondsMax = 1.0f;
-	// a bend longer than its clip would be cut by the clip's end anyway; the countered clip is 120 frames long
 	constexpr int kHurtMaxFrames = 240, kCounteredMaxFrames = 120;
 	constexpr float kShareMax = 2.0f;
 }
@@ -67,19 +64,17 @@ void BoneBend::Start(const BodyBlow& blow, HitReaction::Kind kind)
 void BoneBend::Apply(const BodyReactionFrame& frame)
 {
 	if (m_flinchTime < 0.0f || frame.skeleton == nullptr) return;
-	// a reaction clip bends the same bones on its own track: let it have them
 	if (frame.isReactionClipPlaying)
 	{
 		m_flinchTime = -1.0f;
 		return;
 	}
-	// a hit stop shows the frozen moment at the full lean; the flinch eases off once time runs again
 	if (!frame.isHeld) m_flinchTime += frame.deltaTime;
 	const float progress = m_flinchTime / m_flinchSeconds;
 	if (progress >= 1.0f)
 	{
 		m_flinchTime = -1.0f;
-		ClearBones(*frame.skeleton); // only its own bones: another offset (the neck's tracking twist) may still be on
+		ClearBones(*frame.skeleton);
 		return;
 	}
 	Pose(*frame.skeleton, HitReaction::Kind::Flinch, progress);
@@ -100,20 +95,16 @@ int BoneBend::ClipFrames(HitReaction::Kind kind) const
 void BoneBend::Pose(Skeleton& skeleton, HitReaction::Kind kind, float progress) const
 {
 	const HitReaction::Lean& lean = m_lean[(int)kind];
-	// the stagger rises to full over its first frames (a push, not a pose that is just there); the others snap in.
-	// Then ease-out: settle back to neutral
 	const float rise = kind == HitReaction::Kind::Hurt && m_hurtFrames > 0 ? (float)m_hurtRiseFrames / (float)m_hurtFrames : 0.0f;
 	const float settle = progress < rise ? 0.0f : (progress - rise) / (1.0f - rise);
 	const float easedOut = progress < rise ? progress / rise : (1.0f - settle) * (1.0f - settle);
 
-	// up x push: tipping about it leans the bone's top the way the blow carries it, whatever the clip's pose
 	const DirectX::XMVECTOR worldAxis = DirectX::XMVectorSet(lean.push.z, 0.0f, -lean.push.x, 0.0f);
 	if (DirectX::XMVectorGetX(DirectX::XMVector3LengthSq(worldAxis)) < FLT_EPSILON) return;
 	const DirectX::XMVECTOR worldUp = DirectX::XMVectorSet(0.0f, 1.0f, 0.0f, 0.0f);
 
 	for (const BendBone& bendBone : m_bones)
 	{
-		// a world axis turned by `degrees`, as a rotation in the bone's parent space (the space its offset rotates in)
 		auto turn = [&](DirectX::XMVECTOR axisWorld, float degrees)
 		{
 			const DirectX::XMMATRIX toParent = DirectX::XMMatrixInverse(nullptr, skeleton.GetParentWorldTransform(bendBone.bone));
@@ -143,7 +134,6 @@ void BoneBend::ClearBones(Skeleton& skeleton) const
 
 void BoneBend::DrawTuningUI()
 {
-	// live: the next reaction uses them; the actor file stays as it is
 	ImGui::SliderFloat("Flinch seconds", &m_flinchSeconds, kFlinchSecondsMin, kFlinchSecondsMax);
 	for (BendBone& bendBone : m_bones)
 	{

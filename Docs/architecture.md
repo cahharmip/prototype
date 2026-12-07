@@ -18,7 +18,7 @@ flowchart LR
 - `Engine/` is the core: window, device, the fixed 60 Hz loop (`Engine/Platform/Main.cpp` calls `CreateGame()`),
   GameObject + Component, renderer, animation, timelines and tracks, colliders, input, resources, ImGui.
 - `Game/` is the fight: actors, the enemy, scenes, resolvers, camera, timelines read from files.
-- `Editor/` edits the files the game reads. It links all of `GameCore` today because it needs the file parsers and
+- `Editor/` edits the files the game reads. It links all of GameCore.lib today because it needs the file parsers and
   their checks (`Game/Actor/Runtime`, `Game/Actor/Body`, `Game/Timeline`).
 - `Tools/AssetConverter` is the only place assimp lives: FBX in, `.anim` out.
 

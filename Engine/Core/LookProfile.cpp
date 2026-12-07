@@ -8,7 +8,6 @@ using nlohmann::json;
 using namespace JsonUtil;
 using DirectX::XMFLOAT3;
 
-
 XMFLOAT3 LookProfile::SunDirection() const
 {
 	const float p = DirectX::XMConvertToRadians(sunPitch), y = DirectX::XMConvertToRadians(sunYaw);

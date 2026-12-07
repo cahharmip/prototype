@@ -5,7 +5,6 @@
 
 namespace
 {
-	// a function-local list: registration order never depends on static initialisation order
 	std::vector<MotionDef>& Motions()
 	{
 		static std::vector<MotionDef> motions;
@@ -35,7 +34,6 @@ MotionState& MotionDef::StateOn(MotionOwner& owner) const
 
 bool MotionRegistry::Register(MotionDef def)
 {
-	// a broken registration is a programmer's mistake: said once by name and kept out, so no file can bind to it
 	std::string problem;
 	if (def.id.empty()) problem = "an empty id";
 	else if (def.apply == nullptr || def.reset == nullptr || def.newState == nullptr) problem = "a missing apply / reset / newState function";

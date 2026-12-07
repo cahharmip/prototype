@@ -40,12 +40,11 @@ void TargetMoves::Orbit(GameObject& body, const GameObject& target, float arcLen
 {
 	DirectX::XMFLOAT3 pos = body.transform->GetPosition();
 	DirectX::XMFLOAT3 targetPos = target.transform->GetPosition();
-	float dx = pos.x - targetPos.x; // target -> body
+	float dx = pos.x - targetPos.x;
 	float dz = pos.z - targetPos.z;
 	float radius = sqrtf(dx * dx + dz * dz);
 	if (radius < FLT_EPSILON) return;
 
-	// facing the target, the body's right is (dz, -dx) / radius, so a + angle turns target -> body that way
 	float angle = arcLength / radius;
 	float cosine = cosf(angle);
 	float sine = sinf(angle);
@@ -63,7 +62,6 @@ void TargetMoves::TurnToward(GameObject& body, const GameObject& target, float m
 	float targetYaw = DirectX::XMConvertToDegrees(atan2f(targetPos.x - pos.x, targetPos.z - pos.z));
 	targetYaw += yawOffset;
 
-	// the shortest way round: the difference wrapped into [-180, 180]
 	float diff = fmodf(targetYaw - rot.y + 540.0f, 360.0f) - 180.0f;
 	if (diff > maxDegrees) diff = maxDegrees;
 	if (diff < -maxDegrees) diff = -maxDegrees;

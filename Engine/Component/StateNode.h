@@ -21,9 +21,6 @@ public:
 	StateNode() = default;
 	explicit StateNode(std::wstring name) : m_name(std::move(name)) {}
 
-	/// <summary>
-	/// Using the order as a priority. First trasition whose condition met (is true) win.
-	/// </summary>
 	void AddTransition(Tstate toState, Condition condition) { m_transition_list.push_back({ toState, std::move(condition) }); }
 
 	void SetOnEnter(OnEnterFunc func) { onEnter = std::move(func); }

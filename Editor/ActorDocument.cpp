@@ -8,14 +8,11 @@
 
 namespace
 {
-	// a one-line form is used up to this width (the file stays readable in a diff without long lines)
 	constexpr size_t kInlineWidth = 100;
-	// undo snapshots kept (the documents are small; the cap only keeps a long session's memory flat)
 	constexpr size_t kMaxUndo = 200;
 
 	bool IsScalar(const OrderedJson& j) { return !j.is_object() && !j.is_array(); }
 
-	// scalars, or a list / object of scalars (an offset [x, y, z], a row { "input": "attack", "is": "pressed" })
 	bool IsFlat(const OrderedJson& j)
 	{
 		if (IsScalar(j)) return true;
@@ -42,7 +39,6 @@ namespace
 		return out;
 	}
 
-	// a list / object of flat children whose one-line form is short: one line too
 	bool FitsInline(const OrderedJson& j, size_t indent)
 	{
 		if (IsScalar(j) || j.empty()) return true;
@@ -86,7 +82,6 @@ namespace ActorFormat
 {
 	namespace
 	{
-		// a key renamed in place, so the object keeps its key order
 		void RenameKey(OrderedJson& object, const std::string& oldKey, const std::string& newKey)
 		{
 			if (!object.is_object() || !object.contains(oldKey) || object.contains(newKey)) return;
@@ -96,7 +91,6 @@ namespace ActorFormat
 			object = std::move(renamed);
 		}
 
-		// rows and effect changes named their stat with "attribute"
 		void RenameStatKeys(OrderedJson& value)
 		{
 			if (value.is_object())
@@ -130,7 +124,6 @@ namespace ActorFormat
 
 	const std::vector<std::string>& TopLevelOrder()
 	{
-		// the order of Game/Assets/Actors/player.actor.json
 		static const std::vector<std::string> order = { "version", "id", "name", "body", "stats", "reactions", "phases", "holds", "neckTwist", "tracking", "controller", "timelines", "groundSlam", "inputActions",
 			"effects", "events", "modes", "hitRules", "staggerWhen", "counterBoxWhen", "verdictReactions", "behavior" };
 		return order;
@@ -162,7 +155,6 @@ namespace ActorFormat
 		if (auto it = object.find(key); it != object.end()) { *it = std::move(value); return; }
 		auto rank = [&](const std::string& k) { auto at = std::find(order.begin(), order.end(), k); return at == order.end() ? -1 : (int)(at - order.begin()); };
 		const int mine = rank(key);
-		// before the first known key that comes after it in the canonical order; unknown keys keep their place
 		OrderedJson rebuilt = OrderedJson::object();
 		bool placed = mine < 0;
 		for (auto it = object.begin(); it != object.end(); ++it)
@@ -186,7 +178,7 @@ namespace ActorFormat
 std::string ActorDocument::Id() const
 {
 	if (doc.is_object() && doc.contains("id") && doc["id"].is_string()) return doc["id"].get<std::string>();
-	return std::filesystem::path(path).filename().string(); // a refused file still needs a row in the list
+	return std::filesystem::path(path).filename().string();
 }
 
 std::string ActorDocument::Name() const
@@ -213,17 +205,15 @@ std::string ActorWorkspace::MakeId(const std::string& name, const std::vector<st
 std::vector<std::string> ActorWorkspace::Validate(const OrderedJson& doc, const std::string& label) const
 {
 	std::vector<std::string> problems;
-	// 1. the game's own loader, on exactly the text Save would write
 	const std::string text = ActorFormat::Write(doc);
 	LoadActorText(text, label, m_context, problems);
-	// 2. the game's body parser (ActorBody::Load runs the same one), on the same text
 	ActorBody::CheckBodyText(text, problems);
 	return problems;
 }
 
 void ActorWorkspace::Refresh(ActorDocument& d) const
 {
-	if (d.refused) { d.dirty = false; return; } // its verdict is the one it was refused with
+	if (d.refused) { d.dirty = false; return; }
 	d.problems = Validate(d.doc, d.path);
 	d.dirty = ActorFormat::Write(d.doc) != d.savedText;
 }
@@ -241,7 +231,7 @@ bool ActorWorkspace::LoadOne(const std::string& path, ActorDocument& out) const
 	out.doc = std::move(j);
 	out.savedText = ActorFormat::Write(out.doc);
 	out.problems = Validate(out.doc, path);
-	out.refused = !out.problems.empty(); // Q-13: the game would refuse it, so the editor does too
+	out.refused = !out.problems.empty();
 	out.dirty = false;
 	return !out.refused;
 }
@@ -256,14 +246,13 @@ void ActorWorkspace::LoadFolder(const std::string& folder)
 	if (std::filesystem::is_directory(folder, ec))
 		for (const auto& entry : std::filesystem::directory_iterator(folder, ec))
 			if (entry.is_regular_file() && EndsWith(entry.path().filename().string(), ".actor.json")) files.push_back(entry.path());
-	std::sort(files.begin(), files.end()); // the game's order (LoadActorFolder sorts the same way)
+	std::sort(files.begin(), files.end());
 	for (const auto& p : files)
 	{
 		ActorDocument d;
 		LoadOne(p.generic_string(), d);
 		m_docs.push_back(std::move(d));
 	}
-	// two files with one id: both are refused (a reference by id would be ambiguous)
 	for (size_t i = 0; i < m_docs.size(); ++i)
 		for (size_t k = 0; k < m_docs.size(); ++k)
 			if (i != k && !m_docs[i].doc.is_null() && m_docs[i].Id() == m_docs[k].Id())
@@ -282,7 +271,6 @@ int ActorWorkspace::Find(const std::string& id) const
 
 void ActorWorkspace::KeepSelection()
 {
-	// an actor that went away (Reload, the undo of an add) leaves no selection: every tab asks to pick one
 	if (Find(m_selectedId) < 0) m_selectedId.clear();
 }
 
@@ -300,8 +288,8 @@ void ActorWorkspace::Undo()
 	if (m_undo.empty()) return;
 	m_docs = std::move(m_undo.back());
 	m_undo.pop_back();
-	for (ActorDocument& d : m_docs) Refresh(d); // a save in between changed savedText: dirty follows the disk
-	KeepSelection(); // the undo of an add takes its actor away
+	for (ActorDocument& d : m_docs) Refresh(d);
+	KeepSelection();
 }
 
 int ActorWorkspace::AddActor(const std::string& displayName)
@@ -312,8 +300,6 @@ int ActorWorkspace::AddActor(const std::string& displayName)
 	m_undo.push_back(m_docs);
 	ActorDocument d;
 	d.path = m_folder + id + ".actor.json";
-	// no stats, no actions, an empty behavior (a new actor starts from zero). The body starts empty except the
-	// shader every skinned body uses: its problems list what the designer still has to pick (model, clips ...)
 	d.doc = OrderedJson::object();
 	d.doc["version"] = 1;
 	d.doc["id"] = id;
@@ -366,7 +352,7 @@ bool ActorWorkspace::SaveAll(std::string& message)
 	{
 		if (!d.dirty) continue;
 		const std::string text = ActorFormat::Write(d.doc);
-		std::ofstream out(d.path, std::ios::binary); // binary: "\n" stays "\n" (the same bytes on every machine)
+		std::ofstream out(d.path, std::ios::binary);
 		out << text;
 		if (!out) { message = "Could not write " + d.path; return false; }
 		d.diskText = d.savedText = text;

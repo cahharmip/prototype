@@ -7,10 +7,9 @@ namespace
 
 	ImFont* AddFont(const char* file, float size)
 	{
-		// the atlas copies what it needs; a missing file (a Windows without Segoe UI) keeps ImGui's own font
 		if (GetFileAttributesA(file) == INVALID_FILE_ATTRIBUTES) return nullptr;
 		ImFontConfig config;
-		config.OversampleH = 2; // crisper small text at the body size
+		config.OversampleH = 2;
 		return ImGui::GetIO().Fonts->AddFontFromFileTTF(file, size, &config);
 	}
 }
@@ -30,7 +29,7 @@ namespace EditorStyle
 		if (!g_fonts.title) g_fonts.title = g_fonts.heading;
 
 		ImGuiStyle& s = ImGui::GetStyle();
-		s = ImGuiStyle(); // start from the neutral metrics, not the dark preset the engine set
+		s = ImGuiStyle();
 		s.WindowPadding = ImVec2(14, 12);
 		s.FramePadding = ImVec2(10, 6);
 		s.CellPadding = ImVec2(10, 6);
@@ -39,7 +38,7 @@ namespace EditorStyle
 		s.IndentSpacing = 18;
 		s.ScrollbarSize = 12;
 		s.GrabMinSize = 10;
-		s.WindowRounding = 0;   // the panels tile the window: square outer edges
+		s.WindowRounding = 0;
 		s.ChildRounding = 8;
 		s.FrameRounding = 6;
 		s.PopupRounding = 8;
@@ -71,7 +70,7 @@ namespace EditorStyle
 		c[ImGuiCol_TitleBgCollapsed] = kBackground;
 		c[ImGuiCol_MenuBarBg] = kBackground;
 		c[ImGuiCol_ScrollbarBg] = ImVec4(0, 0, 0, 0);
-		c[ImGuiCol_ScrollbarGrab] = kLine; // the field blue is too faint on the cards for a thumb you need to find
+		c[ImGuiCol_ScrollbarGrab] = kLine;
 		c[ImGuiCol_ScrollbarGrabHovered] = kTextMuted;
 		c[ImGuiCol_ScrollbarGrabActive] = kAccent;
 		c[ImGuiCol_CheckMark] = kAccent;
@@ -80,7 +79,7 @@ namespace EditorStyle
 		c[ImGuiCol_Button] = kField;
 		c[ImGuiCol_ButtonHovered] = kFieldHover;
 		c[ImGuiCol_ButtonActive] = kAccentDim;
-		c[ImGuiCol_Header] = kAccentDim;            // the selected row
+		c[ImGuiCol_Header] = kAccentDim;
 		c[ImGuiCol_HeaderHovered] = kRowHover;
 		c[ImGuiCol_HeaderActive] = kAccentDim;
 		c[ImGuiCol_Separator] = kLine;
@@ -146,7 +145,6 @@ namespace EditorStyle
 
 	void Hairlines(ImVec2 min, ImVec2 max)
 	{
-		// ImGui's background list draws under every window: only the gaps between the panels stay visible
 		ImGui::GetBackgroundDrawList()->AddRectFilled(min, max, ImGui::GetColorU32(kHairline));
 	}
 

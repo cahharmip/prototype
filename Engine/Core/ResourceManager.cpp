@@ -33,8 +33,6 @@ MeshData* ResourceManager::LoadModel(std::string filepath, std::string textureDi
 		return &mesh->second;
 	}
 
-	// A converted static model (asset_pipeline_playground: convert_arena.bat): no importer, the file is read straight
-	// into MeshData; only the textures are made here. (Always kept in the dictionary.)
 	const std::string modelExt = ".model";
 	if (filepath.size() > modelExt.size() && filepath.compare(filepath.size() - modelExt.size(), modelExt.size(), modelExt) == 0)
 	{
@@ -47,7 +45,7 @@ MeshData* ResourceManager::LoadModel(std::string filepath, std::string textureDi
 			return nullptr;
 		}
 
-		converted.texture.resize(textureBytes.size()); // one slot per material, empty = nullptr (Draw binds nothing)
+		converted.texture.resize(textureBytes.size());
 		for (size_t m = 0; m < textureBytes.size(); ++m)
 		{
 			if (textureBytes[m].empty()) continue;
@@ -72,7 +70,6 @@ bool ResourceManager::LoadAnimation(std::string filepath, std::string setName, s
 	auto bindIt = m_model_data_dictionary.find(bindMeshFilepath);
 	if (bindIt != m_model_data_dictionary.end()) bindMesh = &bindIt->second;
 
-	// An authored clip from the animation editor (.anim): no FBX at all
 	const std::string animExt = ".anim";
 	if (filepath.size() > animExt.size() && filepath.compare(filepath.size() - animExt.size(), animExt.size(), animExt) == 0)
 	{
@@ -111,11 +108,10 @@ const ResourceManager::VertexShaderEntry* ResourceManager::GetVertexShader(const
 	{
 		if (err) OutputDebugStringA((const char*)err->GetBufferPointer());
 		MessageBox(nullptr, path.c_str(), L"Shader cache: vertex shader compile failed", MB_OK);
-		m_vertexShaders[path] = {}; // remembered as failed: no second message box, no recompile
+		m_vertexShaders[path] = {};
 		return nullptr;
 	}
 	VertexShaderEntry entry;
-	// the layout of VERTEX (Types.h), the one vertex format of every mesh
 	const D3D11_INPUT_ELEMENT_DESC ied[] =
 	{
 		{"POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, 0, D3D11_INPUT_PER_VERTEX_DATA, 0},
@@ -142,7 +138,7 @@ ID3D11PixelShader* ResourceManager::GetPixelShader(const std::wstring& path)
 	{
 		if (err) OutputDebugStringA((const char*)err->GetBufferPointer());
 		MessageBox(nullptr, path.c_str(), L"Shader cache: pixel shader compile failed", MB_OK);
-		m_pixelShaders[path] = nullptr; // remembered as failed
+		m_pixelShaders[path] = nullptr;
 		return nullptr;
 	}
 	Microsoft::WRL::ComPtr<ID3D11PixelShader> ps;

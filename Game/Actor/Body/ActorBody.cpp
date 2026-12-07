@@ -22,22 +22,18 @@ using nlohmann::json;
 
 ActorBody::ActorBody()
 {
-	// the update order is the legacy Player's (its state machine sat between Animator and TimelinePlaylist; the
-	// behavior now runs before every object, DemoScene::UpdateActors): the playlist moves the pose, then the
-	// colliders follow the bones
 	m_mesh = AddComponent<MeshRenderer>();
 	m_skeleton = AddComponent<Skeleton>();
 	m_animator = AddComponent<Animator>();
 	m_playlist = AddComponent<TimelinePlaylist>();
 	m_collider = AddComponent<Collider>();
-	AddComponent<HitMotion>(); // the Director's pushback / knockback actions move it through this
-	AddComponent<StageMover>(); // its steps meet the arena (S9a); the fight scene gives it the stage
+	AddComponent<HitMotion>();
+	AddComponent<StageMover>();
 	m_motor = AddComponent<BodyMotor>();
 }
 
 ActorBody::~ActorBody()
 {
-	// the actor outlives nothing of the body's: its hooks point at this body, drop them
 	if (m_actor != nullptr)
 	{
 		m_actor->beforeBehavior = nullptr;
@@ -76,7 +72,6 @@ bool ActorBody::LoadBodyFiles(const BodyDef& def, MeshRenderer& mesh, MaterialSe
 	if (!mesh.Load(def.model, "")) problems.push_back("body: cannot load the model " + def.model);
 	if (problems.size() != before) return false;
 
-	// the material file names the maps + the material ID map (one slot per material)
 	materials = &ResourceManager::GetInstance().GetMaterialSet(def.materials);
 	if (!materials->file.materialIdMap.empty()) mesh.SplitIntoSlots(materials->file.materialIdMap, materials->file.SlotCount());
 	return true;
@@ -87,8 +82,6 @@ bool ActorBody::CheckBodyText(const std::string& actorText, std::vector<std::str
 	const size_t before = problems.size();
 	BodyDef def;
 	ParseBody(actorText, def, problems);
-	// what Load would fail to open, found without loading it (the editor has no scene to load into). Checked even
-	// when the parse found problems, so one refusal lists all of them (Q-13); an empty path is already a problem.
 	auto exists = [&](const std::string& file, const std::string& what)
 	{
 		std::error_code ec;
@@ -145,7 +138,6 @@ bool ActorBody::ParseBody(const std::string& actorText, BodyDef& def, std::vecto
 	number(body, "scale", def.scale, "body");
 	number(body, "yaw", def.yaw, "body");
 	text(body, "standClip", def.standClip, "body");
-	// a body no pad drives (its brain is code) names neither
 	if (body.contains("lockOnAction")) text(body, "lockOnAction", def.lockOnAction, "body");
 	if (body.contains("moveAction")) text(body, "moveAction", def.moveAction, "body");
 	if (body.contains("centerBone")) text(body, "centerBone", def.centerBone, "body");
@@ -189,7 +181,6 @@ bool ActorBody::ParseBody(const std::string& actorText, BodyDef& def, std::vecto
 			if (c.onLimb && between != cj.end()) problems.push_back(w + ": a collider is on a \"limb\" or \"between\" two bones, not both");
 			if (c.onLimb)
 			{
-				// a capsule lies from `back` to `reach` past the joint; a sphere sits at `reach` (a ball on the fist)
 				if (!limb->is_object()) problems.push_back(w + ": \"limb\" must be an object");
 				else
 				{
@@ -230,7 +221,7 @@ void ActorBody::Init(ID3D11Device* device)
 {
 	transform->SetRotation(0.0f, m_def.yaw, 0.0f);
 	GameObject::Init(device);
-	if (!m_loaded) return; // refused (already reported): an empty body, nothing to draw or hit
+	if (!m_loaded) return;
 	const std::wstring shader = Debug::ToWideString(m_def.vertexShader.c_str());
 	ApplyMaterialSet(device, *m_mesh, *m_materials, shader.c_str());
 	Assemble();
@@ -241,8 +232,6 @@ void ActorBody::Assemble()
 	if (!m_loaded) return;
 	SetupColliders();
 	m_skeleton->BindMesh(m_mesh->GetMeshData());
-	// what it stands in until a state plays something (and all it ever plays on the title); a body whose file names
-	// its states' timelines stands in what its first state plays
 	if (m_stateTimelines.empty())
 	{
 		m_playlist->AddTimeline(new ClipTimeline(m_animator, m_def.standClip.c_str(), true), m_def.standClip);
@@ -266,7 +255,6 @@ std::vector<BaseCollider*> ActorBody::BuildColliders(Collider& collider, Skeleto
 		BaseCollider* box = nullptr;
 		if (c.onLimb)
 		{
-			// placed every frame along the limb (PlaceOnLimb); the start size is replaced before the first hit check
 			if (c.sphere) box = collider.AddSphereCollider(c.id, DirectX::XMMatrixIdentity(), c.radius, {}, c.enabled);
 			else box = collider.AddCapsuleCollider(c.id, DirectX::XMMatrixIdentity(), c.radius, (c.reach - c.back) * 0.5f, { 0.0f, 1.0f, 0.0f }, c.offset, c.enabled);
 			const ColliderDef* def = &c;
@@ -274,7 +262,6 @@ std::vector<BaseCollider*> ActorBody::BuildColliders(Collider& collider, Skeleto
 		}
 		else if (c.Between())
 		{
-			// no bone frame: the point halfway between both bones (two hands coming down together)
 			box = collider.AddSphereCollider(c.id, DirectX::XMMatrixIdentity(), c.radius, {}, c.enabled);
 			box->AddOnUpdate([bones, box, a = c.betweenA, b = c.betweenB](float)
 				{
@@ -290,7 +277,7 @@ std::vector<BaseCollider*> ActorBody::BuildColliders(Collider& collider, Skeleto
 			else box = collider.AddCapsuleCollider(c.id, at, c.radius, c.halfHeight, c.axis, c.offset, c.enabled);
 			box->AddOnUpdate([bones, box, bone = c.bone](float) { box->SetCenter(bones->GetBoneWorldTransform(bone)); });
 		}
-		if (c.role == ColliderRole::Counter) box->SetDebugColor({ 1.0f, 0.5f, 0.0f, 0.9f }); // orange: not a hurtbox
+		if (c.role == ColliderRole::Counter) box->SetDebugColor({ 1.0f, 0.5f, 0.0f, 0.9f });
 		boxes.push_back(box);
 	}
 	return boxes;
@@ -303,8 +290,6 @@ void ActorBody::SetRadius(BaseCollider* box, float radius)
 	else static_cast<CapsuleCollider*>(box)->SetRadius(radius);
 }
 
-// A capsule that starts at a joint and reaches FORWARD along the limb (forearm -> fist, thigh -> knee), so it covers a
-// little air in front of the fist: easy to land, still reads as contact.
 void ActorBody::PlaceOnLimb(Skeleton& skeleton, BaseCollider* box, const ColliderDef& def)
 {
 	using namespace DirectX;
@@ -316,14 +301,12 @@ void ActorBody::PlaceOnLimb(Skeleton& skeleton, BaseCollider* box, const Collide
 
 	if (def.sphere)
 	{
-		// a ball at the limb's end: reach metres past the joint, along the limb
 		SphereCollider* sphere = static_cast<SphereCollider*>(box);
 		sphere->SetRadius(def.radius);
 		sphere->SetCenter(XMMatrixTranslationFromVector(XMVectorAdd(joint, XMVectorScale(dir, def.reach))));
 		return;
 	}
 
-	// an unscaled frame whose Y axis points along the limb: the capsule axis (local Y) and the offset are in world units
 	XMVECTOR helper = fabsf(XMVectorGetY(dir)) > 0.9f ? XMVectorSet(1.0f, 0.0f, 0.0f, 0.0f) : XMVectorSet(0.0f, 1.0f, 0.0f, 0.0f);
 	XMVECTOR side = XMVector3Normalize(XMVector3Cross(helper, dir));
 	XMVECTOR third = XMVector3Cross(side, dir);
@@ -354,8 +337,6 @@ void ActorBody::BeforeBehavior(ActorRuntime& actor)
 {
 	if (m_motor->IsScripted())
 	{
-		// a script drives it: nothing the pad does counts, and the run-in "holds" the move (its world direction is
-		// the motor's; the axis only needs to say "held" for the rows)
 		actor.input.ClearThisTick();
 		const DirectX::XMFLOAT3 m = m_motor->ScriptedMove();
 		if (m_moveAction >= 0) actor.input.InjectAxis(m_moveAction, { m.x, m.z });
@@ -364,7 +345,6 @@ void ActorBody::BeforeBehavior(ActorRuntime& actor)
 	}
 	m_motor->ReadMove(m_moveAction >= 0 ? actor.input.Axis(m_moveAction) : InputAxisValue{});
 	if (m_lockOnAction >= 0 && actor.input.PressedNow(m_lockOnAction)) m_motor->ToggleLockOn();
-	// what it is, for its behavior's rows, when its file declares the event: down, a phase left, a counter let go
 	const bool holds[] = { IsDead(), m_phases.PhasesLeft() > 0, m_counterReleased };
 	for (size_t i = 0; i < m_bodyEvents.size() && i < std::size(holds); ++i)
 		if (holds[i] && m_bodyEvents[i] >= 0) actor.events.Post(actor.eventDecls[m_bodyEvents[i]].Make());
@@ -377,13 +357,13 @@ bool ActorBody::IsDead() const
 
 HitResult ActorBody::ClassifyHit(const std::vector<HitInfo>& hits)
 {
-	if (IsDead() || m_actor == nullptr) return HitResult{}; // a body on the floor takes no more hits
+	if (IsDead() || m_actor == nullptr) return HitResult{};
 	GameObject* hitBy = nullptr;
 	bool hitByCounterMove = false;
 	SwingSide hitBySwing = SwingSide::Straight;
 	for (const HitInfo& info : hits)
 	{
-		if (IsAttackCollider(info.owner)) continue; // our own fists / knee
+		if (IsAttackCollider(info.owner)) continue;
 		const GameObject* other = info.collide->owner;
 		IAttacker* otherAttacker = dynamic_cast<IAttacker*>(info.collide->owner);
 		if (otherAttacker == nullptr || !otherAttacker->IsAttackCollider(info.collide)) continue;
@@ -402,8 +382,6 @@ HitResult ActorBody::ClassifyHit(const std::vector<HitInfo>& hits)
 	result.victim = this;
 	if (m_hasReactions)
 	{
-		// which way the blow carries it, read here where the attacker stands and its attack runs: the reaction that
-		// follows from the verdict leans this way, and the Director's push follows result.direction
 		const DirectX::XMFLOAT3 push = HitReaction::Push(hitBy->transform->GetPosition(), transform->GetPosition(), hitBySwing, m_bodyReactions.sideSwingDegrees);
 		m_lastBlow = { push, transform->GetRotation().y };
 		m_hasBlow = true;
@@ -438,7 +416,7 @@ HitType ActorBody::HitTypeOf(const std::string& hitType)
 	if (hitType == "Absorbed") return HitType::Absorbed;
 	if (hitType == "PerfectDodge") return HitType::PerfectDodge;
 	if (hitType == "Counter") return HitType::Counter;
-	return HitType::Normal; // the loader allows only those three words, and "" when no rule held
+	return HitType::Normal;
 }
 
 BaseCollider* ActorBody::FindCollider(const std::string& id) const
@@ -456,7 +434,6 @@ bool ActorBody::HasClip(const std::string& id) const
 
 GameObject* ActorBody::CurrentTarget() const { return m_motor != nullptr ? m_motor->LockTarget() : nullptr; }
 
-// the target it chases (SetTarget), else its lock-on target
 const GameObject* ActorBody::MotionTarget() const { return m_target != nullptr ? m_target : CurrentTarget(); }
 
 TimelineFile::Bindings ActorBody::FileBindings()
@@ -509,10 +486,8 @@ float ActorBody::StrikeSide() const
 
 bool ActorBody::StrikePoint(DirectX::XMFLOAT3& out) const
 {
-	// the collider its file marks as the strike point (the counter knee)
 	for (size_t i = 0; i < m_colliders.size(); ++i)
 		if (m_def.colliders[i].strikePoint) { out = m_colliders[i]->GetCenterPosition(); return true; }
-	// none marked: the slam box while it is open (it holds both hands), else the attack box open now
 	if (m_slamHitbox != nullptr && m_slamHitbox->IsEnabled()) { out = m_slamHitbox->GetCenterPosition(); return true; }
 	for (const BaseCollider* box : m_attackBoxes.Boxes())
 		if (box->IsEnabled()) { out = box->GetCenterPosition(); return true; }
@@ -533,7 +508,6 @@ const char* ActorBody::ActorId() const { return m_actor != nullptr ? m_actor->id
 
 DirectX::XMFLOAT3 ActorBody::BodyCenter() const
 {
-	// its file's centre bone, else the first hurt collider (the torso)
 	if (!m_def.centerBone.empty())
 	{
 		DirectX::XMFLOAT3 center;

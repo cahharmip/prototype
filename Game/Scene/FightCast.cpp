@@ -11,24 +11,22 @@ void FightCast::Check(const std::vector<std::string>& externalEvents) { Run(null
 void FightCast::Run(ID3D11Device* device, const std::vector<std::string>& externalEvents)
 {
 	{
-		static bool s_registered = false; // the registries outlive scene restarts
+		static bool s_registered = false;
 		if (!s_registered) { TaskRegistry::RegisterGameTasks(); MotionRegistry::RegisterGameMotions(); s_registered = true; }
 	}
 	ActorLoadContext ctx;
 	ctx.externalEvents = externalEvents;
-	ctx.startBehavior = false; // the fight starts them once each body is placed: a Task's Enter plays on it
+	ctx.startBehavior = false;
 	std::vector<std::unique_ptr<ActorRuntime>> actors = LoadActorFolder(kActorsFolder, ctx, &refused);
-	// the body section and the names the Tasks give it are checked together, so a broken actor gets ONE refusal
-	// listing all of it and never runs (it is dropped with its body)
 	for (std::unique_ptr<ActorRuntime>& actor : actors)
 	{
-		if (actor->id == kEnemyActorId) { enemyActor = std::move(actor); continue; } // its body is built after the others
+		if (actor->id == kEnemyActorId) { enemyActor = std::move(actor); continue; }
 		RefusedActorFile verdict(actor->file);
 		std::unique_ptr<ActorBody> body = std::make_unique<ActorBody>();
 		if (body->Load(actor->file, verdict.problems))
 		{
 			if (device != nullptr) body->Init(device);
-			else body->Assemble(); // the Tasks need its colliders and clips, not its GPU buffers
+			else body->Assemble();
 			body->AttachActor(actor.get());
 			body->BindParts(verdict.problems);
 			actor->behavior.BindTasks(verdict.problems);
@@ -36,7 +34,7 @@ void FightCast::Run(ID3D11Device* device, const std::vector<std::string>& extern
 		if (!verdict.problems.empty())
 		{
 			LogRefusedActor(verdict);
-			body.reset(); // first: its timelines call into the actor's Tasks
+			body.reset();
 			refused.push_back(std::move(verdict));
 			continue;
 		}
@@ -46,8 +44,6 @@ void FightCast::Run(ID3D11Device* device, const std::vector<std::string>& extern
 	{
 		RefusedActorFile verdict(enemyActor->file);
 		enemy = std::make_unique<ActorBody>();
-		// its body, its parts and its Tasks are checked together, one refusal for all of it; it is built (Init) by the
-		// scene, after it is placed
 		if (enemy->Load(enemyActor->file, verdict.problems))
 		{
 			enemy->AttachActor(enemyActor.get());

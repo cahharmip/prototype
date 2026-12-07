@@ -9,7 +9,6 @@ using JsonStrict::Strict;
 
 namespace
 {
-	// the impacts the file names, each checked against the hits that exist; empty + problems = refused
 	std::vector<std::string> ReadImpacts(const std::string& path, const std::string& actorId, const std::vector<std::string>& hitNames,
 		const std::vector<std::string>& refused, std::vector<std::string>& problems)
 	{
@@ -19,7 +18,6 @@ namespace
 		j = json::parse(in, nullptr, false);
 		if (j.is_discarded() || !j.is_object()) { problems.push_back("not a valid JSON object"); return {}; }
 		Strict s{ problems };
-		// whose hits the file lists comes first: another actor's names are not this one's to check
 		if (const json* a = s.Find(j, "actor", "file"))
 		{
 			if (!a->is_string() || a->get<std::string>().empty()) problems.push_back("file.actor must be the id of the actor whose hits it lists");
@@ -36,7 +34,6 @@ namespace
 			{
 				if (!n.is_string()) { problems.push_back("impacts: every entry must be text"); continue; }
 				const std::string name = n.get<std::string>();
-				// an attack whose timeline file was refused has no hits to check against; its refusal names the file
 				if (std::find(refused.begin(), refused.end(), name.substr(0, name.find('.'))) != refused.end()) continue;
 				if (std::find(hitNames.begin(), hitNames.end(), name) == hitNames.end())
 					problems.push_back("impacts: no enemy hit \"" + name + "\" (a hit is \"<timeline>.<hit>\", e.g. attack_pattern3.slam)");
@@ -70,7 +67,7 @@ EnemyAttackEvents::Names EnemyAttackEvents::Attach(const std::string& path, cons
 	Names names;
 	for (const AttackHits::Attack& attack : attacks)
 	{
-		if (attack.refused) continue; // it never plays an attack, so it has no beats
+		if (attack.refused) continue;
 		if (!only.empty() && attack.timeline != only) continue;
 		const std::string timeline = attack.timeline;
 		attack.target->AddTrack(new EventTimelineTrack(0, 0, [post, timeline] { post("EnemyAttackStarted", timeline); }, nullptr));

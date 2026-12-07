@@ -8,7 +8,6 @@ using namespace DirectX;
 namespace
 {
 	float Lerp(float a, float b, float t) { return a + (b - a) * t; }
-	// colours are picked like sRGB swatches (ImGui, JSON): to linear light before the HDR brightness
 	XMFLOAT4 ToLinear(XMFLOAT4 c, float brightness)
 	{
 		return { powf((std::max)(c.x, 0.0f), 2.2f) * brightness, powf((std::max)(c.y, 0.0f), 2.2f) * brightness,
@@ -56,7 +55,6 @@ bool ParticleSystem::Init(ID3D11Device* device, const wchar_t* shaderDir)
 		MessageBox(nullptr, vsPath.c_str(), L"ParticleSystem: VS compile failed", MB_OK);
 		return false;
 	}
-	// two pixel shaders: the scene depth they soften against is a multisampled texture or a plain one
 	const D3D_SHADER_MACRO plain[] = { { "DEPTH_MS", "0" }, { nullptr, nullptr } };
 	const D3D_SHADER_MACRO ms[] = { { "DEPTH_MS", "1" }, { nullptr, nullptr } };
 	hr = D3DCompileFromFile(psPath.c_str(), plain, D3D_COMPILE_STANDARD_FILE_INCLUDE, "main", "ps_5_0", 0, 0, &psBlob, &errBlob);
@@ -82,7 +80,7 @@ bool ParticleSystem::Init(ID3D11Device* device, const wchar_t* shaderDir)
 
 	D3D11_BUFFER_DESC bd = {};
 	bd.Usage = D3D11_USAGE_DYNAMIC;
-	bd.ByteWidth = sizeof(Vertex) * kMaxParticles * 6; // 2 triangles per particle
+	bd.ByteWidth = sizeof(Vertex) * kMaxParticles * 6;
 	bd.BindFlags = D3D11_BIND_VERTEX_BUFFER;
 	bd.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
 	device->CreateBuffer(&bd, nullptr, &m_vertexBuffer);
@@ -94,9 +92,6 @@ bool ParticleSystem::Init(ID3D11Device* device, const wchar_t* shaderDir)
 	cb.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
 	device->CreateBuffer(&cb, nullptr, &m_constants);
 
-	// Premultiplied alpha: result = src.rgb + dst.rgb x (1 - src.a). The shader writes colour x coverage, and
-	// alpha = coverage x (1 - additive): additive 1 -> alpha 0 -> pure add (the old spark blend, same pixels);
-	// additive 0 -> a normal "over" (dust hides what's behind). Both in one state, one draw.
 	D3D11_BLEND_DESC blend = {};
 	blend.RenderTarget[0].BlendEnable = TRUE;
 	blend.RenderTarget[0].SrcBlend = D3D11_BLEND_ONE;
@@ -108,7 +103,6 @@ bool ParticleSystem::Init(ID3D11Device* device, const wchar_t* shaderDir)
 	blend.RenderTarget[0].RenderTargetWriteMask = D3D11_COLOR_WRITE_ENABLE_ALL;
 	device->CreateBlendState(&blend, &m_premultipliedBlend);
 
-	// Test against bodies, but don't write depth: overlapping particles shouldn't cut each other.
 	D3D11_DEPTH_STENCIL_DESC depth = {};
 	depth.DepthEnable = TRUE;
 	depth.DepthWriteMask = D3D11_DEPTH_WRITE_MASK_ZERO;
@@ -117,12 +111,10 @@ bool ParticleSystem::Init(ID3D11Device* device, const wchar_t* shaderDir)
 
 	D3D11_RASTERIZER_DESC rs = {};
 	rs.FillMode = D3D11_FILL_SOLID;
-	rs.CullMode = D3D11_CULL_NONE; // a camera-facing quad has no reliable winding
+	rs.CullMode = D3D11_CULL_NONE;
 	rs.DepthClipEnable = TRUE;
 	device->CreateRasterizerState(&rs, &m_noCull);
 
-	// The atlas sampler: CLAMP (a cell at the sheet's edge never wraps to the far side) and mips 0..3 only: a cell is
-	// 128 px with a 4 px empty gutter, at mip 3 the gutter is half a pixel; deeper mips would mix neighbouring frames.
 	D3D11_SAMPLER_DESC sd = {};
 	sd.Filter = D3D11_FILTER_MIN_MAG_MIP_LINEAR;
 	sd.AddressU = sd.AddressV = sd.AddressW = D3D11_TEXTURE_ADDRESS_CLAMP;
@@ -131,11 +123,11 @@ bool ParticleSystem::Init(ID3D11Device* device, const wchar_t* shaderDir)
 	device->CreateSamplerState(&sd, &m_atlasSampler);
 
 	m_looks.clear();
-	ParticleLook streak; // look 0: the procedural spark streak (no texture), exactly the old particle
+	ParticleLook streak;
 	streak.sheet = -1;
 	streak.quad = ParticleLook::Quad::Velocity;
 	streak.additive = 1.0f;
-	streak.keepColor = false; // as before: the slow-mo drains it like everything else
+	streak.keepColor = false;
 	m_looks.push_back(streak);
 
 	m_particles.clear();
@@ -146,8 +138,7 @@ bool ParticleSystem::Init(ID3D11Device* device, const wchar_t* shaderDir)
 
 bool ParticleSystem::LoadAtlas(ID3D11Device* device, const std::string& pngPath)
 {
-	// masks, not colours: read as stored (linear), the colour comes from the curves
-	m_hasAtlas = false; // a failed (re)load never leaves textured spawns pointing at a stale / missing sheet
+	m_hasAtlas = false;
 	if (!m_atlasTexture.Load(device, pngPath, false))
 	{
 		Debug::Log(L"ParticleSystem: atlas not loaded (textured effects draw nothing)\n");
@@ -159,16 +150,15 @@ bool ParticleSystem::LoadAtlas(ID3D11Device* device, const std::string& pngPath)
 
 void ParticleSystem::ResetLooks()
 {
-	m_looks.resize(1); // keep the streak
-	std::erase_if(m_particles, [](const Particle& p) { return p.look != 0; }); // their look is gone: no dangling index
+	m_looks.resize(1);
+	std::erase_if(m_particles, [](const Particle& p) { return p.look != 0; });
 }
 
 float ParticleSystem::CurrentSize(const Particle& p) const
 {
-	if (p.look == 0) return 0.0f; // streaks are thin: never "big"
+	if (p.look == 0) return 0.0f;
 	const ParticleLook& look = m_looks[p.look];
 	const float age = 1.0f - std::clamp(p.life / p.maxLife, 0.0f, 1.0f);
-	// its longest side, as it is NOW; the velocityStretch tail is left out: a thin streak costs little fill however long
 	return p.size * look.size.Eval(age) * (std::max)(1.0f, look.aspect);
 }
 
@@ -176,13 +166,12 @@ void ParticleSystem::EnforceBigBudget()
 {
 	m_big.clear();
 	for (uint32_t i = 0; i < (uint32_t)m_particles.size(); ++i)
-		if (m_particles[i].life > 0.0f && CurrentSize(m_particles[i]) >= bigSize) m_big.push_back(i); // dead ones go anyway
+		if (m_particles[i].life > 0.0f && CurrentSize(m_particles[i]) >= bigSize) m_big.push_back(i);
 	const int over = (int)m_big.size() - (std::max)(bigBudget, 0);
 	if (over <= 0) return;
-	// the `over` oldest (lowest serial) go: partial sort, O(n)
 	std::nth_element(m_big.begin(), m_big.begin() + (over - 1), m_big.end(),
 		[this](uint32_t a, uint32_t b) { return m_particles[a].serial < m_particles[b].serial; });
-	for (int k = 0; k < over; ++k) m_particles[m_big[k]].life = 0.0f; // erased below with the dead
+	for (int k = 0; k < over; ++k) m_particles[m_big[k]].life = 0.0f;
 	m_evicted += over;
 }
 
@@ -205,9 +194,8 @@ void ParticleSystem::Emit(const SparkBurst& burst, std::mt19937* rng)
 	std::uniform_real_distribution<float> zeroOne(0.0f, 1.0f);
 
 	XMVECTOR mainDir = XMVector3Normalize(XMLoadFloat3(&burst.direction));
-	for (int i = 0; i < burst.count; ++i) // every spark draws its numbers even when the buffer is full (deterministic per seed)
+	for (int i = 0; i < burst.count; ++i)
 	{
-		// Random direction: the main direction plus a random offset; bigger spread = wider cone.
 		XMVECTOR jitter = XMVectorSet(unit(r), unit(r), unit(r), 0.0f);
 		XMVECTOR dir = XMVector3Normalize(XMVectorAdd(mainDir, XMVectorScale(jitter, burst.spread)));
 		float speed = burst.speedMin + (burst.speedMax - burst.speedMin) * zeroOne(r);
@@ -230,11 +218,10 @@ void ParticleSystem::EmitRing(const SparkBurst& burst, float alongAxis)
 {
 	std::uniform_real_distribution<float> zeroOne(0.0f, 1.0f);
 	XMVECTOR axis = XMVector3Normalize(XMLoadFloat3(&burst.direction));
-	// two directions across the axis
 	XMVECTOR helper = fabsf(XMVectorGetY(axis)) > 0.9f ? XMVectorSet(1, 0, 0, 0) : XMVectorSet(0, 1, 0, 0);
 	XMVECTOR u = XMVector3Normalize(XMVector3Cross(axis, helper));
 	XMVECTOR w = XMVector3Cross(axis, u);
-	for (int i = 0; i < burst.count; ++i) // every streak draws its numbers even when the buffer is full (deterministic per seed)
+	for (int i = 0; i < burst.count; ++i)
 	{
 		float angle = (i + 0.3f * zeroOne(m_rng)) / burst.count * XM_2PI;
 		XMVECTOR out = XMVectorAdd(XMVectorScale(u, cosf(angle)), XMVectorScale(w, sinf(angle)));
@@ -256,7 +243,6 @@ void ParticleSystem::EmitRing(const SparkBurst& burst, float alongAxis)
 void ParticleSystem::Spawn(const ParticleSpawn& s)
 {
 	if (s.look <= 0 || s.look >= (int)m_looks.size() || s.life <= 0.0f) return;
-	// no texture to draw it with (unknown sheet, atlas missing): don't spend the budget on an invisible particle
 	const int sheet = m_looks[s.look].sheet;
 	if (!m_hasAtlas || sheet < 0 || sheet >= (int)m_sheets.size()) return;
 	Particle p{};
@@ -300,21 +286,20 @@ void ParticleSystem::Update(float gameDeltaTime, float realDeltaTime)
 void ParticleSystem::BuildQuad(const Particle& p, FXMVECTOR cam)
 {
 	const ParticleLook& look = m_looks[p.look];
-	const float t = std::clamp(p.life / p.maxLife, 0.0f, 1.0f); // 1 at birth -> 0 at death
+	const float t = std::clamp(p.life / p.maxLife, 0.0f, 1.0f);
 	const float age = 1.0f - t;
 	XMVECTOR pos = XMLoadFloat3(&p.position);
 	XMVECTOR toCam = XMVectorSubtract(cam, pos);
 	const float camDist = XMVectorGetX(XMVector3Length(toCam));
 	toCam = camDist > 1e-5f ? XMVectorScale(toCam, 1.0f / camDist) : XMVectorSet(0, 0, 1, 0);
 
-	XMVECTOR center, ex, ey; // corner(u, v) = center + (2u - 1) ex + (2v - 1) ey
+	XMVECTOR center, ex, ey;
 	XMFLOAT4 color;
 	XMFLOAT4 params{ 0.0f, look.additive, 0.0f, 0.0f };
 	XMFLOAT2 uvA0{ 0, 0 }, uvA1{ 1, 1 }, uvB0{ 0, 0 }, uvB1{ 1, 1 };
 
 	if (p.look == 0)
 	{
-		// the old spark streak, unchanged: tail -> head along the velocity, thinner and fainter as it dies
 		XMVECTOR vel = XMLoadFloat3(&p.velocity);
 		float speed = XMVectorGetX(XMVector3Length(vel));
 		XMVECTOR dir = speed > FLT_EPSILON ? XMVectorScale(vel, 1.0f / speed) : XMVectorSet(0, 1, 0, 0);
@@ -322,13 +307,13 @@ void ParticleSystem::BuildQuad(const Particle& p, FXMVECTOR cam)
 		XMVECTOR tail = XMVectorSubtract(pos, XMVectorScale(dir, p.length * stretch));
 		XMVECTOR side = XMVector3Cross(dir, toCam);
 		if (XMVectorGetX(XMVector3LengthSq(side)) < FLT_EPSILON) side = XMVectorSet(1, 0, 0, 0);
-		side = XMVectorScale(XMVector3Normalize(side), p.width * 0.5f * (0.4f + 0.6f * t)); //thinner rate
+		side = XMVectorScale(XMVector3Normalize(side), p.width * 0.5f * (0.4f + 0.6f * t));
 		center = XMVectorScale(XMVectorAdd(pos, tail), 0.5f);
-		ex = side;                                              // u across
-		ey = XMVectorScale(XMVectorSubtract(pos, tail), 0.5f);  // v: tail 0 -> head 1
+		ex = side;
+		ey = XMVectorScale(XMVectorSubtract(pos, tail), 0.5f);
 		color = p.color;
-		color.w *= t; //fade out
-		color = ToLinear(color, emissive); // sRGB pick -> linear light, times the HDR brightness
+		color.w *= t;
+		color = ToLinear(color, emissive);
 		params.w = 0.0f;
 	}
 	else
@@ -337,7 +322,6 @@ void ParticleSystem::BuildQuad(const Particle& p, FXMVECTOR cam)
 		const float half = size * 0.5f;
 		XMFLOAT4 c = look.color.Eval(age);
 		c = { c.x * p.color.x, c.y * p.color.y, c.z * p.color.z, c.w * p.color.w * look.alpha.Eval(age) };
-		// near the camera: fade out before the quad fills the screen (or crosses the near plane)
 		if (look.nearFade > 0.0f) c.w *= std::clamp((camDist - half * (std::max)(1.0f, look.aspect)) / look.nearFade, 0.0f, 1.0f);
 		color = ToLinear(c, look.emissive);
 		center = pos;
@@ -351,14 +335,13 @@ void ParticleSystem::BuildQuad(const Particle& p, FXMVECTOR cam)
 			XMVECTOR right, down;
 			if (look.quad == ParticleLook::Quad::Billboard)
 			{
-				// faces the camera, its "up" kept near world up (fire rises on screen, whatever the camera does)
 				XMVECTOR worldUp = fabsf(XMVectorGetY(toCam)) > 0.98f ? XMVectorSet(0, 0, 1, 0) : XMVectorSet(0, 1, 0, 0);
 				right = XMVector3Normalize(XMVector3Cross(worldUp, toCam));
 				down = XMVector3Cross(right, toCam);
 			}
 			else
 			{
-				XMVECTOR n = XMVector3Normalize(XMLoadFloat3(&p.axis)); // flat on the plane with this normal
+				XMVECTOR n = XMVector3Normalize(XMLoadFloat3(&p.axis));
 				XMVECTOR helper = fabsf(XMVectorGetY(n)) > 0.9f ? XMVectorSet(1, 0, 0, 0) : XMVectorSet(0, 1, 0, 0);
 				right = XMVector3Normalize(XMVector3Cross(helper, n));
 				down = XMVector3Cross(n, right);
@@ -374,25 +357,20 @@ void ParticleSystem::BuildQuad(const Particle& p, FXMVECTOR cam)
 			if (XMVectorGetX(XMVector3LengthSq(along)) < 1e-8f) along = XMVectorSet(0, 1, 0, 0);
 			along = XMVector3Normalize(along);
 			XMVECTOR side = XMVector3Cross(along, toCam);
-			// looking straight down the axis: the long side collapses to a dot; keep it a square instead
 			if (XMVectorGetX(XMVector3LengthSq(side)) < 1e-6f) side = XMVector3Cross(XMVectorSet(0, 1, 0, 0), toCam);
 			side = XMVector3Normalize(side);
-			// the velocityStretch only adds a tail: the head stays where the particle is, so a spray starts AT its origin
-			// instead of poking back through it
 			const float tail = look.quad == ParticleLook::Quad::Velocity ? look.velocityStretch * XMVectorGetX(XMVector3Length(XMLoadFloat3(&p.velocity))) : 0.0f;
 			center = XMVectorSubtract(pos, XMVectorScale(along, tail * 0.5f + look.pivot * half * look.aspect));
-			ex = XMVectorScale(along, half * look.aspect + tail * 0.5f); // image x = the long side (wind streaks run along +x)
+			ex = XMVectorScale(along, half * look.aspect + tail * 0.5f);
 			ey = XMVectorScale(side, half);
 			break;
 		}
 		}
 
 		const bool textured = look.sheet >= 0 && look.sheet < (int)m_sheets.size() && m_hasAtlas;
-		if (!textured) return; // no sheet (atlas missing): draw nothing rather than a white square
+		if (!textured) return;
 		const SheetRegion& sheet = m_sheets[look.sheet];
 		const int frames = (std::max)(sheet.frames, 1);
-		// randomFrame: start on a random cell (fps 0: HOLD it: one of the flash's 4 stars); else frame 0. Then fps,
-		// or the whole sheet over the life (fps 0, no random start: a puff that billows and thins as it dies)
 		const float start = look.randomStartFrame ? (std::min)(floorf(p.startFrame * frames), (float)(frames - 1)) : 0.0f;
 		float f = look.fps > 0.0f ? start + (p.maxLife - p.life) * look.fps : (look.randomStartFrame ? start : age * (frames - 1));
 		int a, b;
@@ -423,8 +401,6 @@ void ParticleSystem::BuildQuad(const Particle& p, FXMVECTOR cam)
 
 	if (look.cameraOffset > 0.0f && camDist > kMinCameraGap)
 	{
-		// every corner slides along its own view ray (a scale about the camera), so the image does not move or
-		// change size; only its depth comes nearer. Never closer than the gap: no quad through the near plane
 		const float k = (camDist - (std::min)(look.cameraOffset, camDist - kMinCameraGap)) / camDist;
 		center = XMVectorAdd(cam, XMVectorScale(XMVectorSubtract(center, cam), k));
 		ex = XMVectorScale(ex, k);
@@ -453,7 +429,6 @@ void ParticleSystem::Draw(ID3D11DeviceContext* context, const DirectX::XMFLOAT3&
 	m_vertices.clear();
 	XMVECTOR cam = XMLoadFloat3(&cameraPos);
 
-	// back to front, but only when something covers (additive < 1): pure light adds up in any order
 	m_order.resize(m_particles.size());
 	for (uint32_t i = 0; i < (uint32_t)m_order.size(); ++i) m_order[i] = i;
 	bool needSort = false;
@@ -465,9 +440,8 @@ void ParticleSystem::Draw(ID3D11DeviceContext* context, const DirectX::XMFLOAT3&
 		for (size_t i = 0; i < m_particles.size(); ++i)
 		{
 			const float d = XMVectorGetX(XMVector3LengthSq(XMVectorSubtract(XMLoadFloat3(&m_particles[i].position), cam)));
-			dist[i] = std::isfinite(d) ? d : 0.0f; // a NaN would break the sort's ordering (undefined behaviour)
+			dist[i] = std::isfinite(d) ? d : 0.0f;
 		}
-		// stable on spawn order: two particles at the same spot (a ring and its flash) never swap frame to frame
 		std::sort(m_order.begin(), m_order.end(), [&](uint32_t a, uint32_t b)
 			{
 				if (dist[a] != dist[b]) return dist[a] > dist[b];
@@ -482,8 +456,6 @@ void ParticleSystem::Draw(ID3D11DeviceContext* context, const DirectX::XMFLOAT3&
 	memcpy(mapped.pData, m_vertices.data(), sizeof(Vertex) * m_vertices.size());
 	context->Unmap(m_vertexBuffer.Get(), 0);
 
-	// soft particles: the scene depth is read while it stays bound for the depth TEST, which D3D allows only through
-	// a read-only depth view (a writable one would unbind the texture and every soft particle would vanish)
 	const bool soft = depthIn.readOnlyDepth != nullptr && depthIn.depth != nullptr;
 	bool msDepth = false;
 	if (soft)
@@ -516,7 +488,7 @@ void ParticleSystem::Draw(ID3D11DeviceContext* context, const DirectX::XMFLOAT3&
 	context->PSSetShader(msDepth ? m_PSms.Get() : m_PS.Get(), nullptr, 0);
 	context->PSSetConstantBuffers(SLOT_CB_PARTICLE, 1, m_constants.GetAddressOf());
 	if (m_hasAtlas) m_atlasTexture.Bind(context, SLOT_TEX_PARTICLE);
-	context->PSSetSamplers(SLOT_SAMP_PARTICLE, 1, m_atlasSampler.GetAddressOf()); // ours, not the texture's (wrap) one
+	context->PSSetSamplers(SLOT_SAMP_PARTICLE, 1, m_atlasSampler.GetAddressOf());
 	ID3D11ShaderResourceView* depthSrv = soft ? depthIn.depth : nullptr;
 	context->PSSetShaderResources(SLOT_TEX_PARTICLE_DEPTH, 1, &depthSrv);
 	context->OMSetBlendState(m_premultipliedBlend.Get(), blendFactor, 0xffffffff);
@@ -525,7 +497,6 @@ void ParticleSystem::Draw(ID3D11DeviceContext* context, const DirectX::XMFLOAT3&
 
 	context->Draw((UINT)m_vertices.size(), 0);
 
-	// unbind the depth texture before anything writes depth again, then put the writable depth view back
 	ID3D11ShaderResourceView* none = nullptr;
 	context->PSSetShaderResources(SLOT_TEX_PARTICLE_DEPTH, 1, &none);
 	if (soft)
@@ -534,7 +505,6 @@ void ParticleSystem::Draw(ID3D11DeviceContext* context, const DirectX::XMFLOAT3&
 		if (rtv) rtv->Release();
 		if (dsv) dsv->Release();
 	}
-	// Back to the defaults everything else expects (same as MeshRenderer does after its alpha path).
 	context->OMSetBlendState(nullptr, nullptr, 0xffffffff);
 	context->OMSetDepthStencilState(nullptr, 0);
 	context->RSSetState(nullptr);

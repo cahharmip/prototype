@@ -1,8 +1,8 @@
 cbuffer ModelViewProjectionConstantBuffer : register(b0)
 {
-	matrix world;     // world matrix for object
-	matrix view;       // view matrix
-	matrix projection; // projection matrix
+	matrix world;
+	matrix view;
+	matrix projection;
     float3 lightDirection;
     float padding;
     float4 lightColor;
@@ -29,13 +29,12 @@ VS_OUTPUT main(VS_INPUT input)
 {
     VS_OUTPUT output;
     float4 pos = float4(input.position, 1.0f);
-    //transform world to camera
     pos = mul(pos, world);
     pos = mul(pos, view);
     pos = mul(pos, projection);
     output.position = pos;
     output.uv = input.uv;
     output.color = input.color;
-    output.normal = mul(input.normal, (float3x3) world);//transform normal to world space
+    output.normal = mul(input.normal, (float3x3) world);
     return output;
 }

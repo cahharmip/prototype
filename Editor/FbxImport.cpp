@@ -23,7 +23,6 @@ namespace
 		WideCharToMultiByte(CP_UTF8, 0, w.c_str(), (int)w.size(), s.data(), n, nullptr, nullptr);
 		return s;
 	}
-	// AssetConverter.exe sits next to the editor's own exe (both are built into x64\<Configuration>\)
 	std::wstring ConverterPath()
 	{
 		wchar_t self[MAX_PATH] = {};
@@ -42,7 +41,6 @@ bool FbxImport::PickFbx(std::string& path)
 	ofn.lpstrFile = file;
 	ofn.nMaxFile = MAX_PATH;
 	ofn.lpstrTitle = L"Import an animation";
-	// NOCHANGEDIR: the editor's working folder is the repo root; every asset path is relative to it
 	ofn.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
 	if (!GetOpenFileNameW(&ofn)) return false;
 	path = Narrow(file);
@@ -54,7 +52,6 @@ bool FbxImport::ConvertAnimation(const std::string& fbx, const std::string& anim
 	const std::wstring exe = ConverterPath();
 	if (!std::filesystem::exists(exe)) { message = "AssetConverter.exe is missing next to the editor: build Tools/AssetConverter"; return false; }
 
-	// its stderr goes into a pipe the editor reads after it exits (the one line that says why)
 	SECURITY_ATTRIBUTES sa{ sizeof(sa), nullptr, TRUE };
 	HANDLE readEnd = nullptr, writeEnd = nullptr;
 	if (!CreatePipe(&readEnd, &writeEnd, &sa, 0)) { message = "could not start the converter (pipe)"; return false; }

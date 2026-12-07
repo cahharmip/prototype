@@ -2,7 +2,6 @@
 
 void BaseCollider::Update(float deltatime)
 {
-	//TODO:calculate center delta for direction vector
 	if (onUpdate.size() != 0)
 	{
 		for (auto& onUpdateFunc : onUpdate)

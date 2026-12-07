@@ -9,7 +9,6 @@ using namespace DirectX;
 
 namespace
 {
-	// Closest point on segment [a, b] to point p.
 	XMVECTOR ClosestPtPointSegment(XMVECTOR p, XMVECTOR a, XMVECTOR b)
 	{
 		XMVECTOR ab = b - a;
@@ -21,8 +20,6 @@ namespace
 		return a + ab * t;
 	}
 
-	// Closest points c1 on [p1, q1] and c2 on [p2, q2] between the two segments.
-	// Standard segment-segment closest point algorithm (Ericson, Real-Time Collision Detection).
 	void ClosestPtSegmentSegment(XMVECTOR p1, XMVECTOR q1, XMVECTOR p2, XMVECTOR q2, XMVECTOR& c1, XMVECTOR& c2)
 	{
 		const float EPS = 1e-8f;

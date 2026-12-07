@@ -29,8 +29,6 @@ namespace
 		DirectX::XMFLOAT4& m_color;
 	};
 
-	// a gauge that can't be placed (no id, an unknown look, "under" naming no bar before it) is left out with a
-	// warning; the others are still drawn
 	class GaugesReader : public ISectionReader
 	{
 	public:

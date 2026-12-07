@@ -1,6 +1,5 @@
 #include "EnemyTask.h"
 
-// Approaching: runs at the target; the attack after the run-in is its controller's pick (no roar).
 namespace
 {
 	class EnemyApproachTask : public EnemyTask
@@ -24,8 +23,8 @@ namespace
 	private:
 		struct Tuning
 		{
-			std::string timeline; // the state timeline it plays
-			float runSpeed = 0.0f; // m/s along its facing, to match its feet
+			std::string timeline;
+			float runSpeed = 0.0f;
 		} m_tuning;
 	};
 }

@@ -1,6 +1,5 @@
 #include "EnemyTask.h"
 
-// Dead: HP 0 in its last phase.
 namespace
 {
 	class EnemyDeathTask : public EnemyTask
@@ -18,7 +17,7 @@ namespace
 	private:
 		struct Tuning
 		{
-			std::string timeline; // the state timeline it plays
+			std::string timeline;
 		} m_tuning;
 	};
 }

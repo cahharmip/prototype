@@ -30,7 +30,6 @@ const std::vector<std::string>& EnemyAIController::CycleAttacks()
 
 const std::vector<std::string>& EnemyAIController::RunInAttacks()
 {
-	// basic = hook L + R, the fastest (never in the cycle); pattern 1 = punch, hook, thrust
 	static const std::vector<std::string> names = { "attack_basic", "attack_pattern1" };
 	return names;
 }

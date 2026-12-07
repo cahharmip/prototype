@@ -12,7 +12,7 @@ struct ListenerRegistry
 		std::string eventId;
 		IEventListener* listener = nullptr;
 	};
-	std::vector<Entry> entries; // subscribe order = call order
+	std::vector<Entry> entries;
 	int nextToken = 1;
 
 	void Remove(int token)

@@ -16,14 +16,13 @@ bool Skybox::Init(ID3D11Device* device, const std::string faces[6])
 		{ { 1, 1, 1}, {0,0}, {1,1,1,1}, {0,0,0}, {0,0,0,0}, {0,0,0,0} },
 		{ {-1, 1, 1}, {0,0}, {1,1,1,1}, {0,0,0}, {0,0,0,0}, {0,0,0,0} },
 	};
-	// winding chosen so each face is visible from inside the cube (camera sits at center)
 	UINT idx[36] = {
-		0,2,1, 0,3,2,   // -Z
-		1,2,6, 1,6,5,   // +X
-		5,6,7, 5,7,4,   // +Z
-		4,7,3, 4,3,0,   // -X
-		3,7,6, 3,6,2,   // +Y
-		4,0,1, 4,1,5    // -Y
+		0,2,1, 0,3,2,
+		1,2,6, 1,6,5,
+		5,6,7, 5,7,4,
+		4,7,3, 4,3,0,
+		3,7,6, 3,6,2,
+		4,0,1, 4,1,5
 	};
 	m_indexCount = 36;
 
@@ -55,7 +54,7 @@ bool Skybox::Init(ID3D11Device* device, const std::string faces[6])
 
 	D3D11_DEPTH_STENCIL_DESC dsd = {};
 	dsd.DepthEnable = TRUE;
-	dsd.DepthWriteMask = D3D11_DEPTH_WRITE_MASK_ZERO; // never occludes anything drawn after it
+	dsd.DepthWriteMask = D3D11_DEPTH_WRITE_MASK_ZERO;
 	dsd.DepthFunc = D3D11_COMPARISON_LESS_EQUAL;
 	hr = device->CreateDepthStencilState(&dsd, &m_noWriteDepthState);
 	if (FAILED(hr))
@@ -80,5 +79,5 @@ void Skybox::Draw(ID3D11DeviceContext* context)
 	context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 	context->DrawIndexed(m_indexCount, 0, 0);
 
-	context->OMSetDepthStencilState(nullptr, 0); // back to default for everything drawn after
+	context->OMSetDepthStencilState(nullptr, 0);
 }

@@ -30,7 +30,7 @@ public:
     {
         if (!s || !*s) return L"";
         int len = MultiByteToWideChar(CP_UTF8, 0, s, -1, nullptr, 0);
-        std::wstring result(len - 1, 0);   // -1: drop the null terminator MultiByteToWideChar counts
+        std::wstring result(len - 1, 0);
         MultiByteToWideChar(CP_UTF8, 0, s, -1, result.data(), len);
         return result;
     }

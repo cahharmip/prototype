@@ -23,7 +23,6 @@ void TitleScene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Render
 	m_main_camera->Init(device);
 	m_camera = m_main_camera->GetComponent<CameraComponent>();
 
-	// the same body as the player actor in the fight, on display: no actor, no states, it stands in its stand clip
 	std::unique_ptr<ActorBody> fighter = std::make_unique<ActorBody>();
 	std::vector<std::string> problems;
 	if (!fighter->Load(kFighterFile, problems))
@@ -39,9 +38,8 @@ void TitleScene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Render
 	m_fighter->transform->SetScale(0.08f, 0.08f, 0.08f);
 	m_fighter->transform->SetRotation(0.0f, m_fighterYaw, 0.0f);
 
-	// each open: a file fixed while the game ran shows as fixed when the title comes back
 	m_refused = FightCast::RefusedFiles();
-	m_refusedFitWidth = m_refusedFitHeight = 0; // fitted on the first draw: the HUD font is ready then
+	m_refusedFitWidth = m_refusedFitHeight = 0;
 }
 
 void TitleScene::Update(uint64_t deltaTime)
@@ -50,7 +48,6 @@ void TitleScene::Update(uint64_t deltaTime)
 	m_time += dT_f;
 	UpdateObjects(dT_f);
 
-	// fixed camera with a slow drift (the camera's state machine has no targets here, so it leaves the transform alone)
 	m_main_camera->Update(dT_f);
 	float sway = sinf(m_time * 0.4f) * m_swayAmount;
 	m_main_camera->transform->SetPosition(m_eye.x + sway, m_eye.y + sway * 0.3f, m_eye.z);
@@ -68,8 +65,6 @@ void TitleScene::Update(uint64_t deltaTime)
 
 void TitleScene::Draw(uint64_t deltaTime)
 {
-	// R09: the same pipeline as the fight, with its own look (title.look.json: one hard key light from behind his
-	// front / above, little ambient, no fog, no shadows, no sky): he stands out of the black
 	FrameView view;
 	view.view = m_camera->GetShaderViewMatrix();
 	view.projection = m_camera->GetProjectionMatrix(m_width, m_height);
@@ -90,7 +85,6 @@ void TitleScene::DrawTitleText()
 	const float W = (float)m_width;
 	const float H = (float)m_height;
 
-	// title, right side, stacked
 	const char* line1 = "Inferno";
 	const char* line2 = "Rage";
 	float x = W * 0.58f;
@@ -98,7 +92,6 @@ void TitleScene::DrawTitleText()
 	dl->AddText(font, 120.0f, ImVec2(x, H * 0.30f + 36.0f), IM_COL32(245, 240, 235, 255), line2);
 	dl->AddRectFilled(ImVec2(x + 4.0f, H * 0.30f + 168.0f), ImVec2(x + 260.0f, H * 0.30f + 172.0f), IM_COL32(200, 40, 40, 255));
 
-	// PRESS SPACE TO PLAY: bottom centre, slow pulse (fast once pressed)
 	const char* prompt = "PRESS SPACE TO PLAY";
 	float pulse = m_fadeTime >= 0.0f ? (fmodf(m_time * 12.0f, 2.0f) < 1.0f ? 1.0f : 0.2f)
 		: 0.45f + 0.55f * (0.5f + 0.5f * sinf(m_time * 3.0f));
@@ -121,9 +114,6 @@ void TitleScene::FitRefusedPanel(ImFont* font, float x, float top)
 	m_refusedLines.clear();
 	if (m_refused.empty()) return;
 
-	// wrapped to the column, down to the window's edge. Which files are refused matters most, so every file's heading
-	// gets its place first; the problem lines fill what is left, in file order, and a file whose lines do not all fit
-	// says how many are left out. Never cut mid-line.
 	m_refusedWrap = (float)m_width - m_refusedEdge - x - 2.0f * m_refusedPad;
 	const float room = (float)m_height - m_refusedEdge - m_refusedPad - (top + m_refusedPad);
 	auto heightOf = [&](const std::string& text) { return font->CalcTextSizeA(m_refusedTextSize, FLT_MAX, m_refusedWrap, text.c_str()).y + m_refusedLineGap; };
@@ -139,18 +129,17 @@ void TitleScene::FitRefusedPanel(ImFont* font, float x, float top)
 		if (used + h + (last ? 0.0f : moreHeight) > room) break;
 		used += h;
 	}
-	std::vector<size_t> shown(files, 0); // problem lines shown per file
+	std::vector<size_t> shown(files, 0);
 	for (size_t f = 0; f < files; ++f)
 	{
 		const std::vector<std::string>& problems = m_refused[f].problems;
 		for (; shown[f] < problems.size(); ++shown[f])
 		{
-			// a file's last line frees the place its "more" line kept
 			const float h = heightOf("- " + problems[shown[f]]) - (shown[f] + 1 == problems.size() ? moreHeight : 0.0f);
 			if (used + h > room) break;
 			used += h;
 		}
-		if (shown[f] < problems.size()) break; // the rest stay in file order behind it
+		if (shown[f] < problems.size()) break;
 	}
 
 	float y = 0.0f;

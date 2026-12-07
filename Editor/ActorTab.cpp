@@ -14,10 +14,10 @@ namespace
 	const char* kModelFolder = "Game/Assets/Model";
 	const char* kMaterialFolder = "Game/Assets/Materials";
 	const char* kClipFolder = "Game/Assets/Animations";
-	constexpr float kListWidth = 250.0f;     // the actor list (ID + name)
-	constexpr float kViewportShare = 0.42f;  // of the tab's width
-	constexpr float kLabelWidth = 150.0f;    // the left column of a form row
-	constexpr float kPanelGap = 1.0f;        // a hairline between the three panels
+	constexpr float kListWidth = 250.0f;
+	constexpr float kViewportShare = 0.42f;
+	constexpr float kLabelWidth = 150.0f;
+	constexpr float kPanelGap = 1.0f;
 
 	std::vector<std::string> Scan(const char* folder, const char* tail)
 	{
@@ -54,13 +54,11 @@ namespace
 		auto it = j.find(key);
 		return it != j.end() && it->is_number() ? it->get<double>() : fallback;
 	}
-	// a "between" collider's bone `i` (0 / 1), "" = not one
 	std::string Between(const OrderedJson& j, size_t i)
 	{
 		auto it = j.find("between");
 		return it != j.end() && it->is_array() && it->size() == 2 && (*it)[i].is_string() ? (*it)[i].get<std::string>() : std::string();
 	}
-	// whole values stay whole in the file ("10", not "10.0"): the diff shows only what the designer changed
 	OrderedJson NumberValue(double v)
 	{
 		if (std::fabs(v) < 1e9 && v == std::floor(v)) return OrderedJson((long long)v);
@@ -77,20 +75,17 @@ namespace
 		auto it = doc.find(key);
 		return it != doc.end() && it->is_array() ? &*it : nullptr;
 	}
-	// the actor file's "body" section (the game's schema: ActorBody.h); an empty object when there is none
 	const OrderedJson& Body(const OrderedJson& doc)
 	{
 		static const OrderedJson kNone = OrderedJson::object();
 		auto it = doc.find("body");
 		return it != doc.end() && it->is_object() ? *it : kNone;
 	}
-	// what a row shows: its name, or its id for the body's lists (the game gives clips and colliders no name)
 	std::string Title(const OrderedJson& e)
 	{
 		const std::string name = Str(e, "name");
 		return name.empty() ? Str(e, "id") : name;
 	}
-	// a field key may name a key of a sub-object ("limb.from") or an item of a list ("between.1")
 	const OrderedJson* Find(const OrderedJson& e, const std::string& key)
 	{
 		const size_t dot = key.find('.');
@@ -117,11 +112,10 @@ namespace
 	}
 	std::string NoRigPrefix(std::string bone)
 	{
-		if (bone.rfind("mixamorig:", 0) == 0) bone = bone.substr(10); // the rig prefix every bone shares
+		if (bone.rfind("mixamorig:", 0) == 0) bone = bone.substr(10);
 		return bone;
 	}
 
-	// one form row: a muted label on the left, the widget on the right
 	void Label(const char* text)
 	{
 		ImGui::AlignTextToFramePadding();
@@ -148,18 +142,14 @@ namespace
 	}
 }
 
-// ---- the entry lists: what each one's window edits (format-driven: only these keys are touched) ----------------
 struct ActorTab::Field
 {
-	// YesNo: true / false; Side: strikeSide (-1 / 1, no key = neither); Placement: on a bone or along a limb
 	enum class Kind { Id, Text, Number, Whole, Choice, Bone, Clip, Offset, Changes, YesNo, Side, Placement };
-	// which colliders a field belongs to (the game reads "bone" OR "limb" OR "between", "halfHeight" only on a capsule,
-	// and a "between" collider is always a sphere)
 	enum class Show { Always, OnBone, OnBoneCapsule, OnLimb, Between, NotBetween };
 	const char* key;
 	const char* label;
 	Kind kind;
-	std::vector<std::pair<std::string, std::string>> choices; // value, what the designer reads
+	std::vector<std::pair<std::string, std::string>> choices;
 	const char* help = nullptr;
 	Show show = Show::Always;
 };
@@ -168,8 +158,8 @@ struct ActorTab::ListSpec
 {
 	const char* key;
 	const char* singular;
-	const char* section; // "" = a top-level list, "body" = a list inside the body section
-	bool named;          // entries carry a "name" (stats, effects); the body's lists have only the id
+	const char* section;
+	bool named;
 	std::vector<Field> fields;
 	OrderedJson defaults;
 };
@@ -192,7 +182,6 @@ const ActorTab::ListSpec& ActorTab::Spec(const std::string& list)
 		{ "maxStacks", "Max stacks", K::Whole },
 		{ "modifiers", "Changes", K::Changes } },
 		OrderedJson{ { "id", "" }, { "name", "New effect" }, { "tag", "Buff" }, { "durationFrames", 600 }, { "clock", "world" }, { "maxStacks", 1 }, { "modifiers", OrderedJson::array() } } };
-	// the game's collider fields (ActorBody.h), in its words for the designer
 	static const ListSpec colliders{ "colliders", "collider", "body", false, {
 		{ "id", "ID", K::Id, {}, "what Tasks and timelines call it" },
 		{ "role", "Does", K::Choice, { { "hurt", "Gets hit (where this actor can be hit)" }, { "attack", "Hits (an attack: it hits others)" },
@@ -210,7 +199,6 @@ const ActorTab::ListSpec& ActorTab::Spec(const std::string& list)
 		{ "limb.reach", "Ends (m past it)", K::Number, {}, nullptr, S::OnLimb },
 		{ "between.0", "Between bone", K::Bone, {}, "the sphere sits halfway between this bone and the next one", S::Between },
 		{ "between.1", "and bone", K::Bone, {}, nullptr, S::Between },
-		// "strikePoint" (where the counter knee's wind starts) stays in the file but is not set here
 		{ "strikeSide", "Camera kick side", K::Side, {}, "the camera kicks toward the side that strikes" } },
 		OrderedJson{ { "id", "" }, { "shape", "capsule" }, { "role", "hurt" }, { "enabled", true }, { "radius", 0.2 }, { "bone", "" }, { "halfHeight", 0.3 } } };
 	static const ListSpec clips{ "clips", "animation", "body", false, {
@@ -250,7 +238,6 @@ void ActorTab::EditList(int a, const ListSpec& spec, const std::function<void(Or
 	else m_ws->Edit(a, apply);
 }
 
-// ---- setup ------------------------------------------------------------------------------------------------------
 void ActorTab::Init(ActorWorkspace* workspace, ModelPreview* preview)
 {
 	m_ws = workspace;
@@ -277,11 +264,11 @@ void ActorTab::FollowSelection()
 	const std::string id = m_ws->SelectedId();
 	if (id == m_viewOf) return;
 	m_viewOf = id;
-	m_clip = -1; // UpdatePreview picks the animation it stands in
+	m_clip = -1;
 	m_layer = 0;
 	m_statRow = m_effectRow = m_colliderRow = -1;
 	m_scaleEditing = m_yawEditing = false;
-	m_scrollTop = true; // another actor starts at its top
+	m_scrollTop = true;
 	m_entry.open = false;
 	m_renaming = -1;
 }
@@ -293,7 +280,7 @@ void ActorTab::OpenEntry(const std::string& list, int index)
 	const int a = Current();
 	if (a < 0 || m_ws->At(a).refused) return;
 	const ListSpec& spec = Spec(list);
-	if (spec.key != list) return; // not one of the tab's lists
+	if (spec.key != list) return;
 	m_entry = EntryWindow{};
 	m_entry.open = m_entry.justOpened = true;
 	m_entry.list = spec.key;
@@ -311,20 +298,19 @@ void ActorTab::OpenEntry(const std::string& list, int index)
 	}
 }
 
-// ---- the tab ----------------------------------------------------------------------------------------------------
 ActorTab::Goto ActorTab::Draw(ImVec2 origin, ImVec2 size)
 {
 	Goto go = Goto::None;
-	FollowSelection(); // picked in another tab, or the selected actor went away (Reload / Undo of an add)
+	FollowSelection();
 	const float viewportWidth = std::floor(size.x * kViewportShare);
 	const float partsWidth = size.x - kListWidth - viewportWidth - 2 * kPanelGap;
-	EditorStyle::Hairlines(origin, ImVec2(origin.x + size.x - viewportWidth, origin.y + size.y)); // not under the viewport: it would cover the model
+	EditorStyle::Hairlines(origin, ImVec2(origin.x + size.x - viewportWidth, origin.y + size.y));
 
 	if (BeginPanel("##actor_list", origin, ImVec2(kListWidth, size.y), true)) DrawActorList(ImGui::GetContentRegionAvail());
 	ImGui::End();
 
 	const int a = Current();
-	if (a >= 0 && m_clip == -1) // an actor opens on the animation it stands in (kNoClip = held still on purpose)
+	if (a >= 0 && m_clip == -1)
 	{
 		const OrderedJson& body = Body(m_ws->At(a).doc);
 		if (const OrderedJson* clips = List(body, "clips"))
@@ -340,7 +326,6 @@ ActorTab::Goto ActorTab::Draw(ImVec2 origin, ImVec2 size)
 	ImGui::End();
 	ImGui::PopStyleColor();
 
-	// the viewport: see-through, the engine draws the model into this rectangle
 	const ImVec2 vpPos(origin.x + size.x - viewportWidth, origin.y);
 	if (BeginPanel("##actor_viewport", vpPos, ImVec2(viewportWidth, size.y), false))
 	{
@@ -352,7 +337,7 @@ ActorTab::Goto ActorTab::Draw(ImVec2 origin, ImVec2 size)
 
 		ImDrawList* dl = ImGui::GetWindowDrawList();
 		dl->AddRectFilled(vpPos, ImVec2(vpPos.x + viewportWidth, vpPos.y + 40), ImGui::GetColorU32(EditorStyle::kViewportBar));
-		ImGui::PushStyleColor(ImGuiCol_Text, EditorStyle::kViewportText); // the overlay sits on the dark render, not on a panel
+		ImGui::PushStyleColor(ImGuiCol_Text, EditorStyle::kViewportText);
 		ImGui::SetCursorScreenPos(ImVec2(vpPos.x + 14, vpPos.y + 9));
 		ImGui::PushFont(EditorStyle::GetFonts().heading);
 		ImGui::TextUnformatted("Viewport");
@@ -367,7 +352,7 @@ ActorTab::Goto ActorTab::Draw(ImVec2 origin, ImVec2 size)
 			ImGui::SameLine(0.0f, 16.0f);
 			ImGui::TextUnformatted("Animation");
 			ImGui::SameLine();
-			ImGui::PopStyleColor(); // the combo and buttons draw in the panel colours, readable on their own fills
+			ImGui::PopStyleColor();
 			DrawViewportClips(a);
 			ImGui::PushStyleColor(ImGuiCol_Text, EditorStyle::kViewportText);
 		}
@@ -389,7 +374,7 @@ ActorTab::Goto ActorTab::Draw(ImVec2 origin, ImVec2 size)
 			ImGui::TextUnformatted(m_importMessage.c_str());
 		}
 		ImGui::PopStyleColor();
-		ImGui::PopStyleColor(); // kViewportText, pushed with the overlay bar above
+		ImGui::PopStyleColor();
 	}
 	ImGui::End();
 
@@ -442,7 +427,6 @@ void ActorTab::DrawActorList(ImVec2 size)
 				else if (enter || ImGui::IsItemDeactivated())
 				{
 					const std::string name = m_renameBuffer;
-					// only the display name changes: the id (what other files reference) stays (Q-12)
 					if (!name.empty() && name != d.Name()) m_ws->Edit(i, [&](OrderedJson& doc) { doc["name"] = name; });
 					m_renaming = -1;
 				}
@@ -472,7 +456,6 @@ bool ActorTab::SectionStart(Section, const char* title)
 
 void ActorTab::ScrollMark(Section s)
 {
-	// called in the scroll region right before a section's card (inside the card it would scroll the card)
 	if (m_scrollPending && m_scrollTo == s) { ImGui::SetScrollHereY(0.0f); m_scrollPending = false; }
 }
 
@@ -561,7 +544,6 @@ void ActorTab::DrawModel(int a)
 	{
 		EditBody(a, [&](OrderedJson& b) { ActorFormat::Set(b, key, value, ActorFormat::EntryOrder("body")); });
 	};
-	// a combo over files or ids; picking one writes it to body[key]
 	auto pick = [&](const char* id, const char* key, const std::vector<std::pair<std::string, std::string>>& options, const char* none)
 	{
 		const std::string current = Str(body, key);
@@ -587,7 +569,6 @@ void ActorTab::DrawModel(int a)
 		for (int i = 0; list && i < (int)list->size(); ++i) out.push_back({ Str((*list)[i], "id"), Title((*list)[i]) });
 		return out;
 	};
-	// a number committed when the field is left (one undo step per edit, not per typed digit)
 	auto number = [&](const char* id, const char* key, double fallback, double& edit, bool& editing)
 	{
 		if (!editing) edit = Num(body, key, fallback);
@@ -616,7 +597,6 @@ void ActorTab::DrawModel(int a)
 	Label("Stands in");
 	pick("##stand", "standClip", entries(List(body, "clips")), "(pick an animation)");
 	ImGui::SameLine();
-	// ticked = the viewport plays the stand animation; unticked = the viewport holds the model still
 	const int stand = ClipIndex(a, Str(body, "standClip"));
 	bool playing = stand >= 0 && m_clip == stand;
 	ImGui::BeginDisabled(stand < 0);
@@ -633,7 +613,6 @@ int ActorTab::ClipIndex(int a, const std::string& id) const
 	return -1;
 }
 
-// on the viewport's bar: which animation the viewport plays, and the actor's animation list (add / edit)
 void ActorTab::DrawViewportClips(int a)
 {
 	const OrderedJson* clips = List(Body(m_ws->At(a).doc), "clips");
@@ -831,7 +810,6 @@ void ActorTab::DrawColliders(int a)
 
 void ActorTab::DrawSettings(int a)
 {
-	// the sections whose numbers the game reads for this body (each part's own reader checks them on load)
 	static const std::pair<const char*, const char*> kSections[] = {
 		{ "neckTwist", "Neck twist (its face stays on the target in a wind-up)" },
 		{ "tracking", "Tracking (how fast it turns toward its target)" },
@@ -859,7 +837,6 @@ void ActorTab::DrawSettings(int a)
 			});
 		ImGui::TreePop();
 	}
-	// each state's Task settings (its "tuning"): what the state's code reads, e.g. a run speed
 	for (size_t i = 0; anyTuning && i < states->size(); ++i)
 	{
 		const OrderedJson& state = (*states)[i];
@@ -954,13 +931,12 @@ void ActorTab::DrawEntryWindow(int a)
 		ImGui::PushID(f.key);
 		Label(f.label);
 		const std::string key = f.key;
-		// "limb.from" writes "from" inside "limb", each at its canonical place
 		auto put = [&](OrderedJson v)
 		{
 			const size_t dot = key.find('.');
 			if (dot == std::string::npos) { ActorFormat::Set(e, key, std::move(v), order); return; }
 			const std::string head = key.substr(0, dot);
-			if (head == "between") // a pair of bones: item 0 or 1, the other kept
+			if (head == "between")
 			{
 				OrderedJson pair = e.contains(head) && e[head].is_array() && e[head].size() == 2 ? e[head] : OrderedJson::array({ "", "" });
 				pair[key.substr(dot + 1) == "1" ? 1 : 0] = std::move(v);
@@ -1028,7 +1004,6 @@ void ActorTab::DrawEntryWindow(int a)
 		}
 		case Field::Kind::YesNo:
 		{
-			// a key a new entry does not carry is optional: "no" removes it, so the file only says what is set
 			const OrderedJson* v = Find(e, key);
 			const bool optional = !spec.defaults.contains(key);
 			bool on = v && v->is_boolean() ? v->get<bool>() : !optional;
@@ -1061,7 +1036,6 @@ void ActorTab::DrawEntryWindow(int a)
 			const char* kBetween = "Between two bones (a sphere)";
 			if (ImGui::BeginCombo("##v", onLimb ? kOnLimb : between ? kBetween : kOnBone))
 			{
-				// the bone it is on now, to carry into the new placement
 				const std::string bone = onLimb ? FieldText(e, "limb.joint") : between ? Between(e, 0) : Str(e, "bone");
 				if (ImGui::Selectable(kOnBone, !onLimb && !between) && (onLimb || between))
 				{
@@ -1072,14 +1046,12 @@ void ActorTab::DrawEntryWindow(int a)
 				}
 				if (ImGui::Selectable(kOnLimb, onLimb) && !onLimb)
 				{
-					// the game reads a limb capsule from the limb's bones only: the bone keys go
 					for (const char* k : { "bone", "halfHeight", "offset", "between" }) e.erase(std::string(k));
 					ActorFormat::Set(e, "shape", "capsule", order);
 					ActorFormat::Set(e, "limb", OrderedJson{ { "from", bone }, { "joint", bone }, { "reach", 0.2 }, { "back", 0 } }, order);
 				}
 				if (ImGui::Selectable(kBetween, between) && !between)
 				{
-					// the game reads only the two bones (and the radius) of a between sphere
 					for (const char* k : { "bone", "halfHeight", "offset", "limb" }) e.erase(std::string(k));
 					ActorFormat::Set(e, "shape", "sphere", order);
 					ActorFormat::Set(e, "between", OrderedJson::array({ bone, bone }), order);
@@ -1100,7 +1072,6 @@ void ActorTab::DrawEntryWindow(int a)
 					if (ImGui::Selectable(o.c_str(), o == current))
 					{
 						put(o);
-						// a new clip's ID is made from its file until the designer types one
 						if (f.kind == Field::Kind::Clip && isNew) ActorFormat::Set(e, "id", ShortName(o), order);
 					}
 				ImGui::EndCombo();
@@ -1234,7 +1205,6 @@ void ActorTab::UpdatePreview(int a)
 	if (const OrderedJson* list = List(body, "colliders"))
 		for (int i = 0; i < (int)list->size(); ++i)
 		{
-			// the open entry window shows its live values: the shape moves while the designer types
 			const bool live = m_entry.open && m_entry.list == "colliders" && m_entry.index == i;
 			const OrderedJson& e = live ? m_entry.entry : (*list)[i];
 			ModelPreview::ColliderShape s;
@@ -1281,12 +1251,11 @@ void ActorTab::ImportFbx(int a)
 		m_importMessage = "Import failed: " + message;
 		return;
 	}
-	// a clip id the actor does not use yet (the file name; _2, _3 ... when taken)
 	const OrderedJson* clips = List(Body(m_ws->At(a).doc), "clips");
 	const std::string base = FbxImport::ClipIdFor(fbx);
 	std::string id = base;
 	for (int n = 2; ClipIndex(a, id) >= 0; ++n) id = base + "_" + std::to_string(n);
-	bool known = false; // the same file imported again: its clip entry is already there, only the .anim was rewritten
+	bool known = false;
 	for (int i = 0; clips && i < (int)clips->size(); ++i) if (Str((*clips)[i], "file") == anim) { known = true; m_clip = i; }
 	if (!known)
 	{
@@ -1294,6 +1263,6 @@ void ActorTab::ImportFbx(int a)
 		EditList(a, Spec("clips"), [&](OrderedJson& list) { list.push_back(entry); });
 		m_clip = (int)List(Body(m_ws->At(a).doc), "clips")->size() - 1;
 	}
-	RescanAssets(); // the new .anim shows in the animation pickers too
+	RescanAssets();
 	m_importMessage = known ? "Re-imported \"" + id + "\"" : "Imported \"" + id + "\" (Save to keep it)";
 }

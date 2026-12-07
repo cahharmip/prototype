@@ -16,8 +16,6 @@ bool MeshRenderer::Load(std::string filename, std::string texturedirectory)
 
 Material& MeshRenderer::GetSlotMaterial(int slot)
 {
-	// R09d: a slot the material set doesn't have draws with the base material (same as Draw does), instead of a
-	// per-mesh Material that nothing shares or saves
 	if (slot <= 0 || slot >= (int)m_slotMaterials.size() || !m_slotMaterials[slot]) return *m_material;
 	return *m_slotMaterials[slot];
 }
@@ -33,7 +31,7 @@ void MeshRenderer::SetSlotMaterials(const std::vector<std::shared_ptr<Material>>
 bool MeshRenderer::SplitIntoSlots(const std::string& materialIdPath, int slotCount)
 {
 	if (m_meshData == nullptr || m_meshData->subMeshs.empty()) return false;
-	if (m_meshData->slotsSplit) return true; // cached model: a scene restart reuses the split data
+	if (m_meshData->slotsSplit) return true;
 	int w = 0, h = 0, ch = 0;
 	unsigned char* ids = stbi_load(materialIdPath.c_str(), &w, &h, &ch, 1);
 	if (!ids) return false;
@@ -47,15 +45,10 @@ bool MeshRenderer::SplitIntoSlots(const std::string& materialIdPath, int slotCou
 		return std::clamp((ids[y * w + x] + 50) / 100, 0, slotCount - 1);
 	};
 
-	// pieces: union-find over vertices; a triangle joins its 3 vertices
 	std::vector<unsigned int> parent(verts.size());
 	std::iota(parent.begin(), parent.end(), 0u);
 	auto find = [&](unsigned int a) { while (parent[a] != a) { parent[a] = parent[parent[a]]; a = parent[a]; } return a; };
-	// vertices at the same UV belong to the same piece even when the importer duplicated them (the FBX importer splits a
-	// vertex per face at normal / UV seams, so shared-index connectivity alone left ~1 triangle per piece)
 	{
-		// key = position AND uv: exactly the importer's duplicates. (UV alone also joined unrelated pieces that
-		// happened to share a UV, e.g. atlas corners, and the face lost its vote.)
 		std::unordered_map<uint64_t, unsigned int> firstAtUv;
 		for (unsigned int i = 0; i < (unsigned int)verts.size(); ++i)
 		{
@@ -72,7 +65,6 @@ bool MeshRenderer::SplitIntoSlots(const std::string& materialIdPath, int slotCou
 		unsigned int a = find(idx[t]), b = find(idx[t + 1]), c = find(idx[t + 2]);
 		parent[b] = a; parent[find(c)] = a;
 	}
-	// each triangle votes with the ID under its centre, weighted by its UV area (a big triangle counts more)
 	std::unordered_map<unsigned int, std::vector<float>> votes;
 	for (size_t t = 0; t + 2 < idx.size(); t += 3)
 	{
@@ -87,7 +79,6 @@ bool MeshRenderer::SplitIntoSlots(const std::string& materialIdPath, int slotCou
 	std::unordered_map<unsigned int, int> pieceSlot;
 	for (auto& [piece, v] : votes) pieceSlot[piece] = (int)(std::max_element(v.begin(), v.end()) - v.begin());
 
-	// rebuild: each original submesh becomes one submesh per slot it has triangles in
 	std::vector<unsigned int> newIdx;
 	std::vector<SubMesh> newSubs;
 	std::vector<int> trisPerSlot(slotCount, 0);
@@ -130,7 +121,6 @@ MeshRenderer::TrimResult MeshRenderer::RemoveTrianglesInside(const DirectX::XMFL
 		const DirectX::XMFLOAT3& p = m_meshData->vertices[i].position;
 		return p.x >= boxMin.x && p.x <= boxMax.x && p.y >= boxMin.y && p.y <= boxMax.y && p.z >= boxMin.z && p.z <= boxMax.z;
 	};
-	// all three corners, not the centre: a big floor triangle that merely passes under the box stays
 	const std::vector<unsigned int>& idx = m_meshData->indices;
 	std::vector<unsigned int> newIdx;
 	newIdx.reserve(idx.size());
@@ -148,7 +138,7 @@ MeshRenderer::TrimResult MeshRenderer::RemoveTrianglesInside(const DirectX::XMFL
 		part.indexNum = (unsigned int)newIdx.size() - part.indexBase;
 		if (part.indexNum > 0) newSubs.push_back(part);
 	}
-	if (dropped == 0) return {}; // nothing in the box: leave the index order as it was
+	if (dropped == 0) return {};
 	m_meshData->indices = std::move(newIdx);
 	m_meshData->subMeshs = std::move(newSubs);
 	return { false, dropped };
@@ -164,7 +154,6 @@ void MeshRenderer::SetGeometry(const VERTEX* vertices, UINT vertexCount, const U
 
 void MeshRenderer::Init(ID3D11Device* device)
 {
-	// Create Vertex Buffer -> Canvas for draw vertex
 	D3D11_BUFFER_DESC vbuffer_desc;
 	ZeroMemory(&vbuffer_desc, sizeof(vbuffer_desc));
 
@@ -175,7 +164,7 @@ void MeshRenderer::Init(ID3D11Device* device)
 
 	D3D11_SUBRESOURCE_DATA vData = {};
 	ZeroMemory(&vData, sizeof(D3D11_SUBRESOURCE_DATA));
-	vData.pSysMem = m_meshData->vertices.data(); //TODO: should loop for all vertices
+	vData.pSysMem = m_meshData->vertices.data();
 
 	HRESULT hr = device->CreateBuffer(&vbuffer_desc, &vData, m_pVBuffer.GetAddressOf());
 	if (FAILED(hr))
@@ -183,7 +172,6 @@ void MeshRenderer::Init(ID3D11Device* device)
 		MessageBox(nullptr, L"MeshRenderer: Create vertex Buffer failed", L"Error", MB_OK);
 	}
 
-	// Create Index Buffer -> Canvas to identify how to draw the 3D object
 	CD3D11_BUFFER_DESC iDesc = {};
 	ZeroMemory(&iDesc, sizeof(CD3D11_BUFFER_DESC));
 	iDesc.Usage = D3D11_USAGE_DEFAULT;
@@ -209,11 +197,9 @@ void MeshRenderer::Init(ID3D11Device* device)
 	CreateBoneBuffer(device);
 
 	if (!m_material) m_material = std::make_shared<Material>();
-	// render states for Draw
 	D3D11_RASTERIZER_DESC rd = {};
 	rd.FillMode = D3D11_FILL_SOLID;
-	rd.CullMode = D3D11_CULL_NONE; // the models' faces aren't all wound one way
-	// DepthClipEnable stays FALSE, as before R09b (the zeroed description)
+	rd.CullMode = D3D11_CULL_NONE;
 	device->CreateRasterizerState(&rd, &m_noCullState);
 	D3D11_BLEND_DESC bd = {};
 	bd.RenderTarget[0].BlendEnable = TRUE;
@@ -225,8 +211,6 @@ void MeshRenderer::Init(ID3D11Device* device)
 	bd.RenderTarget[0].BlendOpAlpha = D3D11_BLEND_OP_ADD;
 	bd.RenderTarget[0].RenderTargetWriteMask = D3D11_COLOR_WRITE_ENABLE_ALL;
 	device->CreateBlendState(&bd, &m_alphaBlendState);
-	// blended objects don't write depth: an invisible / see-through surface must not hide or z-fight with things
-	// near it (e.g. the transparent floor vs. the blob shadow just above it)
 	D3D11_DEPTH_STENCIL_DESC dsd = {};
 	dsd.DepthEnable = TRUE;
 	dsd.DepthWriteMask = D3D11_DEPTH_WRITE_MASK_ZERO;
@@ -236,11 +220,11 @@ void MeshRenderer::Init(ID3D11Device* device)
 
 void MeshRenderer::Draw(ID3D11DeviceContext* context, RenderPass pass)
 {
-	const bool depthOnly = pass == RenderPass::ShadowDepth; // R09: the pass is an argument, not a global flag
-	if (depthOnly && (m_useAlphaBlend || !m_castShadows)) return; // R02: see-through meshes (floor, blob) cast no shadow
-	if (!depthOnly) context->RSSetState(m_noCullState.Get()); // the shadow pass keeps its biased state
+	const bool depthOnly = pass == RenderPass::ShadowDepth;
+	if (depthOnly && (m_useAlphaBlend || !m_castShadows)) return;
+	if (!depthOnly) context->RSSetState(m_noCullState.Get());
 
-	if (depthOnly) {} // depth only: no blending to set
+	if (depthOnly) {}
 	else if (m_useAlphaBlend)
 	{
 		float blendFactor[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
@@ -276,12 +260,10 @@ void MeshRenderer::Draw(ID3D11DeviceContext* context, RenderPass pass)
 		context->VSSetConstantBuffers(SLOT_CB_BONES, 1, m_BoneBuffer.GetAddressOf());
 	}
 
-	// bind the base material's shader pair + parameters (slots rebind below)
 	if (m_material) m_material->Bind(context);
-	if (depthOnly) context->PSSetShader(nullptr, nullptr, 0); // R02: depth is all the shadow map needs
+	if (depthOnly) context->PSSetShader(nullptr, nullptr, 0);
 	else
 	{
-		// R05: t2 normal map, t3 specular map (nothing bound = the material's flags say off)
 		ID3D11ShaderResourceView* none = nullptr;
 		if (m_normalMap) m_normalMap->Bind(context, SLOT_TEX_NORMAL); else context->PSSetShaderResources(SLOT_TEX_NORMAL, 1, &none);
 		if (m_specularMap) m_specularMap->Bind(context, SLOT_TEX_SPECULAR); else context->PSSetShaderResources(SLOT_TEX_SPECULAR, 1, &none);
@@ -295,7 +277,6 @@ void MeshRenderer::Draw(ID3D11DeviceContext* context, RenderPass pass)
 
 	ID3D11ShaderResourceView* nullSRV = nullptr;
 
-	// SetGeometry meshes (floor, ...) have no submeshes: one draw, no texture
 	if (m_meshData->subMeshs.empty())
 	{
 		context->PSSetShaderResources(SLOT_TEX_BASE, 1, &nullSRV);
@@ -303,13 +284,9 @@ void MeshRenderer::Draw(ID3D11DeviceContext* context, RenderPass pass)
 		return;
 	}
 
-	// One draw per submesh with ITS material's texture. (Before: every texture was bound to slot 0 in a row,
-	// so the last one was used for the whole model, and an empty slot crashed.)
-	// An empty slot binds nothing: SampleBaseColor then falls back to the vertex color.
 	const Material* bound = m_material.get();
 	for (const SubMesh& sub : m_meshData->subMeshs)
 	{
-		// R07: the slot's material (its own shading model + params); depth-only keeps the base (same VS, no PS)
 		const Material* mat = (sub.slot > 0 && sub.slot < (int)m_slotMaterials.size() && m_slotMaterials[sub.slot])
 			? m_slotMaterials[sub.slot].get() : m_material.get();
 		if (!depthOnly && mat != bound && mat != nullptr) { mat->Bind(context); bound = mat; }
@@ -319,7 +296,6 @@ void MeshRenderer::Draw(ID3D11DeviceContext* context, RenderPass pass)
 		if (tex != nullptr) tex->Bind(context, SLOT_TEX_BASE);
 		else context->PSSetShaderResources(SLOT_TEX_BASE, 1, &nullSRV);
 
-		// the merged index buffer already holds global vertex indices (CreateMeshData adds the base), so baseVertex = 0
 		context->DrawIndexed(sub.indexNum, sub.indexBase, 0);
 	}
 }
@@ -343,5 +319,3 @@ bool MeshRenderer::CreateBoneBuffer(ID3D11Device* device)
 
 	return true;
 }
-
-

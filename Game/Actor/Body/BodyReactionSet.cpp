@@ -13,7 +13,7 @@ using nlohmann::json;
 namespace
 {
 	constexpr const char* kPushKey = "push";
-	constexpr float kSideSwingMax = 90.0f; // past 90 a side blow would carry the victim toward the attacker
+	constexpr float kSideSwingMax = 90.0f;
 
 	struct ReactionEntry
 	{
@@ -99,7 +99,6 @@ int BodyReactionSet::ClipFrames(HitReaction::Kind kind) const
 
 void BodyReactionSet::DrawTuningUI()
 {
-	// live: the next hit uses them; the actor file stays as it is
 	ImGui::SliderFloat("Side blow swing deg", &sideSwingDegrees, 0.0f, kSideSwingMax);
 	for (const std::unique_ptr<IActorBodyReaction>& reaction : reactions) reaction->DrawTuningUI();
 }

@@ -21,39 +21,37 @@ namespace
 	using TimelineFile::Track;
 	using namespace TimelineFile::Limits;
 
-	constexpr float kListWidth = 300.0f;   // the attack list on the left
-	constexpr float kSideWidth = 450.0f;   // the preview + the selected bar's panel on the right; the lanes take the rest
+	constexpr float kListWidth = 300.0f;
+	constexpr float kSideWidth = 450.0f;
 	constexpr float kPreviewHeight = 380.0f;
 	constexpr float kPanelGap = 1.0f;
-	constexpr float kLabelWidth = 190.0f;  // the lane names column
+	constexpr float kLabelWidth = 190.0f;
 	constexpr float kRulerHeight = 30.0f;
 	constexpr float kLaneHeight = 30.0f;
 	constexpr float kSectionHeight = 30.0f;
-	constexpr float kBarInset = 4.0f;      // a bar's gap to its lane's edges
+	constexpr float kBarInset = 4.0f;
 	constexpr float kRounding = 4.0f;
-	constexpr float kMinLabelSpacing = 46.0f; // pixels between two ruler numbers
-	constexpr float kMinTextWidth = 24.0f;    // a bar narrower than this shows no text (only its tooltip)
-	constexpr float kEdgeGrab = 6.0f;      // pixels at a bar's ends that resize it instead of moving it
+	constexpr float kMinLabelSpacing = 46.0f;
+	constexpr float kMinTextWidth = 24.0f;
+	constexpr float kEdgeGrab = 6.0f;
 	constexpr float kBarAlpha = 0.88f;
-	constexpr float kFadeAlpha = 0.42f;    // the part of a clip that crossfades in from the one before it
-	constexpr float kTrimAlpha = 0.16f;    // the cut-off rest of a trimmed clip, behind its bar
+	constexpr float kFadeAlpha = 0.42f;
+	constexpr float kTrimAlpha = 0.16f;
 	constexpr float kHoverLineAlpha = 0.45f;
-	constexpr float kRulerRoom = 0.12f;    // the ruler runs this far past the length, so a clip can be dragged past it
+	constexpr float kRulerRoom = 0.12f;
 	constexpr size_t kUndoSteps = 200;
-	constexpr int kNewBarFrames = 10;      // a new bar's length
-	// how much a number moves per pixel dragged on its field
+	constexpr int kNewBarFrames = 10;
 	constexpr float kReachDragStep = 0.01f, kGainDragStep = 0.005f, kStepDragStep = 0.005f, kSpeedDragStep = 0.01f, kVfxDragStep = 0.01f;
 
-	// one colour per type of lane, from the editor palette, so a lane's type reads before its name
 	const ImVec4& ColourOf(Type type)
 	{
 		switch (type)
 		{
-		case Type::Hitbox: return EditorStyle::kChipMode; // not the error red: a hitbox is not a problem
+		case Type::Hitbox: return EditorStyle::kChipMode;
 		case Type::Tracking: return EditorStyle::kChipAttribute;
-		case Type::Param: return EditorStyle::kChipCurrent; // a value of the current state, as in the Behavior tab
-		case Type::Vfx: return EditorStyle::kChipEvent; // something that happens once, like an event chip
-		case Type::BodyReaction: return EditorStyle::kChipInput; // the body's own answer to the hit
+		case Type::Param: return EditorStyle::kChipCurrent;
+		case Type::Vfx: return EditorStyle::kChipEvent;
+		case Type::BodyReaction: return EditorStyle::kChipInput;
 		default: return EditorStyle::kChipEffect;
 		}
 	}
@@ -90,7 +88,6 @@ namespace
 		return end;
 	}
 
-	// the clip that `index` crossfades in from: the latest-starting earlier clip still playing at its start
 	int FadeFrom(const Doc& d, size_t index)
 	{
 		const Clip& c = d.clips[index];
@@ -113,18 +110,14 @@ namespace
 		}
 	}
 
-	// every string in a JSON value, for the hit names other files use
 	void Strings(const nlohmann::json& j, std::vector<std::string>& out)
 	{
 		if (j.is_string()) out.push_back(j.get<std::string>());
 		else if (j.is_array() || j.is_object()) for (const auto& v : j) Strings(v, out);
 	}
 
-	// std::clamp with bounds that can cross (a bar that starts past a shortened length, a clip whose .anim is gone):
-	// the low bound wins, and the file check reports what is out of range, instead of an invalid-bounds assert
 	int Within(int v, int lo, int hi) { return std::clamp(v, lo, (std::max)(lo, hi)); }
 
-	// a text field on a std::string, any length (ImGui grows the string through the resize callback)
 	bool InputString(const char* id, const char* hint, std::string& text)
 	{
 		auto grow = [](ImGuiInputTextCallbackData* d)
@@ -200,19 +193,15 @@ void TimelineTab::DropGoneActors()
 
 void TimelineTab::FollowSelection()
 {
-	DropGoneActors(); // an editor Reload or the undo of an add can take an actor away
+	DropGoneActors();
 	const int a = m_ws->Selected();
 	const std::string id = a >= 0 ? m_ws->At(a).Id() : std::string();
-	// an actor added in the Actor tab and not saved yet has no file: no body to read (the game has none either)
 	const std::string file = a >= 0 && m_ws->At(a).OnDisk() ? m_ws->At(a).path : std::string();
 	if (m_followed && id == m_actorId)
 	{
-		// its file saved (the Actor tab's Save, or outside the editor): the body is read again and the timelines are
-		// checked against it, as the game would load them now
 		if (file != m_actorFile || SaveTimeOf(file) != m_actorSaveTime) { m_actorFile = file; Reload(); }
 		return;
 	}
-	// the list on screen is kept whole, not only its unsaved files: picked again, it opens on the file it showed
 	if (m_followed) m_kept[m_actorId] = { std::move(m_entries), m_selected };
 	m_followed = true;
 	m_entries.clear();
@@ -230,23 +219,21 @@ void TimelineTab::FollowSelection()
 	m_frameAccum = 0.0f;
 	m_playing = false;
 	EndDrag();
-	Reload(); // the files may have changed while another actor was on screen; its unsaved changes stay
+	Reload();
 }
 
 void TimelineTab::ReadBody()
 {
-	// the actor's body as the game reads it (same parser): its clips are what a file may name, its attack colliders
-	// the boxes (the registry's motions are the tracking)
 	std::vector<std::string> problems;
 	m_body = {};
 	m_actorJson = nlohmann::json();
 	m_offer = ActorTimelines::OfferOf(m_body, m_actorId);
 	m_offer.reactions = ActorTimelines::ReactionsOf(m_actorJson);
 	m_actorSaveTime = SaveTimeOf(m_actorFile);
-	if (m_actorFile.empty()) return; // no actor, or one never saved: nothing is refused, the tab lists none
+	if (m_actorFile.empty()) return;
 	{
 		std::ifstream in(m_actorFile, std::ios::binary);
-		m_actorJson = nlohmann::json::parse(in, nullptr, false); // a broken file: no state plays anything (the Actor tab says why)
+		m_actorJson = nlohmann::json::parse(in, nullptr, false);
 	}
 	if (!ActorBody::ParseBodyFile(m_actorFile, m_body, problems))
 	{
@@ -269,7 +256,7 @@ TimelineFile::Offer TimelineTab::OfferFor(const std::string& name) const
 
 void TimelineTab::Reload()
 {
-	ReadBody(); // the actor file may have changed since the last load, like the attack files
+	ReadBody();
 	const std::string keep = Selected() != nullptr ? Selected()->name : "";
 	std::vector<Entry> old;
 	old.swap(m_entries);
@@ -283,12 +270,11 @@ void TimelineTab::Reload()
 		e.diskText = TimelineFile::ToText(e.disk);
 		e.doc = e.disk;
 		for (Entry& o : old)
-			if (o.name == e.name && o.Dirty()) { e.doc = o.doc; e.undo = o.undo; ++kept; } // unsaved work is never dropped by a reload
+			if (o.name == e.name && o.Dirty()) { e.doc = o.doc; e.undo = o.undo; ++kept; }
 		e.text = TimelineFile::ToText(e.doc);
 		e.committed = e.doc;
 		m_entries.push_back(e);
 	}
-	// a new timeline not saved yet has no file to read back: it stays as it is
 	for (Entry& o : old)
 		if (o.diskText.empty() && o.Dirty() && std::none_of(m_entries.begin(), m_entries.end(), [&](const Entry& e) { return e.name == o.name; }))
 			m_entries.push_back(o);
@@ -299,8 +285,7 @@ void TimelineTab::Reload()
 		if (file.path().extension() != ".json") continue;
 		std::ifstream in(file.path());
 		const nlohmann::json j = nlohmann::json::parse(in, nullptr, false);
-		if (j.is_discarded()) continue; // that file's own loader reports it
-		// a file about another actor's timelines names none of this actor's hits
+		if (j.is_discarded()) continue;
 		if (const std::string whose = ActorTimelines::ActorOfTuning(j); !whose.empty() && whose != m_actorId) continue;
 		std::vector<std::string> texts;
 		Strings(j, texts);
@@ -315,13 +300,10 @@ void TimelineTab::Reload()
 std::vector<std::string> TimelineTab::ProblemsOf(const Entry& e) const
 {
 	std::vector<std::string> problems;
-	// 1. the file, through the game's own check, on the exact text Save would write
 	TimelineFile::Doc read;
 	TimelineFile::CheckText(TimelineFile::ToText(e.doc), OfferFor(e.name), read, problems);
 	if (!problems.empty()) return problems;
 
-	// 2. a hit other data names ("<attack>.<hit>": the Director's rows, the impacts) must still exist, or the game
-	// refuses that file at its next start
 	const std::string prefix = e.name + ".";
 	for (const auto& [file, n] : m_tuningTexts)
 	{
@@ -347,7 +329,6 @@ void TimelineTab::Commit()
 	const std::string text = TimelineFile::ToText(e->doc);
 	const bool gesture = m_drag != Drag::None || ImGui::IsAnyItemActive();
 	if (text != e->text) Refresh(*e);
-	// one undo step per gesture (a whole drag, a typed number), taken when it ends
 	if (!gesture && TimelineFile::ToText(e->committed) != text)
 	{
 		e->undo.push_back(e->committed);
@@ -392,8 +373,6 @@ std::string TimelineTab::DirtyActors() const
 	return names;
 }
 
-// ---- edits ------------------------------------------------------------------------------------------------------
-
 void TimelineTab::SelectTrack(int index) { m_track = index; m_clip = -1; }
 void TimelineTab::SelectClip(int index) { m_clip = index; m_track = -1; }
 
@@ -430,8 +409,6 @@ void TimelineTab::BeginDrag(Drag mode, bool clip, int index, int frame)
 	else { const Track& t = e->doc.tracks[index]; m_dragStart0 = t.start; m_dragEnd0 = t.end; }
 }
 
-// the playground's drag rules: a clip's left edge trims its first frame (its content stays where it is), its right
-// edge its last; a track's edges set its start / end; the playhead follows what moved, so the preview shows it
 void TimelineTab::DragTo(int f)
 {
 	Entry* e = Current();
@@ -465,7 +442,7 @@ void TimelineTab::DragTo(int f)
 			m_frame = t.start;
 		}
 		else if (m_drag == Drag::Start) { t.start = Within(f, 0, t.end - 1); m_frame = t.start; }
-		else if (m_drag == Drag::End) { SetBarEnd(f); m_frame = t.end - 1; } // the LAST frame it is on
+		else if (m_drag == Drag::End) { SetBarEnd(f); m_frame = t.end - 1; }
 	}
 	SetFrame(m_frame);
 }
@@ -498,8 +475,6 @@ void TimelineTab::AddTrack(Type type)
 	else if (type == Type::Tracking)
 	{
 		t.id = UniqueId(e->doc, "track");
-		// the motion and numbers of a tracking bar that already exists (this attack's first, else any attack's): a
-		// starting point the game accepts, never numbers made up here; no bar anywhere: the registry's first motion
 		std::vector<const Doc*> docs{ &e->doc };
 		for (const Entry& o : m_entries) docs.push_back(&o.disk);
 		const Track* from = nullptr;
@@ -513,7 +488,7 @@ void TimelineTab::AddTrack(Type type)
 	{
 		t.id = UniqueId(e->doc, "value");
 		const std::vector<std::string> params = OfferFor(e->name).params;
-		t.param = params.empty() ? std::string() : params.front(); // none: the check says no state plays this file
+		t.param = params.empty() ? std::string() : params.front();
 	}
 	else if (type == Type::Vfx)
 	{
@@ -539,7 +514,7 @@ void TimelineTab::DuplicateTrack(int index)
 	Track copy = e->doc.tracks[index];
 	copy.id = UniqueId(e->doc, (copy.id + "_").c_str());
 	e->doc.tracks.insert(e->doc.tracks.begin() + index + 1, copy);
-	SelectTrack(index + 1); // the copy: it is the one the next edit is meant for
+	SelectTrack(index + 1);
 	m_status = "Duplicated as " + copy.id;
 }
 
@@ -557,7 +532,7 @@ void TimelineTab::AddClip(const std::string& clip)
 	Entry* e = Current();
 	const int frames = m_offer.clipFrames(clip);
 	if (e == nullptr || !e->Editable() || frames <= 0) return;
-	Clip c{ clip, ClipsEnd(e->doc), 0, frames }; // right after the last clip
+	Clip c{ clip, ClipsEnd(e->doc), 0, frames };
 	e->doc.clips.push_back(c);
 	SelectClip((int)e->doc.clips.size() - 1);
 	m_status = "Added " + clip + " (" + std::to_string(frames) + " frames) at frame " + std::to_string(c.start);
@@ -581,13 +556,11 @@ void TimelineTab::DeleteSelected()
 void TimelineTab::Undo()
 {
 	Entry* e = Current();
-	// mid-drag the next mouse move would write the dragged bar over the undone doc: undo once the drag is over
 	if (e == nullptr || e->undo.empty() || m_drag != Drag::None) return;
 	const std::string selected = SelectedTrack() != nullptr ? SelectedTrack()->id : "";
 	e->doc = e->undo.back();
 	e->undo.pop_back();
 	e->committed = e->doc;
-	// the same bar stays selected (by its id), not whatever bar now sits at its old place in the list
 	m_track = -1;
 	for (int i = 0; i < (int)e->doc.tracks.size(); ++i) if (!selected.empty() && e->doc.tracks[i].id == selected) m_track = i;
 	m_clip = m_clip < (int)e->doc.clips.size() ? m_clip : -1;
@@ -599,7 +572,7 @@ void TimelineTab::Revert()
 {
 	Entry* e = Current();
 	if (e == nullptr || !e->Dirty()) return;
-	e->undo.push_back(e->doc); // a revert can be undone
+	e->undo.push_back(e->doc);
 	e->doc = e->disk;
 	e->committed = e->doc;
 	m_track = m_clip = -1;
@@ -620,11 +593,9 @@ bool TimelineTab::Save()
 		Debug::Log(msg);
 		return false;
 	}
-	// written whole to <file>.tmp, then put in the file's place in one step: the game's save-time check never reads a
-	// half-written file, and a failed write leaves the old file as it was. The game watches only the .timeline names.
 	const std::string tmp = e->path + ".tmp";
 	std::error_code dirError;
-	std::filesystem::create_directories(std::filesystem::path(e->path).parent_path(), dirError); // an actor's first timeline
+	std::filesystem::create_directories(std::filesystem::path(e->path).parent_path(), dirError);
 	{
 		std::ofstream out(tmp, std::ios::binary | std::ios::trunc);
 		out << e->text;
@@ -634,7 +605,6 @@ bool TimelineTab::Save()
 	if (!MoveFileExW(Debug::ToWideString(tmp.c_str()).c_str(), Debug::ToWideString(e->path.c_str()).c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
 	{
 		DeleteFileA(tmp.c_str());
-		// the game may be reading the file this instant: the old file is untouched, a second Save goes through
 		m_status = "Could not replace " + e->path + " (in use?): nothing changed, press Save again";
 		return false;
 	}
@@ -645,8 +615,6 @@ bool TimelineTab::Save()
 	Debug::Log(Debug::ToWideString(("Timeline tab: saved " + e->path + " (written to " + tmp + ", then put in its place)\n").c_str()));
 	return true;
 }
-
-// ---- playback ---------------------------------------------------------------------------------------------------
 
 float TimelineTab::SpeedAt(const Entry& e, int frame) const
 {
@@ -662,7 +630,6 @@ void TimelineTab::Tick(float seconds)
 	FollowSelection();
 	const Entry* e = Selected();
 	if (e == nullptr || !m_playing || e->doc.length <= 0) return;
-	// the timeline's own clock: 60 timeline frames a second at speed 1, as the game plays it with no slow motion
 	m_frameAccum += seconds * 60.0f * SpeedAt(*e, m_frame);
 	while (m_frameAccum >= 1.0f)
 	{
@@ -680,7 +647,7 @@ int TimelineTab::LaneFrames(const Entry& e) const
 void TimelineTab::HandleKeys()
 {
 	const ImGuiIO& io = ImGui::GetIO();
-	if (io.WantTextInput) return; // typing a number: the keys belong to the field
+	if (io.WantTextInput) return;
 	Entry* e = Current();
 	if (e == nullptr) return;
 	if (io.KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_S)) Save();
@@ -693,19 +660,17 @@ void TimelineTab::HandleKeys()
 	if (ImGui::IsKeyPressed(ImGuiKey_Delete) || ImGui::IsKeyPressed(ImGuiKey_Backspace)) DeleteSelected();
 	if (Track* t = SelectedTrack(); t != nullptr && e->Editable())
 	{
-		if (ImGui::IsKeyPressed(ImGuiKey_LeftBracket)) t->start = (std::min)(m_frame, t->end - 1);       // [ : starts here
-		if (ImGui::IsKeyPressed(ImGuiKey_RightBracket)) t->end = (std::max)(m_frame + 1, t->start + 1); // ] : its last frame is here
+		if (ImGui::IsKeyPressed(ImGuiKey_LeftBracket)) t->start = (std::min)(m_frame, t->end - 1);
+		if (ImGui::IsKeyPressed(ImGuiKey_RightBracket)) t->end = (std::max)(m_frame + 1, t->start + 1);
 	}
 }
-
-// ---- drawing ----------------------------------------------------------------------------------------------------
 
 void TimelineTab::Draw(ImVec2 origin, ImVec2 size)
 {
 	FollowSelection();
 	HandleKeys();
 	const float middleWidth = size.x - kListWidth - kSideWidth - 2 * kPanelGap;
-	EditorStyle::Hairlines(origin, ImVec2(origin.x + size.x - kSideWidth, origin.y + size.y)); // not under the preview: it would cover the model
+	EditorStyle::Hairlines(origin, ImVec2(origin.x + size.x - kSideWidth, origin.y + size.y));
 
 	ImGui::PushStyleColor(ImGuiCol_WindowBg, EditorStyle::kPanel);
 	ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(16, 14));
@@ -756,7 +721,6 @@ std::string TimelineTab::NoTimelinesHint() const
 
 void TimelineTab::DrawList(ImVec2 size)
 {
-	// the editor's one selected actor: picking another here picks it in every tab
 	EditorStyle::SectionTitle("Actor");
 	if (std::string chosen; ActorPicker("##actor", *m_ws, -1, chosen)) SelectActor(chosen);
 	ImGui::Dummy(ImVec2(0, 8));
@@ -817,14 +781,12 @@ void TimelineTab::DrawProblems(const Entry& e)
 
 void TimelineTab::DrawBody(Entry& e, ImVec2 size)
 {
-	// title row: the attack, its unsaved marker, the file actions on the right
 	ImGui::PushFont(EditorStyle::GetFonts().title);
 	ImGui::TextUnformatted(e.Editable() ? e.doc.displayName.c_str() : e.name.c_str());
 	ImGui::PopFont();
 	if (e.Dirty()) { ImGui::SameLine(0, 12); EditorStyle::Chip("unsaved", EditorStyle::kWarn); }
 	const float buttons = 4 * 86.0f + 3 * ImGui::GetStyle().ItemSpacing.x;
 	ImGui::SameLine(size.x - buttons);
-	// the selected bar or clip (the Delete key does the same); up here so it is found without scrolling the inspector
 	ImGui::BeginDisabled(!e.Editable() || (SelectedTrack() == nullptr && SelectedClip() == nullptr));
 	if (ImGui::Button("Delete", ImVec2(86, 0))) DeleteSelected();
 	ImGui::EndDisabled();
@@ -878,7 +840,6 @@ void TimelineTab::DrawLanes(Entry& e)
 	const int length = (std::max)(d.length, 1);
 	if (m_drag == Drag::None) m_laneFrames = LaneFrames(e);
 
-	// the rows: a heading, the clips (file order), a heading, the tracks (file order)
 	struct Row { bool section = false; std::string label, sub; bool clip = false; int index = -1; };
 	std::vector<Row> rows;
 	rows.push_back({ true, "Animation", "clips in a row" });
@@ -908,12 +869,10 @@ void TimelineTab::DrawLanes(Entry& e)
 	const float lineH = ImGui::GetTextLineHeight();
 	ImFont* heading = EditorStyle::GetFonts().heading != nullptr ? EditorStyle::GetFonts().heading : ImGui::GetFont();
 
-	// the canvas takes the mouse (one item for the whole lane area)
 	ImGui::InvisibleButton("##lane_canvas", ImVec2(width, (std::max)(height, 1.0f)));
 	const bool hovered = ImGui::IsItemHovered();
 	const ImVec2 mouse = ImGui::GetIO().MousePos;
 
-	// past the timeline's length: darker, so a clip dragged out there reads as outside
 	dl->AddRectFilled(ImVec2(X((float)length), origin.y), ImVec2(x0 + laneW, origin.y + height), ImGui::GetColorU32(EditorStyle::kRowAlt));
 	const int step = RulerStep(ppf);
 	const int minor = step >= 5 && step / 5 * ppf >= 6.0f ? step / 5 : step;
@@ -940,7 +899,6 @@ void TimelineTab::DrawLanes(Entry& e)
 		dl->PopClipRect();
 	};
 
-	// rows, and what the mouse is over
 	std::string tip;
 	int hoverIndex = -1;
 	bool hoverClip = false;
@@ -978,7 +936,6 @@ void TimelineTab::DrawLanes(Entry& e)
 		{
 			const Clip& c = d.clips[r.index];
 			s = c.start; en = c.End();
-			// the whole source clip, faint: what the trim cut off
 			const int source = m_offer.clipFrames(c.clip);
 			if (source > 0)
 				dl->AddRectFilled(ImVec2((std::max)(x0, X((float)(c.start - c.clipIn))), y + kBarInset + 3), ImVec2((std::min)(x0 + laneW, X((float)(c.start - c.clipIn + source))), y + h - kBarInset - 3),
@@ -1005,7 +962,7 @@ void TimelineTab::DrawLanes(Entry& e)
 			s = t.start; en = t.end;
 			const ImVec2 a(X((float)s), y + kBarInset), b(X((float)en), y + h - kBarInset);
 			dl->AddRectFilled(a, b, ImGui::GetColorU32(EditorStyle::WithAlpha(ColourOf(t.type), kBarAlpha)), kRounding);
-			if (t.type == Type::Tracking) dl->AddLine(ImVec2(a.x, b.y - 1), ImVec2(b.x, a.y + 1), ImGui::GetColorU32(EditorStyle::WithAlpha(EditorStyle::kOnFill, 0.5f)), 1.5f); // t ramps 0 -> 1
+			if (t.type == Type::Tracking) dl->AddLine(ImVec2(a.x, b.y - 1), ImVec2(b.x, a.y + 1), ImGui::GetColorU32(EditorStyle::WithAlpha(EditorStyle::kOnFill, 0.5f)), 1.5f);
 			const std::string text = t.type == Type::Hitbox ? "hit " + std::to_string(s) + "-" + std::to_string(en)
 				: t.type == Type::Tracking ? Metres(t.reach.reach) + "  " + std::to_string(s) + "-" + std::to_string(en)
 				: t.type == Type::Param ? t.param + " " + std::to_string(s) + "-" + std::to_string(en)
@@ -1025,7 +982,6 @@ void TimelineTab::DrawLanes(Entry& e)
 				if (!t.note.empty()) tip += "\n" + t.note;
 			}
 		}
-		// the mouse: an edge resizes, the middle moves, the empty lane scrubs
 		if (rowHovered && mouse.x >= x0 - kEdgeGrab)
 		{
 			hoverMode = Drag::Scrub;
@@ -1041,7 +997,6 @@ void TimelineTab::DrawLanes(Entry& e)
 	}
 	if (hovered && mouse.y < origin.y + kRulerHeight && mouse.x >= x0) hoverMode = Drag::Scrub;
 
-	// the playhead
 	const float phx = X((float)m_frame + 0.5f);
 	dl->AddLine(ImVec2(phx, origin.y), ImVec2(phx, origin.y + height), ImGui::GetColorU32(kPlayheadColour), 2.0f);
 	dl->AddTriangleFilled(ImVec2(phx - 6, origin.y), ImVec2(phx + 6, origin.y), ImVec2(phx, origin.y + 9), ImGui::GetColorU32(kPlayheadColour));
@@ -1066,7 +1021,6 @@ void TimelineTab::DrawLanes(Entry& e)
 		if (m_drag == Drag::None) ImGui::SetTooltip("frame %d%s%s", f, tip.empty() ? "" : "\n", tip.c_str());
 	}
 
-	// the legend: a lane's colour is its type
 	ImGui::Dummy(ImVec2(0, 6));
 	auto key = [](const char* text, const ImVec4& colour)
 	{
@@ -1090,19 +1044,16 @@ void TimelineTab::DrawLanes(Entry& e)
 
 void TimelineTab::DrawPreview(const Entry* e, ImVec2 pos, ImVec2 size)
 {
-	// the selected actor's own model, materials and scale; a refused body (or no actor) shows nothing
 	m_preview.SetModel(m_body.model, m_body.materials, m_body.scale);
 	const Doc none;
 	const Doc& doc = e != nullptr ? e->doc : none;
 	std::vector<ModelPreview::TimelineClip> clips;
 	for (const Clip& c : doc.clips)
 		if (const char* file = ClipFileOf(m_body, c.clip)) clips.push_back({ file, c.start, c.clipIn, c.clipOut });
-	// no timeline to play: it stands in its stand clip, as the Actor tab shows it
 	if (e == nullptr)
 		if (const char* file = ClipFileOf(m_body, m_body.standClip)) clips.push_back({ file, 0, 0, -1 });
 	m_preview.ShowTimeline(clips, (float)m_frame);
 
-	// the attack boxes on at this frame (the selected hitbox bar's box faint when it is off), the actor's own shapes
 	std::vector<ModelPreview::ColliderShape> shapes;
 	std::string on;
 	for (const std::string& box : m_offer.hitboxes)
@@ -1117,7 +1068,7 @@ void TimelineTab::DrawPreview(const Entry* e, ImVec2 pos, ImVec2 size)
 		}
 		if (!active && !selected) continue;
 		auto s = std::find_if(m_body.colliders.begin(), m_body.colliders.end(), [&](const ActorBody::ColliderDef& d) { return d.id == box; });
-		if (s == m_body.colliders.end()) continue; // the game refuses that body: nothing to draw
+		if (s == m_body.colliders.end()) continue;
 		ModelPreview::ColliderShape c;
 		c.bone = s->onLimb ? s->from : s->Between() ? s->betweenA : s->bone;
 		c.joint = s->joint;
@@ -1136,7 +1087,6 @@ void TimelineTab::DrawPreview(const Entry* e, ImVec2 pos, ImVec2 size)
 	}
 	m_preview.SetColliders(shapes);
 
-	// tracking: the reach of the selected tracking bar, else of the one running at this frame
 	const Track* reach = nullptr;
 	if (const Track* t = SelectedTrack(); t != nullptr && t->type == Type::Tracking) reach = t;
 	for (const Track& t : doc.tracks)
@@ -1148,7 +1098,7 @@ void TimelineTab::DrawPreview(const Entry* e, ImVec2 pos, ImVec2 size)
 
 	ImDrawList* dl = ImGui::GetWindowDrawList();
 	dl->AddRectFilled(pos, ImVec2(pos.x + size.x, pos.y + 40), ImGui::GetColorU32(EditorStyle::kViewportBar));
-	ImGui::PushStyleColor(ImGuiCol_Text, EditorStyle::kViewportText); // the overlay sits on the dark render, not on a panel
+	ImGui::PushStyleColor(ImGuiCol_Text, EditorStyle::kViewportText);
 	ImGui::SetCursorScreenPos(ImVec2(pos.x + 14, pos.y + 9));
 	ImGui::PushFont(EditorStyle::GetFonts().heading);
 	ImGui::Text("Preview  frame %d", m_frame);
@@ -1229,7 +1179,6 @@ void TimelineTab::DrawTrackInspector(Entry& e, Track& t)
 	ImGui::Text("On %s; the end frame is the first one off", Frames(t.start, t.end).c_str());
 	ImGui::PopStyleColor();
 
-	// the names come from the actor file (its attack colliders) and the motion registry, as the game binds them
 	auto pick = [](const char* label, std::string& value, const std::vector<std::string>& names)
 	{
 		ImGui::SetNextItemWidth(200);
@@ -1255,7 +1204,6 @@ void TimelineTab::DrawTrackInspector(Entry& e, Track& t)
 		const MotionDef* motion = MotionRegistry::Find(t.tracking);
 		if (motion != nullptr) EditorStyle::Hint(motion->description.c_str());
 		else EditorStyle::Hint(("\"" + t.tracking + "\" is not a registered motion: pick one above (Save refuses it).").c_str());
-		// a number the motion does not read stays in the file as it is, greyed out here
 		auto number = [&](MotionNumber n, const char* label, float* value, float step, float lo, float hi, const char* format, const char* hint)
 		{
 			const bool reads = motion != nullptr && motion->Reads(n);
@@ -1323,7 +1271,6 @@ void TimelineTab::DrawClipInspector(Entry& e, Clip& c)
 	ImGui::Text("Timeline %d-%d plays clip frames %d-%d (of %d)", c.start, c.End(), c.clipIn, c.clipOut, source);
 	ImGui::PopStyleColor();
 
-	// the clip before this one (by start)
 	int prev = -1;
 	for (size_t i = 0; i < e.doc.clips.size(); ++i)
 		if ((int)i != m_clip && e.doc.clips[i].start < c.start && (prev < 0 || e.doc.clips[i].start > e.doc.clips[prev].start)) prev = (int)i;
@@ -1349,7 +1296,6 @@ void TimelineTab::DrawClipInspector(Entry& e, Clip& c)
 bool TimelineTab::NewTimeline(const std::string& name, std::string& error)
 {
 	if (m_actorId.empty()) { error = "Pick an actor first."; return false; }
-	// the file name: letters, digits and _ (other characters become _), the name as typed is its display name
 	std::string id;
 	for (char c : name) id += (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ? c : '_';
 	if (id.empty() || name.find_first_not_of(' ') == std::string::npos) { error = "Give it a name."; return false; }
@@ -1361,7 +1307,6 @@ bool TimelineTab::NewTimeline(const std::string& name, std::string& error)
 	}
 	TimelineFile::Doc doc;
 	doc.displayName = name;
-	// the actor's stand animation as its first clip (any clip when it names none): a timeline plays at least one
 	std::string clip = m_body.standClip;
 	if (clip.empty() && !m_body.clips.empty()) clip = m_body.clips.front().id;
 	const int frames = clip.empty() ? 0 : m_offer.clipFrames(clip);
@@ -1372,7 +1317,7 @@ bool TimelineTab::NewTimeline(const std::string& name, std::string& error)
 	e.path = path;
 	e.doc = doc;
 	e.committed = doc;
-	e.text = TimelineFile::ToText(doc); // diskText stays empty: a file never saved, so it shows as unsaved
+	e.text = TimelineFile::ToText(doc);
 	m_entries.push_back(e);
 	Select(id);
 	if (Entry* added = Current()) Refresh(*added);

@@ -34,10 +34,9 @@ class AnimationData
 {
 public:
     std::string animationName;
-    double duration = 0.0;        // length in timeline frames (Timeline are build from this)
-    double durationSeconds = 0.0; // real length of the clip
+    double duration = 0.0;
+    double durationSeconds = 0.0;
 
-    // Same result as the old FBX import path, from keys that are already in memory (.anim files from the animation editor)
     void CreateFromChannels(std::vector<BoneChannel> channels, double clipSeconds, const MeshData* meshData = nullptr);
     const AnimationFrame& GetBakedFrame(int frame) const;
 
@@ -45,7 +44,6 @@ public:
 
     const AnimationFrame& SampleFrame(float frame, AnimationFrame& scratch) const;
 
-    // a clip's length in timeline frames: what CreateFromChannels gives `duration`, for readers that only need the length
     static int FrameCount(double clipSeconds);
     static void BlendPose(const AnimationFrame& a, const AnimationFrame& b, float weight, AnimationFrame& out);
     

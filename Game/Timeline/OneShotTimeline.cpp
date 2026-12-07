@@ -3,7 +3,6 @@
 
 namespace
 {
-	// the timeline is as long as the part of the clip it plays
 	int PartLength(const char* clipName, int clipIn, int clipOut)
 	{
 		int end = clipOut < 0 ? (int)ResourceManager::GetInstance().GetAnimationData(clipName).duration : clipOut;
@@ -14,7 +13,7 @@ namespace
 OneShotTimeline::OneShotTimeline(Animator* animator, const char* clipName, int clipIn, int clipOut)
 	: Timeline(PartLength(clipName, clipIn, clipOut))
 {
-	isLooping = false; // play once, then hold the last frame (IsFinished() becomes true)
+	isLooping = false;
 
 	AnimationTimelineTrack* animTrack = new AnimationTimelineTrack(animator);
 	animTrack->AddClip(&ResourceManager::GetInstance().GetAnimationData(clipName), 0, clipIn, clipOut);

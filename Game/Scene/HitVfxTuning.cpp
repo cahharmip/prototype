@@ -7,7 +7,6 @@ using nlohmann::json;
 
 namespace
 {
-	// the file's keys of the rows, in HitWeight::Index order
 	const char* const kWeightKeys[HitWeight::kCount] = { "light", "medium", "heavy", "counter", "finisher" };
 	constexpr float kScaleMin = 0.1f, kScaleMax = 4.0f;
 }
@@ -20,7 +19,7 @@ void HitVfxTuning::Read(DataReader& section)
 		DataReader row = table.Child(kWeightKeys[weight]);
 		row.Text("effect", rows[weight].effect);
 		row.Number("scale", rows[weight].scale, kScaleMin, kScaleMax);
-		row.Text("splash", rows[weight].splash); // "" = no splash for this weight
+		row.Text("splash", rows[weight].splash);
 		row.Number("splashScale", rows[weight].splashScale, kScaleMin, kScaleMax);
 	}
 	section.Number("sparkEmissive", sparkEmissive, 0.5f, 30.0f);

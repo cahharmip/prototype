@@ -1,6 +1,5 @@
 #include "EnemyTask.h"
 
-// Hurt: its stagger gauge broke; done when the clip has played (a new break restarts the clip, not the state).
 namespace
 {
 	class EnemyHurtTask : public EnemyTask
@@ -23,7 +22,7 @@ namespace
 	private:
 		struct Tuning
 		{
-			std::string timeline; // the state timeline it plays
+			std::string timeline;
 		} m_tuning;
 	};
 }

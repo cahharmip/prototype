@@ -3,9 +3,6 @@
 #include "../Body/ActorBody.h"
 #include <utility>
 
-// What the enemy's Tasks share: the body they drive (an actor body with a controller, its actor file's "controller"),
-// and the state timelines named in the state's tuning (one of the timelines its file's "timelines" says its states
-// play, checked when the body is bound).
 class EnemyTask : public Task
 {
 public:
@@ -32,5 +29,5 @@ protected:
 	ActorBody* m_enemy = nullptr;
 
 private:
-	std::vector<std::pair<std::string, std::string>> m_namedTimelines; // tuning key, timeline name
+	std::vector<std::pair<std::string, std::string>> m_namedTimelines;
 };

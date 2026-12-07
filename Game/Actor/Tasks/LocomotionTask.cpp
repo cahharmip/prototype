@@ -7,9 +7,6 @@
 #include "../../Timeline/ClipTimeline.h"
 #include <cmath>
 
-// Moving: run where the stick points (camera relative), at the actor's moveSpeed attribute (effects multiply it,
-// D-42). Free: the run clip, facing the way it goes. Locked on: a directional blend space (run / strafe right /
-// walk back / strafe left) while it keeps facing the target. Ported from the legacy Player's Moving + MoveAlongInput.
 namespace
 {
 	class LocomotionTask : public Task
@@ -57,15 +54,13 @@ namespace
 			TimelinePlaylist* playlist = m_body->Playlist();
 			playlist->AddTimeline(new ClipTimeline(m_body->GetAnimator(), m_tuning.runClip.c_str(), true), kRunTimeline);
 
-			// Speed = how fast the clip's foot moves while it is ON the ground; cycles = step cycles in the clip, so they
-			// all step together. The body moves at moveSpeed; the steps play at the rate that matches.
 			BodyMotor* motor = m_body->Motor();
 			m_strafeTrack = new BlendSpaceTrack(m_body->GetAnimator(), [motor] { return motor->LocalMoveDir(); });
 			m_strafeTrack->SetTargetSpeed(Speed());
 			ResourceManager& rm = ResourceManager::GetInstance();
 			for (const Sample& s : m_tuning.strafe)
 				m_strafeTrack->AddSample(&rm.GetAnimationData(s.clip.c_str()), s.direction, s.speed, s.cycles, s.phase);
-			Timeline* strafe = new Timeline(1 << 24); // a loop with no clip length of its own: the track keeps the phase
+			Timeline* strafe = new Timeline(1 << 24);
 			strafe->isLooping = true;
 			strafe->AddTrack(m_strafeTrack);
 			playlist->AddTimeline(strafe, kStrafeTimeline);
@@ -76,18 +71,17 @@ namespace
 		void Update(TaskContext& ctx) override
 		{
 			if (m_body == nullptr) return;
-			PlayGait(); // lock on / off while moving: switch (Play does nothing if it's already that one; the change blends)
+			PlayGait();
 			BodyMotor* motor = m_body->Motor();
 			if (!motor->IsMoveHeld()) return;
 			const float speed = Speed();
-			m_strafeTrack->SetTargetSpeed(speed); // locked on: the blend space plays its steps at this rate
+			m_strafeTrack->SetTargetSpeed(speed);
 			const float step = speed * ctx.deltaTime;
 			const DirectX::XMFLOAT3 dir = motor->MoveDir();
 			DirectX::XMFLOAT3 pos = m_body->transform->GetPosition();
 			pos.x += dir.x * step;
 			pos.z += dir.z * step;
 			StageMover::Move(m_body, pos);
-			// face where it moves (rot.y = 0 faces local +Z), or the target while locked on: turned toward, not snapped
 			if (motor->UseStrafe()) motor->TurnTowardLockTarget(ctx.deltaTime, m_tuning.turnSpeed);
 			else motor->TurnToward(DirectX::XMConvertToDegrees(atan2f(dir.x, dir.z)), ctx.deltaTime, m_tuning.turnSpeed);
 		}
@@ -101,22 +95,22 @@ namespace
 		struct Sample
 		{
 			std::string clip;
-			DirectX::XMFLOAT2 direction{}; // where the clip moves the body, its own frame (right, forward)
-			float speed = 0.0f;           // m/s of its steps on the ground
-			int cycles = 1;               // step cycles in the clip
-			float phase = 0.0f;           // 0..1 of a cycle
+			DirectX::XMFLOAT2 direction{};
+			float speed = 0.0f;
+			int cycles = 1;
+			float phase = 0.0f;
 		};
 		struct Tuning
 		{
-			float turnSpeed = 0.0f;     // 1/s of the exponential turn
-			std::string speedAttribute; // m/s, an attribute so effects can change it (Rush, D-42)
-			std::string runClip;        // free (not locked on) run, looped
-			std::vector<Sample> strafe; // the locked-on blend space
+			float turnSpeed = 0.0f;
+			std::string speedAttribute;
+			std::string runClip;
+			std::vector<Sample> strafe;
 		} m_tuning;
 		ActorBody* m_body = nullptr;
 		ActorRuntime* m_actor = nullptr;
 		int m_speedSlot = -1;
-		BlendSpaceTrack* m_strafeTrack = nullptr; // owned by its timeline
+		BlendSpaceTrack* m_strafeTrack = nullptr;
 	};
 }
 

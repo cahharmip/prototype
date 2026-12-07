@@ -14,17 +14,16 @@ using BehaviorFormat::Text;
 
 namespace
 {
-	constexpr float kInspectorWidth = 600.0f; // the right panel; the sheet takes the rest
+	constexpr float kInspectorWidth = 600.0f;
 	constexpr float kTopBarHeight = 64.0f;
-	constexpr float kEffectsHeight = 54.0f;   // the read-only effects strip under the sheet
+	constexpr float kEffectsHeight = 54.0f;
 	constexpr float kPanelGap = 1.0f;
-	constexpr float kLabelWidth = 130.0f;     // the inspector's left column
-	constexpr float kIndent = 20.0f;          // per hierarchy level in the sheet
+	constexpr float kLabelWidth = 130.0f;
+	constexpr float kIndent = 20.0f;
 	constexpr float kChipGap = 6.0f;
-	constexpr float kVerdictMaxHeight = 150.0f; // the problem list scrolls inside past this (the sheet stays in view)
+	constexpr float kVerdictMaxHeight = 150.0f;
 	constexpr float kStateColumn = 180.0f, kLeaveColumn = 210.0f, kTaskColumn = 120.0f, kNumberColumn = 26.0f;
 
-	// ---- small widgets that commit on Enter / focus loss (one undo step per edit, not per key) ------------------
 	std::unordered_map<ImGuiID, std::string> g_textDrafts;
 	std::unordered_map<ImGuiID, double> g_numberDrafts;
 
@@ -39,7 +38,7 @@ namespace
 		if (ImGui::InputText(id, buf, sizeof(buf))) it->second = buf;
 		const bool commit = ImGui::IsItemDeactivatedAfterEdit();
 		if (commit) out = it->second;
-		if (!ImGui::IsItemActive()) g_textDrafts.erase(key); // the next frame shows the document again
+		if (!ImGui::IsItemActive()) g_textDrafts.erase(key);
 		return commit && out != value;
 	}
 
@@ -56,7 +55,6 @@ namespace
 		return commit && out != value;
 	}
 
-	// whole values stay whole in the file ("3", not "3.0"): the diff shows only what the designer changed
 	OrderedJson NumberValue(double v)
 	{
 		if (std::fabs(v) < 1e9 && v == std::floor(v)) return OrderedJson((long long)v);
@@ -71,7 +69,6 @@ namespace
 		return it->is_number() ? it->get<double>() : fallback;
 	}
 
-	// a combo over picks; returns true with `out` = the chosen id
 	bool PickCombo(const char* id, const std::vector<Pick>& list, const std::string& current, std::string& out, float width, const char* empty = "(none)")
 	{
 		std::string shown = current.empty() ? std::string(empty) : current;
@@ -137,9 +134,8 @@ namespace
 
 	float ChipWidth(const std::string& text) { return ImGui::CalcTextSize(text.c_str()).x + 16.0f; }
 	float ChipHeight() { return ImGui::GetTextLineHeight() + 4.0f; }
-	float ChipInset() { return (ImGui::GetFrameHeight() - ChipHeight()) * 0.5f; } // a chip centred on a text line
+	float ChipInset() { return (ImGui::GetFrameHeight() - ChipHeight()) * 0.5f; }
 
-	// how many lines a chip list takes in `width` (the sheet sizes each row before drawing it)
 	int ChipLines(const std::vector<std::string>& texts, float width)
 	{
 		int lines = 1;
@@ -174,7 +170,6 @@ namespace
 		return ops;
 	}
 
-	// the row kinds a designer picks from (Q-41 words); "Button" only when the behavior reads input (D-53)
 	std::vector<Pick> RowKinds(bool readInput, bool hasModes)
 	{
 		std::vector<Pick> k;
@@ -184,7 +179,7 @@ namespace
 		k.push_back({ "current", "State value" });
 		k.push_back({ "event", "Event" });
 		k.push_back({ "taskDone", std::string(kTaskLabel) + " finished" });
-		if (hasModes) k.push_back({ "mode", "Test mode" }); // only an actor that declares a mode can ask for one
+		if (hasModes) k.push_back({ "mode", "Test mode" });
 		return k;
 	}
 
@@ -203,7 +198,6 @@ namespace
 		}
 	}
 
-	// a fresh row of a kind, pointing at the first thing the actor offers for it
 	OrderedJson NewRow(const std::string& kind, const BehaviorFormat::Vocabulary& v)
 	{
 		auto first = [](const std::vector<Pick>& l) { return l.empty() ? std::string() : l.front().id; };
@@ -238,12 +232,11 @@ namespace
 		return OrderedJson{ { "do", "ClearInputBuffer" } };
 	}
 
-	// the params a state sees: its parents' first, then its own (a child's default overrides the parent's)
 	struct ShownParam
 	{
 		std::string id, name, type, from;
 		OrderedJson value;
-		int ownIndex = -1; // index in the state's own "params", -1 = inherited
+		int ownIndex = -1;
 	};
 	std::vector<ShownParam> ParamsOf(const OrderedJson& states, int state)
 	{
@@ -275,7 +268,6 @@ namespace
 	}
 }
 
-// ---- selection ---------------------------------------------------------------------------------------------------
 void BehaviorTab::SelectActor(const std::string& actorId)
 {
 	m_ws->Select(actorId);
@@ -331,10 +323,9 @@ void BehaviorTab::EditState(int actor, int layer, int state, const std::function
 		});
 }
 
-// ---- the tab -----------------------------------------------------------------------------------------------------
 void BehaviorTab::Draw(ImVec2 origin, ImVec2 size)
 {
-	FollowSelection(); // picked in another tab, or the selected actor went away (Reload / Undo of an add)
+	FollowSelection();
 	const int a = Current();
 	EditorStyle::Hairlines(origin, ImVec2(origin.x + size.x, origin.y + size.y));
 	const ImGuiWindowFlags flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoBringToFrontOnFocus;
@@ -392,7 +383,6 @@ void BehaviorTab::Draw(ImVec2 origin, ImVec2 size)
 
 void BehaviorTab::DrawTopBar(int a, float width)
 {
-	// D-52: the actor first: it supplies the attributes, effects, buttons and events the rows can use
 	ImGui::AlignTextToFramePadding();
 	ImGui::PushFont(EditorStyle::GetFonts().heading);
 	ImGui::TextUnformatted("Actor");
@@ -405,7 +395,6 @@ void BehaviorTab::DrawTopBar(int a, float width)
 	ImGui::TextUnformatted("Behavior");
 	ImGui::PopFont();
 	ImGui::SameLine();
-	// one behavior per actor file today (its "behavior" section)
 	const bool usable = a >= 0 && !m_ws->At(a).refused;
 	const std::string behaviorName = usable ? m_ws->At(a).Name() + " behavior" : std::string("(none)");
 	ImGui::SetNextItemWidth(220);
@@ -431,7 +420,6 @@ void BehaviorTab::DrawTopBar(int a, float width)
 			ImGui::SetTooltip("isReadInput: offers the Button conditions (the actor's input actions).\nThe enemy keeps it too, to read the player's input later.");
 	}
 
-	// the verdict, right-aligned: what the game's loader says about this file right now
 	if (usable)
 	{
 		const ActorDocument& d = m_ws->At(a);
@@ -447,7 +435,6 @@ void BehaviorTab::DrawTopBar(int a, float width)
 
 void BehaviorTab::DrawVerdict(const ActorDocument& d, const std::vector<std::string>& warnings)
 {
-	// Q-13: one message listing every problem, from the game's own loader
 	if (!d.problems.empty())
 	{
 		ImGui::PushStyleColor(ImGuiCol_ChildBg, EditorStyle::kProblemCard);
@@ -485,7 +472,7 @@ void BehaviorTab::DrawSheet(int a, ImVec2 size)
 	m_words = BehaviorFormat::Collect(d.doc, m_layer, m_ws->Context());
 	const std::vector<std::string> warnings = BehaviorFormat::Warnings(d.doc);
 
-	DrawVerdict(d, warnings); // above the scroll: a problem never scrolls out of view
+	DrawVerdict(d, warnings);
 	ImGui::BeginChild("##sheet_scroll", ImVec2(0, ImGui::GetContentRegionAvail().y - kEffectsHeight), ImGuiChildFlags_None);
 	const OrderedJson* layers = BehaviorFormat::Layers(d.doc);
 	if (!layers || layers->empty()) EditorStyle::Hint("This behavior has no layers yet. Press \"+ Layer\" to start.");
@@ -505,7 +492,6 @@ void BehaviorTab::DrawSheet(int a, ImVec2 size)
 			ImGui::PushFont(EditorStyle::GetFonts().heading);
 			ImGui::TableHeadersRow();
 			ImGui::PopFont();
-			// the stretch column's width: the table minus the fixed columns and the cell padding
 			const float condWidth = std::max(120.0f, ImGui::GetContentRegionAvail().x - (kNumberColumn + kStateColumn + kLeaveColumn + kTaskColumn) - 10 * ImGui::GetStyle().CellPadding.x - 8);
 			const int n = states ? (int)states->size() : 0;
 			for (int s = 0; s < n; ++s) DrawStateRow(a, l, s, condWidth);
@@ -580,7 +566,7 @@ void BehaviorTab::DrawStateRow(int a, int l, int s, float condWidth)
 		for (const auto& row : *req)
 		{
 			chips.push_back(BehaviorFormat::RowText(row, m_words));
-			kinds.push_back(BehaviorFormat::Known(row, m_words) ? BehaviorFormat::KindOf(row) : RowKind::Unknown); // red: the actor has no such thing
+			kinds.push_back(BehaviorFormat::Known(row, m_words) ? BehaviorFormat::KindOf(row) : RowKind::Unknown);
 		}
 	const float rowH = std::max(ImGui::GetFrameHeight(), ChipLines(chips, condWidth) * (ChipHeight() + 4.0f));
 
@@ -616,7 +602,6 @@ void BehaviorTab::DrawStateRow(int a, int l, int s, float condWidth)
 	ImGui::TableSetColumnIndex(2);
 	if (chips.empty())
 	{
-		// a leaf with no conditions anywhere above it is only reached as the start / return state
 		bool any = false;
 		for (int p = BehaviorFormat::ParentOf(states, s); p >= 0 && !any; p = BehaviorFormat::ParentOf(states, p))
 			any = states[p].contains("require") && !states[p]["require"].empty();
@@ -668,7 +653,6 @@ void BehaviorTab::DrawStateRow(int a, int l, int s, float condWidth)
 
 void BehaviorTab::DrawEffectsStrip(const OrderedJson& doc)
 {
-	// D-06: there is no Status layer; the actor's effects are listed here, edited in the Actor tab
 	ImGui::PushStyleColor(ImGuiCol_ChildBg, EditorStyle::kPanel);
 	ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(14, 10));
 	ImGui::BeginChild("##effects_strip", ImVec2(0, 0), ImGuiChildFlags_Border | ImGuiChildFlags_AlwaysUseWindowPadding);
@@ -698,7 +682,6 @@ void BehaviorTab::AddState(int a, bool group)
 {
 	const OrderedJson* states = BehaviorFormat::States(m_ws->At(a).doc, m_layer);
 	if (!states) return;
-	// under the selected group, or next to the selected state (same parent)
 	int parent = -1, after = -1;
 	if (m_state >= 0 && m_state < (int)states->size())
 	{
@@ -710,7 +693,6 @@ void BehaviorTab::AddState(int a, bool group)
 	if (added >= 0) SelectRow(m_layer, added);
 }
 
-// ---- inspector ---------------------------------------------------------------------------------------------------
 void BehaviorTab::DrawInspector(int a, ImVec2)
 {
 	const OrderedJson& doc = m_ws->At(a).doc;
@@ -771,7 +753,6 @@ void BehaviorTab::DrawStateInspector(int a, int l, int s)
 	ImGui::SetCursorPosY(ImGui::GetCursorPosY() + 4);
 	ImGui::TextDisabled("%s  ·  ID %s  ·  priority %d", group ? "group" : "state", Text(st, "id").c_str(), s + 1);
 
-	// order + remove
 	if (ImGui::Button("Move up")) { int to = -1; m_ws->Edit(a, [&](OrderedJson& d) { to = BehaviorFormat::MoveState(d, l, s, -1); }); if (to >= 0) SelectRow(l, to); }
 	ImGui::SameLine();
 	if (ImGui::Button("Move down")) { int to = -1; m_ws->Edit(a, [&](OrderedJson& d) { to = BehaviorFormat::MoveState(d, l, s, +1); }); if (to >= 0) SelectRow(l, to); }
@@ -782,7 +763,6 @@ void BehaviorTab::DrawStateInspector(int a, int l, int s)
 	if (!BehaviorFormat::CanRemove(states, s) && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) ImGui::SetTooltip("Move or remove the states inside this group first");
 	ImGui::Dummy(ImVec2(0, 4));
 
-	// --- the state itself
 	EditorStyle::BeginCard("##state_card");
 	EditorStyle::SectionTitle(group ? "Group" : "State");
 	std::string text;
@@ -801,7 +781,6 @@ void BehaviorTab::DrawStateInspector(int a, int l, int s)
 	}
 	if (!group)
 	{
-		// D-20: the word comes from kTaskLabel only
 		Label(kTaskLabel);
 		std::vector<Pick> tasks;
 		for (const std::string& t : m_words.tasks) tasks.push_back({ t, t });
@@ -821,7 +800,6 @@ void BehaviorTab::DrawStateInspector(int a, int l, int s)
 			ImGui::SameLine();
 			EditorStyle::Hint((std::string("For the programmer: what this action should do. Until its ") + kTaskLabel + " exists, the game logs \"would enter\" and skips it.").c_str());
 		}
-		// Timeline: the Task plays it (its tuning names it); shown so the designer sees what runs
 		Label("Timeline");
 		std::string timeline;
 		if (auto t = st.find("tuning"); t != st.end() && t->is_object())
@@ -830,7 +808,6 @@ void BehaviorTab::DrawStateInspector(int a, int l, int s)
 	}
 	else EditorStyle::Hint((std::string("A group runs no ") + kTaskLabel + ": its conditions, values and reactions apply to every state inside it.").c_str());
 	EditorStyle::EndCard();
-	// --- its Task's settings (the state's "tuning"): the numbers the Task reads when the fight loads
 	if (auto tuning = st.find("tuning"); !group && tuning != st.end() && tuning->is_object() && !tuning->empty())
 	{
 		EditorStyle::BeginCard("##tuning_card");
@@ -843,7 +820,6 @@ void BehaviorTab::DrawStateInspector(int a, int l, int s)
 		EditorStyle::EndCard();
 	}
 
-	// --- enters when
 	EditorStyle::BeginCard("##require_card");
 	EditorStyle::SectionTitle("Enters when");
 	EditorStyle::Hint("All rows must be true (and the group's). An OR is two states.");
@@ -881,7 +857,6 @@ void BehaviorTab::DrawStateInspector(int a, int l, int s)
 	}
 	if (!group)
 	{
-		// --- can be left / options
 		EditorStyle::BeginCard("##leave_card");
 		EditorStyle::SectionTitle("Interrupting");
 		Label("Can be left");
@@ -994,7 +969,7 @@ void BehaviorTab::DrawParams(int a, int l, int s)
 
 void BehaviorTab::DrawRows(int a, Place place, const char* list, const char* addLabel)
 {
-	OrderedJson& doc = const_cast<OrderedJson&>(m_ws->At(a).doc); // read only here; every write goes through Edit
+	OrderedJson& doc = const_cast<OrderedJson&>(m_ws->At(a).doc);
 	const OrderedJson* owner = Owner(doc, place);
 	if (!owner) return;
 	const OrderedJson* rows = owner->contains(list) && (*owner)[list].is_array() ? &(*owner)[list] : nullptr;
@@ -1006,14 +981,13 @@ void BehaviorTab::DrawRows(int a, Place place, const char* list, const char* add
 	const std::vector<Pick> kinds = RowKinds(m_words.readInput, !m_words.modes.empty());
 	const int n = rows ? (int)rows->size() : 0;
 	ImGui::PushID(list);
-	ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(6, ImGui::GetStyle().ItemSpacing.y)); // a row's widgets fit the panel
+	ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(6, ImGui::GetStyle().ItemSpacing.y));
 	for (int i = 0; i < n; ++i)
 	{
 		const OrderedJson& row = (*rows)[i];
 		const RowKind kind = BehaviorFormat::KindOf(row);
 		ImGui::PushID(i);
 		std::string text;
-		// NOT toggle first: it reads as a prefix ("NOT Attack pressed")
 		bool negate = row.value("not", false);
 		ImGui::PushStyleColor(ImGuiCol_Button, negate ? EditorStyle::kAccentDim : EditorStyle::kField);
 		ImGui::PushStyleColor(ImGuiCol_Text, negate ? EditorStyle::kAccentHover : EditorStyle::kTextMuted);
@@ -1065,8 +1039,6 @@ void BehaviorTab::DrawRows(int a, Place place, const char* list, const char* add
 		{
 			if (PickCombo("##subject", m_words.stats, Text(row, "stat"), text, 132)) editRow(i, [&](OrderedJson& r) { r["stat"] = text; });
 			opCombo("value");
-			// "max" = the attribute's own max (the game reads the word): shown as the word, never as a number box
-			// that reads 0, and a toggle switches between it and a number
 			const bool isMax = Text(row, "value") == "max";
 			if (isMax)
 			{
@@ -1137,8 +1109,6 @@ void BehaviorTab::DrawRows(int a, Place place, const char* list, const char* add
 					OrderedJson* o = Owner(d, place);
 					if (!o) return;
 					(*o)[list].erase((*o)[list].begin() + i);
-					// an empty require / exit list is dropped (the file stays as small as the designer's intent);
-					// leaveWhen keeps [] since "while these rows hold" with no rows is a mode the designer picked
 					if ((*o)[list].empty() && std::string(list) != "leaveWhen" && std::string(list) != "when") o->erase(list);
 				});
 			ImGui::PopID();
@@ -1157,7 +1127,7 @@ void BehaviorTab::DrawRows(int a, Place place, const char* list, const char* add
 
 void BehaviorTab::DrawActions(int a, Place place, const char* list, const char* addLabel)
 {
-	OrderedJson& doc = const_cast<OrderedJson&>(m_ws->At(a).doc); // read only here; every write goes through Edit
+	OrderedJson& doc = const_cast<OrderedJson&>(m_ws->At(a).doc);
 	const OrderedJson* owner = Owner(doc, place);
 	if (!owner) return;
 	const OrderedJson* actions = owner->contains(list) && (*owner)[list].is_array() ? &(*owner)[list] : nullptr;

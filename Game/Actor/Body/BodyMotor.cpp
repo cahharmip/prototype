@@ -10,7 +10,6 @@ void BodyMotor::ReadMove(InputAxisValue axis)
 		m_moveDir = m_scriptedMove;
 		return;
 	}
-	// camera relative: up = the camera's forward. Right-handed, Y-up: forward = (sin, 0, cos), right = (-cos, 0, sin)
 	const float yawDeg = m_camera != nullptr ? m_camera->m_yaw : owner->transform->GetRotation().y;
 	const float camYawRad = DirectX::XMConvertToRadians(yawDeg);
 	const DirectX::XMFLOAT3 camForward{ sinf(camYawRad), 0.0f, cosf(camYawRad) };
@@ -28,7 +27,6 @@ void BodyMotor::ReadMove(InputAxisValue axis)
 	m_moveDir = dir;
 }
 
-// x = to the body's right, y = forward (rot.y = 0 faces +Z; right = (-cos, 0, sin) as in ReadMove)
 DirectX::XMFLOAT2 BodyMotor::LocalMoveDir() const
 {
 	const float yawRad = DirectX::XMConvertToRadians(owner->transform->GetRotation().y);
@@ -38,8 +36,6 @@ DirectX::XMFLOAT2 BodyMotor::LocalMoveDir() const
 	return { right, forward };
 }
 
-// Both yaws as rotations about Y, quaternion slerp takes the short way round. t = 1 - e^(-speed * dt): the same
-// turn over time at any frame rate, fast at first, easing into the target.
 void BodyMotor::TurnToward(float targetYawDeg, float deltaTime, float speed)
 {
 	using namespace DirectX;
@@ -49,7 +45,7 @@ void BodyMotor::TurnToward(float targetYawDeg, float deltaTime, float speed)
 	const XMVECTOR to = XMQuaternionRotationRollPitchYaw(0.0f, XMConvertToRadians(targetYawDeg), 0.0f);
 	XMFLOAT4 q;
 	XMStoreFloat4(&q, XMQuaternionSlerp(from, to, t));
-	rot.y = XMConvertToDegrees(2.0f * atan2f(q.y, q.w)); // yaw back out of a rotation about Y: q = (0, sin(y/2), 0, cos(y/2))
+	rot.y = XMConvertToDegrees(2.0f * atan2f(q.y, q.w));
 	owner->transform->SetRotation(rot);
 }
 

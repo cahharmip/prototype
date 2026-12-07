@@ -62,12 +62,11 @@ namespace
 		return false;
 	}
 
-	// a state's bool params, its parent groups' too (the game's instance schema holds both)
 	std::vector<std::string> BoolParamsOf(const nlohmann::json& states, const nlohmann::json& state)
 	{
 		std::vector<std::string> ids;
 		const nlohmann::json* s = &state;
-		for (int depth = 0; s != nullptr && depth < 64; ++depth) // a parent loop is the loader's to refuse
+		for (int depth = 0; s != nullptr && depth < 64; ++depth)
 		{
 			if (auto params = s->find("params"); params != s->end() && params->is_array())
 				for (const nlohmann::json& p : *params)

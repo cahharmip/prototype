@@ -8,21 +8,16 @@ void Arena::Init(ID3D11Device* device)
 {
 	m_mesh = AddComponent<MeshRenderer>();
 
-	// The converted file, not the FBX: importing it + baking the ~800 pieces took 13 s, the .model reads in ~0.05 s.
-	// Made by asset_pipeline_playground/convert_arena.bat (it also packs the textures in): run it again if the FBX changes.
 	if (!m_mesh->Load("Game/Assets/Model/arena_model.model", ""))
 	{
 		MessageBox(nullptr, L"Arena: Model Load failed", L"Error", MB_OK);
 	}
 
-	HideParts(); // before Init: Init uploads the index order, BuildCollision reads the same trimmed data
+	HideParts();
 	GameObject::Init(device);
 
-	// R09: the material (shading model + parameters) from its file
-	m_materials = &ResourceManager::GetInstance().GetMaterialSet(m_materialPath); // missing file = one default slot
+	m_materials = &ResourceManager::GetInstance().GetMaterialSet(m_materialPath);
 	ApplyMaterialSet(device, *m_mesh, *m_materials, L"Engine/Shader/DefaultVertexShader.hlsl");
-	// R02: the arena receives shadows but casts none: its roof ring would put the whole fight in shade, and the
-	// map only covers the fighters' area anyway (fighting-game arenas: only the characters cast in real time)
 	m_mesh->SetCastShadows(false);
 
 	transform->SetScale(m_scale, m_scale, m_scale);
@@ -49,7 +44,6 @@ void Arena::HideParts()
 		const std::wstring name = L"\"" + Debug::ToWideString(part.name.c_str()) + L"\"";
 		const MeshRenderer::TrimResult r = m_mesh->RemoveTrianglesInside(part.boxMinCm, part.boxMaxCm);
 		if (r.alreadyApplied) Debug::Log(L"Arena: hidden part " + name + L" already applied (cached model)\n");
-		// the box meets nothing: the model or the file changed, and the part the Director removed may be back
 		else if (r.dropped == 0) Debug::Log(L"ARENA PART STALE " + name + L": its box holds no triangle of the model, nothing hidden (fix "
 			+ Debug::ToWideString(m_partsPath.c_str()) + L")\n");
 		else Debug::Log(L"Arena: hidden part " + name + L": " + std::to_wstring(r.dropped) + L" triangles\n");
@@ -73,7 +67,7 @@ void Arena::DrawTuningUI()
 	released |= ImGui::IsItemDeactivatedAfterEdit();
 	changed |= ImGui::SliderFloat("Arena yaw", &m_yaw, -180.0f, 180.0f);
 	released |= ImGui::IsItemDeactivatedAfterEdit();
-	if (released) BuildCollision(); // R11b: once, when the drag ends (it takes a moment), not every frame of it
+	if (released) BuildCollision();
 	if (changed)
 	{
 		transform->SetScale(m_scale, m_scale, m_scale);

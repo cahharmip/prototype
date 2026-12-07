@@ -21,11 +21,11 @@ int WINAPI wWinMain(
     _In_     int       nCmdShow)
 {
 #ifdef _DEBUG
-    AllocConsole();                                  // open a console window
+    AllocConsole();
     FILE* fp = nullptr;
-    freopen_s(&fp, "CONOUT$", "w", stdout);         // make printf go to it
+    freopen_s(&fp, "CONOUT$", "w", stdout);
 #endif
-    Headless::Init(GetCommandLineW()); // --script --seed --log [--trace]: headless (refuses and exits on a bad script)
+    Headless::Init(GetCommandLineW());
     Window::Init(hInstance);
     const int WIDTH = 1280;
     const int HEIGHT = 720;
@@ -42,7 +42,7 @@ int WINAPI wWinMain(
     Renderer renderer;
     if (!renderer.Init(gd.GetDevice(), gd.GetContext(), gd.GetWidth(), gd.GetHeight(), gd.GetSampleCount())) return -1;
 
-    if (!Headless::Active()) Sound::Init(); // a headless run plays no sound: every Play does nothing without Init
+    if (!Headless::Active()) Sound::Init();
 
     ResourceManager::GetInstance().Init(gd.GetDevice());
 
@@ -55,10 +55,10 @@ int WINAPI wWinMain(
     game->OnImGuiReady();
 
     const long long kTickMicro = TimestepConfig::kMicrosecondsPerUpdate;
-    const int kMaxTicksPerFrame = 5; //after a long hitch (breakpoint, loading), drop time instead of fast foward a big chunk of frame.
+    const int kMaxTicksPerFrame = 5;
     long long accumulator = 0;
     auto prev = std::chrono::steady_clock::now();
-    while (!window.ShouldClose()) //Fixed Update Style
+    while (!window.ShouldClose())
     {
         auto const now = std::chrono::steady_clock::now();
         long long elapsed = std::chrono::duration_cast<std::chrono::microseconds>(now - prev).count();
@@ -73,7 +73,6 @@ int WINAPI wWinMain(
             SceneManager::GetInstance().Resize(newWidth, newHeight);
         }
 
-        // headless: exactly one tick per frame, never the wall clock, so a run is the same at any frame rate
         if (Headless::Active())
         {
             accumulator = 0;
@@ -97,13 +96,11 @@ int WINAPI wWinMain(
         Sound::Update();
 
         gd.BeginFrame();
-        GpuProfiler::Get().BeginFrame(gd.GetContext()); // render debug: GPU time per pass (F1)
+        GpuProfiler::Get().BeginFrame(gd.GetContext());
         ImGuiLayer::Get().BeginFrame();
-        renderer.SetSceneDepth(gd.GetSceneDepthReadOnly(), gd.GetSceneDepth()); // this frame's views (resize-safe)
+        renderer.SetSceneDepth(gd.GetSceneDepthReadOnly(), gd.GetSceneDepth());
         game->Draw(kTickMicro);
         gd.ResolveScene();
-        // post-process: HDR scene -> back buffer; ImGui (HUD, F1) draws on top, after it. Headless: a frame is one
-        // tick, not wall time, so the real-time post effects (grain, the edge echo's trail) step with the ticks
         const long long frameMicro = Headless::Active() ? kTickMicro : elapsed;
         renderer.FinishFrame(gd.GetSceneHdr(), gd.GetSceneDepth(), gd.GetBackBuffer(), (float)frameMicro / 1000000.0f);
         GpuProfiler::Get().Mark(gd.GetContext(), "Resolve + bloom + grade + tone map");

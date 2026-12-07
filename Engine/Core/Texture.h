@@ -4,7 +4,6 @@
 class Texture
 {
 public:
-	// srgb: colour images (decoded to linear light). false: data, read as stored (normal maps)
 	bool Load(ID3D11Device* device, const std::string& filepath, bool srgb = true);
 	bool LoadFromMemory(ID3D11Device* device, const unsigned char* data, int size);
 	void Bind(ID3D11DeviceContext* context, UINT slot = 0) const;

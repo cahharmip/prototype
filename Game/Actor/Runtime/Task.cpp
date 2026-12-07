@@ -3,7 +3,6 @@
 
 namespace
 {
-	// a function-local map: registration order never depends on static initialisation order
 	std::map<std::string, TaskRegistry::Factory>& Factories()
 	{
 		static std::map<std::string, TaskRegistry::Factory> factories;

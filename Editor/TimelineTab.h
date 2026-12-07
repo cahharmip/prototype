@@ -12,143 +12,122 @@
 
 class Renderer;
 
-// The Timeline Editor tab: the selected actor's timelines (Game/Assets/Timelines/<actor id>/*.timeline) as lanes on a frame
-// ruler, edited in place: drag a bar's middle to move it, its edges to set its start / end (a clip's left edge trims
-// its first frame); the selected bar's numbers in the panel on the right; add / delete bars. The model preview plays
-// the attack's clips with the engine's own AnimationTimelineTrack at the frame under the playhead, the attack boxes on
-// at that frame, and a tracking bar's reach as a ring with a stand-in target. A slow wind-up is a play-speed bar like
-// any other. Save writes the file only when the game's own checks pass: the file check against the names the actor
-// offers (its attack colliders and clips, from its actor file), the registered motions its body can run and the
-// params of the states that play the file (ActorTimelines::OfferOf / ParamsFor, as the game binds them), and every
-// tuning file that names one of its hits; anything else is listed and nothing is written. The game reads a saved file again before that timeline's next start.
 class TimelineTab
 {
 public:
 	struct Entry
 	{
-		std::string name; // the attack's playlist name = the file name
+		std::string name;
 		std::string path;
-		TimelineFile::Doc doc;              // what the tab shows and edits
-		TimelineFile::Doc disk;             // the file as it is on disk (its check: diskProblems)
-		std::vector<std::string> diskProblems; // not empty = the game refuses the file on disk; the tab shows it read-only
-		std::string diskText;               // ToText(disk): doc differs = unsaved changes
-		std::string text;                   // ToText(doc), as of the last change
-		std::vector<std::string> problems;  // what the game would refuse if doc were saved now
+		TimelineFile::Doc doc;
+		TimelineFile::Doc disk;
+		std::vector<std::string> diskProblems;
+		std::string diskText;
+		std::string text;
+		std::vector<std::string> problems;
 		std::vector<TimelineFile::Doc> undo;
-		TimelineFile::Doc committed;        // doc before the gesture now going on (one drag = one undo step)
+		TimelineFile::Doc committed;
 		bool Dirty() const { return text != diskText; }
 		bool Editable() const { return diskProblems.empty() || Dirty(); }
 	};
 	enum class Drag { None, Move, Start, End, Scrub };
 
 	TimelineTab() = default;
-	// one per editor: it owns the model preview's GPU resources
 	TimelineTab(const TimelineTab&) = delete;
 	TimelineTab& operator=(const TimelineTab&) = delete;
 
-	// it shows the workspace's selected actor (its id names its timeline folder; its file holds its body)
 	void Init(ID3D11Device* device, ID3D11DeviceContext* context, Renderer* renderer, ActorWorkspace* workspace);
-	// picks the editor's one selected actor (ActorWorkspace::Select): every tab shows it ("" = none)
 	void SelectActor(const std::string& actorId);
-	void Reload();               // every file again, from disk; an attack with unsaved changes keeps them
-	void Tick(float seconds);    // playback, on the editor's fixed 60 Hz tick
+	void Reload();
+	void Tick(float seconds);
 	void Draw(ImVec2 origin, ImVec2 size);
 
 	void Select(const std::string& name);
 	const Entry* Selected() const;
-	int DirtyCount() const; // every actor's timelines, the ones not on screen too
-	// the display names of the actors those unsaved timelines belong to ("Enemy, Boss"): Save saves only the list on
-	// screen, so the footer says whose files they are
+	int DirtyCount() const;
 	std::string DirtyActors() const;
 	const std::string& Status() const { return m_status; }
 
-	// The edits the panel and the lanes make (the mouse calls the same functions), on the selected attack.
 	void SelectTrack(int index);
 	void SelectClip(int index);
 	void SetFrame(int frame);
 	TimelineFile::Track* SelectedTrack();
 	TimelineFile::Clip* SelectedClip();
-	// a bar drag: grab at timeline frame `frame` (the bar is the selected track / clip), move the mouse to `frame`
 	void BeginDrag(Drag mode, bool clip, int index, int frame);
 	void DragTo(int frame);
 	void EndDrag();
-	void SetBarEnd(int frame);   // the selected track's end (its first frame off)
-	void SetLength(int frames);  // the timeline's length; bars past it stay where they are and the check lists them
+	void SetBarEnd(int frame);
+	void SetLength(int frames);
 	void AddTrack(TimelineFile::Type type);
 	void DuplicateTrack(int index);
 	void DeleteTrack(int index);
 	void AddClip(const std::string& clip);
 	void DeleteClip(int index);
-	void DeleteSelected(); // the selected bar, else the selected clip (Delete button / Delete key)
+	void DeleteSelected();
 	void Undo();
-	void Revert();               // drop the selected attack's changes
-	bool Save();                 // false = refused: the problems are in Selected()->problems (and the log)
-	// a new timeline of the selected actor: its stand animation as the one clip, no bars yet; unsaved until Save
-	// (a file the game never saw). false = refused, `error` says why (no actor, an empty or used name)
+	void Revert();
+	bool Save();
 	bool NewTimeline(const std::string& name, std::string& error);
 
 private:
-	// a timeline list as the tab left it: an actor picked again gets its unsaved changes and its selected file back
 	struct Kept
 	{
 		std::vector<Entry> entries;
 		int selected = 0;
 	};
 
-	void FollowSelection();      // another actor picked (here or in another tab), or its file saved: its timelines, its body
-	void DropGoneActors();       // the kept lists of actors no longer in the workspace (logged when they held changes)
+	void FollowSelection();
+	void DropGoneActors();
 	Entry* Current();
-	void Refresh(Entry& e);      // problems for doc as it is now
-	void Commit();               // after this frame's edits: an undo step when a gesture ended, problems refreshed
+	void Refresh(Entry& e);
+	void Commit();
 	std::vector<std::string> ProblemsOf(const Entry& e) const;
-	float SpeedAt(const Entry& e, int frame) const;          // the timeline's play speed at a frame (its play-speed bars)
+	float SpeedAt(const Entry& e, int frame) const;
 	int LaneFrames(const Entry& e) const;
 	void HandleKeys();
 
 	void DrawList(ImVec2 size);
-	void DrawNewTimeline(); // the "+ New Timeline" button's name box
+	void DrawNewTimeline();
 	void DrawBody(Entry& e, ImVec2 size);
 	void DrawTransport(Entry& e);
 	void DrawLanes(Entry& e);
-	void DrawPreview(const Entry* e, ImVec2 pos, ImVec2 size); // null: the actor standing (it has no timelines)
+	void DrawPreview(const Entry* e, ImVec2 pos, ImVec2 size);
 	std::string NoTimelinesHint() const;
 	void DrawInspector(Entry& e);
 	void DrawTrackInspector(Entry& e, TimelineFile::Track& t);
 	void DrawClipInspector(Entry& e, TimelineFile::Clip& c);
 	void DrawProblems(const Entry& e);
-	void ReadBody(); // the actor's body section (m_body) and the offer built from it, again from disk
+	void ReadBody();
 
 	ActorWorkspace* m_ws = nullptr;
 	std::vector<Entry> m_entries;
 	int m_selected = 0;
-	std::map<std::string, Kept> m_kept; // by actor id: the lists of the actors not on screen
-	std::string m_actorId, m_actorFile; // "" = no actors: the tab lists none
-	bool m_followed = false; // FollowSelection has run once (the first actor may have the id "")
-	std::filesystem::file_time_type m_actorSaveTime{}; // m_actorFile's save time when the body was read
-	ActorBody::BodyDef m_body; // the actor's body section: its clips, model and boxes
-	TimelineFile::Offer m_offer;  // the actor's names; a file's own params are added per file (OfferFor)
-	nlohmann::json m_actorJson;   // the actor file as last read: which states play which file, their params
+	std::map<std::string, Kept> m_kept;
+	std::string m_actorId, m_actorFile;
+	bool m_followed = false;
+	std::filesystem::file_time_type m_actorSaveTime{};
+	ActorBody::BodyDef m_body;
+	TimelineFile::Offer m_offer;
+	nlohmann::json m_actorJson;
 	TimelineFile::Offer OfferFor(const std::string& name) const;
-	// every text in the tuning files, with its file: a hit other data names ("<attack>.<hit>") is looked up here
-	// (read at Reload, so a drag doesn't read a dozen files every frame)
 	std::vector<std::pair<std::string, std::string>> m_tuningTexts;
 
-	int m_track = -1;            // the selected bar: a track, or
-	int m_clip = -1;             // a clip (only one of the two is >= 0)
-	int m_frame = 0;             // the playhead, timeline frames
+	int m_track = -1;
+	int m_clip = -1;
+	int m_frame = 0;
 	bool m_playing = false;
 	float m_frameAccum = 0.0f;
-	char m_newName[64] = {};     // the New Timeline box's name, while it is open
+	char m_newName[64] = {};
 	std::string m_newError;
-	bool m_honourSpeed = true;   // play-speed bars change the preview's speed, as in the game
-	int m_blendFrames = 10;      // "Crossfade with previous" overlap
+	bool m_honourSpeed = true;
+	int m_blendFrames = 10;
 
 	Drag m_drag = Drag::None;
 	bool m_dragClip = false;
 	int m_dragIndex = -1;
 	int m_dragGrab = 0;
 	int m_dragStart0 = 0, m_dragEnd0 = 0, m_dragIn0 = 0;
-	int m_laneFrames = 0;        // the ruler's scale, frozen while dragging so the lanes don't rescale under the mouse
+	int m_laneFrames = 0;
 
 	ModelPreview m_preview;
 	std::string m_status;

@@ -15,8 +15,6 @@ public:
 	std::vector<std::string> diffusetexturenames;
 	std::unordered_map<std::string, Bone> boneDictionary{};
 	BoneNode boneTree;
-	bool slotsSplit = false; // R07: SplitIntoSlots already ran (the data is cached and shared)
-	// S17: boxes RemoveTrianglesInside already cut out of this (cached, shared) data: a scene restart finds its box
-	// here instead of dropping 0 triangles and looking like a box that no longer meets the model
+	bool slotsSplit = false;
 	std::vector<std::pair<DirectX::XMFLOAT3, DirectX::XMFLOAT3>> removedBoxes;
 };

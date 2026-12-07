@@ -1,6 +1,5 @@
 #include "EnemyTask.h"
 
-// Roaring: in range after the cooldown. Picks the cycle's next attack, roars (the Director hears it); done when the roar has played.
 namespace
 {
 	class EnemyRoarTask : public EnemyTask
@@ -25,7 +24,7 @@ namespace
 	private:
 		struct Tuning
 		{
-			std::string timeline; // the state timeline it plays
+			std::string timeline;
 		} m_tuning;
 	};
 }

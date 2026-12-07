@@ -23,7 +23,6 @@ void Animator::Update(float deltatime)
 
 	if (m_currentAnimation == nullptr || m_currentAnimation->IsEmpty()) return;
 
-
 	m_current_time += deltatime * playSpeed;
 	m_currentAnimation->SamplePose(m_current_time, m_pose);
 	ApplyPose(m_pose);
@@ -36,8 +35,8 @@ void Animator::ForceUpdateAnimation(AnimationData* animation, float frame)
 		return;
 	}
 
-	float whole = std::floor(frame); //?: why floor but still float?
-	if (frame - whole < 0.0001f) //why this magic number should we use epsilon instead?
+	float whole = std::floor(frame);
+	if (frame - whole < 0.0001f)
 	{
 		ApplyPose(animation->GetBakedFrame((int)whole));
 		return;
@@ -55,8 +54,8 @@ void Animator::ApplyPose(const AnimationFrame& pose)
 	if (IsBlending())
 	{
 		float t = std::clamp(m_blendDone / m_blendTotal, 0.0f, 1.0f);
-		t = t * t * (3.0f - 2.0f * t); // ease in and out
-		AnimationData::BlendPose(m_blendFrom, pose, t, m_blended); // local pose only: the skeleton builds the rest
+		t = t * t * (3.0f - 2.0f * t);
+		AnimationData::BlendPose(m_blendFrom, pose, t, m_blended);
 		skeleton->ComputePose(m_blended.localPose);
 		m_lastApplied = &m_blended;
 		return;
@@ -69,10 +68,10 @@ void Animator::StartBlend(float frames)
 {
 	if (m_lastApplied == nullptr || frames <= 0.0f || m_lastApplied->localPose.empty())
 	{
-		m_blendTotal = 0.0f; // nothing shown yet (first timeline) or no blend asked: snap
+		m_blendTotal = 0.0f;
 		return;
 	}
-	m_blendFrom = *m_lastApplied; // a copy: the source is overwritten as soon as the next pose is applied
+	m_blendFrom = *m_lastApplied;
 	m_blendTotal = frames;
 	m_blendDone = 0.0f;
 }

@@ -1,6 +1,5 @@
 #include "EnemyTask.h"
 
-// Attacking: the attack its controller picked (after a run-in or a roar); leaving it restarts the cooldown.
 namespace
 {
 	class EnemyAttackTask : public EnemyTask

@@ -40,8 +40,6 @@ namespace
 		return false;
 	}
 
-	// Which value a track writes: two windows writing one value at once would leave only the one updated last
-	// (the C++ timelines had the same rule, StateTimelineTrack). Every tracking motion moves the same body.
 	std::string TargetOf(const TimelineFile::Track& t)
 	{
 		switch (t.type)
@@ -49,7 +47,7 @@ namespace
 		case TimelineFile::Type::Hitbox: return "hitbox \"" + t.hitbox + "\"";
 		case TimelineFile::Type::Tracking: return "the tracking (turn + slide)";
 		case TimelineFile::Type::Param: return "param \"" + t.param + "\"";
-		case TimelineFile::Type::Vfx: return "vfx bar \"" + t.id + "\""; // effects may overlap each other: each bar is its own
+		case TimelineFile::Type::Vfx: return "vfx bar \"" + t.id + "\"";
 		case TimelineFile::Type::BodyReaction: return "the body reaction (one pose at a time)";
 		default: return "the play speed";
 		}
@@ -78,7 +76,6 @@ namespace
 		return true;
 	}
 
-	// the shortest text that reads back as the same float, with a decimal point so a reader sees a number, not a count
 	std::string Number(float x)
 	{
 		char b[32] = {};
@@ -95,8 +92,6 @@ namespace
 
 	void CheckNames(const TimelineFile::Offer& offer, const TimelineFile::Doc& doc, std::vector<std::string>& problems)
 	{
-		// what could be read is checked too, so a format problem and a name typo show in the same run; an empty name
-		// was already reported by the read
 		auto list = [](const std::vector<std::string>& names)
 			{
 				std::string text;
@@ -134,9 +129,6 @@ namespace
 		}
 	}
 
-	// A held motion's window (MotionDef::held): it runs on every frame of the timeline with t held at 0 before the
-	// window and 1 after it, and forgets only when the timeline starts again or is left (Timeline::Reset /
-	// OnChangeTimeline), never on a frame outside the window as the interpolation track does.
 	class HeldMotionTrack : public ITimelineTrack
 	{
 	public:
@@ -207,7 +199,7 @@ bool TimelineFile::Parse(const std::string& text, Doc& doc, std::vector<std::str
 	Str(s, j, "displayName", doc.displayName, "file");
 	s.Int(j, "length", doc.length, 1, kMaxFrames, "file");
 	JsonStrict::Bool(s, j, "loop", doc.loop, "file");
-	const int length = doc.length > 0 ? doc.length : kMaxFrames; // the ranges below still check with a bad length
+	const int length = doc.length > 0 ? doc.length : kMaxFrames;
 
 	if (const json* clips = s.Find(j, "clips", "file"))
 	{
@@ -239,8 +231,6 @@ bool TimelineFile::Parse(const std::string& text, Doc& doc, std::vector<std::str
 			std::string where = "tracks[" + std::to_string(i) + "]";
 			if (!t.is_object()) { problems.push_back(where + " must be an object"); continue; }
 			Track track;
-			// the type decides which keys the track may have: without a known one, checking them would only add
-			// problems that are not there, so the track is skipped with this one
 			auto type = t.find("type");
 			if (type == t.end() || !type->is_string() || !TypeOf(type->get<std::string>(), track.type))
 			{
@@ -273,7 +263,6 @@ bool TimelineFile::Parse(const std::string& text, Doc& doc, std::vector<std::str
 			else if (track.type == Type::Vfx)
 			{
 				Str(s, t, "effect", track.effect, where);
-				// optional: an effect at the feet at its own size is the usual case
 				if (t.contains("offsetY")) s.Num(t, "offsetY", track.offsetY, kVfxOffsetMin, kVfxOffsetMax, where);
 				if (t.contains("scale")) s.Num(t, "scale", track.scale, kVfxScaleMin, kVfxScaleMax, where);
 			}
@@ -366,8 +355,6 @@ Timeline* TimelineFile::Build(const std::string& path, const Bindings& bindings,
 	const size_t before = problems.size();
 	Check(path, offer, doc, problems);
 	if (!doc.clips.empty() && bindings.animator == nullptr) problems.push_back("clips: this owner has no animator to play them");
-	// the names passed the check against the registry's list; the lookups that build the tracks are guarded too, so a
-	// registry that changed in between refuses the file instead of building a track with no motion
 	for (size_t i = 0; i < doc.tracks.size() && problems.size() == before; ++i)
 		if (doc.tracks[i].type == Type::Tracking && (bindings.motions == nullptr || MotionRegistry::Find(doc.tracks[i].tracking) == nullptr))
 			problems.push_back(TrackWhere(i, doc.tracks[i]) + ": no registered motion \"" + doc.tracks[i].tracking + "\" for this owner");
@@ -394,7 +381,6 @@ Timeline* TimelineFile::Build(const std::string& path, const Bindings& bindings,
 		}
 		else if (t.type == Type::Tracking)
 		{
-			// found above; it gets the window's own numbers and its state on this owner (shared by its memory key)
 			const MotionDef* motion = MotionRegistry::Find(t.tracking);
 			MotionOwner* owner = bindings.motions;
 			MotionState* state = &motion->StateOn(*owner);
@@ -408,7 +394,6 @@ Timeline* TimelineFile::Build(const std::string& path, const Bindings& bindings,
 		}
 		else if (t.type == Type::BodyReaction)
 		{
-			// the reactions decide how long they run; the file's window is the most they may take
 			const Bindings::Reactions& reactions = bindings.reactions;
 			const int end = (std::min)(t.end, t.start + (std::max)(1, reactions.frames(t.reaction)));
 			auto apply = reactions.apply;
@@ -425,7 +410,6 @@ Timeline* TimelineFile::Build(const std::string& path, const Bindings& bindings,
 		{
 			const AnimationData* data = ResourceManager::GetInstance().FindAnimationData(c.clip);
 			animTrack->AddClip(data, c.start, c.clipIn, c.clipOut);
-			// the clip's own length next to the frames used, so a file that stops short of a clip's end shows in the log
 			clipsLog += L" " + Debug::ToWideString((c.clip + "[" + Range(c.clipIn, c.clipOut) + " of " + std::to_string((int)data->duration) + "]").c_str());
 		}
 		timeline->AddTrack(animTrack);

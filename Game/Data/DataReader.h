@@ -5,13 +5,6 @@
 #include <string>
 #include <vector>
 
-// reads one JSON value of a data file (a section, a list's item) into the caller's fields. For an object's keys:
-//   missing key        the field keeps the value it had (its default)
-//   wrong type         a warning, the field keeps its default
-//   out of range       a warning, the value is clamped into range
-//   unknown key        a warning when the reader finishes (an older game opening a newer tool's file)
-// It finishes by itself when it goes out of scope; the keys it was asked for are the known ones, so no separate
-// list of keys exists to keep in step.
 class DataReader
 {
 public:
@@ -31,15 +24,15 @@ public:
 	void Whole(const std::string& key, int& out, int min, int max);
 	void Text(const std::string& key, std::string& out);
 	void Flag(const std::string& key, bool& out);
-	void Color(const std::string& key, DirectX::XMFLOAT4& out); // [r, g, b, a], each 0..1
-	void Color3(const std::string& key, DirectX::XMFLOAT3& out, float min, float max); // [r, g, b]
-	DataReader Child(const std::string& key);                    // an object; missing = an empty one
-	std::vector<DataReader> Items(const std::string& key);       // a list's items; missing = none
-	std::vector<DataReader> Items();                             // this value's items, when it is a list (a list section)
-	std::vector<std::string> Keys();                             // an object's keys, in file order (each counts as read)
+	void Color(const std::string& key, DirectX::XMFLOAT4& out);
+	void Color3(const std::string& key, DirectX::XMFLOAT3& out, float min, float max);
+	DataReader Child(const std::string& key);
+	std::vector<DataReader> Items(const std::string& key);
+	std::vector<DataReader> Items();
+	std::vector<std::string> Keys();
 
 	void MarkRead(const std::string& key);
-	void Finish(); // the unknown-key warnings, once
+	void Finish();
 
 private:
 	const nlohmann::json* Find(const std::string& key);

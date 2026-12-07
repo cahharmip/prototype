@@ -1,5 +1,3 @@
-// ActorBody's parts beyond the body section: each switched on by its own section of the actor file (the enemy's file
-// has them, the player's has none), so one body class carries every actor. See the class comment in ActorBody.h.
 #include "ActorBody.h"
 #include "BodyMotor.h"
 #include "../Runtime/Actor.h"
@@ -24,11 +22,8 @@
 
 namespace
 {
-	// what its body posts on its own board every tick it holds, when its file declares the event (tick lifetime):
-	// its behavior's rows read them
 	const char* kBodyEvents[] = { "Down", "PhaseLeft", "CounterReleased" };
 
-	// a bodyReaction track's word -> the reaction kind (the track check already holds it to ActorTimelines::ReactionNames)
 	HitReaction::Kind ReactionKind(const std::string& name)
 	{
 		for (int kind = 0; kind < (int)HitReaction::Kind::Count; ++kind)
@@ -44,7 +39,6 @@ namespace
 		return nlohmann::json::parse(text.str(), nullptr, false);
 	}
 
-	// the actor file's "timelines": { "states": [names], "held": [ { "id": name, "from": a state timeline } ] }
 	void ReadTimelines(const nlohmann::json& root, std::vector<std::string>& states, std::vector<std::pair<std::string, std::string>>& held,
 		std::vector<std::string>& problems)
 	{
@@ -94,7 +88,6 @@ void ActorBody::LoadParts(const std::string& actorFile, std::vector<std::string>
 	const nlohmann::json root = ReadJson(actorFile);
 	const std::string actorId = root.is_object() && root.contains("id") && root["id"].is_string() ? root["id"].get<std::string>() : std::string();
 
-	// its "groundSlam" names the attack box whose opening is the slam (the ring is as wide as that box)
 	m_groundSlam.Read(actorFile);
 	if (m_groundSlam.IsOn())
 	{
@@ -104,15 +97,12 @@ void ActorBody::LoadParts(const std::string& actorFile, std::vector<std::string>
 		else if (slam->role != ColliderRole::Attack) problems.push_back("groundSlam: the collider \"" + box + "\" must be an attack box (\"role\": \"attack\")");
 	}
 
-	// the timelines its states play must be there (a state that plays nothing would hold its last pose for ever); its
-	// attacks are the other files in its timeline folder
 	ReadTimelines(root, m_stateTimelines, m_heldTimelines, problems);
 	for (const std::string& name : m_stateTimelines)
 		if (!std::filesystem::exists(ActorTimelines::PathOf(actorId, name)))
 			problems.push_back("timelines: its states play \"" + name + "\", there is no " + ActorTimelines::PathOf(actorId, name));
 	if (!m_stateTimelines.empty()) m_attackNames = AttackSet::NamesOf(actorId, m_stateTimelines);
 
-	// its AI: the attacks it picks by name must be among them, or a pick would play nothing
 	if (root.is_object() && root.contains("controller"))
 	{
 		m_controller = std::make_unique<EnemyAIController>();
@@ -146,8 +136,6 @@ void ActorBody::AssembleParts()
 	m_attackBoxes.Set(std::move(attackBoxes));
 	if (m_stateTimelines.empty()) return;
 
-	// Every timeline is a file in its folder (ActorTimelines), bound by name to what this body offers: its attack
-	// colliders, its motions, its vfx, and its body reactions (BodyReactionSet) by kind
 	m_timelineBindings = FileBindings();
 	m_timelineBindings.reactions.names = ActorTimelines::ReactionNames();
 	m_timelineBindings.reactions.frames = [this](const std::string& reaction) { return m_bodyReactions.ClipFrames(ReactionKind(reaction)); };
@@ -161,7 +149,6 @@ void ActorBody::AssembleParts()
 	m_directorEventNames.push_back({ "EnemyRoar", "" });
 	for (const std::string& name : m_attackSet.Names()) m_directorEventNames.push_back({ "EnemyAttackEnded", name });
 
-	// a held timeline: a state timeline frozen on its first frame (the intro's hold)
 	for (const auto& [id, from] : m_heldTimelines)
 	{
 		Timeline* held = LoadStateTimeline(from);
@@ -176,7 +163,6 @@ Timeline* ActorBody::LoadStateTimeline(const std::string& name)
 	TimelineFile::Doc doc;
 	Timeline* timeline = TimelineFile::Load(ActorTimelines::PathOf(actorId, name), m_timelineBindings, doc);
 	if (timeline != nullptr) return timeline;
-	// a one-frame stand-in (the file's problems are already logged), so the state that plays it still ends
 	Debug::Log(Debug::ToWideString((actorId + ": the timeline \"" + name + "\" is a one-frame stand-in (its file was refused)\n").c_str()));
 	timeline = new Timeline(1);
 	timeline->isLooping = false;
@@ -197,9 +183,7 @@ bool ActorBody::BindParts(std::vector<std::string>& problems)
 	if (m_controller != nullptr)
 	{
 		m_controller->BindActions(actor.input, problems);
-		// its AI presses its input actions every tick, before its behavior
 		actor.controller = [this](ActorRuntime& self) { m_controller->PressActions(self.input, m_target != nullptr, DistanceToTarget()); };
-		// its gauge and the headless log read these stats
 		for (const char* id : { "hp", "stagger", "staggerMax" })
 			if (actor.stats.Find(id) < 0) problems.push_back(std::string("stats: no \"") + id + "\" (its stagger gauge and HP)");
 	}
@@ -208,7 +192,7 @@ bool ActorBody::BindParts(std::vector<std::string>& problems)
 		VerdictReactions::Body body;
 		body.startReaction = [this](HitReaction::Kind kind) { StartReaction(kind); };
 		body.startCounterHold = [this] { m_holds.StartCounterHold(*m_playlist); };
-		body.hasTimeline = [this](const std::string& timeline) { return IsStateTimeline(timeline); }; // loaded later, at Assemble
+		body.hasTimeline = [this](const std::string& timeline) { return IsStateTimeline(timeline); };
 		body.replay = [this](const std::string& timeline) { m_playlist->Play(timeline, true); };
 		body.isDead = [this] { return IsDead(); };
 		m_verdictReactions.Bind(actor, body, problems);
@@ -218,11 +202,7 @@ bool ActorBody::BindParts(std::vector<std::string>& problems)
 
 void ActorBody::Update(float deltaTime)
 {
-	// the verdicts were posted on its actor's board after its behavior ran last tick: a body that reacts to them reads
-	// them first (they are used up when its behavior's tick ends)
 	if (m_actor != nullptr && !m_actor->verdictReactions.empty()) ReadVerdicts();
-	// read before its behavior ticks: the state it starts this update in. Under a Fury hold its parts get no time
-	// (no strafe, no run-in, no cooldown) unless its state takes time there (its reaction to a Fury strike plays)
 	const bool reacting = m_holds.IsFuryHeld() && StateParamOn("timeUnderFury");
 	const bool attackBoxesOff = StateParamOn("attackBoxesOff");
 	const float bodyTime = m_holds.BodyTime(deltaTime, reacting);
@@ -232,17 +212,14 @@ void ActorBody::Update(float deltaTime)
 	if (attackBoxesOff)
 		for (BaseCollider* box : m_attackBoxes.Boxes()) box->SetEnable(false);
 	if (counterHoldRanOut) ReleaseCounterHold();
-	// after the timeline switched the boxes this tick, before the hit checks
 	if (m_def.newAttackPerBoxOpening)
 		m_attackBoxes.AfterTimeline([this](BaseCollider& box) { if (&box == m_slamHitbox) EmitSlamRing(m_slamHitbox->GetCenterPosition()); });
 	UpdateCounterBoxes();
-	m_neck.Update(*m_skeleton, deltaTime); // after the timeline ran this tick (its tracking keeps the twist); the pose uses it next tick
+	m_neck.Update(*m_skeleton, deltaTime);
 	if (m_hasReactions) ApplyBodyReactions(deltaTime);
 	m_attackSet.Watch();
 }
 
-// the old enemy order (its body key "behaviorInBody"): its colliders follow last tick's bones, its behavior ticks
-// between its animator and its timelines, with the time its parts get
 void ActorBody::UpdateComponentsInOldOrder(float deltaTime)
 {
 	m_mesh->Update(deltaTime);
@@ -266,13 +243,12 @@ void ActorBody::ReadVerdicts()
 		Debug::Log(who + L" : HP " + std::to_wstring((int)m_actor->stats.Value(hp)) + L"/" + std::to_wstring((int)m_actor->stats.Max(hp)) +
 			L" (-" + std::to_wstring((int)damaged->payload.value) + L")\n");
 	if (board.Has(StatusResolver::kDied)) Debug::Log(who + L" : dead\n");
-	m_verdictReactions.Run(board); // its actor file's "verdictReactions"
+	m_verdictReactions.Run(board);
 }
 
 void ActorBody::UpdateCounterBoxes()
 {
 	if (m_actor == nullptr || m_actor->counterBoxWhen.empty()) return;
-	// on only while its file's "counterBoxWhen" rows hold (while it attacks): that's the only time a counter can land
 	SetCounterBoxes(m_colliders, m_def.colliders, !IsDead() && m_actor->behavior.AllTrue(m_actor->counterBoxWhen));
 }
 
@@ -281,7 +257,6 @@ void ActorBody::StartReaction(HitReaction::Kind kind)
 	BodyBlow blow = m_lastBlow;
 	if (!m_hasBlow)
 	{
-		// no blow yet (F1's test button): as if hit straight from the front
 		const float yawDegrees = transform->GetRotation().y;
 		const float yaw = DirectX::XMConvertToRadians(yawDegrees);
 		blow = { { -sinf(yaw), 0.0f, -cosf(yaw) }, yawDegrees };
@@ -289,13 +264,11 @@ void ActorBody::StartReaction(HitReaction::Kind kind)
 	m_bodyReactions.Start(blow, kind);
 }
 
-// after the animation blend (this tick's clip ran), before skinning
 void ActorBody::ApplyBodyReactions(float deltaTime)
 {
 	BodyReactionFrame frame;
 	frame.skeleton = m_skeleton;
 	frame.deltaTime = deltaTime;
-	// the Fury and counter holds also freeze the timeline but are not a hit stop: there a reaction keeps easing off
 	frame.isHeld = m_holds.HitStopped(*m_playlist);
 	frame.isReactionClipPlaying = StateParamOn("reactionClip");
 	m_bodyReactions.Apply(frame);
@@ -340,13 +313,13 @@ void ActorBody::StrafeStep(float deltaTime, float speed)
 void ActorBody::StartPendingAttack()
 {
 	m_attackBoxes.NewAttack();
-	m_attackSet.UseReloaded(m_pendingAttack); // a file saved since its last start plays from this start
+	m_attackSet.UseReloaded(m_pendingAttack);
 	m_playlist->Play(m_pendingAttack);
 }
 
 void ActorBody::EndPendingAttack()
 {
-	PostToDirector("EnemyAttackEnded", m_pendingAttack); // a reaction to its wind-up lets go
+	PostToDirector("EnemyAttackEnded", m_pendingAttack);
 }
 
 void ActorBody::EnterPhaseBreak(const std::string& timeline)
@@ -370,7 +343,7 @@ void ActorBody::StartNextPhase()
 void ActorBody::ReleaseCounterHold()
 {
 	if (!m_holds.ReleaseCounterHold(*m_playlist)) return;
-	if (!IsDead()) m_counterReleased = true; // -> its countered state (the hurt clip + bend) on the next update
+	if (!IsDead()) m_counterReleased = true;
 }
 
 void ActorBody::HoldForFury() { m_holds.HoldForFury(*m_playlist); }
@@ -389,7 +362,6 @@ void ActorBody::EmitSlamRing(DirectX::XMFLOAT3 center)
 
 float& ActorBody::SlamRadius()
 {
-	// asked only with a "groundSlam": Load refuses one whose box is missing, so the index is set once the body runs
 	assert(m_slamIndex >= 0 && m_slamIndex < (int)m_def.colliders.size());
 	return m_def.colliders[m_slamIndex].radius;
 }
@@ -420,18 +392,16 @@ float ActorBody::DistanceToTarget() const
 
 void ActorBody::DrawTuningUI()
 {
-	// its numbers are its actor file's, edited in the editor; here only test tools and read-outs
 	if (m_controller != nullptr)
 	{
 		EnemyAIController::Tuning& aiTuning = m_controller->GetTuning();
 		ImGui::SeparatorText("Attacks");
-		const char* attackItems[] = { "cycle", "swipe", "pattern 1 (punch, hook, thrust)", "pattern 2 (punch, hook, swipe)", "pattern 3 (sequence + slam)" }; // after a roar; a run-in picks basic or pattern 1 at random
-		int forced = aiTuning.forcedAttack + 1; // list index 0 = cycle
+		const char* attackItems[] = { "cycle", "swipe", "pattern 1 (punch, hook, thrust)", "pattern 2 (punch, hook, swipe)", "pattern 3 (sequence + slam)" };
+		int forced = aiTuning.forcedAttack + 1;
 		if (ImGui::Combo("Next attack", &forced, attackItems, IM_ARRAYSIZE(attackItems))) aiTuning.forcedAttack = forced - 1;
 	}
 	if (m_slamHitbox != nullptr && ImGui::Button("Test slam ring"))
 	{
-		// under the slam box where it is now (its reach is the slam's tracking window in its attack file)
 		EmitSlamRing(m_slamHitbox->GetCenterPosition());
 	}
 	for (size_t i = 0; i < m_def.colliders.size() && i < m_colliders.size(); ++i)
@@ -443,7 +413,6 @@ void ActorBody::DrawTuningUI()
 	if (m_actor != nullptr && m_actor->stats.Find("stagger") >= 0 && m_actor->stats.Find("staggerMax") >= 0)
 	{
 		ImGui::SeparatorText("Stagger");
-		// read-only: the gauge is a stat, and only the Status resolver writes stats
 		ImGui::Text("Points %.0f / %.0f", m_actor->stats.Value(m_actor->stats.Find("stagger")), m_actor->stats.Value(m_actor->stats.Find("staggerMax")));
 	}
 	if (m_hasReactions)
@@ -455,7 +424,6 @@ void ActorBody::DrawTuningUI()
 
 const char* ActorBody::HeadlessStateName() const
 {
-	// its behavior's current state's name ("Idle" before its behavior starts)
 	const StateDef* state = m_actor != nullptr ? m_actor->behavior.Current() : nullptr;
 	return state != nullptr ? state->name.c_str() : "Idle";
 }

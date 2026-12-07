@@ -12,20 +12,6 @@
 #include <string>
 #include <vector>
 
-// Dodging: a hop along the stick (where it points on SCREEN), or with no stick a backstep away from the target.
-// Its timeline, all frames@60 from the tuning:
-//   startup     the clip runs faster at first (it is the clip's wind-up)
-//   hurtboxOff  the body's hurt collider is off (nothing lands)
-//   perfectDodgeOn   the perfect-dodge sphere is on: an attack that touches it is a PerfectDodge (the hitRule reads
-//                    this state's dodge-window param, D-10 instance data)
-//   move        the distance, eased out, moved by the change each frame (the pushbox can stop it at the enemy)
-//   cancel      this state's cancel-window param (the rows read it)
-// Optional "fasterWithStacks": { "effect", "hurtboxOffStart": [one start per stack, 1 stack first] }: with that
-// effect on, the hurtbox goes off sooner (the rest of the dodge, the perfect-dodge window included, is unchanged).
-// One timeline per stack count is built up front; the dodge picks the one for the stacks it starts with.
-// F02: the only dodge clip hops to the character's LEFT; with bodyFacesClip the body turns at the start so its left
-// is the dodge direction (the clip reads right for any direction). Ported from the legacy Player's Dodging and the
-// generated PlayerDodge timeline (same tracks, same order).
 namespace
 {
 	class DodgeTask : public Task
@@ -65,7 +51,6 @@ namespace
 						const nlohmann::json& v = (*starts)[i];
 						if (!v.is_number_integer()) { problems.push_back("tuning \"fasterWithStacks.hurtboxOffStart\" holds whole frames"); break; }
 						const int start = v.get<int>();
-						// earlier than (or the same as) no stacks, and still a real window
 						if (start < 0 || start > t.hurtboxOff.start)
 							problems.push_back("tuning \"fasterWithStacks.hurtboxOffStart[" + std::to_string(i) + "]\" must be 0 .. hurtboxOff.start (" + std::to_string(t.hurtboxOff.start) + ")");
 						t.hurtboxOffStartPerStack.push_back(start);
@@ -92,12 +77,11 @@ namespace
 				AddTimeline(hurtbox, sphere, t.hurtboxOffStartPerStack[i], std::string(kTimeline) + ".stacks" + std::to_string(i + 1));
 		}
 
-		// the whole hop; only where the hurtbox goes off differs between the stack counts
 		void AddTimeline(BaseCollider* hurtbox, BaseCollider* sphere, int hurtboxOffStart, const std::string& name)
 		{
 			const Tuning& t = m_tuning;
 
-			Timeline* tl = new Timeline(t.clipPart.end - t.clipPart.start); // as long as the part of the clip it plays
+			Timeline* tl = new Timeline(t.clipPart.end - t.clipPart.start);
 			tl->isLooping = false;
 			tl->AddTrack(new StateTimelineTrack<bool>(hurtboxOffStart, t.hurtboxOff.end, false, true,
 				[hurtbox](const bool& enabled) { hurtbox->SetEnable(enabled); }));
@@ -124,23 +108,20 @@ namespace
 			m_memory.direction = motor->IsMoveHeld() ? motor->MoveDir() : NoStickDirection();
 			if (m_tuning.bodyFacesClip)
 			{
-				// the character's left for yaw y is (cos y, 0, -sin y) (rot.y = 0 faces +Z): solve for y
 				DirectX::XMFLOAT3 rot = m_body->transform->GetRotation();
 				rot.y = DirectX::XMConvertToDegrees(atan2f(-m_memory.direction.z, m_memory.direction.x));
 				m_body->transform->SetRotation(rot);
 			}
-			// the stacks it starts with pick how soon the hurtbox goes off (more stacks than listed = the last one)
 			const int stacks = m_stackEffect >= 0 ? ctx.actor.effects.Stacks(m_stackEffect) : 0;
 			const int level = (std::min)(stacks, (int)m_tuning.hurtboxOffStartPerStack.size());
 			const std::string name = level == 0 ? std::string(kTimeline) : std::string(kTimeline) + ".stacks" + std::to_string(level);
-			m_body->Playlist()->Play(name, true); // a dodge chained from the cancel window starts over
+			m_body->Playlist()->Play(name, true);
 			if (level > 0) Debug::Log(L"Dodge: hurtbox off from frame " + std::to_wstring(m_tuning.hurtboxOffStartPerStack[level - 1]) +
 				L" (" + std::to_wstring(stacks) + L" stacks)\n");
 		}
 
 		void Update(TaskContext& ctx) override
 		{
-			// facing the clip: hold it (it turns back afterwards)
 			if (m_body != nullptr && !m_tuning.bodyFacesClip) m_body->Motor()->TurnTowardLockTarget(ctx.deltaTime, m_tuning.turnSpeed);
 		}
 
@@ -149,7 +130,6 @@ namespace
 	private:
 		static constexpr const char* kTimeline = "dodge.hop";
 
-		// ease out: fast off the start, slows into the stop. By the change since last frame, not from the start point
 		void Move(float k)
 		{
 			const float eased = 1.0f - (1.0f - k) * (1.0f - k);
@@ -165,8 +145,7 @@ namespace
 		{
 			const DirectX::XMFLOAT3 pos = m_body->transform->GetPosition();
 			const float yawRad = DirectX::XMConvertToRadians(m_body->transform->GetRotation().y);
-			if (!m_tuning.noStickBackstep) return { cosf(yawRad), 0.0f, -sinf(yawRad) }; // the old hop to the left
-			// backstep (Souls / DMC): away from the target if there is one, else away from where the body faces
+			if (!m_tuning.noStickBackstep) return { cosf(yawRad), 0.0f, -sinf(yawRad) };
 			DirectX::XMFLOAT3 away{ -sinf(yawRad), 0.0f, -cosf(yawRad) };
 			if (const GameObject* target = m_body->Motor()->LockTarget())
 			{
@@ -180,23 +159,23 @@ namespace
 		struct Tuning
 		{
 			std::string clip;
-			TaskTuning::Window clipPart;       // the clip frames played; the timeline is this long
+			TaskTuning::Window clipPart;
 			std::string hurtbox, perfectDodgeCollider;
-			TaskTuning::Window startup;        // the clip plays at startupSpeed here
+			TaskTuning::Window startup;
 			float startupSpeed = 1.0f;
 			TaskTuning::Window hurtboxOff, perfectDodgeOn, dodgeWindow, move, cancel;
-			float distance = 0.0f;             // m
-			bool bodyFacesClip = true;         // F02
-			bool noStickBackstep = true;       // F02: off = the old hop to the left
-			float turnSpeed = 0.0f;            // 1/s, only when the body does not face the clip
-			std::string stackEffect;           // "" = no faster dodge with stacks
-			std::vector<int> hurtboxOffStartPerStack; // [0] = 1 stack, [1] = 2 stacks, ...
+			float distance = 0.0f;
+			bool bodyFacesClip = true;
+			bool noStickBackstep = true;
+			float turnSpeed = 0.0f;
+			std::string stackEffect;
+			std::vector<int> hurtboxOffStartPerStack;
 		} m_tuning;
 		int m_stackEffect = -1;
 		struct Memory
 		{
-			DirectX::XMFLOAT3 direction{ 0.0f, 0.0f, 1.0f }; // fixed when the dodge begins
-			float eased = 0.0f;                             // how much of the distance is done
+			DirectX::XMFLOAT3 direction{ 0.0f, 0.0f, 1.0f };
+			float eased = 0.0f;
 		} m_memory;
 		Param<bool> m_cancelWindow;
 		Param<bool> m_dodgeWindow;

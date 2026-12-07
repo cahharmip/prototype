@@ -21,7 +21,7 @@ public:
 	void RegisterScene(std::string sceneName, std::unique_ptr<IScene> sceneInstance);
 	void SetScene(std::string sceneName);
 	IScene* GetCurrentScene();
-	void Resize(UINT width, UINT height); // R09: the next scene's Init and the current scene both get the new size
+	void Resize(UINT width, UINT height);
 	void DisposeAllScene();
 private:
 	static SceneManager* m_instance;

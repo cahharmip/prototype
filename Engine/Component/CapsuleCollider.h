@@ -13,12 +13,10 @@ public:
 	float GetRadius() const { return m_radius; }
 	void SetRadius(float newRad) { m_radius = newRad; }
 
-	// Half the distance between the two end points, measured along m_localAxis.
 	float GetHalfHeight() const { return m_halfHeight; }
 	void SetHalfHeight(float newHalfHeight) { m_halfHeight = newHalfHeight; }
-	void SetCenterOffset(DirectX::XMFLOAT3 offset) { m_center_offset = offset; } //WorldSpace
+	void SetCenterOffset(DirectX::XMFLOAT3 offset) { m_center_offset = offset; }
 
-	// Axis in the bone's local space the capsule extends along (e.g. the blade direction).
 	void SetLocalAxis(DirectX::XMFLOAT3 axis) { m_localAxis = axis; }
 
 	DirectX::XMFLOAT3 GetPointA() const { return m_pointA; }

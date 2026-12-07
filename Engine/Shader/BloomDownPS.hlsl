@@ -1,15 +1,10 @@
-// R03 bloom, down: 13 taps in 5 overlapping 4x4 boxes (Jimenez, "Next Generation Post Processing in Call of Duty:
-// Advanced Warfare", SIGGRAPH 2014). Wider and smoother than a 2x2 average, so the glow doesn't flicker or go blocky.
 #include "PostCommon.hlsli"
 Texture2D src : register(REG(t, SLOT_TEX_POST_IN0));
 
 float3 S(float2 uv) { return src.SampleLevel(linearClamp, uv, 0).rgb; }
 
-// first pass only: each box is weighted by 1/(1+brightness) (Karis average), so one blazing pixel (a spark's
-// core) can't turn into a big blinking blob
 float KarisWeight(float3 box) { return 1.0f / (1.0f + Luma(box)); }
 
-// soft-knee threshold: only light brighter than the threshold blooms, with a smooth start instead of a hard cut
 float3 Prefilter(float3 c)
 {
     float br = max(c.r, max(c.g, c.b));
@@ -35,11 +30,10 @@ float4 main(FullscreenOut i) : SV_Target
     {
         float3 b0 = (j + l + m + n) * 0.25f, b1 = (a + b + d + e) * 0.25f, b2 = (b + c + e + f) * 0.25f;
         float3 b3 = (d + e + g + h) * 0.25f, b4 = (e + f + h + k) * 0.25f;
-        // the centre box counts for half, the 4 corner boxes an eighth each, then the Karis weights on top
         float w0 = 0.5f * KarisWeight(b0), w1 = 0.125f * KarisWeight(b1), w2 = 0.125f * KarisWeight(b2);
         float w3 = 0.125f * KarisWeight(b3), w4 = 0.125f * KarisWeight(b4);
         float3 avg = (b0 * w0 + b1 * w1 + b2 * w2 + b3 * w3 + b4 * w4) / (w0 + w1 + w2 + w3 + w4);
-        o = Prefilter(avg); // keep only what's above the threshold
+        o = Prefilter(avg);
     }
     else
     {

@@ -23,7 +23,6 @@ namespace
 				std::string types;
 				for (const std::string& known : CutsceneBars::Types()) types += (types.empty() ? "" : ", ") + known;
 				item.Problems().Warn(item.Where() + ".type = \"" + type + "\" is not a bar type (" + types + "): the bar is left out");
-				// its other keys are the unknown type's: not worth a warning each
 				for (const std::string& other : item.Keys()) (void)other;
 				continue;
 			}
@@ -134,7 +133,6 @@ bool CutscenePlayer::BeatIsOver(const Cutscene::Beat& beat, bool barsDone) const
 	case Cutscene::Until::Type::Reached:
 	{
 		if (m_stage.player == nullptr) return true;
-		// past the spot along the spots' line (or it took too long)
 		const DirectX::XMFLOAT3 position = m_stage.player->transform->GetPosition();
 		const DirectX::XMFLOAT2 direction = m_stage.SpotDirection();
 		const float along = (position.x - m_stage.playerSpot.x) * direction.x + (position.z - m_stage.playerSpot.z) * direction.y;

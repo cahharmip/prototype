@@ -12,7 +12,7 @@ using namespace DirectX;
 
 namespace
 {
-	constexpr float kSkyboxScale = 500.0f; // the sky cube's size around the camera (inside the far plane)
+	constexpr float kSkyboxScale = 500.0f;
 }
 
 bool Renderer::Init(ID3D11Device* device, ID3D11DeviceContext* context, UINT width, UINT height, UINT depthSamples)
@@ -37,14 +37,12 @@ bool Renderer::Resize(UINT width, UINT height)
 	return m_post.Resize(m_device, width, height);
 }
 
-// ---------------- look profiles ----------------
-
 LookProfile& Renderer::Look(const std::string& name)
 {
 	auto it = m_looks.find(name);
 	if (it != m_looks.end()) return it->second;
 	LookProfile& look = m_looks[name];
-	look.Load(m_lookFolder + name + ".look.json"); // missing file = the code defaults (the dusk look)
+	look.Load(m_lookFolder + name + ".look.json");
 	return look;
 }
 
@@ -57,14 +55,14 @@ bool Renderer::SaveLook(const std::string& name)
 bool Renderer::ReloadLook(const std::string& name)
 {
 	LookProfile fresh;
-	if (!fresh.Load(m_lookFolder + name + ".look.json")) return false; // missing / broken: keep the edits
+	if (!fresh.Load(m_lookFolder + name + ".look.json")) return false;
 	Look(name) = fresh;
 	return true;
 }
 
 bool Renderer::LoadPresetInto(const std::string& name, const std::string& presetFile)
 {
-	LookProfile preset; // a fresh profile: keys the preset doesn't list are the defaults, not the old values
+	LookProfile preset;
 	if (!preset.Load(m_lookFolder + "presets/" + presetFile)) return false;
 	Look(name) = preset;
 	return true;
@@ -78,8 +76,6 @@ std::vector<std::string> Renderer::ListPresets() const
 		if (e.path().extension() == ".json") names.push_back(e.path().filename().string());
 	return names;
 }
-
-// ---------------- one view ----------------
 
 void Renderer::UploadFrame(const FrameView& v, const LookProfile& L, XMMATRIX shaderView, XMMATRIX shaderProjection,
 	XMFLOAT3 cameraPos, bool cameraPass)
@@ -119,8 +115,6 @@ void Renderer::BeginView(const FrameView& v, const std::vector<GameObject*>& sha
 	}
 	const LookProfile& L = v.look ? *v.look : m_defaultLook;
 
-	// 1. the shadow map, from the sun, centred on the subject. No subject or shadows off = explicitly NONE, so a
-	//    previous scene's shadow settings can never leak into this one.
 	if (L.shadow.enabled && v.hasFocus)
 	{
 		m_shadow.Setup(v.shadowCenter, L.SunDirection(), L.shadow);
@@ -141,21 +135,18 @@ void Renderer::BeginView(const FrameView& v, const std::vector<GameObject*>& sha
 	else m_shadow.BindNone(m_context);
 	GpuProfiler::Get().Mark(m_context, "Clear + shadow map");
 
-	// 2. the camera's frame constants (lights, fog, per-view settings)
 	UploadFrame(v, L, v.view, v.projection, v.cameraPos, true);
 
-	// 3. the sky: drawn first (no depth write), then bound for the lit materials' reflections
 	ID3D11ShaderResourceView* none = nullptr;
 	if (v.sky)
 	{
 		UpdateObject(m_context, XMMatrixScaling(kSkyboxScale, kSkyboxScale, kSkyboxScale) *
-			XMMatrixTranslation(v.cameraPos.x, v.cameraPos.y, v.cameraPos.z)); // follows the camera, never rotates
+			XMMatrixTranslation(v.cameraPos.x, v.cameraPos.y, v.cameraPos.z));
 		v.sky->Draw(m_context);
 		v.sky->GetCubemap().Bind(m_context, SLOT_TEX_ENV);
 	}
 	else m_context->PSSetShaderResources(SLOT_TEX_ENV, 1, &none);
 
-	// 4. what the post passes will need from this view
 	m_frameLook = &L;
 	m_havePostView = true;
 	XMStoreFloat4x4(&m_postView.viewProjCpu, XMMatrixTranspose(v.view) * XMMatrixTranspose(v.projection));
@@ -183,7 +174,7 @@ void Renderer::UpdateObject(ID3D11DeviceContext* context, XMMATRIX world, float 
 	data.fade = fade;
 	context->UpdateSubresource(m_objectBuffer.Get(), 0, nullptr, &data, 0, 0);
 	context->VSSetConstantBuffers(SLOT_CB_OBJECT, 1, m_objectBuffer.GetAddressOf());
-	context->PSSetConstantBuffers(SLOT_CB_OBJECT, 1, m_objectBuffer.GetAddressOf()); // R11b: the fade is read per pixel
+	context->PSSetConstantBuffers(SLOT_CB_OBJECT, 1, m_objectBuffer.GetAddressOf());
 }
 
 void Renderer::EndView()
@@ -194,10 +185,10 @@ void Renderer::EndView()
 void Renderer::FinishFrame(ID3D11ShaderResourceView* hdr, ID3D11ShaderResourceView* depth, ID3D11RenderTargetView* backBuffer,
 	float frameSeconds)
 {
-	static const PostSettings kNoView{}; // a frame with no scene view: the default post, no depth effects
+	static const PostSettings kNoView{};
 	m_post.Apply(m_context, hdr, depth, backBuffer, m_frameLook ? m_frameLook->post : kNoView,
 		m_havePostView ? &m_postView : nullptr, frameSeconds);
-	m_frameLook = nullptr; // set again by next frame's view
+	m_frameLook = nullptr;
 	m_havePostView = false;
 }
 

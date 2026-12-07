@@ -12,7 +12,6 @@ namespace
 	std::unordered_map<ImGuiID, double> g_numberDrafts;
 	std::unordered_map<ImGuiID, std::string> g_textDrafts;
 
-	// whole values stay whole in the file ("3", not "3.0"), as everywhere else in the editor
 	OrderedJson NumberValue(double number)
 	{
 		if (std::fabs(number) < 1e9 && number == std::floor(number)) return OrderedJson((long long)number);
@@ -34,7 +33,7 @@ namespace
 		ImGui::InputDouble(id, &draft->second, 0.0, 0.0, "%g");
 		const bool commit = ImGui::IsItemDeactivatedAfterEdit();
 		if (commit) out = draft->second;
-		if (!ImGui::IsItemActive()) g_numberDrafts.erase(key); // the next frame shows the document again
+		if (!ImGui::IsItemActive()) g_numberDrafts.erase(key);
 		return commit && out != value;
 	}
 
@@ -123,5 +122,5 @@ void JsonFields::SetAt(OrderedJson& root, const Path& path, const OrderedJson& v
 {
 	OrderedJson* at = &root;
 	for (size_t i = 0; i + 1 < path.size(); ++i) at = &(*at)[path[i]];
-	if (!path.empty()) (*at)[path.back()] = value; // an existing key keeps its place in an ordered object
+	if (!path.empty()) (*at)[path.back()] = value;
 }

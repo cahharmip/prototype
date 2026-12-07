@@ -10,9 +10,6 @@ Timeline::Timeline(int duration)
 void Timeline::Update(bool advance_update)
 {
 
-	// Two passes, so a frame's result never depends on the order the tracks were added: every track that LEAVES
-	// its window on this frame writes its default first, then every track updates. Where one window ends on the
-	// frame another starts on the same target (two play-speed windows back to back), the window being entered wins.
 	for (auto& track : m_frameData)
 	{
 		track->LeaveAt(m_current_frame);

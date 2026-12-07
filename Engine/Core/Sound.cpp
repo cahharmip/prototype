@@ -2,9 +2,9 @@
 #include <cstdio>
 #include <exception>
 
-#pragma comment(lib, "DirectXTK.lib") // ThirdParty/DirectXTK/lib/x64/<Configuration>/ (Library Directories)
+#pragma comment(lib, "DirectXTK.lib")
 #pragma comment(lib, "xaudio2.lib")
-#pragma comment(lib, "ole32.lib")     // CoInitializeEx / CoUninitialize
+#pragma comment(lib, "ole32.lib")
 
 std::unique_ptr<DirectX::AudioEngine> Sound::m_engine;
 std::unordered_map<std::wstring, std::unique_ptr<DirectX::SoundEffect>> Sound::m_effects;
@@ -28,21 +28,21 @@ namespace
 
 HRESULT Sound::Init()
 {
-	if (m_engine) return S_OK; // already initialized
+	if (m_engine) return S_OK;
 
 	HRESULT hr = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
 	if (SUCCEEDED(hr))
 	{
-		m_comInitialized = true; // only the one who initialized COM uninitializes it (in Dispose)
+		m_comInitialized = true;
 	}
-	else if (hr != RPC_E_CHANGED_MODE) // someone else already initialized COM in another mode: fine, use it
+	else if (hr != RPC_E_CHANGED_MODE)
 	{
 		return hr;
 	}
 
 	DirectX::AUDIO_ENGINE_FLAGS flags = DirectX::AudioEngine_Default;
 #ifdef _DEBUG
-	flags |= DirectX::AudioEngine_Debug; // XAudio2 debug output
+	flags |= DirectX::AudioEngine_Debug;
 #endif
 
 	try
@@ -64,7 +64,7 @@ void Sound::Update()
 
 	if (!m_engine->Update() && m_engine->IsCriticalError())
 	{
-		m_engine->Reset(); // the audio device was lost (headphones unplugged...): try again
+		m_engine->Reset();
 	}
 }
 
@@ -88,7 +88,7 @@ void Sound::PlaySe(const std::wstring& fileName, float volume, float pitch)
 
 	if (DirectX::SoundEffect* effect = GetOrLoad(ResolvePath(kSeDir, fileName)))
 	{
-		effect->Play(volume, pitch, 0.0f); // (volume, pitch, pan)
+		effect->Play(volume, pitch, 0.0f);
 	}
 }
 

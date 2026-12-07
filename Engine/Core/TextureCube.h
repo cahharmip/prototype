@@ -4,7 +4,7 @@
 class TextureCube
 {
 public:
-	bool Load(ID3D11Device* device, const std::string faces[6]); // order: px, nx, py, ny, pz, nz
+	bool Load(ID3D11Device* device, const std::string faces[6]);
 	void Bind(ID3D11DeviceContext* context, UINT slot = 0) const;
 private:
 	Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_srv;

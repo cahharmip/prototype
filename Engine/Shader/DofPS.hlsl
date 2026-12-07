@@ -1,9 +1,5 @@
-// R08 depth of field, far background only (half res). A disc of samples on a golden-angle spiral (Vogel disc:
-// even coverage, no grid pattern). Each sample counts only if ITS OWN blur reaches this pixel (scatter-as-gather,
-// Jimenez, CoD: Advanced Warfare, SIGGRAPH 2014): a sharp fighter in front never smears onto the blurred arena.
-// Output: rgb blurred, a = this pixel's blur amount.
 #include "PostCommon.hlsli"
-Texture2D halfTex : register(REG(t, SLOT_TEX_POST_IN0)); // rgb colour, a metres
+Texture2D halfTex : register(REG(t, SLOT_TEX_POST_IN0));
 
 static const int kTaps = 32;
 static const float kGoldenAngle = 2.39996323f;
@@ -23,7 +19,7 @@ float4 main(FullscreenOut i) : SV_Target
         float a = (float)k * kGoldenAngle;
         float4 s = halfTex.SampleLevel(linearClamp, i.uv + float2(cos(a), sin(a)) * r * halfTexel, 0);
         float sRadius = FarBlur(s.a) * maxBlurPx;
-        float w = saturate(sRadius - r + 1.0f); // the sample's own blur must reach this far
+        float w = saturate(sRadius - r + 1.0f);
         sum += s.rgb * w;
         weight += w;
     }

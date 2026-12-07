@@ -19,7 +19,7 @@ SphereCollider* Collider::AddSphereCollider(std::string name, DirectX::XMMATRIX 
 	col->SetEnable(enabled);
 	col->SetCenter(center);
 	col->SetRadius(radius);
-	col->SetCenterOffset(offset); //TODO: receive Float3 which don't know it offset transform, rotation or scale
+	col->SetCenterOffset(offset);
 
 	SphereCollider* sphereCol = col.get();
 	m_collider_list.push_back(std::move(col));
@@ -48,7 +48,7 @@ CapsuleCollider* Collider::AddCapsuleCollider(std::string name, DirectX::XMMATRI
 	m_collider_list.push_back(std::move(col));
 	capsuleRaw->GetContactTracker().AddOnHit(
 		[this, capsuleRaw](BaseCollider* hitCol) {
-			HitInfo info(capsuleRaw, hitCol, { 0, 0, 0 }, { 0, 0, 0 }); //TODO: make the hit position and direction info
+			HitInfo info(capsuleRaw, hitCol, { 0, 0, 0 }, { 0, 0, 0 });
 			RegisterHitInfo(info);
 		}
 	);

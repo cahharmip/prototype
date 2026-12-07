@@ -6,7 +6,7 @@
 #include <vector>
 #include <type_traits>
 
-template <class Tstate> //Tstate is enum that contain state name
+template <class Tstate>
 class StateMachine : public Component
 {
 	static_assert(std::is_enum<Tstate>::value, "StateMachine<Tstate>: Tstate must be an enum");
@@ -21,7 +21,7 @@ public:
 	void Update(float deltaTime) override;
 
 	Tstate GetCurrentState() const { return m_current_state; }
-	Tstate GetPreviousState() const { return m_previous_state; } //for debug logs only
+	Tstate GetPreviousState() const { return m_previous_state; }
 	bool IsStarted() const { return m_started; }
 private:
 	void ChangeState(Tstate toState);

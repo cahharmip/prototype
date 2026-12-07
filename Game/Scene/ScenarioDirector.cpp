@@ -26,52 +26,43 @@ using nlohmann::json;
 
 namespace
 {
-	const char* kHitTypeNames[] = { "None", "Normal", "Absorbed", "Counter", "PerfectDodge" }; // HitType order
-	const char* kWeightNames[] = { "Light", "Medium", "Heavy", "Counter", "Finisher" };       // HitWeight order
+	const char* kHitTypeNames[] = { "None", "Normal", "Absorbed", "Counter", "PerfectDodge" };
+	const char* kWeightNames[] = { "Light", "Medium", "Heavy", "Counter", "Finisher" };
 
-	// every action a cue may call, with the numbers and texts it needs (a cue with a typo is refused at load)
 	struct ActionSpec
 	{
 		const char* name;
 		std::initializer_list<const char*> numbers;
 		std::initializer_list<const char*> texts;
-		bool forHits;   // needs an attacker and a victim
-		bool forEvents; // needs an inbox event (its payload position)
+		bool forHits;
+		bool forEvents;
 	};
 	const ActionSpec kActions[] = {
-		{ "time.HitStop", { "frames" }, {}, true, true }, // a hit: attacker + victim; an event: its source + the other side (or the source's target)
+		{ "time.HitStop", { "frames" }, {}, true, true },
 		{ "sequence.Counter", { "knockbackDistance", "knockbackSeconds" }, {}, true, false },
 		{ "sequence.PerfectDodge", {}, {}, true, false },
-		// distance for a straight blow, sideDistance for one that carries the victim fully sideways (blended between)
 		{ "motion.Pushback", { "distance", "sideDistance", "seconds" }, {}, true, false },
 		{ "camera.Shake", { "seconds", "amplitude" }, {}, true, true },
 		{ "camera.KickSideways", { "amount", "sideSign" }, {}, true, false },
-		{ "camera.Kick", {}, { "kick" }, true, true }, // a named shape from camera.json (S9b E layer)
-		// a framing profile from camera.json on the lock-on framing; a profile that leans on a limb leans toward the
-		// open attack box of the hit's attacker / the event's source
+		{ "camera.Kick", {}, { "kick" }, true, true },
 		{ "camera.Frame", {}, { "profile" }, true, true },
-		{ "camera.Release", {}, { "profile" }, true, true }, // that profile's moment is over: it fades out now
+		{ "camera.Release", {}, { "profile" }, true, true },
 		{ "sparks.Burst", { "count", "speed", "speedMinShare", "spread", "length" }, {}, true, false },
 		{ "sparks.KneePressure", { "scale", "jetCount", "ringCount", "bodyRingBack" }, {}, true, false },
 		{ "vfx.PlayHit", {}, { "weight" }, true, false },
-		// the directional impact splash of that weight, sprayed away from the attacker. swingDegrees turns it
-		// toward the striking limb's side (StrikeSide; < 0 = across the body, the way a hook travels), liftDegrees up
-		// screenSideways 0..1 then bends that direction into the picture's plane (the spray reads sideways)
 		{ "vfx.PlaySplash", { "swingDegrees", "liftDegrees", "screenSideways" }, { "weight" }, true, false },
 		{ "vfx.PlayAtEvent", { "offsetY" }, { "effect" }, false, true },
 		{ "sound.Play", {}, { "file" }, true, true },
-		{ "target.HoldForFury", {}, {}, false, true },     // the event source's target is held still
+		{ "target.HoldForFury", {}, {}, false, true },
 		{ "target.ReleaseFuryHold", {}, {}, false, true },
-		{ "time.WorldSlow", { "scale" }, {}, false, true }, // the world on the curve at scale, the event source at 1x
+		{ "time.WorldSlow", { "scale" }, {}, false, true },
 		{ "time.WorldNormal", {}, {}, false, true },
-		// the screen receiver; length "slowMotion" = the window of this cue's sequence.*, "untilStop" = until screenFx.Stop
 		{ "screenFx.Play", {}, { "profile", "length" }, true, true },
 		{ "screenFx.Stop", {}, { "profile" }, true, true },
 		{ "screenFx.PlayHurtFlash", {}, {}, true, true },
-		// an event source's body (Rage Mode, the Rush stacks)
-		{ "aura.Follow", {}, { "profile" }, false, true },          // level = the event's value (an effect's stacks), 0 = off
-		{ "vfx.PlayAtSource", { "offsetY" }, { "effect" }, false, true }, // at the source's feet + offsetY, facing its way
-		{ "cutscene.Play", {}, { "cutscene" }, true, true }, // a .cutscene from Game/Assets/Cutscenes/ (the phase line's)
+		{ "aura.Follow", {}, { "profile" }, false, true },
+		{ "vfx.PlayAtSource", { "offsetY" }, { "effect" }, false, true },
+		{ "cutscene.Play", {}, { "cutscene" }, true, true },
 	};
 	const ActionSpec* FindSpec(const std::string& action)
 	{
@@ -89,7 +80,6 @@ namespace
 		const float dx = to.x - from.x, dz = to.z - from.z, len = sqrtf(dx * dx + dz * dz);
 		return len > FLT_EPSILON ? DirectX::XMFLOAT3{ dx / len, 0.0f, dz / len } : DirectX::XMFLOAT3{ 0.0f, 0.0f, 1.0f };
 	}
-	// where a hit moves its victim: the way the victim read the blow (so the slide follows its lean), else straight away
 	DirectX::XMFLOAT3 PushDirection(DirectX::XMFLOAT3 hitDirection, const GameObject* attacker, const GameObject* victim)
 	{
 		if (hitDirection.x != 0.0f || hitDirection.z != 0.0f) return hitDirection;
@@ -100,7 +90,7 @@ namespace
 float ScenarioDirector::DirectorAction::Num(const char* key) const
 {
 	for (const auto& [k, v] : numbers) if (k == key) return v;
-	return 0.0f; // never: the loader refused an action without its numbers
+	return 0.0f;
 }
 
 const std::string& ScenarioDirector::DirectorAction::Text(const char* key) const
@@ -131,7 +121,7 @@ bool ScenarioDirector::Load(const std::string& path)
 	Slow slow;
 	Contact contact;
 	std::vector<Cue> cues;
-	std::vector<std::string> skipped; // rows naming a refused source: "<id> (<name>)"
+	std::vector<std::string> skipped;
 	auto number = [&](const json& j, const char* key, float& out, const std::string& where)
 	{
 		auto it = j.find(key);
@@ -213,7 +203,7 @@ bool ScenarioDirector::Load(const std::string& path)
 				else if (!cue.eventName.empty() &&
 					std::none_of(m_eventNames.begin(), m_eventNames.end(), [&](const auto& n) { return n.first == cue.event && !n.second.empty() && TagMatches(cue.eventName, n.second); }) &&
 					std::find(m_refusedSources.begin(), m_refusedSources.end(), cue.eventName.substr(0, cue.eventName.find('.'))) != m_refusedSources.end())
-					skipped.push_back(cue.id + " (" + cue.eventName + ")"); // kept, so a save still writes it: it just never matches
+					skipped.push_back(cue.id + " (" + cue.eventName + ")");
 				else if (!cue.eventName.empty() &&
 					std::none_of(m_eventNames.begin(), m_eventNames.end(), [&](const auto& n) { return n.first == cue.event && !n.second.empty() && TagMatches(cue.eventName, n.second); }))
 					problems.push_back(where + ": no " + cue.event + " is ever named \"" + cue.eventName + "\"" +
@@ -231,7 +221,7 @@ bool ScenarioDirector::Load(const std::string& path)
 						problems.push_back(where + ": unknown key \"" + it.key() + "\" (id, name, also, when, do)");
 				auto actions = cj.find("do");
 				if (actions == cj.end() || !actions->is_array() || actions->empty()) { problems.push_back(where + ": \"do\" needs at least one action"); continue; }
-				bool slowStarted = false; // a sequence.* before it: a screenFx.Play "slowMotion" has a window to play for
+				bool slowStarted = false;
 				for (size_t vi = 0; vi < actions->size(); ++vi)
 				{
 					const json& vj = (*actions)[vi];
@@ -287,8 +277,6 @@ bool ScenarioDirector::Load(const std::string& path)
 					}
 					if (action.name == "vfx.PlayAtSource" && m_vfx != nullptr && !m_vfx->Has(action.Text("effect")))
 						problems.push_back(vw + ": no VFX effect \"" + action.Text("effect") + "\"");
-					// a refused camera.json said so itself and plays no kick: its names can't be checked, and one camera typo
-					// must not silence every cue here
 					if (action.name == "camera.Kick" && m_camera != nullptr && m_camera->TuningLoaded() && !m_camera->HasKick(action.Text("kick")))
 						problems.push_back(vw + ": no camera kick \"" + action.Text("kick") + "\" (camera.json kicks)");
 					if ((action.name == "camera.Frame" || action.name == "camera.Release") && m_camera != nullptr && m_camera->TuningLoaded() && !m_camera->HasFramingProfile(action.Text("profile")))
@@ -301,7 +289,6 @@ bool ScenarioDirector::Load(const std::string& path)
 					}
 					if (action.name == "vfx.PlaySplash")
 					{
-						// a tip past these turns the spray sideways / straight up: no longer "away from the attacker"
 						const float swing = action.Num("swingDegrees"), lift = action.Num("liftDegrees");
 						if (!(swing >= -kSplashSwingMaxDeg && swing <= kSplashSwingMaxDeg))
 							problems.push_back(vw + ": swingDegrees must be in -" + std::to_string((int)kSplashSwingMaxDeg) + " .. " + std::to_string((int)kSplashSwingMaxDeg));
@@ -309,7 +296,6 @@ bool ScenarioDirector::Load(const std::string& path)
 							problems.push_back(vw + ": liftDegrees must be in -" + std::to_string((int)kSplashLiftMaxDeg) + " .. " + std::to_string((int)kSplashLiftMaxDeg));
 						const float sideways = action.Num("screenSideways");
 						if (!(sideways >= 0.0f && sideways <= 1.0f)) problems.push_back(vw + ": screenSideways must be in 0 .. 1");
-						// the effect the weight's row names must exist now, not first be missed on a hit
 						int weight = 0;
 						while (weight < HitWeight::kCount && action.Text("weight") != kWeightNames[weight]) ++weight;
 						if (weight < HitWeight::kCount && m_tune != nullptr && m_vfx != nullptr)
@@ -389,9 +375,6 @@ bool ScenarioDirector::Save(const std::string& path) const
 	return (bool)f;
 }
 
-// ------------------------------------------------------------------------------------------------
-// the one way time is asked for
-// ------------------------------------------------------------------------------------------------
 void ScenarioDirector::RequestTimeScale(float scale, const std::vector<const void*>& offCurve) { GameTime::SetTimeScale(scale, offCurve); }
 
 void ScenarioDirector::RequestHitStop(GameObject* who, int frames)
@@ -400,11 +383,10 @@ void ScenarioDirector::RequestHitStop(GameObject* who, int frames)
 	if (TimelinePlaylist* playlist = who->GetComponent<TimelinePlaylist>()) playlist->Freeze(frames);
 }
 
-// ------------------------------------------------------------------------------------------------
 bool ScenarioDirector::Matches(const Cue& cue, const HitResult& hit, const StatusResult* verdict) const
 {
-	if (!cue.event.empty()) return false; // an inbox row
-	if (cue.hitType != HitType::None && cue.hitType != hit.type) return false; // no hitType = any hit
+	if (!cue.event.empty()) return false;
+	if (cue.hitType != HitType::None && cue.hitType != hit.type) return false;
 	if (!cue.attackTag.empty())
 	{
 		const IAttacker* attacker = dynamic_cast<const IAttacker*>(hit.attacker);
@@ -435,7 +417,7 @@ void ScenarioDirector::Resolve(const std::vector<HitResult>& hits, const std::ve
 		if (hit.type == HitType::None) continue;
 		const StatusResult* v = nullptr;
 		for (const StatusResult& s : verdict) if (s.attacker == hit.attacker && s.victim == hit.victim && s.type == hit.type) v = &s;
-		bool decided = false; // the first matching row is the hit's cue; "also" rows play on top and never decide
+		bool decided = false;
 		for (const Cue& cue : m_cues)
 		{
 			if ((decided && !cue.also) || !Matches(cue, hit, v)) continue;
@@ -446,7 +428,6 @@ void ScenarioDirector::Resolve(const std::vector<HitResult>& hits, const std::ve
 		}
 	}
 
-	// the inbox: everything actors posted before this point of the tick (D-08)
 	m_inbox.BeginTick();
 	for (const Event* e : m_inbox.Visible())
 	{
@@ -460,7 +441,7 @@ void ScenarioDirector::Resolve(const std::vector<HitResult>& hits, const std::ve
 			decided |= !cue.also;
 		}
 	}
-	m_inbox.EndTick(ClockSteps{ 1.0f, GameTime::CurveScale(), GameTime::CurveScale() }); // the inbox has no owner: the world's clock
+	m_inbox.EndTick(ClockSteps{ 1.0f, GameTime::CurveScale(), GameTime::CurveScale() });
 }
 
 void ScenarioDirector::Play(const Cue& cue, Context& ctx)
@@ -470,7 +451,6 @@ void ScenarioDirector::Play(const Cue& cue, Context& ctx)
 
 DirectX::XMFLOAT3 ScenarioDirector::ContactPoint(GameObject* attacker, GameObject* victim) const
 {
-	// TODO(contact point): HitInfo has no real contact point yet; between the two, at chest height
 	const DirectX::XMFLOAT3 a = attacker->transform->GetPosition(), v = victim->transform->GetPosition();
 	const float k = m_contact.along;
 	return { a.x + (v.x - a.x) * k, a.y + (v.y - a.y) * k + m_contact.height, a.z + (v.z - a.z) * k };
@@ -478,21 +458,20 @@ DirectX::XMFLOAT3 ScenarioDirector::ContactPoint(GameObject* attacker, GameObjec
 
 bool ScenarioDirector::HasWeightEffect(const std::string& effect) const
 {
-	if (effect.empty()) return false; // the row plays nothing of this kind (on purpose)
+	if (effect.empty()) return false;
 	if (m_vfx->Has(effect)) return true;
-	static std::unordered_set<std::string> reported; // each missing name once, however many are misspelled
+	static std::unordered_set<std::string> reported;
 	if (reported.insert(effect).second) Debug::Log(L"VFX: no effect \"" + Debug::ToWideString(effect.c_str()) + L"\" (fight.json hitVfx names it): nothing played\n");
 	return false;
 }
 
 DirectX::XMFLOAT3 ScenarioDirector::SplashDirection(DirectX::XMFLOAT3 flat, const GameObject* attacker, float swingDegrees, float liftDegrees) const
 {
-	// away from the attacker, turned toward where the limb travels: the spray reads as the blow carrying on
 	const IAttacker* striker = dynamic_cast<const IAttacker*>(attacker);
-	const float side = striker != nullptr ? striker->StrikeSide() : 0.0f; // 0 = no limb side: straight away
+	const float side = striker != nullptr ? striker->StrikeSide() : 0.0f;
 	using namespace DirectX;
 	const XMVECTOR up = XMVectorSet(0, 1, 0, 0), dir = XMLoadFloat3(&flat);
-	const XMVECTOR right = XMVector3Cross(dir, up); // the world is right-handed (the camera's LookAtRH): dir x up = the body's right
+	const XMVECTOR right = XMVector3Cross(dir, up);
 	const float yaw = XMConvertToRadians(side * swingDegrees), pitch = XMConvertToRadians(liftDegrees);
 	const XMVECTOR flatTurned = XMVectorAdd(XMVectorScale(dir, cosf(yaw)), XMVectorScale(right, sinf(yaw)));
 	XMFLOAT3 out;
@@ -507,8 +486,7 @@ DirectX::XMFLOAT3 ScenarioDirector::TowardScreenPlane(DirectX::XMFLOAT3 dir, flo
 	if (cam == nullptr || amount <= 0.0f) return dir;
 	const XMVECTOR screenRight = cam->Right(), forward = cam->Forward();
 	const XMVECTOR d = XMLoadFloat3(&dir);
-	XMVECTOR across = XMVectorSubtract(d, XMVectorScale(forward, XMVectorGetX(XMVector3Dot(d, forward)))); // what shows on screen
-	// a hit straight into the screen has no on-screen direction of its own: keep its sideways sign, or go right
+	XMVECTOR across = XMVectorSubtract(d, XMVectorScale(forward, XMVectorGetX(XMVector3Dot(d, forward))));
 	if (XMVectorGetX(XMVector3LengthSq(across)) < kScreenPlaneMinSq)
 		across = XMVectorGetX(XMVector3Dot(d, screenRight)) < 0.0f ? XMVectorNegate(screenRight) : screenRight;
 	XMFLOAT3 out;
@@ -524,7 +502,6 @@ void ScenarioDirector::PlayAction(const DirectorAction& action, Context& ctx)
 	{
 		ctx.hitStopFrames = (int)action.Num("frames");
 		RequestHitStop(ctx.attacker, ctx.hitStopFrames);
-		// an event row (Rage Mode's release) may name no other side: the moment holds for whoever the source fights
 		GameObject* other = ctx.victim;
 		if (other == nullptr)
 			if (const IAttacker* source = dynamic_cast<const IAttacker*>(ctx.attacker)) other = source->CurrentTarget();
@@ -536,10 +513,9 @@ void ScenarioDirector::PlayAction(const DirectorAction& action, Context& ctx)
 	{
 		if (!hasPair) return;
 		HitMotion* motion = ctx.victim->GetComponent<HitMotion>();
-		if (motion == nullptr) return; // a body that can't be pushed (none today)
-		const float delay = ctx.hitStopFrames * (float)TimestepConfig::kSecondsPerUpdate; // waits out this cue's freeze
+		if (motion == nullptr) return;
+		const float delay = ctx.hitStopFrames * (float)TimestepConfig::kSecondsPerUpdate;
 		const DirectX::XMFLOAT3 push = PushDirection(ctx.hitDirection, ctx.attacker, ctx.victim);
-		// how far the blow turns off the attacker -> victim line: 0 = straight, 1 = fully sideways (a side blow slides further)
 		const DirectX::XMFLOAT3 line = FlatDirection(ctx.attacker->transform->GetPosition(), ctx.victim->transform->GetPosition());
 		const float sideways = fabsf(push.x * line.z - push.z * line.x);
 		const float distance = action.Num("distance") + (action.Num("sideDistance") - action.Num("distance")) * sideways;
@@ -580,7 +556,7 @@ void ScenarioDirector::PlayAction(const DirectorAction& action, Context& ctx)
 		if (!HasWeightEffect(effect)) return;
 		VfxContext vc;
 		vc.scale = splash ? row.splashScale : row.scale;
-		vc.position = ContactPoint(ctx.attacker, ctx.victim); // the same spot as the sparks
+		vc.position = ContactPoint(ctx.attacker, ctx.victim);
 		vc.direction = FlatDirection(ctx.attacker->transform->GetPosition(), ctx.victim->transform->GetPosition());
 		if (splash)
 		{
@@ -594,7 +570,7 @@ void ScenarioDirector::PlayAction(const DirectorAction& action, Context& ctx)
 		if (m_vfx == nullptr || ctx.event == nullptr) return;
 		VfxContext vc;
 		vc.position = ctx.event->payload.position;
-		vc.position.y += action.Num("offsetY"); // e.g. the slam dust sits a little above the sand (no z-fight)
+		vc.position.y += action.Num("offsetY");
 		vc.direction = { 0.0f, 0.0f, 1.0f };
 		m_vfx->Play(action.Text("effect"), vc);
 	}
@@ -603,7 +579,7 @@ void ScenarioDirector::PlayAction(const DirectorAction& action, Context& ctx)
 	{
 		const IAttacker* source = dynamic_cast<const IAttacker*>(ctx.attacker);
 		IHitReceiver* target = source != nullptr ? dynamic_cast<IHitReceiver*>(source->CurrentTarget()) : nullptr;
-		if (target == nullptr) return; // nobody to hold (no lock target)
+		if (target == nullptr) return;
 		if (name == "target.HoldForFury") target->HoldForFury();
 		else target->ReleaseFuryHold();
 	}
@@ -620,9 +596,8 @@ void ScenarioDirector::PlayAction(const DirectorAction& action, Context& ctx)
 	else if (name == "screenFx.Play")
 	{
 		if (m_screen == nullptr) return;
-		// the loader made sure a "slowMotion" Play follows a sequence.*: no window = that sequence had no pair to run on
 		if (action.Text("length") == "slowMotion") { if (ctx.hasSlowWindow) m_screen->Play(action.Text("profile"), ctx.slowWindow); }
-		else m_screen->Play(action.Text("profile"), SlowWindow{}); // open: until screenFx.Stop
+		else m_screen->Play(action.Text("profile"), SlowWindow{});
 	}
 	else if (name == "screenFx.Stop") { if (m_screen != nullptr) m_screen->Stop(action.Text("profile")); }
 	else if (name == "screenFx.PlayHurtFlash") { if (m_screen != nullptr) m_screen->PlayHurtFlash(); }
@@ -643,11 +618,10 @@ void ScenarioDirector::StartCounter(Context& ctx, const DirectorAction& action)
 	m_counter.active = true;
 	m_counter.attacker = ctx.attacker;
 	m_counter.victim = ctx.victim;
-	m_counter.impactSeconds = ctx.hitStopFrames * (float)TimestepConfig::kSecondsPerUpdate; // the freeze of this cue
+	m_counter.impactSeconds = ctx.hitStopFrames * (float)TimestepConfig::kSecondsPerUpdate;
 	m_counter.knockbackDir = PushDirection(ctx.hitDirection, ctx.attacker, ctx.victim);
 	m_counter.knockbackDistance = action.Num("knockbackDistance");
 	m_counter.knockbackSeconds = action.Num("knockbackSeconds");
-	// 1x through the hit stop, slow, then the linear release: Update asks time for it, screenFx.Play shows it
 	m_counter.window = SlowWindow{ m_counter.impactSeconds, m_slow.seconds, m_slow.releaseSeconds };
 	ctx.hasSlowWindow = true;
 	ctx.slowWindow = m_counter.window;
@@ -660,17 +634,16 @@ void ScenarioDirector::StartCounter(Context& ctx, const DirectorAction& action)
 
 void ScenarioDirector::StartPerfectDodge(Context& ctx)
 {
-	m_dodge = DodgeRun{ true, 0.0f, SlowWindow{ 0.0f, m_slow.seconds, 0.0f } }; // slow at once, back to 1x in one step
+	m_dodge = DodgeRun{ true, 0.0f, SlowWindow{ 0.0f, m_slow.seconds, 0.0f } };
 	ctx.hasSlowWindow = true;
 	ctx.slowWindow = m_dodge.window;
-	if (m_camera != nullptr) m_camera->PlayDodgeZoom(m_slow.seconds); // once: the zoom stays in as long as the slow-mo
+	if (m_camera != nullptr) m_camera->PlayDodgeZoom(m_slow.seconds);
 }
 
 void ScenarioDirector::Update(float realDeltaTime)
 {
 	if (m_counter.active)
 	{
-		// real seconds: impact (1x, the hit stop holds both) -> slow -> release back to 1x
 		m_counter.time += realDeltaTime;
 		const float t = m_counter.time;
 		const float slowEnd = m_counter.window.HoldEnd();
@@ -679,7 +652,6 @@ void ScenarioDirector::Update(float realDeltaTime)
 		if (t >= slowEnd && m_counter.victim != nullptr && !m_counter.knockbackTold)
 		{
 			m_counter.knockbackTold = true;
-			// it held its attacking frame until now: tell it the hold is over, and push it (its HitMotion moves it)
 			if (IHitReceiver* victim = dynamic_cast<IHitReceiver*>(m_counter.victim)) victim->ReleaseCounterHold();
 			if (HitMotion* motion = m_counter.victim->GetComponent<HitMotion>())
 				motion->PlayKnockback(m_counter.knockbackDir, m_counter.knockbackDistance, m_counter.knockbackSeconds, t, slowEnd);
@@ -696,7 +668,6 @@ void ScenarioDirector::Update(float realDeltaTime)
 		RequestTimeScale(ScaleFor(m_dodge.window, m_dodge.time));
 		if (m_dodge.time >= m_dodge.window.End()) m_dodge.active = false;
 	}
-	// a Fury's slowed world outranks the sequences above (a Fury started inside a slow-mo keeps its own time)
 	if (m_worldSlow.active) RequestTimeScale(m_worldSlow.scale, { m_worldSlow.keep });
 }
 
@@ -707,7 +678,7 @@ float ScenarioDirector::ScaleFor(const SlowWindow& window, float t) const
 	{
 	case SlowWindow::Phase::Hold: return m_slow.scale;
 	case SlowWindow::Phase::Release: return m_slow.scale + (1.0f - m_slow.scale) * release;
-	default: return 1.0f; // before (the hit stop runs at 1x) and after
+	default: return 1.0f;
 	}
 }
 

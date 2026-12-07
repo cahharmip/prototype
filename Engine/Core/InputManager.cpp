@@ -4,10 +4,8 @@ void InputManager::Init(HWND hwnd)
 {
     m_hwnd = hwnd;
     m_pad.Register(hwnd);
-    if (Headless::Active()) return; // headless: the script is the only mouse; the OS cursor is never touched
+    if (Headless::Active()) return;
 
-    // Generic desktop page (0x01), mouse (0x02). No RIDEV_NOLEGACY: ImGui and the buttons still need WM_MOUSEMOVE /
-    // WM_LBUTTONDOWN. No RIDEV_INPUTSINK: reports only arrive while this window has focus.
     const RAWINPUTDEVICE mouse = { 0x01, 0x02, 0, hwnd };
     if (!RegisterRawInputDevices(&mouse, 1, sizeof(RAWINPUTDEVICE)))
         Debug::Log(L"Input: RegisterRawInputDevices (mouse) failed, error " + std::to_wstring(GetLastError()) + L"\n");
@@ -15,7 +13,7 @@ void InputManager::Init(HWND hwnd)
 
 void InputManager::Update()
 {
-    if (Headless::Active()) return; // headless: never hides or clips the OS cursor; mouse delta stays 0
+    if (Headless::Active()) return;
     ApplyCursorState();
 }
 
@@ -37,11 +35,8 @@ void InputManager::OnRawInput(HRAWINPUT input)
 
 void InputManager::OnRawMouse(const RAWMOUSE& mouse)
 {
-    // A free cursor is pointing at something (another window, the F1 panel), not turning the camera.
     if (!m_cursorHeld) return;
-    // Absolute reports (remote desktop, pen tablets) are positions, not movement: they cannot be added up as counts.
     if ((mouse.usFlags & MOUSE_MOVE_ABSOLUTE) != 0) return;
-    // Several reports can arrive between two ticks (a 1000 Hz mouse): they add up until a tick uses them.
     m_mouseDeltaX += (float)mouse.lLastX;
     m_mouseDeltaY += (float)mouse.lLastY;
 }
@@ -49,7 +44,7 @@ void InputManager::OnRawMouse(const RAWMOUSE& mouse)
 void InputManager::OnFocusLost()
 {
     m_focused = false;
-    m_pad.Clear(); // no more reports until focus comes back: don't keep walking
+    m_pad.Clear();
     ApplyCursorState();
 }
 
@@ -65,8 +60,6 @@ void InputManager::ReleaseCursor()
     ApplyCursorState();
 }
 
-// headless: overwrite everything the OS could have written since the last tick (keys, mouse button,
-// pad), so the game reads only the script, through the same getters as live input.
 void InputManager::BeginScriptTick()
 {
     const Headless::Input& in = Headless::BeginTick();
@@ -95,14 +88,11 @@ void InputManager::ApplyCursorState()
     const bool hold = m_cursorLocked && m_focused;
     if (hold != m_cursorHeld)
     {
-        // The cursor stays visible while held (the Director's call): only the clip keeps it in the window.
-        // Released once, on the change only: clearing the clip every frame would undo the clip of the app he is in.
         if (!hold) ClipCursor(nullptr);
         m_cursorHeld = hold;
     }
     if (hold)
     {
-        // Every frame while held: the window may have been moved or resized since the last one.
         RECT clipRect;
         GetClientRect(m_hwnd, &clipRect);
         MapWindowPoints(m_hwnd, nullptr, (POINT*)&clipRect, 2);

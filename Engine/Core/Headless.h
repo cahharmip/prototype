@@ -1,36 +1,4 @@
 #pragma once
-// Headless mode (D-10 fake-input proof harness, D-35): ProjectBadass.exe --script <file> --seed <n> --log <file> [--trace]
-// Without the flags the game runs normally. With them:
-//   * input: the script replaces the OS at the InputManager (keys, left mouse button, pad buttons, both sticks), so
-//     every input reader sees the same thing as live input. OS keys / pad reports / the cursor are ignored.
-//   * time: exactly one fixed 60 Hz tick per frame, never the wall clock; no vsync wait. A run is the same on any PC.
-//   * seed: the enemy's std::mt19937 (strafe side, run-in attack pick) starts from --seed instead of random_device.
-//   * no title, no intro: straight into DemoScene's fight on tick 0 (the exe still starts where Game.cpp says).
-//   * log: one JSON line per tick (fixed field order, floats %.4f, LF endings) to --log; the game quits after the
-//     script's `end` tick. A broken script / missing flag is refused with ONE message listing every problem
-//     ("HEADLESS REFUSED"), exit code 5, nothing runs.
-//   * --trace: the actors' "why not" trace (D-11) goes into the tick line as "whynot":[...] on the ticks it has any.
-//     Off by default, so a log without it is byte-identical to the logs recorded before the trace existed.
-//   * game flags: any other "--name value" pair is kept for the game to read (Flag). The engine knows no game
-//     words: the game's data names its flags (an actor mode's "headlessFlag", e.g. --rush-mode auto|store) and
-//     checks the values. Once the game read its flags, RefuseFlagProblems refuses (same message, exit code 5) a
-//     bad value, a flag with no value, and any "--name" nobody read (a typo is never silently ignored).
-//     "--name=value" args are not game flags: they belong to the scratch tools (the capture patch).
-// Script format (text, one command per line, '#' starts a comment, ticks start at 0 = the first DemoScene update):
-//   <tick> press <button>     down on this tick, up on the next (one tap; two taps need at least 2 ticks between)
-//   <tick> down <button>      held from this tick ...
-//   <tick> up <button>        ... released on this tick
-//   <tick> stick <x> <y>      left stick from this tick on, -1..1 (y + = up = camera forward); "stick 0 0" lets go
-//   <tick> rstick <x> <y>     right stick (camera look while not locked on)
-//   <tick> enemy_attack <basic|swipe|pattern1|pattern2|pattern3>
-//                             the enemy's NEXT attack is this one and its cooldown ends now; its own states bring it
-//                             in (far: the run-in, within attack range: a roar). Not a teleport, not a state set.
-//   <tick> end                last tick that is logged; the game quits after it
-// Buttons: pad  Square Cross Circle Triangle L1 R1 L2 R2 Share Options L3 R3 PS Touchpad DpadUp DpadRight DpadDown DpadLeft
-//          keys A-Z 0-9 SPACE, mouse MouseLeft. Sample scripts: Tools/headless/*.txt.
-// Tick line fields (in this order): tick, input (buttons that went down this tick),
-//   player {state, pos [x,y,z], yaw (deg), hp, frame, buffer {action, frames}[, effects {id: stacks} while any is on]},
-//   enemy {state, pos, yaw, hp, stagger, frame}, timescale (GameTime), hits ["<HitType>:<victim>", ...][, whynot [...]]
 #include "../pch.h"
 #include "Gamepad.h"
 #include <shellapi.h>
@@ -53,7 +21,7 @@ public:
 		bool keys[256] = {};
 		bool mouseLeft = false;
 		uint32_t padDown = 0;
-		uint32_t padPressed = 0; // went down on this tick (Gamepad's "pressed" edge)
+		uint32_t padPressed = 0;
 		DirectX::XMFLOAT2 leftStick{};
 		DirectX::XMFLOAT2 rightStick{};
 	};
@@ -61,12 +29,10 @@ public:
 	static bool Active() { return s_active; }
 	static bool Done() { return s_done; }
 	static uint32_t Seed() { return s_seed; }
-	static bool TraceOn() { return s_trace; }                         // --trace
-	static int Tick() { return s_tick; }                              // the tick being updated now
-	static const std::string& PressedText() { return s_pressedText; } // JSON array body: buttons down since last tick
+	static bool TraceOn() { return s_trace; }
+	static int Tick() { return s_tick; }
+	static const std::string& PressedText() { return s_pressedText; }
 	static std::string TakeEnemyAttack() { std::string s; s.swap(s_enemyAttack); return s; }
-	// a game flag's value ("" = not given, or not a headless run: the flags belong to the proof harness only).
-	// Asking marks the flag as read; a flag given with no value is kept as a problem for RefuseFlagProblems.
 	static std::wstring Flag(const std::wstring& name)
 	{
 		if (!s_active) return L"";
@@ -80,8 +46,6 @@ public:
 		}
 		return L"";
 	}
-	// after the game read every flag it knows: its own problems (bad values) plus the engine's (a flag with no value,
-	// a "--name" nobody read) in ONE refusal (Q-13). Nothing to refuse = returns.
 	static void RefuseFlagProblems(const std::wstring& gameProblems)
 	{
 		if (!s_active) return;
@@ -102,13 +66,13 @@ public:
 	}
 
 	static void Init(const wchar_t* commandLine);
-	static const Input& BeginTick(); // before game->Update: this tick's script lines
-	static void EndTick();           // after game->Update: quit after `end`
+	static const Input& BeginTick();
+	static void EndTick();
 	static void WriteLine(const std::string& line)
 	{
 		if (s_log == nullptr || s_done) return;
 		fwrite(line.data(), 1, line.size(), s_log);
-		fputc('\n', s_log); // the file is binary: LF on every machine, so two runs compare byte for byte
+		fputc('\n', s_log);
 	}
 
 private:
@@ -158,7 +122,7 @@ private:
 	inline static int s_endTick = -1;
 	inline static size_t s_next = 0;
 	inline static std::vector<Event> s_events;
-	inline static std::vector<Event> s_releaseNext; // taps: up again on the next tick
+	inline static std::vector<Event> s_releaseNext;
 	inline static Input s_input;
 	inline static bool s_prevKeys[256] = {};
 	inline static bool s_prevMouse = false;
@@ -166,9 +130,9 @@ private:
 	inline static std::string s_pressedText;
 	inline static std::string s_enemyAttack;
 	inline static FILE* s_log = nullptr;
-	inline static std::vector<std::wstring> s_args; // the whole command line, for Flag
-	inline static std::vector<std::wstring> s_read; // the game flags the game asked for
-	inline static std::wstring s_flagProblems;      // game flags given with no value
+	inline static std::vector<std::wstring> s_args;
+	inline static std::vector<std::wstring> s_read;
+	inline static std::wstring s_flagProblems;
 };
 
 inline void Headless::Init(const wchar_t* commandLine)
@@ -181,14 +145,14 @@ inline void Headless::Init(const wchar_t* commandLine)
 	{
 		std::wstring a = argv[i];
 		s_args.push_back(a);
-		if (a == L"--trace") { s_trace = true; continue; } // a switch: it only matters together with the other three
+		if (a == L"--trace") { s_trace = true; continue; }
 		std::wstring* slot = a == L"--script" ? &script : a == L"--log" ? &log : a == L"--seed" ? &seed : nullptr;
 		if (slot == nullptr) continue;
 		any = true;
 		if (i + 1 < argc) { *slot = argv[++i]; s_args.push_back(*slot); }
 	}
 	if (argv != nullptr) LocalFree(argv);
-	if (!any) return; // a normal run
+	if (!any) return;
 
 	std::wstring problems;
 	if (script.empty()) problems += L"  --script <file> is missing\n";
@@ -269,7 +233,6 @@ inline void Headless::LoadScript(const std::wstring& path, std::wstring& problem
 	if (s_endTick < 0) problems += L"  no '<tick> end' line\n";
 	for (const Event& e : s_events)
 		if (s_endTick >= 0 && e.tick > s_endTick) { problems += L"  a command at tick " + std::to_wstring(e.tick) + L" comes after end\n"; break; }
-	// same tick: file order (stable), so "down X" then "up X" on one tick is a no-op, as written
 	std::stable_sort(s_events.begin(), s_events.end(), [](const Event& a, const Event& b) { return a.tick < b.tick; });
 }
 

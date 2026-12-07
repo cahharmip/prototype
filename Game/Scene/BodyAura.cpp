@@ -107,8 +107,8 @@ void BodyAura::Show(const std::string& profile, GameObject* body, int level)
 	if (it == m_running.end())
 	{
 		Running r{ p, body, 0, level };
-		r.handle = m_vfx->PlayLooped(m_profiles[p].effect, ContextFor(r)); // its one-shot emitters play at the body
-		if (r.handle == 0) return; // the effect is gone (a VFX hot reload): nothing to show
+		r.handle = m_vfx->PlayLooped(m_profiles[p].effect, ContextFor(r));
+		if (r.handle == 0) return;
 		m_running.push_back(r);
 		it = m_running.end() - 1;
 	}

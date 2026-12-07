@@ -1,8 +1,5 @@
-// R08 light shafts (god rays), half res (Mitchell, "Volumetric Light Scattering as a Post-Process", GPU Gems 3,
-// 2007): from each pixel, step toward the sun on screen and add up what is bright AND far (sky, sunlit haze, the
-// far stands), each step a little weaker. Near things (the fighters) block the rays: they cut dark streaks through.
 #include "PostCommon.hlsli"
-Texture2D halfTex : register(REG(t, SLOT_TEX_POST_IN0)); // rgb colour, a metres
+Texture2D halfTex : register(REG(t, SLOT_TEX_POST_IN0));
 
 static const int kSteps = 48;
 

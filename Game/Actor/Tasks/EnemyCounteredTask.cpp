@@ -1,6 +1,5 @@
 #include "EnemyTask.h"
 
-// Countered: the counter's knockback once its hold lets go; done when the clip has played.
 namespace
 {
 	class EnemyCounteredTask : public EnemyTask
@@ -24,7 +23,7 @@ namespace
 	private:
 		struct Tuning
 		{
-			std::string timeline; // the state timeline it plays
+			std::string timeline;
 		} m_tuning;
 	};
 }

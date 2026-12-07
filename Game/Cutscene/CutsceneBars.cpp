@@ -18,7 +18,6 @@ namespace
 		return false;
 	}
 
-	// a name the bar can't do without: one of `names`, or the bar is left out with one warning
 	bool ReadName(DataReader& bar, const char* key, std::string& value, std::initializer_list<const char*> names)
 	{
 		bar.Text(key, value);
@@ -29,13 +28,11 @@ namespace
 		return false;
 	}
 
-	// a point on the ground plane, ahead along the spots' line and to its right: x + forward * n + right * (nz, -nx)
 	DirectX::XMFLOAT3 Along(const DirectX::XMFLOAT3& anchor, DirectX::XMFLOAT2 direction, float forward, float right, float height)
 	{
 		return { anchor.x + direction.x * forward + direction.y * right, height, anchor.z + direction.y * forward - direction.x * right };
 	}
 
-	// an actor at a spot (or ahead of / behind it), facing the other spot. Settle: a skip still leaves it there
 	class PlaceBar : public ICutsceneBar
 	{
 	public:
@@ -43,7 +40,6 @@ namespace
 		{
 			bar.Number("forward", m_forward, -30.0f, 30.0f);
 			bar.Number("height", m_height, -5.0f, 60.0f);
-			// & rather than &&: every name is read, so a bar with two bad names lists both
 			return ReadName(bar, "actor", m_actor, { "player", "enemy" }) & ReadName(bar, "spot", m_spot, { "playerSpot", "enemySpot" })
 				& ReadName(bar, "face", m_face, { "playerSpot", "enemySpot" });
 		}
@@ -57,7 +53,6 @@ namespace
 			const DirectX::XMFLOAT2 direction = stage.SpotDirection();
 			const DirectX::XMFLOAT3& spot = *stage.Spot(m_spot);
 			actor->transform->SetPosition(spot.x + direction.x * m_forward, m_height, spot.z + direction.y * m_forward);
-			// toward the enemy spot = along the line; toward the player spot = against it
 			const float faceX = m_face == "enemySpot" ? direction.x : -direction.x;
 			const float faceZ = m_face == "enemySpot" ? direction.y : -direction.y;
 			actor->transform->SetRotation(0.0f, DirectX::XMConvertToDegrees(atan2f(faceX, faceZ)), 0.0f);
@@ -66,7 +61,6 @@ namespace
 		float m_forward = 0.0f, m_height = 0.0f;
 	};
 
-	// a cinematic shot: the eye placed from an anchor along the spots' line, looking at an actor; blend 0 = a cut
 	class CameraShotBar : public ICutsceneBar
 	{
 	public:
@@ -94,7 +88,6 @@ namespace
 		float m_forward = 0.0f, m_right = 0.0f, m_height = 1.0f, m_lookHeight = 1.0f, m_blendSeconds = 0.0f;
 	};
 
-	// the camera back to the fight: the lens to its rest, behind the player facing the enemy, over the release seconds
 	class CameraReleaseBar : public ICutsceneBar
 	{
 	public:
@@ -176,7 +169,6 @@ namespace
 		float m_offsetY = 0.0f, m_scale = 1.0f;
 	};
 
-	// one of the enemy's own timelines from its start; letGo first lets go of a held pose (its phase break)
 	class ActorClipBar : public ICutsceneBar
 	{
 	public:
@@ -193,7 +185,6 @@ namespace
 		bool m_letGo = false;
 	};
 
-	// the enemy drops from where it is under gravity; landing shakes the camera and leaves its dust. Done when landed
 	class FallBar : public ICutsceneBar
 	{
 	public:
@@ -216,7 +207,6 @@ namespace
 			if (isLanded)
 			{
 				position.y = 0.0f;
-				// shake and dust before the landed position is written: the dust starts where the last fall step left it
 				if (stage.camera != nullptr) stage.camera->Shake(m_landShakeSeconds, m_landShakeAmplitude);
 				if (m_landDust) stage.enemy->EmitLandingDust();
 			}
@@ -253,7 +243,6 @@ namespace
 		std::string m_actor, m_target;
 	};
 
-	// the boss's next phase: its HP back to its max (through the Status resolver, the only HP writer), then its phase
 	class NextPhaseBar : public ICutsceneBar
 	{
 	public:
@@ -268,7 +257,6 @@ namespace
 		std::string m_actor;
 	};
 
-	// who drives the player: "script" (his input off; he walks toward the enemy spot or stands) or "player" again
 	class PlayerControlBar : public ICutsceneBar
 	{
 	public:

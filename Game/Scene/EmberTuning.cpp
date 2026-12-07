@@ -15,7 +15,7 @@ void EmberTuning::Read(DataReader& section)
 	section.Number("length", length, 0.05f, 1.0f);
 	section.Number("width", width, 0.01f, 0.1f);
 	section.Number("lifeMin", lifeMin, 0.5f, 6.0f);
-	section.Number("lifeMax", lifeMax, 0.5f, 8.0f); // max < min is harmless (a lerp), like the sliders allow
+	section.Number("lifeMax", lifeMax, 0.5f, 8.0f);
 	section.Number("heightMax", heightMax, 0.5f, 10.0f);
 	Validate();
 }

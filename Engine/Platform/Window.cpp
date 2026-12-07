@@ -25,7 +25,6 @@ bool Window::Create(const std::wstring& title, int width, int height, int nCmdSh
         hIcon = ExtractIcon(s_hInstance, szExePath, 0);
     }
 
-    // register window class
     WNDCLASSEX wc = {};
     wc.cbSize = sizeof(WNDCLASSEX);
     wc.style = CS_HREDRAW | CS_VREDRAW;
@@ -48,7 +47,6 @@ bool Window::Create(const std::wstring& title, int width, int height, int nCmdSh
         }
     }
 
-    // calculate window size so CLIENT area = width x height
     RECT rect = { 0, 0, width, height};
     AdjustWindowRect(&rect, WS_OVERLAPPEDWINDOW, FALSE);
 
@@ -61,7 +59,7 @@ bool Window::Create(const std::wstring& title, int width, int height, int nCmdSh
         nullptr, 
         nullptr,
         s_hInstance,
-        this);   // pass 'this' so WndProc can reach us
+        this);
 
     if (!m_hwnd)
     {
@@ -91,7 +89,7 @@ void Window::InputUpdate()
     bool bGotMsg;
     InputManager::Get().Update();
 
-    while (bGotMsg = PeekMessage(&msg, NULL, 0, 0, PM_REMOVE)) //only run when have message in it but run every frame without waiting for the message.
+    while (bGotMsg = PeekMessage(&msg, NULL, 0, 0, PM_REMOVE))
     {
         if (bGotMsg)
         {
@@ -108,7 +106,6 @@ void Window::InputUpdate()
 LRESULT CALLBACK Window::WndProc(HWND hwnd, UINT msg,
     WPARAM wp, LPARAM lp)
 {
-    // on creation store pointer to our Window object
     if (msg == WM_NCCREATE)
     {
         auto cs = reinterpret_cast<CREATESTRUCT*>(lp);
@@ -116,7 +113,6 @@ LRESULT CALLBACK Window::WndProc(HWND hwnd, UINT msg,
         SetWindowLongPtr(hwnd, GWLP_USERDATA, (LONG_PTR)w);
     }
 
-    // retrieve it on every other message
     auto self = reinterpret_cast<Window*>(
         GetWindowLongPtr(hwnd, GWLP_USERDATA));
 
@@ -127,7 +123,7 @@ LRESULT CALLBACK Window::WndProc(HWND hwnd, UINT msg,
 
     switch (msg)
     {
-    case WM_SIZE: // R09: the swap chain + targets follow the window (Main.cpp asks ConsumeResize each frame)
+    case WM_SIZE:
         if (self != nullptr && wp != SIZE_MINIMIZED)
         {
             self->m_width = LOWORD(lp);
@@ -152,7 +148,7 @@ LRESULT CALLBACK Window::WndProc(HWND hwnd, UINT msg,
         return 0;
 
     case WM_KEYDOWN:
-        if (wp == VK_ESCAPE)   // ESC closes window
+        if (wp == VK_ESCAPE)
         {
             PostQuitMessage(0);
         }
@@ -163,16 +159,15 @@ LRESULT CALLBACK Window::WndProc(HWND hwnd, UINT msg,
         InputManager::Get().OnKeyUp(wp);
         return 0;
 
-    case WM_INPUT: // Raw Input: mouse movement (camera) or a game pad report
+    case WM_INPUT:
         InputManager::Get().OnRawInput(reinterpret_cast<HRAWINPUT>(lp));
-        break;     // not return: Windows wants DefWindowProc to clean up WM_INPUT
+        break;
 
     case WM_INPUT_DEVICE_CHANGE:
         if (wp == GIDC_REMOVAL) InputManager::Get().OnInputDeviceRemoved(reinterpret_cast<HANDLE>(lp));
         return 0;
 
     case WM_ACTIVATEAPP:
-        // the cursor is held only while this is the active app: Alt+Tab / another window frees it, coming back holds it
         if (wp == FALSE) InputManager::Get().OnFocusLost();
         else InputManager::Get().OnFocusGained();
         break;

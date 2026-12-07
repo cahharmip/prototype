@@ -16,10 +16,6 @@ void HitSparks::Burst(DirectX::XMFLOAT3 at, DirectX::XMFLOAT3 a, DirectX::XMFLOA
 	m_particles->Emit(burst);
 }
 
-// The counter knee's wind pressure. The knee may only touch the generous counter box (up to ~1.6 m from the
-// chest), so the burst is drawn FROM the knee TO the chest: a jet that crosses the gap, a ring at the knee,
-// a bigger ring where it lands on the body and streaks blown out the far side. The eye reads the air as the
-// contact. All in game time: it plays during the hit stop and slows in the slow motion.
 void HitSparks::KneePressure(DirectX::XMFLOAT3 knee, DirectX::XMFLOAT3 chest, const KneeArgs& args) const
 {
 	if (m_particles == nullptr) return;
@@ -28,9 +24,8 @@ void HitSparks::KneePressure(DirectX::XMFLOAT3 knee, DirectX::XMFLOAT3 chest, co
 	if (gap < 0.01f) return;
 	d = { d.x / gap, d.y / gap, d.z / gap };
 	const float s = args.scale;
-	const DirectX::XMFLOAT4 air{ 0.80f, 0.90f, 1.0f, 0.9f };   // pale blue-white: air, not fire
+	const DirectX::XMFLOAT4 air{ 0.80f, 0.90f, 1.0f, 0.9f };
 
-	// 1. the jet: thin, very fast, long streaks from the knee to the chest (and a little past it)
 	SparkBurst jet;
 	jet.position = knee;
 	jet.direction = d;
@@ -43,7 +38,6 @@ void HitSparks::KneePressure(DirectX::XMFLOAT3 knee, DirectX::XMFLOAT3 chest, co
 	jet.drag = 5.0f; jet.gravityScale = 0.0f;
 	m_particles->Emit(jet);
 
-	// 2. pressure ring at the knee, across the strike line
 	SparkBurst ring;
 	ring.position = knee;
 	ring.direction = d;
@@ -55,7 +49,6 @@ void HitSparks::KneePressure(DirectX::XMFLOAT3 knee, DirectX::XMFLOAT3 chest, co
 	ring.drag = 10.0f; ring.gravityScale = 0.0f;
 	m_particles->EmitRing(ring, 0.15f);
 
-	// 3. the impact ring on the body: bigger, blown backward along the strike
 	SparkBurst impact = ring;
 	impact.position = { chest.x - d.x * args.bodyRingBack, chest.y - d.y * args.bodyRingBack, chest.z - d.z * args.bodyRingBack };
 	impact.count = args.ringCount + args.ringCount / 3;
@@ -66,7 +59,6 @@ void HitSparks::KneePressure(DirectX::XMFLOAT3 knee, DirectX::XMFLOAT3 chest, co
 	impact.drag = 7.0f;
 	m_particles->EmitRing(impact, 0.45f);
 
-	// 4. blown out the far side
 	SparkBurst through = jet;
 	through.position = chest;
 	through.count = args.jetCount / 2;

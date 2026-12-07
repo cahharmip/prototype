@@ -13,7 +13,6 @@ public:
 
 	void Update(bool advanceUpdate = true);
 	void AddTrack(ITimelineTrack* track);
-	// its own play-speed windows, so data that adds windows later can check them against these
 	std::vector<const PlaySpeedTrack*> PlaySpeedWindows() const;
 	void OnChangeTimeline();
 	void Reset();
@@ -21,12 +20,12 @@ public:
 	bool IsFinished() const { return m_isFinished; }
 	float CurrentFrame() const { return m_current_frame; }
 
-	float playSpeed = 1.0f; //frames per tick at normal speed
+	float playSpeed = 1.0f;
 	bool isLooping = true;
-	float blendInFrames = -1.0f; // crossfade into this timeline over this many frames; < 0 = the playlist's default
+	float blendInFrames = -1.0f;
 protected:
 	std::vector<ITimelineTrack*> m_frameData;
-	float m_current_frame = 0.0f; // fractional in slow motion
+	float m_current_frame = 0.0f;
 	int m_duration = 0;
 	bool m_isFinished = false;
 };

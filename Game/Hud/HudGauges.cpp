@@ -29,7 +29,7 @@ void HudGauges::Build(EventBus& bus, const FindActor& findActor)
 	for (const GaugeDecl& decl : m_layout.Gauges())
 	{
 		GameObject* actor = findActor(decl.actor);
-		if (actor == nullptr) continue; // that actor is not in this fight
+		if (actor == nullptr) continue;
 		IHitReceiver* receiver = dynamic_cast<IHitReceiver*>(actor);
 		ActorStats* attributes = receiver != nullptr ? receiver->Stats() : nullptr;
 		const int slot = attributes != nullptr ? attributes->Find(decl.stat) : -1;

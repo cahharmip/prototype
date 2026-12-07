@@ -56,7 +56,7 @@ state's rows ask for (`current: canRoar` …); the four reactions take it from a
 
 - **Who presses what:** its AI controller presses `engage` (held while it has a target), `roar`, `approach` and
   `strike` every tick (see Decisions below). Its body posts `Down`, `PhaseLeft` and `CounterReleased` on its own
-  board every tick they hold (tick lifetime); `Staggered` is posted by its verdict reactions (below).
+  board every tick they hold (tick lifetime); "Staggered" is posted by its verdict reactions (below).
 - **Where it steps:** inside its body's update (its body key `behaviorInBody`, until RF-4c-8b): between its animator and
   its timelines, with the time its parts get (none while a Fury holds it), and its colliders before its pose.
 - The Attacking state is two leaves (an OR is two states): after a run-in, or after a roar. Both are named Attacking.
@@ -74,7 +74,7 @@ state's rows ask for (`current: canRoar` …); the four reactions take it from a
   only test tools and read-outs (Next attack, Test slam ring, Test flinch, the stagger points, the bend panel).
 - **What it does with a verdict** (`Game/Actor/Body/VerdictReactions.h`): its file's `verdictReactions`, read at the
   start of its update. `Countered` starts the countered bend and the counter hold; `StaggerBroke` (unless it is
-  Countered: its `counterable` param) posts `Staggered`, starts the hurt bend, and plays the hurt clip again when it is
+  Countered: its `counterable` param) posts "Staggered", starts the hurt bend, and plays the hurt clip again when it is
   already in it (its `hurtable` param is false there); `Flinched` starts the flinch.
 - **Its holds** (`Game/Actor/Body/HitHolds.h`): the counter hold (frozen on its attacking frame until the Director lets
   go, at most `counterMaxFrames`) and the Fury hold (no time for its parts while another actor's Fury runs). Attack
@@ -189,7 +189,7 @@ classDiagram
 
 ## Phases (its actor file's `phases`)
 
-HP 0 before the last phase is not death: the enemy enters `PhaseBreak` (hits stop counting, attack boxes off, the hurt
+HP 0 before the last phase is not death: the enemy enters its "PhaseBreak" state (hits stop counting, attack boxes off, the hurt
 clip held at `phases.breakHoldFrame`). The Director's `phase_line` row plays `phase2.cutscene`
 ([cutscene.md](cutscene.md)), whose end state refills its HP (`StatusResolver::RefillHp`) and calls
 `ActorBody::StartNextPhase`; HP 0 in the last phase is `Dead`. `phases.list` holds one entry per phase (2 today).

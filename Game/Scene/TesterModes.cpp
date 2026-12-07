@@ -11,20 +11,17 @@ namespace
 {
 	constexpr const char* kLabelPath = "Game/Assets/Tuning/test_modes.json";
 
-	// "actor/mode" -> option id the tester picked. Kept for the whole process (not saved): a Retry keeps the mode
-	// being tested, a new game session starts from the files' defaults
 	std::map<std::string, std::string> s_picked;
 
-	// the label's look, from kLabelPath. `ok` false = the file was refused: no label (the F1 panel still shows the mode)
 	struct LabelLook
 	{
 		bool ok = false;
-		float gapAboveBar = 0.0f; // px between the label's bottom and the HP bar's top
-		float size = 0.0f;        // px
+		float gapAboveBar = 0.0f;
+		float size = 0.0f;
 		ImVec4 color{};
 		ImVec4 shadowColor{};
-		float shadowOffset = 0.0f; // px, down-right: readable on the bright arena
-		std::string hint;          // after the option, e.g. "(F1 to switch)"
+		float shadowOffset = 0.0f;
+		std::string hint;
 	};
 	LabelLook s_look;
 
@@ -44,7 +41,6 @@ namespace
 		Debug::Log(L"Mode " + Wide(a.id) + L"." + Wide(m.id) + L" = " + Wide(a.modes.Chosen(mode).id) + L" (" + why + L")\n");
 	}
 
-	// Q-13: every problem of the file in one log line set; any problem = no label (never half a look)
 	void LoadLook()
 	{
 		s_look = LabelLook{};
@@ -91,8 +87,8 @@ std::wstring TesterModes::Apply(std::vector<std::unique_ptr<ActorRuntime>>& acto
 {
 	LoadLook();
 	std::wstring problems;
-	std::map<std::string, std::string> flagOwner; // headless flag -> "actor.mode": one flag sets one mode
-	std::string picked;                           // the {"modes":...} line body: non-default flag picks only
+	std::map<std::string, std::string> flagOwner;
+	std::string picked;
 	for (auto& a : actors)
 		for (int i = 0; i < (int)a->modes.Decls().size(); ++i)
 		{
@@ -124,11 +120,10 @@ std::wstring TesterModes::Apply(std::vector<std::unique_ptr<ActorRuntime>>& acto
 			auto kept = s_picked.find(Key(*a, m));
 			if (kept == s_picked.end()) continue;
 			const int option = m.FindOption(kept->second);
-			if (option < 0) continue; // the file no longer has that option: its default stands
+			if (option < 0) continue;
 			a->modes.Choose(i, option);
 			Log(*a, i, L"the tester's pick, kept through the restart");
 		}
-	// before tick 0's line; only for a non-default pick, so a default run's log stays byte-identical to older logs
 	if (problems.empty() && !picked.empty()) Headless::WriteLine("{\"modes\":{" + picked + "}}");
 	return problems;
 }
@@ -141,7 +136,6 @@ void TesterModes::Switch(ActorRuntime& actor, int mode, int option)
 	actor.modes.Choose(mode, option);
 	s_picked[Key(actor, m)] = m.options[option].id;
 	Log(actor, mode, L"switched by the tester");
-	// a headless proof run (a scratch driver calls this) says in its log where the mode changed
 	if (Headless::Active())
 		Headless::WriteLine("{\"modes\":{\"" + actor.id + "." + m.id + "\":\"" + m.options[option].id + "\"},\"fromTick\":" + std::to_string(Headless::Tick()) + "}");
 }

@@ -52,7 +52,7 @@ RageGauge::Look RageGauge::LookFor(float ratio, bool inMode) const
 	Look look;
 	if (inMode) { look.fill = m_mode; return look; }
 	if (ratio < 1.0f) { look.fill = m_fill; return look; }
-	const float k = 0.5f + 0.5f * sinf(m_time * m_pulseHz * DirectX::XM_2PI); // 0..1, once per 1 / pulseHz s
+	const float k = 0.5f + 0.5f * sinf(m_time * m_pulseHz * DirectX::XM_2PI);
 	auto mix = [k](float a, float b) { return a + (b - a) * k; };
 	look.fill = { mix(m_full.x, m_pulse.x), mix(m_full.y, m_pulse.y), mix(m_full.z, m_pulse.z), mix(m_full.w, m_pulse.w) };
 	look.glow = k;
@@ -65,7 +65,7 @@ void RageGauge::Draw(ImDrawList* dl, const BarFn& bar, float x, float top, float
 	const Look look = LookFor(ratio, inMode);
 	auto col = [](const DirectX::XMFLOAT4& c, float alpha) { return IM_COL32((int)(c.x * 255), (int)(c.y * 255), (int)(c.z * 255), (int)(c.w * alpha * 255)); };
 	const float y = top + gap, g = glowSize;
-	if (look.glow > 0.0f) // full: a glow round the bar, "press now"
+	if (look.glow > 0.0f)
 		dl->AddRectFilled(ImVec2(x - g, y - g), ImVec2(x + width + g, y + height + g), col(glowColor, look.glow), g);
 	bar(x, y, width, height, ratio, col(look.fill, 1.0f));
 }

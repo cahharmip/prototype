@@ -10,7 +10,7 @@ VS_OUTPUT main(VS_INPUT input)
         bones[input.bIdx.z] * input.bWeight.z +
         bones[input.bIdx.w] * input.bWeight.w;
 
-    float4 pos = mul(float4(input.position, 1.0f), skin); // skin first
+    float4 pos = mul(float4(input.position, 1.0f), skin);
     float4 worldPosition = mul(pos, world);
     output.worldPos = worldPosition.xyz;
     output.position = mul(mul(worldPosition, view), projection);

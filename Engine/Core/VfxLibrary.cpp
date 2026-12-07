@@ -22,7 +22,6 @@ namespace
 		if (it->is_array() && it->size() == 2 && (*it)[0].is_number() && (*it)[1].is_number()) { lo = (*it)[0].get<float>(); hi = (*it)[1].get<float>(); return; }
 		JsonUtil::WrongType(key, "a number or [min, max]");
 	}
-	// [[t, v], ...] up to 4 keys
 	void GetCurve(const json& j, const char* key, LifeCurve& curve)
 	{
 		auto it = j.find(key);
@@ -39,10 +38,9 @@ namespace
 		}
 		if (n == 0) return;
 		read.count = n;
-		// keys in time order, whatever order they were typed in
 		for (int a = 1; a < n; ++a)
 			for (int b = a; b > 0 && read.t[b] < read.t[b - 1]; --b) { std::swap(read.t[b], read.t[b - 1]); std::swap(read.v[b], read.v[b - 1]); }
-		curve = read; // a half-written curve never replaces the default
+		curve = read;
 	}
 	bool GetColor4(const json& c, XMFLOAT4& out)
 	{
@@ -51,7 +49,6 @@ namespace
 		out = { c[0].get<float>(), c[1].get<float>(), c[2].get<float>(), c.size() == 4 ? c[3].get<float>() : 1.0f };
 		return true;
 	}
-	// [r, g, b(, a)] or [[t, [r, g, b, a]], ...]
 	void GetColorCurve(const json& j, const char* key, ColorCurve& curve)
 	{
 		auto it = j.find(key);
@@ -94,14 +91,13 @@ bool VfxLibrary::Init(ID3D11Device* device, ParticleSystem* particles, const std
 bool VfxLibrary::Reload()
 {
 	if (m_particles == nullptr) return false;
-	// everything that pointed at the old looks goes: textured particles, delayed spawns (loops re-resolve by name)
 	m_particles->ResetLooks();
 	m_particles->ResetSheets();
 	m_sheetIndex.clear();
 	m_effects.clear();
 	m_pending.clear();
 	m_stamps.clear();
-	m_particles->LoadAtlas(m_device, m_folder + "vfx_atlas.png"); // a re-generated sheet comes in with its description
+	m_particles->LoadAtlas(m_device, m_folder + "vfx_atlas.png");
 	bool ok = LoadAtlas(m_folder + "vfx_atlas.json");
 	LoadSettings(m_folder + "vfx_settings.json");
 	int loaded = 0;
@@ -147,11 +143,9 @@ bool VfxLibrary::LoadAtlas(const std::string& jsonPath)
 	return true;
 }
 
-// budgets as data: how many big quads (fill rate) and from what size (no file = the code defaults)
 bool VfxLibrary::LoadSettings(const std::string& path)
 {
 	std::ifstream in(path);
-	// a key (or the file) taken away on a hot reload goes back to the default, not to the last value
 	m_particles->bigBudget = ParticleSystem::kDefaultBigBudget;
 	m_particles->bigSize = ParticleSystem::kDefaultBigSize;
 	if (!in) return false;
@@ -233,7 +227,7 @@ bool VfxLibrary::LoadEffect(const std::filesystem::path& file)
 		JsonUtil::Get(e, "offsetAlong", em.offsetAlong);
 		JsonUtil::Get(e, "offsetUp", em.offsetUp);
 		em.count = std::clamp(em.count, 0, 256);
-		if (look.sheet < 0) { em.count = 0; em.rate = 0.0f; } // nothing to draw it with: spawns nothing (no budget spent)
+		if (look.sheet < 0) { em.count = 0; em.rate = 0.0f; }
 		em.delayFrames = std::clamp(em.delayFrames, 0, 600);
 		em.rate = std::clamp(em.rate, 0.0f, 500.0f);
 		effect.emitters.push_back(em);
@@ -245,7 +239,7 @@ bool VfxLibrary::LoadEffect(const std::filesystem::path& file)
 void VfxLibrary::Play(const std::string& name, const VfxContext& ctx)
 {
 	auto it = m_effects.find(name);
-	if (it == m_effects.end()) return; // a missing effect is silent in play (the F1 list shows what exists)
+	if (it == m_effects.end()) return;
 	for (size_t i = 0; i < it->second.emitters.size(); ++i)
 	{
 		const Emitter& e = it->second.emitters[i];
@@ -258,7 +252,7 @@ void VfxLibrary::Play(const std::string& name, const VfxContext& ctx)
 int VfxLibrary::PlayLooped(const std::string& name, const VfxContext& ctx)
 {
 	if (!Has(name)) return 0;
-	Play(name, ctx); // its bursts once
+	Play(name, ctx);
 	const int handle = m_nextHandle++;
 	m_loops[handle] = { name, ctx, {} };
 	return handle;
@@ -280,9 +274,6 @@ void VfxLibrary::StopAll()
 
 void VfxLibrary::Update(float gameDeltaTime)
 {
-	// delays are in ticks (frames at 60, real time): a flash's follow-up ring lands 3 f later even at 0.1x.
-	// Due ticks: a Play made in tick K (gameplay plays before this Update) has due K + N; the check runs BEFORE the
-	// tick advances, so it spawns in tick K + N: exactly N frames later (a countdown spawned one frame early).
 	for (size_t i = 0; i < m_pending.size();)
 	{
 		if (m_pending[i].dueTick <= m_tick)
@@ -297,7 +288,6 @@ void VfxLibrary::Update(float gameDeltaTime)
 		++i;
 	}
 	++m_tick;
-	// looped emitters: `rate` per second of WORLD time (a fire slows with the slow-mo like its particles)
 	const float dt = gameDeltaTime;
 	for (auto& [handle, loop] : m_loops)
 	{
@@ -332,7 +322,7 @@ bool VfxLibrary::FilesChanged()
 		const auto stamp = std::filesystem::last_write_time(entry.path(), ec);
 		if (it == m_stamps.end() || it->second != stamp) return true;
 	}
-	return seen != m_stamps.size(); // a file removed
+	return seen != m_stamps.size();
 }
 
 void VfxLibrary::SpawnEmitter(const Emitter& e, const VfxContext& ctx, int count)
@@ -350,7 +340,6 @@ void VfxLibrary::SpawnEmitter(const Emitter& e, const VfxContext& ctx, int count
 
 	for (int i = 0; i < count; ++i)
 	{
-		// where: a point, inside a sphere, on a disc / ring across the basis direction
 		XMVECTOR offset = XMVectorZero();
 		const float angle = (e.shape == Emitter::Shape::Ring ? (i + 0.3f * zeroOne(m_rng)) / (std::max)(count, 1) : zeroOne(m_rng)) * XM_2PI;
 		const XMVECTOR around = XMVectorAdd(XMVectorScale(u, cosf(angle)), XMVectorScale(w, sinf(angle)));
@@ -367,7 +356,6 @@ void VfxLibrary::SpawnEmitter(const Emitter& e, const VfxContext& ctx, int count
 		case Emitter::Shape::Ring: offset = XMVectorScale(around, e.radius * ctx.scale); break;
 		default: break;
 		}
-		// which way: a cone round the basis, outward from the centre, or still
 		XMVECTOR vdir = basis;
 		switch (e.velocity)
 		{
@@ -396,7 +384,7 @@ void VfxLibrary::SpawnEmitter(const Emitter& e, const VfxContext& ctx, int count
 		s.gravityScale = e.gravity;
 		s.drag = e.drag;
 		s.tint = ctx.tint;
-		s.startFrame = zeroOne(m_rng); // 0..1 x the sheet's frames, used only by looks with randomFrame
+		s.startFrame = zeroOne(m_rng);
 		m_particles->Spawn(s);
 	}
 }

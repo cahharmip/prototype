@@ -43,7 +43,6 @@ IScene* SceneManager::GetCurrentScene()
 
 void SceneManager::DisposeAllScene()
 {
-	//
 }
 
 void SceneManager::Resize(UINT width, UINT height)

@@ -2,8 +2,6 @@
 #include "../../../Engine/Component/TimelinePlaylist.h"
 #include "../../Timeline/OneShotTimeline.h"
 
-// Dead: the death clip plays once and holds its last frame. Nothing leaves it (the state is "final" in data).
-// Ported from the legacy Player's Dead (onEnter Play("death"), a OneShotTimeline).
 namespace
 {
 	class DeathTask : public Task

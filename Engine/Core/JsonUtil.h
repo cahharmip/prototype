@@ -1,9 +1,4 @@
 #pragma once
-// R09 the few JSON helpers every settings file uses (look profiles, material files, the fight tuning), in one
-// place. Include only from .cpp files: it pulls in the full 25k-line nlohmann/json header.
-// Defensive deserialization (防御的デシリアライズ, like Unreal's TryGet*Field): a key that is missing OR has the wrong
-// type keeps the code default and logs one line. A hand-edited typo never crashes the game, it only loses that value.
-// After Load, each settings struct also clamps its values to their valid ranges (Validate).
 #include "../Library/nlohmann/json.hpp"
 #include "../pch.h"
 #include "SettingsClamp.h"
@@ -17,7 +12,6 @@ namespace JsonUtil
 {
 	using nlohmann::json;
 
-	// floats are written rounded to 4 decimals: 0.7f -> 0.7 in the file, not 0.699999988079071
 	inline double Round(float v) { return std::round((double)v * 10000.0) / 10000.0; }
 	inline json Vec3(const DirectX::XMFLOAT3& v) { return json::array({ Round(v.x), Round(v.y), Round(v.z) }); }
 
@@ -61,12 +55,12 @@ namespace JsonUtil
 			const double d = it->get<double>();
 			if (!std::isfinite(d) || d < (double)std::numeric_limits<T>::lowest() || d > (double)(std::numeric_limits<T>::max)())
 			{
-				WrongType(key, "a number in range"); // 1e20 into an int would be undefined behaviour
+				WrongType(key, "a number in range");
 				return;
 			}
 			if constexpr (std::is_same_v<T, int>)
 			{
-				if (d != std::floor(d)) { WrongType(key, "a whole number"); return; } // R09d: 1.7 is not silently 1
+				if (d != std::floor(d)) { WrongType(key, "a whole number"); return; }
 			}
 			v = (T)d;
 		}
@@ -77,11 +71,10 @@ namespace JsonUtil
 		auto it = j.find(key);
 		return (it != j.end() && it->is_object()) ? *it : empty;
 	}
-	// every float in a finished document, rounded (one pass instead of wrapping each value)
 	inline void RoundAll(json& j)
 	{
 		if (j.is_number_float()) j = std::round(j.get<double>() * 10000.0) / 10000.0;
 		else if (j.is_structured()) for (json& child : j) RoundAll(child);
 	}
-	using SettingsClamp::Clamp; // the Validate() helpers (SettingsClamp.h)
+	using SettingsClamp::Clamp;
 }

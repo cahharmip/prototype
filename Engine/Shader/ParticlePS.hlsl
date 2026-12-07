@@ -18,7 +18,7 @@ cbuffer ParticleConstants : register(REG(b, SLOT_CB_PARTICLE))
 {
     float nearZ;
     float farZ;
-    float softOn; // 1 = the scene depth is bound (read-only), soft particles may fade against it
+    float softOn;
     float particlePad;
 };
 
@@ -30,7 +30,6 @@ Texture2DMS<float> sceneDepth : register(REG(t, SLOT_TEX_PARTICLE_DEPTH));
 Texture2D<float> sceneDepth : register(REG(t, SLOT_TEX_PARTICLE_DEPTH));
 #endif
 
-// the depth buffer's 0..1 back to metres along the view (standard perspective, depth 1 = far)
 float LinearDepth(float d)
 {
     return nearZ * farZ / (farZ - d * (farZ - nearZ));
@@ -39,14 +38,12 @@ float LinearDepth(float d)
 float SceneDepthAt(float2 pixel)
 {
 #if DEPTH_MS
-    return sceneDepth.Load(int2(pixel), 0); // sample 0 is enough for a soft fade
+    return sceneDepth.Load(int2(pixel), 0);
 #else
     return sceneDepth.Load(int3(int2(pixel), 0));
 #endif
 }
 
-// Two kinds in one draw. Premultiplied output: rgb already x coverage, alpha = coverage x (1 - additive), so the
-// blend ONE / INV_SRC_ALPHA adds light (additive 1) or covers (additive 0) with the same state.
 float4 main(ParticlePSIn input) : SV_Target
 {
     float kind = input.params.w;
@@ -57,25 +54,21 @@ float4 main(ParticlePSIn input) : SV_Target
     float a;
     if (!textured)
     {
-        // procedural spark streak, no texture: bright, thin core across the width, a hot head and a fading tail
-        float across = 1.0f - abs(input.uvA.x * 2.0f - 1.0f); // 0 at the edges, 1 in the middle
-        float core = across * across; // thin bright core
-        float along = smoothstep(0.0f, 0.6f, input.uvA.y); // tail fades in toward the head
+        float across = 1.0f - abs(input.uvA.x * 2.0f - 1.0f);
+        float core = across * across;
+        float along = smoothstep(0.0f, 0.6f, input.uvA.y);
         a = core * along * input.color.a;
-        rgb = input.color.rgb * a * 1.5f; // a bit over 1 so the core reads as glowing
-        float hot = max(input.color.r, max(input.color.g, input.color.b)); // R03: the core as bright as the spark
-        rgb += hot.xxx * pow(core, 4.0f) * along * input.color.a * 0.6f; // white-hot center
-        // the streak's rgb is already x coverage
+        rgb = input.color.rgb * a * 1.5f;
+        float hot = max(input.color.r, max(input.color.g, input.color.b));
+        rgb += hot.xxx * pow(core, 4.0f) * along * input.color.a * 0.6f;
     }
     else
     {
-        // flipbook: this frame and the next, cross-faded (smooth even at 0.1x slow-mo). RGB = detail / heat, A = coverage
         float4 s = lerp(atlas.Sample(atlasSampler, input.uvA), atlas.Sample(atlasSampler, input.uvB), input.params.x);
         a = s.a * input.color.a;
         rgb = input.color.rgb * s.rgb * a;
     }
 
-    // soft particles: fade where the quad meets the scene (dust on the floor, smoke into a wall: no hard line)
     if (input.params.z > 0.0f && softOn > 0.5f)
     {
         float scene = LinearDepth(SceneDepthAt(input.pos.xy));
@@ -84,7 +77,7 @@ float4 main(ParticlePSIn input) : SV_Target
         rgb *= fade;
     }
 
-    if (!keepColor) rgb = ApplySaturation(rgb); // the slow-mo drain; payoff effects stay in colour
+    if (!keepColor) rgb = ApplySaturation(rgb);
     rgb = min(max(rgb, 0.0f), 64.0f);
     return float4(rgb, a * (1.0f - input.params.y));
 }

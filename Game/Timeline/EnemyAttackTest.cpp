@@ -7,7 +7,6 @@ using nlohmann::json;
 
 namespace
 {
-	// more often than every tick there is nothing new to see; a minute is already too late to tune by
 	constexpr int kCheckTicksMin = 1, kCheckTicksMax = 3600;
 }
 

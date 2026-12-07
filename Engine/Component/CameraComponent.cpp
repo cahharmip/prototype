@@ -27,7 +27,6 @@ DirectX::XMVECTOR CameraComponent::Forward() const
 
 DirectX::XMVECTOR CameraComponent::Right() const
 {
-	// right-handed: forward x up points right (the view matrix is LookAtRH with the same up)
 	return DirectX::XMVector3Normalize(DirectX::XMVector3Cross(Forward(), DirectX::XMLoadFloat3(&m_up)));
 }
 

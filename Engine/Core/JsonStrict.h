@@ -1,8 +1,4 @@
 #pragma once
-// Q-13 strict reading of a settings file: every key known, present, the right type and in range, or the problem is
-// listed; the caller refuses the whole file with every problem in one message (never a silent default). Shared by
-// the files that are read strictly (fight.json's screen sections, the .timeline files). Include only from .cpp files
-// (JsonUtil.h pulls in the full nlohmann/json header).
 #include "JsonUtil.h"
 #include <cstdio>
 #include <initializer_list>
@@ -18,7 +14,6 @@ namespace JsonStrict
 	struct Strict
 	{
 		std::vector<std::string>& problems;
-		// keys this object may have; `renamed` = old key -> what to write now (said by name, never ignored)
 		void Keys(const json& o, const std::string& where, std::initializer_list<const char*> known,
 			std::initializer_list<std::pair<const char*, const char*>> renamed = {})
 		{
@@ -72,7 +67,6 @@ namespace JsonStrict
 			out = { c[0], c[1], c[2] };
 		}
 	};
-	// a true / false the file must state (no "missing means false")
 	inline void Bool(Strict& s, const json& o, const char* key, bool& out, const std::string& where)
 	{
 		const json* v = s.Find(o, key, where);

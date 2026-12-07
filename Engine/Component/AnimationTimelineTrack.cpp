@@ -37,7 +37,6 @@ const AnimationFrame* AnimationTimelineTrack::Evaluate(float frame)
 {
 	if (m_clips.empty()) return nullptr;
 
-	// the last two clips that cover this frame (sorted by start: the later one is fading in)
 	const Clip* prev = nullptr;
 	const Clip* next = nullptr;
 	for (const Clip& clip : m_clips)
@@ -51,7 +50,6 @@ const AnimationFrame* AnimationTimelineTrack::Evaluate(float frame)
 
 	if (next == nullptr)
 	{
-		// between or around the clips: hold the nearest edge
 		if (frame < m_clips.front().start) return Sample(m_clips.front(), (float)m_clips.front().start, m_scratchA);
 		const Clip* ended = &m_clips.front();
 		for (const Clip& clip : m_clips)
@@ -60,7 +58,6 @@ const AnimationFrame* AnimationTimelineTrack::Evaluate(float frame)
 	}
 	if (prev == nullptr) return Sample(*next, frame, m_scratchA);
 
-	// crossfade over the overlap [next.start, prev.End())
 	float span = (float)(prev->End() - next->start);
 	float weight = span > 0.0f ? std::clamp((frame - next->start) / span, 0.0f, 1.0f) : 1.0f;
 	const AnimationFrame* a = Sample(*prev, frame, m_scratchA);

@@ -1,6 +1,5 @@
 #include "EnemyTask.h"
 
-// Strafing: the cooldown between attacks. Circles the target to a side its controller picks, facing it.
 namespace
 {
 	class EnemyStrafeTask : public EnemyTask
@@ -27,10 +26,10 @@ namespace
 	private:
 		struct Tuning
 		{
-			std::string left; // the strafe timeline to its left
-			std::string right; // the strafe timeline to its right
-			float speed = 0.0f; // m/s round the target
-			bool flip = false;  // the other way round: when its body slides against its legs
+			std::string left;
+			std::string right;
+			float speed = 0.0f;
+			bool flip = false;
 		} m_tuning;
 	};
 }

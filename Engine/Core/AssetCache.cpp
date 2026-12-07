@@ -1,18 +1,10 @@
 #include "AssetCache.h"
 #include <fstream>
 
-// .anim layout (written by the animation editor, data only):
-//   double  clip seconds
-//   uint32  channel count
-//   per channel:
-//     uint32 length + chars                bone name
-//     uint32 count  + VectorKey[count]     positions   (raw struct bytes)
-//     uint32 count  + QuatKey[count]       rotations
-//     uint32 count  + VectorKey[count]     scales
 namespace
 {
-	constexpr uint32_t kMaxCount = 100000; // a broken count must not try to allocate gigabytes
-	constexpr uint32_t kMaxBigCount = 64u * 1024u * 1024u; // vertex / index / image-byte arrays (the arena has 468k vertices)
+	constexpr uint32_t kMaxCount = 100000;
+	constexpr uint32_t kMaxBigCount = 64u * 1024u * 1024u;
 
 	template <class T> void Read(std::ifstream& in, T& v) { in.read(reinterpret_cast<char*>(&v), sizeof(T)); }
 
@@ -78,24 +70,14 @@ bool AssetCache::ReadAnimationFile(const std::string& animPath, AnimationData& o
 		ReadVector(in, ch.rotations);
 		ReadVector(in, ch.scales);
 	}
-	// once a read runs past the end the stream fails and every later read does nothing: this one check covers them all
 	if (!in) return false;
 	in.peek();
-	if (!in.eof()) return false; // bytes left over = not this layout
+	if (!in.eof()) return false;
 
-	out.CreateFromChannels(std::move(channels), seconds, bindMesh); // bakes the frames the same way the FBX path does
+	out.CreateFromChannels(std::move(channels), seconds, bindMesh);
 	return true;
 }
 
-// .model layout (asset_pipeline_playground --convert-model, data only; static AND skinned models):
-//   uint32 count + VERTEX[count]     vertices (raw struct bytes)
-//   uint32 count + uint32[count]     indices (global: already offset by each submesh's vertex base)
-//   uint32 count, per submesh:       int32 material index, uint32 index base, uint32 index count
-//   uint32 count, per material:      uint32 byte count + bytes = the image file as stored (png / jpg), 0 = no texture
-//   uint32 count, per bone:          string key, int32 idx, string bonename / meshname / armaturename,
-//                                    XMFLOAT4X4 matrix, animationMatrix, offsetMatrix   (0 bones = a static model)
-//   node tree, depth first:          string name, XMFLOAT4X4 bindLocal, uint32 child count, then each child
-// Bone::weights is not stored: nothing reads it after the import (the vertices already carry index + weight).
 bool AssetCache::ReadModelFile(const std::string& modelPath, MeshData& out, std::vector<std::vector<unsigned char>>& outTextureBytes)
 {
 	std::ifstream in(modelPath, std::ios::binary);
@@ -144,7 +126,6 @@ bool AssetCache::ReadModelFile(const std::string& modelPath, MeshData& out, std:
 	}
 	ReadNode(in, out.boneTree, nullptr);
 
-	// same as the .anim reader: one check after all reads, then nothing may be left over
 	if (!in) return false;
 	in.peek();
 	return in.eof();

@@ -43,7 +43,7 @@ namespace
 	void ReadCollision(DataReader& section, CameraTuning::Collision& collision)
 	{
 		section.Flag("enabled", collision.enabled);
-		section.Number("probeRadius", collision.probeRadius, 0.18f, 0.6f); // below 0.18 the near plane's corners clip
+		section.Number("probeRadius", collision.probeRadius, 0.18f, 0.6f);
 		section.Number("chestHeight", collision.chestHeight, 0.3f, 2.0f);
 		section.Number("growBackSeconds", collision.growBackSeconds, 0.0f, 1.5f);
 		section.Flag("enemyBlocks", collision.enemyBlocks);
@@ -117,7 +117,6 @@ namespace
 			}
 			bool isAscending = !keys.empty();
 			for (size_t i = 1; i < keys.size(); ++i) isAscending &= keys[i].gap > keys[i - 1].gap;
-			// the framing blends between neighbouring keys: a list it can't walk keeps the shipped keys
 			if (isAscending) tuning.framing.keys = keys;
 			else framing.Problems().Warn(framing.Where() + ".keys must be at least one key, each gap larger than the one before: the shipped keys are used");
 		}
@@ -131,7 +130,6 @@ namespace
 		composer.Number("softTurnDegPerSec", read.softTurnDegPerSec, 0.0f, 2000.0f);
 		composer.Number("fastTurnDegPerSec", read.fastTurnDegPerSec, 0.0f, 5000.0f);
 		composer.Number("maxAxisDriftDeg", read.maxAxisDriftDeg, 0.0f, 180.0f);
-		// the zones nest and stay on the screen, or the composer has no rest position to turn back to
 		if (!(read.deadZone < read.softZone && read.softZone <= read.hardLimit))
 			composer.Problems().Warn(composer.Where() + ": needs deadZone < softZone <= hardLimit: the shipped composer is used");
 		else if (std::fabs(read.centerX) + read.hardLimit > 0.98f)
@@ -148,7 +146,6 @@ namespace
 		section.Number("fadeSeconds", drift.fadeSeconds, 0.01f, 5.0f);
 	}
 
-	// an item without an id can't be named by the Director, and a second item with the same id would never play
 	bool TakeId(DataReader& item, std::string& id, const std::vector<std::string>& taken)
 	{
 		item.Text("id", id);
@@ -170,7 +167,7 @@ namespace
 			item.Number("up", kick.up, -1.0f, 1.0f);
 			item.Number("forward", kick.forward, -1.0f, 1.0f);
 			item.Number("frequencyHz", kick.frequencyHz, 0.5f, 30.0f);
-			item.Number("damping", kick.damping, 0.05f, 0.95f); // the first swing's formula needs 0 < damping < 1
+			item.Number("damping", kick.damping, 0.05f, 0.95f);
 			ids.push_back(kick.id);
 			kicks.push_back(kick);
 		}
@@ -199,8 +196,6 @@ namespace
 
 void CameraTuning::Read(DataReader& file)
 {
-	// the camera is updated with real time (DemoScene): a world-clock file would need a different update, not a
-	// different number
 	std::string clock = "real";
 	file.Text("clock", clock);
 	if (clock != "real") file.Problems().Warn("\"clock\" = \"" + clock + "\": every second / Hz here is real time (read as \"real\")");
@@ -250,8 +245,6 @@ const CameraTuning::FramingProfile* CameraTuning::FindFramingProfile(const std::
 
 bool CameraTuning::Load(const std::string& path)
 {
-	// read into a fresh copy: a missing key takes the shipped default (not a value an earlier load left), and a file
-	// that can't be read leaves this one as it was
 	CameraTuning read;
 	DataFile file("camera", kVersion);
 	file.SetRootReader(&read);

@@ -5,7 +5,7 @@
 class Window
 {
 public:
-    static void Init(HINSTANCE hInstance);  // call once from WinMain
+    static void Init(HINSTANCE hInstance);
 
     bool Create(const std::wstring& title, int width, int height,int nCmd);
     void Destroy();
@@ -15,8 +15,7 @@ public:
     int    GetHeight()    const { return m_height; }
     bool   ShouldClose()  const { return m_shouldClose; }
 
-    void InputUpdate();   // call every frame to keep window alive
-    // R09: true once after the client area changed size (WM_SIZE); width / height = the new size
+    void InputUpdate();
     bool ConsumeResize(UINT& width, UINT& height);
 
 private:

@@ -6,19 +6,17 @@
 #include <cmath>
 #include <cstdio>
 
-#pragma comment(lib, "hid.lib") // HidP_* (the HID report parser that ships with Windows)
+#pragma comment(lib, "hid.lib")
 
 namespace
 {
-	constexpr USHORT kPageGeneric = 0x01; // HID "Generic Desktop" page: sticks, hat
-	constexpr USHORT kPageButton = 0x09;  // HID "Button" page: button 1, 2, 3...
+	constexpr USHORT kPageGeneric = 0x01;
+	constexpr USHORT kPageButton = 0x09;
 	constexpr USAGE kUsageX = 0x30, kUsageY = 0x31, kUsageZ = 0x32, kUsageRx = 0x33, kUsageRy = 0x34, kUsageRz = 0x35, kUsageHat = 0x39;
 }
 
 void Gamepad::Register(HWND hwnd)
 {
-	// Game pad (0x05) + joystick (0x04) on the generic desktop page. DEVNOTIFY = also tell us when a device is removed.
-	// No INPUTSINK: reports only arrive while our window has focus (like the keyboard).
 	RAWINPUTDEVICE devices[2] = {
 		{ kPageGeneric, 0x05, RIDEV_DEVNOTIFY, hwnd },
 		{ kPageGeneric, 0x04, RIDEV_DEVNOTIFY, hwnd },
@@ -48,10 +46,9 @@ void Gamepad::OnRawInput(HRAWINPUT input)
 	}
 	else if (raw->header.hDevice != m_device)
 	{
-		return; // a second pad: ignored (one player)
+		return;
 	}
 
-	// One WM_INPUT can carry several reports back to back: the last one is the newest.
 	ULONG length = raw->data.hid.dwSizeHid;
 	char* report = reinterpret_cast<char*>(raw->data.hid.bRawData) + (raw->data.hid.dwCount - 1) * length;
 	auto layout = reinterpret_cast<PHIDP_PREPARSED_DATA>(m_preparsed.data());
@@ -60,7 +57,6 @@ void Gamepad::OnRawInput(HRAWINPUT input)
 	if (!ReadAxis(kUsageX, report, length, lx) || !ReadAxis(kUsageY, report, length, ly) ||
 		!ReadAxis(kUsageZ, report, length, rx) || !ReadAxis(kUsageRz, report, length, ry))
 	{
-		// A DS4 switched to its "extended" Bluetooth mode sends report 0x11 (vendor data), which has no X/Y.
 		if (!m_warnedExtended)
 		{
 			Debug::Log(L"Gamepad: report without sticks (id " + std::to_wstring((unsigned char)report[0]) +
@@ -69,10 +65,9 @@ void Gamepad::OnRawInput(HRAWINPUT input)
 		}
 		return;
 	}
-	// 0..1 -> -1..1. HID Y grows DOWNward (verified: stick up = 0), so flip it: up = +.
 	m_leftStick = ApplyDeadZone(lx * 2.0f - 1.0f, 1.0f - ly * 2.0f);
 	m_rightStick = ApplyDeadZone(rx * 2.0f - 1.0f, 1.0f - ry * 2.0f);
-	if (!ReadAxis(kUsageRx, report, length, m_l2)) m_l2 = 0.0f; // DS4: the triggers are Rx / Ry (verified)
+	if (!ReadAxis(kUsageRx, report, length, m_l2)) m_l2 = 0.0f;
 	if (!ReadAxis(kUsageRy, report, length, m_r2)) m_r2 = 0.0f;
 
 	uint32_t down = 0;
@@ -86,7 +81,6 @@ void Gamepad::OnRawInput(HRAWINPUT input)
 		}
 	}
 
-	// Hat switch: 0 = up, then clockwise in 45-degree steps (1 = up-right ... 7 = up-left). 8 = released (outside 0..7).
 	ULONG hat = 8;
 	HidP_GetUsageValue(HidP_Input, kPageGeneric, 0, kUsageHat, &hat, layout, report, length);
 	if (hat <= 7)
@@ -97,7 +91,7 @@ void Gamepad::OnRawInput(HRAWINPUT input)
 		if (hat >= 5 && hat <= 7) down |= Bit(PadButton::DpadLeft);
 	}
 
-	m_pressed |= down & ~m_down; // keep every press until the next tick, even if it is already released
+	m_pressed |= down & ~m_down;
 	m_down = down;
 }
 
@@ -154,7 +148,7 @@ bool Gamepad::LoadDevice(HANDLE device)
 	{
 		if (!m_warnedUnreadable) Debug::Log(L"Gamepad: a HID device sent a report, but it has no X/Y axes: ignored\n");
 		m_warnedUnreadable = true;
-		return false; // not a pad we can read
+		return false;
 	}
 
 	RID_DEVICE_INFO info{};
@@ -163,7 +157,7 @@ bool Gamepad::LoadDevice(HANDLE device)
 	GetRawInputDeviceInfoW(device, RIDI_DEVICEINFO, &info, &infoSize);
 	wchar_t ids[64];
 	swprintf_s(ids, L"VID %04X PID %04X", info.hid.dwVendorId, info.hid.dwProductId);
-	Debug::Log(L"Gamepad: connected (" + std::wstring(ids) + L")\n"); // 054C 09CC = your DualShock 4
+	Debug::Log(L"Gamepad: connected (" + std::wstring(ids) + L")\n");
 
 	m_device = device;
 	m_preparsed = std::move(preparsed);
@@ -186,8 +180,6 @@ bool Gamepad::ReadAxis(USAGE usage, char* report, ULONG length, float& out) cons
 
 DirectX::XMFLOAT2 Gamepad::ApplyDeadZone(float x, float y) const
 {
-	// (std::min) in parentheses: windows.h defines a min() macro that would break std::min.
-	// Radial dead zone, then rescale so that just outside it = 0 (no jump) and full tilt = 1.
 	float length = sqrtf(x * x + y * y);
 	if (length < m_deadZone) return { 0.0f, 0.0f };
 	float scaled = (std::min)(1.0f, (length - m_deadZone) / (1.0f - m_deadZone));

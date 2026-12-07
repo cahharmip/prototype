@@ -8,7 +8,6 @@ using JsonUtil::Vec3;
 
 namespace
 {
-	// the ranges are the sliders' (EdgeEcho::Validate): a file can hold what the panel can
 	void ReadEcho(DataReader& reader, EdgeEcho& echo)
 	{
 		reader.Number("strength", echo.strength, 0.0f, 1.0f);
@@ -39,8 +38,6 @@ namespace
 
 void ScreenFxTuning::Read(DataReader& section)
 {
-	// the file's profiles replace the code's: a profile the file leaves out is gone (the Director refuses a cue that
-	// names it), rather than playing a look nobody can see in the file
 	if (section.Has("screenProfiles"))
 	{
 		DataReader profiles = section.Child("screenProfiles");
@@ -55,7 +52,6 @@ void ScreenFxTuning::Read(DataReader& section)
 			entry.Number("bandStrength", profile.bandStrength, 0.0f, 1.0f);
 			entry.Number("bandWidth", profile.bandWidth, 0.05f, 0.5f);
 			entry.Color3("bandColor", profile.bandColor, 0.0f, 1.0f);
-			// a profile without an echo block has no echo (not the code's default one)
 			if (!entry.Has("echo")) profile.echo.strength = 0.0f;
 			else
 			{

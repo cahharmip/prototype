@@ -3,11 +3,6 @@
 #include "../Body/BodyMotor.h"
 #include "../../../Engine/Component/TimelinePlaylist.h"
 
-// Countering: the bare-fist counter, a stance (sinks into the coil) then the knee released from it, as one of the
-// actor's .timeline files (two clips). Around the knee's contact the file turns its hitbox on and this state's armor
-// param (its instance data, enter to exit): the hitRule that reads it turns a hit on the body into Absorbed. While
-// this state runs its attack counts as a counter (the enemy's counter box takes only those). Ported from the legacy
-// Player's Countering + PlayerCounterTimeline.
 namespace
 {
 	class CounterTask : public Task
@@ -42,10 +37,10 @@ namespace
 	private:
 		struct Tuning
 		{
-			std::string attackTag;           // "player.counter"
-			std::string file;                // the actor's .timeline: stance + knee, the knee's hitbox and the armor window
-			float turnSpeed = 0.0f;          // 1/s
-			SwingSide side = SwingSide::Straight; // where the knee comes from: the victim leans / slides the way it carries
+			std::string attackTag;
+			std::string file;
+			float turnSpeed = 0.0f;
+			SwingSide side = SwingSide::Straight;
 		} m_tuning;
 		TaskTimelines m_timelines;
 		int m_timeline = -1;

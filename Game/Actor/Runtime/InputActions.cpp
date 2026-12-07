@@ -38,7 +38,7 @@ void InputActionSet::Read(const InputManager& input)
 			for (int k : d.axis.left) v.x -= input.IsKeyDown(k) ? 1.0f : 0.0f;
 			if (d.axis.leftStick) { const DirectX::XMFLOAT2 s = pad.GetLeftStick(); v.x += s.x; v.y += s.y; }
 			m_axis[i] = v;
-			held = v.x * v.x + v.y * v.y > 1e-6f; // the legacy Player's "no direction" threshold
+			held = v.x * v.x + v.y * v.y > 1e-6f;
 		}
 		m_pressed[i] = pressed;
 		m_held[i] = held;
@@ -74,7 +74,7 @@ void InputActionSet::TickBuffer(bool ownerFrozen)
 	for (size_t i = 0; i < m_defs.size(); ++i)
 	{
 		if (!m_pressed[i] || m_defs[i].bufferFrames <= 0) continue;
-		m_slot = (int)i; // file order: the first pressed one wins the tick
+		m_slot = (int)i;
 		m_framesLeft = m_defs[i].bufferFrames;
 		return;
 	}
