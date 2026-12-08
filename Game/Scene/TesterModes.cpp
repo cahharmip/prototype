@@ -112,7 +112,7 @@ std::wstring TesterModes::Apply(std::vector<std::unique_ptr<Actor>>& actors)
 					problems += L"  " + Wide(m.headlessFlag) + L" " + value + L": not an option of " + Wide(who) + L" (" + known + L")\n";
 					continue;
 				}
-				a->Modes().Choose(i, option);
+				a->ChooseMode(i, option);
 				Log(*a, i, Wide(m.headlessFlag).c_str());
 				if (option != m.defaultOption) picked += std::string(picked.empty() ? "" : ",") + "\"" + who + "\":\"" + m.options[option].id + "\"";
 				continue;
@@ -121,7 +121,7 @@ std::wstring TesterModes::Apply(std::vector<std::unique_ptr<Actor>>& actors)
 			if (kept == s_picked.end()) continue;
 			const int option = m.FindOption(kept->second);
 			if (option < 0) continue;
-			a->Modes().Choose(i, option);
+			a->ChooseMode(i, option);
 			Log(*a, i, L"the tester's pick, kept through the restart");
 		}
 	if (problems.empty() && !picked.empty()) Headless::WriteLine("{\"modes\":{" + picked + "}}");
@@ -133,7 +133,7 @@ void TesterModes::Switch(Actor& actor, int mode, int option)
 	if (mode < 0 || mode >= (int)actor.Modes().Decls().size()) return;
 	const ModeDecl& m = actor.Modes().Decls()[mode];
 	if (option < 0 || option >= (int)m.options.size()) return;
-	actor.Modes().Choose(mode, option);
+	actor.ChooseMode(mode, option);
 	s_picked[Key(actor, m)] = m.options[option].id;
 	Log(actor, mode, L"switched by the tester");
 	if (Headless::Active())

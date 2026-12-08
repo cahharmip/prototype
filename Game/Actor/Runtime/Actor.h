@@ -101,12 +101,11 @@ public:
 
 	ActorStats& Stats() { return m_stats; }
 	const ActorStats& Stats() const { return m_stats; }
-	EffectSet& Effects() { return m_effects; }
 	const EffectSet& Effects() const { return m_effects; }
 	InputActionSet& Input() { return m_input; }
 	const InputActionSet& Input() const { return m_input; }
-	ModeSet& Modes() { return m_modes; }
 	const ModeSet& Modes() const { return m_modes; }
+	void ChooseMode(int mode, int option) { m_modes.Choose(mode, option); }
 
 	const SignalBoard& Signals() const { return m_signals; }
 	const SignalBoard& OpenSignals()

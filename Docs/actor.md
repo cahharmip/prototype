@@ -29,7 +29,7 @@ classDiagram
     -m_hitRules, m_staggerConditions, m_damageReactions, m_counterBoxConditions
     -m_body, m_directorInbox, m_hooks, m_controller
     +Id() Name() File()
-    +Stats() Effects() Input() Modes()
+    +Stats() Input() Effects() const Modes() const ChooseMode(mode, option)
     +Signals() OpenSignals() Post(signal) PostToDirector(signal) FindSignalDecl(id) MakeSignal(decl, payload)
     +CurrentState() PreviousState() CurrentParamOn(id) RowsHold(rows)
     +StartBehavior() BindTasks(problems) TraceBehavior(sink)

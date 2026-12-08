@@ -266,8 +266,8 @@ void Behavior::RunActions(const std::vector<DataAction>& actions)
 	{
 		switch (a.what)
 		{
-		case DataAction::Do::AddEffect: m_actor->Effects().Add(a.index); break;
-		case DataAction::Do::RemoveEffect: m_actor->Effects().Remove(a.index); break;
+		case DataAction::Do::AddEffect: m_actor->m_effects.Add(a.index); break;
+		case DataAction::Do::RemoveEffect: m_actor->m_effects.Remove(a.index); break;
 		case DataAction::Do::Post:
 		{
 			Signal e = m_actor->MakeSignal(a.index, { m_actor->Body(), nullptr, {}, 0.0f });
