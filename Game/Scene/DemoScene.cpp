@@ -168,7 +168,7 @@ void DemoScene::SpawnActors(ID3D11Device* device)
 		const float scale = body->DefaultScale();
 		body->transform->SetScale(scale, scale, scale);
 		body->Motor()->SetCamera(m_camera);
-		body->SetVfx(&m_vfx);
+		body->SetVfxPlayer(VfxPlayer());
 		member.actor->behavior.Start();
 		if (member.actor->id == kPlayerActorId)
 		{
@@ -188,7 +188,7 @@ void DemoScene::SpawnActors(ID3D11Device* device)
 		m_enemy = std::move(spawner.enemy);
 		m_enemy->Init(device);
 		spawner.enemyActor->behavior.Start();
-		m_enemy->SetVfx(&m_vfx);
+		m_enemy->SetVfxPlayer(VfxPlayer());
 		const float scale = m_enemy->DefaultScale();
 		m_enemy->transform->SetScale(scale, scale, scale);
 		m_enemy->transform->SetPosition(5.0f, 0.0f, 5.0f);
@@ -213,12 +213,15 @@ void DemoScene::ConnectCamera()
 	}
 }
 
+ActorBody::VfxPlayer DemoScene::VfxPlayer()
+{
+	return [this](const std::string& effect, GameObject& body, float offsetY, float scale) { m_vfx.Play(effect, VfxLibrary::AtFeet(body, offsetY, scale)); };
+}
+
 void DemoScene::ConnectEnemy()
 {
 	if (m_enemyPtr == nullptr) return;
 	if (!m_lookDev) m_enemyPtr->SetTarget(m_playerBody);
-	m_enemyPtr->SetParticles(&m_particles);
-	m_enemyPtr->SetDirectorInbox(&m_director.Inbox());
 }
 
 void DemoScene::InitDirector()

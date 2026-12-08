@@ -49,6 +49,7 @@ protected:
 	void SpawnActors(ID3D11Device* device);
 	void ConnectCamera();
 	void ConnectEnemy();
+	ActorBody::VfxPlayer VfxPlayer();
 	void InitDirector();
 	void InitTestTools();
 	void InitHud();

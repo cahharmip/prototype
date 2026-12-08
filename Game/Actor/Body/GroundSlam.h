@@ -37,8 +37,8 @@ public:
 	bool IsOn() const { return m_on; }
 	Tuning& GetTuning() { return m_tuning; }
 
-	void Land(DirectX::XMFLOAT3 center, float feetY, float radius, ParticleSystem* particles, SignalBoard* directorInbox,
-		GameObject* source) const;
+	void Land(DirectX::XMFLOAT3 center, float feetY, float radius, SignalBoard* directorInbox, GameObject* source) const;
+	void EmitRing(ParticleSystem& particles, DirectX::XMFLOAT3 ground, float radius) const;
 
 private:
 	Tuning m_tuning;

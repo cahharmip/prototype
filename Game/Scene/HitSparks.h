@@ -3,6 +3,8 @@
 
 class ParticleSystem;
 
+class GroundSlam;
+
 class HitSparks
 {
 public:
@@ -13,6 +15,8 @@ public:
 
 	struct KneeArgs { float scale; int jetCount; int ringCount; float bodyRingBack; };
 	void KneePressure(DirectX::XMFLOAT3 knee, DirectX::XMFLOAT3 chest, const KneeArgs& args) const;
+
+	void SlamRing(const GroundSlam& slam, DirectX::XMFLOAT3 ground, float radius) const;
 
 private:
 	ParticleSystem* m_particles = nullptr;

@@ -67,28 +67,26 @@ void GroundSlam::Read(const std::string& actorFile)
 	m_on = true;
 }
 
-void GroundSlam::Land(DirectX::XMFLOAT3 center, float feetY, float radius, ParticleSystem* particles, SignalBoard* directorInbox,
-	GameObject* source) const
+void GroundSlam::Land(DirectX::XMFLOAT3 center, float feetY, float radius, SignalBoard* directorInbox, GameObject* source) const
 {
-	if (particles == nullptr) return;
-	const float groundY = feetY + m_tuning.feetLift;
-	if (directorInbox != nullptr)
-	{
-		Signal landed;
-		landed.id = m_tuning.signal;
-		landed.lifetime = SignalLifetime::Tick;
-		landed.clock = DurationClock::World;
-		landed.payload = { source, nullptr, { center.x, groundY, center.z }, 0.0f };
-		directorInbox->Post(landed);
-	}
+	if (directorInbox == nullptr) return;
+	Signal landed;
+	landed.id = m_tuning.signal;
+	landed.lifetime = SignalLifetime::Tick;
+	landed.clock = DurationClock::World;
+	landed.payload = { source, nullptr, { center.x, feetY + m_tuning.feetLift, center.z }, radius };
+	directorInbox->Post(landed);
+}
 
-	particles->Emit(SparkOf(m_tuning.middle, { center.x, groundY, center.z }, { 0.0f, m_tuning.middleRise, 0.0f }, m_tuning.color));
+void GroundSlam::EmitRing(ParticleSystem& particles, DirectX::XMFLOAT3 ground, float radius) const
+{
+	particles.Emit(SparkOf(m_tuning.middle, ground, { 0.0f, m_tuning.middleRise, 0.0f }, m_tuning.color));
 	for (int point = 0; point < m_tuning.ringPoints; ++point)
 	{
 		const float angle = DirectX::XM_2PI * point / m_tuning.ringPoints;
 		const float outX = cosf(angle);
 		const float outZ = sinf(angle);
-		particles->Emit(SparkOf(m_tuning.edge, { center.x + outX * radius, groundY, center.z + outZ * radius },
+		particles.Emit(SparkOf(m_tuning.edge, { ground.x + outX * radius, ground.y, ground.z + outZ * radius },
 			{ outX * m_tuning.edgeOutward, 1.0f, outZ * m_tuning.edgeOutward }, m_tuning.color));
 	}
 }

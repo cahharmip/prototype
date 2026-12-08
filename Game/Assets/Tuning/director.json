@@ -154,6 +154,7 @@
       "id": "slam_landed", "name": "The enemy's slam hits the ground",
       "when": { "signal": "SlamLanded" },
       "do": [
+        { "action": "sparks.SlamRing" },
         { "action": "vfx.PlayAtEvent", "effect": "slam_dust", "offsetY": 0.06 }
       ]
     },

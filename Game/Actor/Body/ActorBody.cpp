@@ -1,5 +1,4 @@
 #include "ActorBody.h"
-#include "../../../Engine/Core/VfxLibrary.h"
 #include "BodyMotor.h"
 #include "../Runtime/Actor.h"
 #include "../../../Engine/Library/nlohmann/json.hpp"
@@ -448,7 +447,7 @@ TimelineFile::Bindings ActorBody::FileBindings()
 	bindings.motions = this;
 	bindings.vfx = [this](const std::string& effect, float offsetY, float scale)
 		{
-			if (m_vfx != nullptr) m_vfx->Play(effect, VfxLibrary::AtFeet(*this, offsetY, scale));
+			if (m_vfxPlayer) m_vfxPlayer(effect, *this, offsetY, scale);
 		};
 	return bindings;
 }

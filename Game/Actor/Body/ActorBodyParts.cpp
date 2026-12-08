@@ -8,7 +8,6 @@
 #include "../../../Engine/Component/MeshRenderer.h"
 #include "../../../Engine/Component/Skeleton.h"
 #include "../../../Engine/Component/TimelinePlaylist.h"
-#include "../../../Engine/Core/ParticleSystem.h"
 #include "../../../Engine/Library/imgui/imgui.h"
 #include "../../../Engine/Library/nlohmann/json.hpp"
 #include "../../GameObject/HitMotion.h"
@@ -358,7 +357,7 @@ void ActorBody::EmitSlamRing(DirectX::XMFLOAT3 center)
 {
 	const GroundSlam* groundSlam = GetComponent<GroundSlam>();
 	if (groundSlam == nullptr || !groundSlam->IsOn()) return;
-	groundSlam->Land(center, transform->GetPosition().y, SlamRadius(), m_particles, m_directorInbox, this);
+	groundSlam->Land(center, transform->GetPosition().y, SlamRadius(), m_actor != nullptr ? m_actor->directorInbox : nullptr, this);
 }
 
 float& ActorBody::SlamRadius()
@@ -369,7 +368,8 @@ float& ActorBody::SlamRadius()
 
 void ActorBody::PostToDirector(const char* id, const std::string& name)
 {
-	if (m_directorInbox == nullptr) return;
+	SignalBoard* inbox = m_actor != nullptr ? m_actor->directorInbox : nullptr;
+	if (inbox == nullptr) return;
 	Signal e;
 	e.id = id;
 	e.lifetime = SignalLifetime::Tick;
@@ -378,7 +378,7 @@ void ActorBody::PostToDirector(const char* id, const std::string& name)
 	e.payload.other = m_target;
 	e.payload.position = transform->GetPosition();
 	e.payload.name = name;
-	m_directorInbox->Post(e);
+	inbox->Post(e);
 }
 
 void ActorBody::TurnTowardTarget(float maxDegrees, float yawOffset)

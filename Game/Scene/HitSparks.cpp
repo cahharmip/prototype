@@ -1,5 +1,6 @@
 #include "HitSparks.h"
 #include "../../Engine/Core/ParticleSystem.h"
+#include "../Actor/Body/GroundSlam.h"
 #include <cmath>
 
 void HitSparks::Burst(DirectX::XMFLOAT3 at, DirectX::XMFLOAT3 a, DirectX::XMFLOAT3 v, const BurstArgs& args) const
@@ -66,4 +67,9 @@ void HitSparks::KneePressure(DirectX::XMFLOAT3 knee, DirectX::XMFLOAT3 chest, co
 	through.speedMin = 10.0f * s; through.speedMax = 22.0f * s;
 	through.lifeMin = 0.15f; through.lifeMax = 0.3f;
 	m_particles->Emit(through);
+}
+
+void HitSparks::SlamRing(const GroundSlam& slam, DirectX::XMFLOAT3 ground, float radius) const
+{
+	if (m_particles != nullptr) slam.EmitRing(*m_particles, ground, radius);
 }

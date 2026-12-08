@@ -1,4 +1,5 @@
 #include "ScenarioDirector.h"
+#include "../Actor/Body/GroundSlam.h"
 #include "../Cutscene/CutscenePlayer.h"
 #include "../../Engine/Core/JsonUtil.h"
 #include "../../Engine/Library/imgui/imgui.h"
@@ -52,6 +53,7 @@ namespace
 		{ "vfx.PlayHit", {}, { "weight" }, true, false },
 		{ "vfx.PlaySplash", { "swingDegrees", "liftDegrees", "screenSideways" }, { "weight" }, true, false },
 		{ "vfx.PlayAtEvent", { "offsetY" }, { "effect" }, false, true },
+		{ "sparks.SlamRing", {}, {}, false, true },
 		{ "sound.Play", {}, { "file" }, true, true },
 		{ "target.FreezeForFury", {}, {}, false, true },
 		{ "target.EndFuryFreeze", {}, {}, false, true },
@@ -573,6 +575,11 @@ void ScenarioDirector::PlayAction(const DirectorAction& action, Context& ctx)
 			vc.direction = TowardScreenPlane(vc.direction, action.Num("screenSideways"));
 		}
 		m_vfx->Play(effect, vc);
+	}
+	else if (name == "sparks.SlamRing")
+	{
+		if (ctx.signal == nullptr || ctx.attacker == nullptr) return;
+		if (const GroundSlam* slam = ctx.attacker->GetComponent<GroundSlam>()) m_sparks.SlamRing(*slam, ctx.signal->payload.position, ctx.signal->payload.value);
 	}
 	else if (name == "vfx.PlayAtEvent")
 	{

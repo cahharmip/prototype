@@ -154,7 +154,8 @@ classDiagram
   class GroundSlam {
     Tuning: box, signal, color, ringPoints, bursts
     Read(actorFile)
-    Land(center, feetY, radius, particles, inbox, source)
+    Land(center, feetY, radius, inbox, source): posts SlamLanded (position, radius)
+    EmitRing(particles, ground, radius): the Director's sparks.SlamRing calls it
   }
   ActorBody *-- AttackBoxes : its attack colliders
   class AttackSet {

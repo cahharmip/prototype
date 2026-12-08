@@ -18,6 +18,7 @@
 #include "NeckTwist.h"
 #include "TargetMoves.h"
 #include "DamageReactions.h"
+#include <functional>
 #include <memory>
 #include <optional>
 #include <unordered_map>
@@ -31,10 +32,8 @@ class BodyMotor;
 class Collider;
 class SignalBoard;
 class MeshRenderer;
-class ParticleSystem;
 class Skeleton;
 class TimelinePlaylist;
-class VfxLibrary;
 
 class ActorBody : public GameObject, public IHitReceiver, public IAttacker, public MotionOwner, public MotionTurner
 {
@@ -104,7 +103,8 @@ public:
 	BaseCollider* FindCollider(const std::string& id) const;
 	bool HasClip(const std::string& id) const;
 	TimelineFile::Bindings FileBindings();
-	void SetVfx(VfxLibrary* vfx) { m_vfx = vfx; }
+	using VfxPlayer = std::function<void(const std::string& effect, GameObject& body, float offsetY, float scale)>;
+	void SetVfxPlayer(VfxPlayer play) { m_vfxPlayer = std::move(play); }
 
 	void BeginAttack(const std::string& tag, bool isCounter, SwingSide swing);
 	void EndCounter() { m_isCounter = false; }
@@ -142,8 +142,6 @@ public:
 	bool IsDead() const;
 
 	void SetTarget(GameObject* target) { m_target = target; }
-	void SetParticles(ParticleSystem* particles) { m_particles = particles; }
-	void SetDirectorInbox(SignalBoard* inbox) { m_directorInbox = inbox; }
 	const EnemyAttackEvents::Names& DirectorEventNames() const { return m_directorEventNames; }
 	std::vector<std::string> RefusedAttacks();
 	bool HasController() const { return m_controller != nullptr; }
@@ -183,7 +181,7 @@ public:
 	void TwistHead(float degrees) override;
 
 private:
-	VfxLibrary* m_vfx = nullptr;
+	VfxPlayer m_vfxPlayer;
 	void SetupColliders();
 	static void PlaceOnLimb(Skeleton& skeleton, BaseCollider* box, const ColliderDef& def);
 	HitResult ClassifyHit(const std::vector<HitInfo>& hits);
@@ -247,8 +245,6 @@ private:
 	bool m_counterReleased = false;
 
 	GameObject* m_target = nullptr;
-	ParticleSystem* m_particles = nullptr;
-	SignalBoard* m_directorInbox = nullptr;
 	std::string m_pendingAttack = "attack";
 	float m_strafeSign = 1.0f;
 };
