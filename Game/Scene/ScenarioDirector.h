@@ -30,12 +30,12 @@ public:
 	void SetEventNames(std::vector<std::pair<std::string, std::string>> names) { m_signalNames = std::move(names); }
 	void SetRefusedSources(std::vector<std::string> sources) { m_refusedSources = std::move(sources); }
 
-	SignalBoard& Inbox() { return m_inbox; }
+	SignalBoard& GetInbox() { return m_inbox; }
 	void Resolve(const std::vector<HitResult>& hits, const std::vector<DamageEvent>& damageEvents);
 	void Update(float realDeltaTime);
 	void Reset();
 	void DrawTuningUI();
-	std::vector<std::string> MissingScreenProfiles() const;
+	std::vector<std::string> GetMissingScreenProfiles() const;
 
 private:
 	struct DirectorAction

@@ -20,7 +20,7 @@ std::unique_ptr<Task> TaskRegistry::Create(const std::string& id)
 	return it == Factories().end() ? nullptr : it->second();
 }
 
-std::vector<std::string> TaskRegistry::Ids()
+std::vector<std::string> TaskRegistry::GetIds()
 {
 	std::vector<std::string> ids;
 	for (const auto& [id, factory] : Factories()) ids.push_back(id);

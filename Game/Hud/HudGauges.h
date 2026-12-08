@@ -22,7 +22,7 @@ public:
 	using IsInMode = std::function<bool(const GameObject* actor)>;
 	void Draw(ImDrawList* drawList, float screenWidth, float screenHeight, const RageGauge& rageGauge, const IsInMode& isInMode) const;
 
-	size_t ViewCount() const { return m_views.size(); }
+	size_t GetViewCount() const { return m_views.size(); }
 	const GaugeView* View(const std::string& gaugeId) const;
 
 private:

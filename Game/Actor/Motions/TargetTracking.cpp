@@ -10,10 +10,10 @@ namespace
 {
 	void LandAtReach(MotionOwner& owner, float reach, float maxStep, float progress, float lastProgress)
 	{
-		const GameObject* target = owner.MotionTarget();
+		const GameObject* target = owner.GetMotionTarget();
 		if (target == nullptr || lastProgress < 0.0f || progress <= lastProgress) return;
 
-		GameObject& body = owner.MovedBody();
+		GameObject& body = owner.GetMovedBody();
 		DirectX::XMFLOAT3 pos = body.transform->GetPosition();
 		DirectX::XMFLOAT3 targetPos = target->transform->GetPosition();
 		float dx = targetPos.x - pos.x;
@@ -30,10 +30,10 @@ namespace
 
 	void WarpToReach(MotionOwner& owner, const MotionNumbers& numbers)
 	{
-		const GameObject* target = owner.MotionTarget();
+		const GameObject* target = owner.GetMotionTarget();
 		if (target == nullptr) return;
 
-		GameObject& body = owner.MovedBody();
+		GameObject& body = owner.GetMovedBody();
 		DirectX::XMFLOAT3 pos = body.transform->GetPosition();
 		DirectX::XMFLOAT3 targetPos = target->transform->GetPosition();
 		float dx = targetPos.x - pos.x;
@@ -57,7 +57,7 @@ namespace
 
 	void TwistWindUp(MotionOwner& owner, MotionState& state, float progress, const MotionNumbers& numbers, bool landExactly)
 	{
-		MotionTurner& turner = *owner.Turner();
+		MotionTurner& turner = *owner.GetTurner();
 		turner.KeepHeadTwist();
 		LastProgress& last = static_cast<LastProgress&>(state);
 		if (progress == last.t) return;
@@ -65,7 +65,7 @@ namespace
 		last.t = progress;
 
 		float w = progress * progress * (3.0f - 2.0f * progress);
-		float bodyOffset = turner.WindUpYawOffset() * w;
+		float bodyOffset = turner.GetWindUpYawOffset() * w;
 		turner.AimAtTarget(bodyOffset);
 		if (landExactly) LandAtReach(owner, numbers.reach, numbers.maxStep, progress, lastProgress);
 		else WarpToReach(owner, numbers);
@@ -82,7 +82,7 @@ namespace
 		float lastProgress = last.t;
 		last.t = progress;
 
-		owner.Turner()->AimAtTarget(0.0f);
+		owner.GetTurner()->AimAtTarget(0.0f);
 		LandAtReach(owner, numbers.reach, numbers.maxStep, progress, lastProgress);
 	}
 

@@ -96,7 +96,7 @@ protected:
 	std::vector<HitResult> m_hits;
 	GameObject* m_playerBody = nullptr;
 	std::function<void(bool scripted, DirectX::XMFLOAT3 move)> m_playerScript;
-	float PlayerHpRatio() const;
+	float GetPlayerHpRatio() const;
 	bool PlayerDead() const;
 	bool FightCenter(DirectX::XMFLOAT3& out) const;
 	ActorBody* m_enemyPtr = nullptr;

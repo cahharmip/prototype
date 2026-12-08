@@ -28,14 +28,14 @@ int TaskTimelines::Add(ActorBody& body, const std::string& actorId, const std::s
 	{
 		m_body = &body;
 		m_actorId = actorId;
-		const TimelineFile::Bindings offer = body.FileBindings();
+		const TimelineFile::Bindings offer = body.GetFileBindings();
 		m_bindings.animator = offer.animator;
 		m_bindings.hitboxes = offer.hitboxes;
 		m_bindings.motions = offer.motions;
 		m_bindings.vfx = offer.vfx;
 	}
 	const std::string where = "tuning \"" + key + "\": \"" + name + "\"";
-	if (body.Playlist()->Has(playlistName))
+	if (body.GetPlaylist()->Has(playlistName))
 	{
 		problems.push_back(where + " is already played by another step of this state; give each step its own file");
 		return -1;
@@ -50,7 +50,7 @@ int TaskTimelines::Add(ActorBody& body, const std::string& actorId, const std::s
 	Timeline* timeline = TimelineFile::Build(e.path, m_bindings, e.doc, fileProblems);
 	for (const std::string& p : fileProblems) problems.push_back(where + " (" + e.path + "): " + p);
 	if (timeline == nullptr) return -1;
-	body.Playlist()->AddTimeline(timeline, playlistName);
+	body.GetPlaylist()->AddTimeline(timeline, playlistName);
 	m_entries.push_back(std::move(e));
 	return (int)m_entries.size() - 1;
 }
@@ -85,17 +85,17 @@ void TaskTimelines::Play(int index, bool restartIfAlreadyPlaying)
 		e.stamp = stamp;
 		ReadAgain(e);
 	}
-	if (e.pending != nullptr && !m_body->Playlist()->IsCurrent(e.playlistName))
+	if (e.pending != nullptr && !m_body->GetPlaylist()->IsCurrent(e.playlistName))
 	{
 		Timeline* next = e.pending;
 		e.pending = nullptr;
-		if (m_body->Playlist()->Replace(e.playlistName, next))
+		if (m_body->GetPlaylist()->Replace(e.playlistName, next))
 		{
 			e.doc = e.pendingDoc;
 			Debug::Log(Debug::ToWideString((m_actorId + ": timeline \"" + e.name + "\" plays its reloaded file from this start\n").c_str()));
 		}
 	}
-	m_body->Playlist()->Play(e.playlistName, restartIfAlreadyPlaying);
+	m_body->GetPlaylist()->Play(e.playlistName, restartIfAlreadyPlaying);
 }
 
 int TaskTimelines::FirstHitFrame(const TimelineFile::Doc& doc)

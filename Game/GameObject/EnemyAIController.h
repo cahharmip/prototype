@@ -16,8 +16,8 @@ public:
 		int forcedAttack = -1;
 	};
 
-	static const std::vector<std::string>& CycleAttacks();
-	static const std::vector<std::string>& RunInAttacks();
+	static const std::vector<std::string>& GetCycleAttacks();
+	static const std::vector<std::string>& GetRunInAttacks();
 
 	Tuning& GetTuning() { return m_tuning; }
 	void ReadTuning(const std::string& actorFile);

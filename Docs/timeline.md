@@ -83,7 +83,7 @@ classDiagram
   (`ActorTimelines::ReactionsOf`).
 - **Motions** (`Game/Actor/Motions/`): one file per motion plus one line in `MotionList.cpp`. Today: swipe,
   swipeLand, comboReach, hookReach, thrustReach, punchReach, closeReach, leapPull.
-- **VFX bars:** `TimelineFile::VfxNames` lists the effect files, so the game and the editor accept the same names.
+- **VFX bars:** `TimelineFile::GetVfxNames` lists the effect files, so the game and the editor accept the same names.
   `ActorBody` binds `vfx` to the scene's `VfxLibrary` (`SetVfx`, set by `DemoScene`) and play at
   `VfxLibrary::AtFeet`, the same placement as the Director's `vfx.PlayAtSource`. Visual only: the fight logs don't change.
 - **AttackHits** lists an attack's hitbox bars; the enemy's Director steps are placed from them

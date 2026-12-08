@@ -198,7 +198,7 @@ classDiagram
     <<interface>>
   }
   Component <|-- BodyMotor
-  ActorBody *-- BodyMotor : Motor()
+  ActorBody *-- BodyMotor : GetMotor()
   ActorBody *-- MotionMemory : one state per motion key
   MotionTurner <|.. ActorBody : with a tracking section: its own turn, wind-up twist, neck
 ```

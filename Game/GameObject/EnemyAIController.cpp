@@ -22,13 +22,13 @@ void EnemyAIController::ReadTuning(const std::string& actorFile)
 	problems.Log(actorFile + " (controller)");
 }
 
-const std::vector<std::string>& EnemyAIController::CycleAttacks()
+const std::vector<std::string>& EnemyAIController::GetCycleAttacks()
 {
 	static const std::vector<std::string> names = { "attack", "attack_pattern1", "attack_pattern2", "attack_pattern3" };
 	return names;
 }
 
-const std::vector<std::string>& EnemyAIController::RunInAttacks()
+const std::vector<std::string>& EnemyAIController::GetRunInAttacks()
 {
 	static const std::vector<std::string> names = { "attack_basic", "attack_pattern1" };
 	return names;
@@ -46,8 +46,8 @@ void EnemyAIController::BindActions(const InputActionSet& input, std::vector<std
 
 void EnemyAIController::PressActions(InputActionSet& input, bool hasTarget, float distance) const
 {
-	std::vector<bool> pressed(input.Defs().size(), false);
-	std::vector<bool> held(input.Defs().size(), false);
+	std::vector<bool> pressed(input.GetDefs().size(), false);
+	std::vector<bool> held(input.GetDefs().size(), false);
 	if (m_engageAction >= 0) held[m_engageAction] = hasTarget;
 	if (m_roarAction >= 0) pressed[m_roarAction] = hasTarget && WantsRoar(distance);
 	if (m_approachAction >= 0) pressed[m_approachAction] = CooldownOver();
@@ -62,12 +62,12 @@ float EnemyAIController::PickStrafeSide()
 
 std::string EnemyAIController::PickRunInAttack()
 {
-	return Override(RunInAttacks()[m_rng() % RunInAttacks().size()]);
+	return Override(GetRunInAttacks()[m_rng() % GetRunInAttacks().size()]);
 }
 
 std::string EnemyAIController::PickCycleAttack()
 {
-	const std::vector<std::string>& cycle = CycleAttacks();
+	const std::vector<std::string>& cycle = GetCycleAttacks();
 	if (m_tuning.forcedAttack >= 0 && m_tuning.forcedAttack < (int)cycle.size()) return Override(cycle[m_tuning.forcedAttack]);
 
 	const std::string& name = cycle[m_nextCycle];

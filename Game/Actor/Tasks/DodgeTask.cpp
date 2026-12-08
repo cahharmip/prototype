@@ -96,33 +96,33 @@ namespace
 			AnimationTimelineTrack* anim = new AnimationTimelineTrack(m_body->GetAnimator());
 			anim->AddClip(&ResourceManager::GetInstance().GetAnimationData(t.clip.c_str()), 0, t.clipPart.start, t.clipPart.end);
 			tl->AddTrack(anim);
-			m_body->Playlist()->AddTimeline(tl, name);
+			m_body->GetPlaylist()->AddTimeline(tl, name);
 		}
 
 		void Enter(TaskContext& ctx) override
 		{
 			if (m_body == nullptr) return;
-			const BodyMotor* motor = m_body->Motor();
+			const BodyMotor* motor = m_body->GetMotor();
 			m_memory.eased = 0.0f;
-			m_memory.direction = motor->IsMoveHeld() ? motor->MoveDir() : NoStickDirection();
+			m_memory.direction = motor->IsMoveHeld() ? motor->GetMoveDir() : NoStickDirection();
 			if (m_tuning.bodyFacesClip)
 			{
-				m_body->Motor()->TurnTo(DirectX::XMConvertToDegrees(atan2f(-m_memory.direction.z, m_memory.direction.x)));
+				m_body->GetMotor()->TurnTo(DirectX::XMConvertToDegrees(atan2f(-m_memory.direction.z, m_memory.direction.x)));
 			}
 			const int stacks = m_stackEffect >= 0 ? ctx.actor.GetEffects().Stacks(m_stackEffect) : 0;
 			const int level = (std::min)(stacks, (int)m_tuning.hurtboxOffStartPerStack.size());
 			const std::string name = level == 0 ? std::string(kTimeline) : std::string(kTimeline) + ".stacks" + std::to_string(level);
-			m_body->Playlist()->Play(name, true);
+			m_body->GetPlaylist()->Play(name, true);
 			if (level > 0) Debug::Log(L"Dodge: hurtbox off from frame " + std::to_wstring(m_tuning.hurtboxOffStartPerStack[level - 1]) +
 				L" (" + std::to_wstring(stacks) + L" stacks)\n");
 		}
 
 		void Update(TaskContext& ctx) override
 		{
-			if (m_body != nullptr && !m_tuning.bodyFacesClip) m_body->Motor()->TurnTowardLockTarget(ctx.deltaTime, m_tuning.turnSpeed);
+			if (m_body != nullptr && !m_tuning.bodyFacesClip) m_body->GetMotor()->TurnTowardLockTarget(ctx.deltaTime, m_tuning.turnSpeed);
 		}
 
-		bool Done() const override { return m_body != nullptr && m_body->Playlist()->IsCurrentFinished(); }
+		bool Done() const override { return m_body != nullptr && m_body->GetPlaylist()->IsCurrentFinished(); }
 
 	private:
 		static constexpr const char* kTimeline = "dodge.hop";
@@ -132,19 +132,19 @@ namespace
 			const float eased = 1.0f - (1.0f - k) * (1.0f - k);
 			const float step = (eased - m_memory.eased) * m_tuning.distance;
 			m_memory.eased = eased;
-			DirectX::XMFLOAT3 pos = m_body->Motor()->Position();
+			DirectX::XMFLOAT3 pos = m_body->GetMotor()->GetPosition();
 			pos.x += m_memory.direction.x * step;
 			pos.z += m_memory.direction.z * step;
-			m_body->Motor()->MoveTo(pos);
+			m_body->GetMotor()->MoveTo(pos);
 		}
 
 		DirectX::XMFLOAT3 NoStickDirection() const
 		{
-			const DirectX::XMFLOAT3 pos = m_body->Motor()->Position();
-			const float yawRad = DirectX::XMConvertToRadians(m_body->Motor()->Yaw());
+			const DirectX::XMFLOAT3 pos = m_body->GetMotor()->GetPosition();
+			const float yawRad = DirectX::XMConvertToRadians(m_body->GetMotor()->GetYaw());
 			if (!m_tuning.noStickBackstep) return { cosf(yawRad), 0.0f, -sinf(yawRad) };
 			DirectX::XMFLOAT3 away{ -sinf(yawRad), 0.0f, -cosf(yawRad) };
-			if (const GameObject* target = m_body->Motor()->LockTarget())
+			if (const GameObject* target = m_body->GetMotor()->GetLockTarget())
 			{
 				const DirectX::XMFLOAT3 t = target->transform->GetPosition();
 				const float dx = pos.x - t.x, dz = pos.z - t.z, len = sqrtf(dx * dx + dz * dz);

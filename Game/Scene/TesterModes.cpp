@@ -37,7 +37,7 @@ namespace
 
 	void Log(const Actor& a, int mode, const wchar_t* why)
 	{
-		const ModeDecl& m = a.GetModes().Decls()[mode];
+		const ModeDecl& m = a.GetModes().GetDecls()[mode];
 		Debug::Log(L"Mode " + Wide(a.GetId()) + L"." + Wide(m.id) + L" = " + Wide(a.GetModes().Chosen(mode).id) + L" (" + why + L")\n");
 	}
 
@@ -90,9 +90,9 @@ std::wstring TesterModes::Apply(std::vector<std::unique_ptr<Actor>>& actors)
 	std::map<std::string, std::string> flagOwner;
 	std::string picked;
 	for (auto& a : actors)
-		for (int i = 0; i < (int)a->GetModes().Decls().size(); ++i)
+		for (int i = 0; i < (int)a->GetModes().GetDecls().size(); ++i)
 		{
-			const ModeDecl& m = a->GetModes().Decls()[i];
+			const ModeDecl& m = a->GetModes().GetDecls()[i];
 			const std::string who = a->GetId() + "." + m.id;
 			if (Headless::Active())
 			{
@@ -130,8 +130,8 @@ std::wstring TesterModes::Apply(std::vector<std::unique_ptr<Actor>>& actors)
 
 void TesterModes::Switch(Actor& actor, int mode, int option)
 {
-	if (mode < 0 || mode >= (int)actor.GetModes().Decls().size()) return;
-	const ModeDecl& m = actor.GetModes().Decls()[mode];
+	if (mode < 0 || mode >= (int)actor.GetModes().GetDecls().size()) return;
+	const ModeDecl& m = actor.GetModes().GetDecls()[mode];
 	if (option < 0 || option >= (int)m.options.size()) return;
 	actor.ChooseMode(mode, option);
 	s_picked[Key(actor, m)] = m.options[option].id;
@@ -143,12 +143,12 @@ void TesterModes::Switch(Actor& actor, int mode, int option)
 void TesterModes::DrawPanel(std::vector<std::unique_ptr<Actor>>& actors)
 {
 	bool any = false;
-	for (const auto& a : actors) any |= !a->GetModes().Decls().empty();
+	for (const auto& a : actors) any |= !a->GetModes().GetDecls().empty();
 	if (!any || !ImGui::CollapsingHeader("Test modes", ImGuiTreeNodeFlags_DefaultOpen)) return;
 	for (auto& a : actors)
-		for (int i = 0; i < (int)a->GetModes().Decls().size(); ++i)
+		for (int i = 0; i < (int)a->GetModes().GetDecls().size(); ++i)
 		{
-			const ModeDecl& m = a->GetModes().Decls()[i];
+			const ModeDecl& m = a->GetModes().GetDecls()[i];
 			ImGui::PushID(Key(*a, m).c_str());
 			ImGui::TextUnformatted((a->GetName() + ": " + m.name).c_str());
 			for (int o = 0; o < (int)m.options.size(); ++o)
@@ -165,9 +165,9 @@ void TesterModes::DrawLabel(ImDrawList* dl, ImFont* font, const ImVec2& barTopLe
 	if (!s_look.ok || ImGuiLayer::Get().IsDebugVisible()) return;
 	float y = barTopLeft.y - s_look.gapAboveBar;
 	for (const auto& a : actors)
-		for (int i = 0; i < (int)a->GetModes().Decls().size(); ++i)
+		for (int i = 0; i < (int)a->GetModes().GetDecls().size(); ++i)
 		{
-			std::string text = a->GetModes().Decls()[i].name + ": " + a->GetModes().Chosen(i).name;
+			std::string text = a->GetModes().GetDecls()[i].name + ": " + a->GetModes().Chosen(i).name;
 			if (!s_look.hint.empty()) text += "   " + s_look.hint;
 			y -= font->CalcTextSizeA(s_look.size, FLT_MAX, 0.0f, text.c_str()).y;
 			const float o = s_look.shadowOffset;

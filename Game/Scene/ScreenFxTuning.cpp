@@ -16,7 +16,7 @@ namespace
 		reader.Number("wobble", echo.wobble, 0.0f, 0.02f);
 		reader.Number("inner", echo.inner, 0.0f, 1.4f);
 		reader.Number("outer", echo.outer, 0.05f, 1.5f);
-		if (echo.outer <= echo.inner) reader.Problems().Warn(reader.Where() + ": outer must be greater than inner (the echo has no band)");
+		if (echo.outer <= echo.inner) reader.GetProblems().Warn(reader.GetWhere() + ": outer must be greater than inner (the echo has no band)");
 		reader.Number("mix", echo.mix, 0.0f, 1.0f);
 		reader.Number("streaks", echo.streaks, 0.0f, 1.0f);
 		reader.Color3("tint", echo.tint, 0.0f, 4.0f);
@@ -42,7 +42,7 @@ void ScreenFxTuning::Read(DataReader& section)
 	{
 		DataReader profiles = section.Child("screenProfiles");
 		screenProfiles.clear();
-		for (const std::string& id : profiles.Keys())
+		for (const std::string& id : profiles.GetKeys())
 		{
 			DataReader entry = profiles.Child(id);
 			ScreenProfile profile{ id };

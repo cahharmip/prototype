@@ -22,8 +22,8 @@ public:
 	bool Load(const std::string& path) const;
 	bool LoadText(const std::string& text, const std::string& sourceName, DataProblems& problems) const;
 
-	int CurrentVersion() const { return m_currentVersion; }
-	const std::string& Kind() const { return m_kind; }
+	int GetCurrentVersion() const { return m_currentVersion; }
+	const std::string& GetKind() const { return m_kind; }
 
 private:
 	std::string m_kind;

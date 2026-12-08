@@ -49,14 +49,14 @@ public:
 		MotionRegistry::RegisterGameMotions();
 		m_status.Load(kStatusPath);
 		ActorLoadContext actorContext;
-		actorContext.externalSignals = m_status.DamageSignalIds();
+		actorContext.externalSignals = m_status.GetDamageSignalIds();
 		m_workspace.Configure(actorContext);
 		m_preview.Init(device, context, renderer);
 		m_workspace.LoadFolder(kActorsFolder);
 		m_actorTab.Init(&m_workspace, &m_preview);
 		m_behaviorTab.Init(&m_workspace);
 		m_timelineTab.Init(device, context, renderer, &m_workspace);
-		m_message = "Loaded " + std::to_string(m_workspace.Count()) + " actor" + (m_workspace.Count() == 1 ? "" : "s") + " from " + kActorsFolder;
+		m_message = "Loaded " + std::to_string(m_workspace.GetCount()) + " actor" + (m_workspace.GetCount() == 1 ? "" : "s") + " from " + kActorsFolder;
 	}
 
 	void OnImGuiReady() override
@@ -134,7 +134,7 @@ private:
 	{
 		m_workspace.LoadFolder(kActorsFolder);
 		m_actorTab.RescanAssets();
-		m_message = "Reloaded " + std::to_string(m_workspace.Count()) + " actors from disk";
+		m_message = "Reloaded " + std::to_string(m_workspace.GetCount()) + " actors from disk";
 	}
 
 	void DrawTopBar()
@@ -212,18 +212,18 @@ private:
 		ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(16, 5));
 		ImGui::Begin("##footer", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoBringToFrontOnFocus);
 		const bool timeline = m_tab == kTimeline;
-		const int dirty = timeline ? m_timelineTab.DirtyCount() : m_workspace.DirtyCount();
+		const int dirty = timeline ? m_timelineTab.GetDirtyCount() : m_workspace.GetDirtyCount();
 		const ImVec2 p = ImGui::GetCursorScreenPos();
 		ImGui::GetWindowDrawList()->AddCircleFilled(ImVec2(p.x + 5, p.y + ImGui::GetTextLineHeight() * 0.5f + 1), 4.0f,
 			ImGui::GetColorU32(dirty ? EditorStyle::kWarn : EditorStyle::kGood));
 		ImGui::Dummy(ImVec2(12, 0));
 		ImGui::SameLine();
 		if (dirty == 0) ImGui::TextUnformatted("No unsaved changes");
-		else if (timeline) ImGui::Text("Unsaved changes (%d timeline%s of %s)", dirty, dirty == 1 ? "" : "s", m_timelineTab.DirtyActors().c_str());
+		else if (timeline) ImGui::Text("Unsaved changes (%d timeline%s of %s)", dirty, dirty == 1 ? "" : "s", m_timelineTab.GetDirtyActors().c_str());
 		else ImGui::Text("Unsaved changes (%d actor%s)", dirty, dirty == 1 ? "" : "s");
 		ImGui::SameLine(0, 30);
 		ImGui::PushStyleColor(ImGuiCol_Text, EditorStyle::kTextMuted);
-		ImGui::TextUnformatted(timeline ? m_timelineTab.Status().c_str() : m_message.c_str());
+		ImGui::TextUnformatted(timeline ? m_timelineTab.GetStatus().c_str() : m_message.c_str());
 		ImGui::PopStyleColor();
 		ImGui::End();
 		ImGui::PopStyleVar();

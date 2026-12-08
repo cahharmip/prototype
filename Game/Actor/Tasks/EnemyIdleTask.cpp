@@ -15,7 +15,7 @@ namespace
 		}
 		void Update(TaskContext& ctx) override
 		{
-			m_enemy->Ai().RunCooldown(ctx.deltaTime);
+			m_enemy->GetAi().RunCooldown(ctx.deltaTime);
 		}
 
 	private:

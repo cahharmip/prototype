@@ -162,7 +162,7 @@ bool StatusResolver::CheckActors(const std::vector<std::unique_ptr<Actor>>& acto
 	for (const auto& actor : actors)
 	{
 		hasMeter |= actor->GetStats().Find(m_rage.stat) >= 0;
-		for (const EffectDef& d : *actor->GetEffects().Defs())
+		for (const EffectDef& d : *actor->GetEffects().GetDefs())
 		{
 			if (d.tag != m_rage.modeEffectTag) continue;
 			hasMode = true;
@@ -181,7 +181,7 @@ bool StatusResolver::CheckActors(const std::vector<std::unique_ptr<Actor>>& acto
 	return false;
 }
 
-std::vector<std::string> StatusResolver::DamageSignalIds() const
+std::vector<std::string> StatusResolver::GetDamageSignalIds() const
 {
 	std::vector<std::string> ids;
 	for (const SignalDecl& d : m_damageSignals) ids.push_back(d.id);
@@ -218,26 +218,26 @@ void StatusResolver::Write(GameObject* body, ActorStats& attributes, int slot, f
 bool StatusResolver::InMode(GameObject* body) const
 {
 	const IHitReceiver* r = dynamic_cast<const IHitReceiver*>(body);
-	return r != nullptr && r->Effects() != nullptr && r->Effects()->HasTag(m_rage.modeEffectTag);
+	return r != nullptr && r->GetEffects() != nullptr && r->GetEffects()->HasTag(m_rage.modeEffectTag);
 }
 
 void StatusResolver::GainRage(GameObject* body, float amount, const StatWriteKey& key) const
 {
 	IHitReceiver* r = dynamic_cast<IHitReceiver*>(body);
-	ActorStats* attrs = r != nullptr ? r->Stats() : nullptr;
+	ActorStats* attrs = r != nullptr ? r->GetStats() : nullptr;
 	const int slot = attrs != nullptr ? attrs->Find(m_rage.stat) : -1;
 	if (slot < 0 || amount <= 0.0f || InMode(body)) return;
 	const bool wasFull = attrs->Base(slot) >= attrs->Max(slot);
 	Write(body, *attrs, slot, attrs->Base(slot) + amount, key);
 	if (!wasFull && attrs->Base(slot) >= attrs->Max(slot))
-		Debug::Log(L"Status: " + Debug::ToWideString(r->ActorId()) + L" rage full (" + std::to_wstring((int)attrs->Max(slot)) + L")\n");
+		Debug::Log(L"Status: " + Debug::ToWideString(r->GetActorId()) + L" rage full (" + std::to_wstring((int)attrs->Max(slot)) + L")\n");
 }
 
 void StatusResolver::LogDamage(const DamageEvent& damage) const
 {
 	const IHitReceiver* r = dynamic_cast<const IHitReceiver*>(damage.victim);
 	if (r == nullptr) return;
-	Debug::Log(L"Status: " + Debug::ToWideString(r->ActorId()) + L" took " + std::to_wstring(damage.damage) + L", hp " + std::to_wstring((int)damage.hpBefore) + L" -> " + std::to_wstring((int)damage.hpAfter) +
+	Debug::Log(L"Status: " + Debug::ToWideString(r->GetActorId()) + L" took " + std::to_wstring(damage.damage) + L", hp " + std::to_wstring((int)damage.hpBefore) + L" -> " + std::to_wstring((int)damage.hpAfter) +
 		(damage.died ? L", died" : L"") + L"\n");
 }
 
@@ -250,15 +250,15 @@ void StatusResolver::DecayMeters(const std::vector<std::unique_ptr<Actor>>& acto
 		GameObject* body = actor->GetBody();
 		if (body == nullptr) continue;
 		IHitReceiver* r = dynamic_cast<IHitReceiver*>(body);
-		ActorStats* attrs = r != nullptr ? r->Stats() : nullptr;
-		const EffectSet* effects = r != nullptr ? r->Effects() : nullptr;
+		ActorStats* attrs = r != nullptr ? r->GetStats() : nullptr;
+		const EffectSet* effects = r != nullptr ? r->GetEffects() : nullptr;
 		const int slot = attrs != nullptr ? attrs->Find(m_rage.stat) : -1;
 		if (slot < 0 || effects == nullptr) continue;
 		const auto was = std::find(m_draining.begin(), m_draining.end(), body);
 		float share = -1.0f;
-		for (const EffectSet::Active& a : effects->ActiveEffects())
+		for (const EffectSet::Active& a : effects->GetActiveEffects())
 		{
-			const EffectDef& d = (*effects->Defs())[a.def];
+			const EffectDef& d = (*effects->GetDefs())[a.def];
 			if (d.tag == m_rage.modeEffectTag && d.durationFrames > 0) share = effects->FramesLeft(a.def) / (float)d.durationFrames;
 		}
 		if (share >= 0.0f)
@@ -270,7 +270,7 @@ void StatusResolver::DecayMeters(const std::vector<std::unique_ptr<Actor>>& acto
 		{
 			Write(body, *attrs, slot, 0.0f, key);
 			m_draining.erase(was);
-			Debug::Log(L"Status: " + Debug::ToWideString(r->ActorId()) + L" mode over (" + Debug::ToWideString(m_rage.modeEffectTag.c_str()) + L"), rage -> 0\n");
+			Debug::Log(L"Status: " + Debug::ToWideString(r->GetActorId()) + L" mode over (" + Debug::ToWideString(m_rage.modeEffectTag.c_str()) + L"), rage -> 0\n");
 		}
 	}
 }
@@ -278,11 +278,11 @@ void StatusResolver::DecayMeters(const std::vector<std::unique_ptr<Actor>>& acto
 void StatusResolver::RefillHp(GameObject* body) const
 {
 	IHitReceiver* r = dynamic_cast<IHitReceiver*>(body);
-	ActorStats* attrs = r != nullptr ? r->Stats() : nullptr;
+	ActorStats* attrs = r != nullptr ? r->GetStats() : nullptr;
 	const int slot = attrs != nullptr ? attrs->Find(m_hp) : -1;
 	if (slot < 0) return;
 	Write(body, *attrs, slot, attrs->Max(slot), StatWriteKey());
-	Debug::Log(L"Status: " + Debug::ToWideString(r->ActorId()) + L" hp refilled to " + std::to_wstring((int)attrs->Max(slot)) + L"\n");
+	Debug::Log(L"Status: " + Debug::ToWideString(r->GetActorId()) + L" hp refilled to " + std::to_wstring((int)attrs->Max(slot)) + L"\n");
 }
 
 std::vector<DamageEvent> StatusResolver::Resolve(const std::vector<HitResult>& hits)
@@ -296,27 +296,27 @@ std::vector<DamageEvent> StatusResolver::Resolve(const std::vector<HitResult>& h
 	for (const HitResult& hit : hits)
 	{
 		IHitReceiver* victim = dynamic_cast<IHitReceiver*>(hit.victim);
-		if (hit.type == HitType::None || victim == nullptr || victim->Stats() == nullptr) continue;
+		if (hit.type == HitType::None || victim == nullptr || victim->GetStats() == nullptr) continue;
 		bool known = false;
 		for (auto& s : snapshots) known |= s.first == hit.victim;
-		if (!known) snapshots.push_back({ hit.victim, { victim->Stats(), victim->Stats()->ValueOr(m_hp, 0.0f) } });
+		if (!known) snapshots.push_back({ hit.victim, { victim->GetStats(), victim->GetStats()->ValueOr(m_hp, 0.0f) } });
 	}
 
 	for (const HitResult& hit : hits)
 	{
 		IHitReceiver* victim = dynamic_cast<IHitReceiver*>(hit.victim);
-		if (hit.type == HitType::None || victim == nullptr || victim->Stats() == nullptr) continue;
-		ActorStats& attrs = *victim->Stats();
+		if (hit.type == HitType::None || victim == nullptr || victim->GetStats() == nullptr) continue;
+		ActorStats& attrs = *victim->GetStats();
 		DamageEvent result;
 		result.attacker = hit.attacker;
 		result.victim = hit.victim;
 		result.type = hit.type;
 
 		const IAttacker* attacker = dynamic_cast<const IAttacker*>(hit.attacker);
-		const AttackRow* attack = FindAttack(attacker != nullptr ? attacker->AttackTag() : std::string("unknown"));
+		const AttackRow* attack = FindAttack(attacker != nullptr ? attacker->GetAttackTag() : std::string("unknown"));
 		const HitTypeRow& type = m_hitTypes[(int)hit.type];
 		IHitReceiver* attackerBody = dynamic_cast<IHitReceiver*>(hit.attacker);
-		const float dealt = attackerBody != nullptr && attackerBody->Stats() != nullptr ? attackerBody->Stats()->ValueOr(m_damageDealt, 1.0f) : 1.0f;
+		const float dealt = attackerBody != nullptr && attackerBody->GetStats() != nullptr ? attackerBody->GetStats()->ValueOr(m_damageDealt, 1.0f) : 1.0f;
 		result.damage = attack != nullptr ? attack->damage * type.damageScale * dealt * attrs.ValueOr(m_damageTaken, 1.0f) : 0.0f;
 
 		for (auto& s : snapshots) if (s.first == hit.victim) result.hpBefore = s.second.hp;
@@ -335,10 +335,10 @@ std::vector<DamageEvent> StatusResolver::Resolve(const std::vector<HitResult>& h
 			else { result.flinched = true; Write(hit.victim, attrs, staggerSlot, next, key); }
 		}
 		result.died = hpSlot >= 0 && hpJustBefore > 0.0f && result.hpAfter <= 0.0f;
-		result.phaseEnded = result.died && victim->PhasesLeft() > 0;
+		result.phaseEnded = result.died && victim->GetPhasesLeft() > 0;
 
-		const SignalPayload toVictim{ hit.attacker, hit.victim, victim->BodyCenter(), result.damage };
-		const SignalPayload toAttacker{ hit.victim, hit.attacker, victim->BodyCenter(), result.damage };
+		const SignalPayload toVictim{ hit.attacker, hit.victim, victim->GetBodyCenter(), result.damage };
+		const SignalPayload toAttacker{ hit.victim, hit.attacker, victim->GetBodyCenter(), result.damage };
 		if (result.damage > 0.0f) Post(hit.victim, kDamaged, toVictim);
 		if (result.died) Post(hit.victim, kDied, toVictim);
 		if (result.staggerBroke) Post(hit.victim, kStaggerBroke, toVictim);

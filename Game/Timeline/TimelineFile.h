@@ -25,7 +25,7 @@ namespace TimelineFile
 		constexpr float kVfxScaleMin = 0.1f, kVfxScaleMax = 10.0f;
 	}
 	constexpr const char* kVfxFolder = "Game/Assets/Vfx/";
-	std::vector<std::string> VfxNames();
+	std::vector<std::string> GetVfxNames();
 	const char* TypeName(Type type);
 
 	using Reach = MotionNumbers;
@@ -36,7 +36,7 @@ namespace TimelineFile
 		int start = 0;
 		int clipIn = 0;
 		int clipOut = 0;
-		int End() const { return start + (clipOut - clipIn); }
+		int GetEnd() const { return start + (clipOut - clipIn); }
 	};
 	struct Track
 	{

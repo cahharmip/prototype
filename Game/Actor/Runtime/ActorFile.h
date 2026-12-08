@@ -20,7 +20,7 @@ struct RefusedActorFile
 	explicit RefusedActorFile(const std::filesystem::path& path);
 	std::string file;
 	std::vector<std::string> problems;
-	std::string Heading() const;
+	std::string GetHeading() const;
 };
 void LogRefusedActor(const RefusedActorFile& refused);
 

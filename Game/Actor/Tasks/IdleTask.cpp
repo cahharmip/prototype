@@ -15,11 +15,11 @@ namespace
 		void Bind(Actor& actor, std::vector<std::string>& problems) override
 		{
 			m_body = TaskTuning::BodyOf(actor);
-			if (m_body != nullptr && !m_body->Playlist()->Has(m_tuning.timeline))
+			if (m_body != nullptr && !m_body->GetPlaylist()->Has(m_tuning.timeline))
 				problems.push_back("tuning \"timeline\": \"" + m_tuning.timeline + "\" is not a timeline the body has (its stand clip's id)");
 		}
-		void Enter(TaskContext&) override { if (m_body) m_body->Playlist()->Play(m_tuning.timeline); }
-		void Update(TaskContext& ctx) override { if (m_body) m_body->Motor()->TurnTowardLockTarget(ctx.deltaTime, m_tuning.turnSpeed); }
+		void Enter(TaskContext&) override { if (m_body) m_body->GetPlaylist()->Play(m_tuning.timeline); }
+		void Update(TaskContext& ctx) override { if (m_body) m_body->GetMotor()->TurnTowardLockTarget(ctx.deltaTime, m_tuning.turnSpeed); }
 
 	private:
 		struct Tuning

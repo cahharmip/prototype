@@ -392,13 +392,13 @@ bool ScenarioDirector::Matches(const Cue& cue, const HitResult& hit, const Damag
 	if (!cue.attackTag.empty())
 	{
 		const IAttacker* attacker = dynamic_cast<const IAttacker*>(hit.attacker);
-		if (!TagMatches(cue.attackTag, attacker != nullptr ? attacker->AttackTag() : std::string())) return false;
+		if (!TagMatches(cue.attackTag, attacker != nullptr ? attacker->GetAttackTag() : std::string())) return false;
 	}
 	IHitReceiver* victim = dynamic_cast<IHitReceiver*>(hit.victim);
-	if (!cue.victimState.empty() && (victim == nullptr || cue.victimState != victim->StateName())) return false;
-	if (!cue.victimActor.empty() && (victim == nullptr || cue.victimActor != victim->ActorId())) return false;
+	if (!cue.victimState.empty() && (victim == nullptr || cue.victimState != victim->GetStateName())) return false;
+	if (!cue.victimActor.empty() && (victim == nullptr || cue.victimActor != victim->GetActorId())) return false;
 	for (const std::string& tag : cue.victimEffects)
-		if (victim == nullptr || victim->Effects() == nullptr || !victim->Effects()->HasTag(tag)) return false;
+		if (victim == nullptr || victim->GetEffects() == nullptr || !victim->GetEffects()->HasTag(tag)) return false;
 	if (!cue.damage.empty())
 	{
 		if (damage == nullptr) return false;
@@ -479,7 +479,7 @@ bool ScenarioDirector::HasWeightEffect(const std::string& effect) const
 DirectX::XMFLOAT3 ScenarioDirector::SplashDirection(DirectX::XMFLOAT3 flat, const GameObject* attacker, float swingDegrees, float liftDegrees) const
 {
 	const IAttacker* striker = dynamic_cast<const IAttacker*>(attacker);
-	const float side = striker != nullptr ? striker->StrikeSide() : 0.0f;
+	const float side = striker != nullptr ? striker->GetStrikeSide() : 0.0f;
 	using namespace DirectX;
 	const XMVECTOR up = XMVectorSet(0, 1, 0, 0), dir = XMLoadFloat3(&flat);
 	const XMVECTOR right = XMVector3Cross(dir, up);
@@ -515,7 +515,7 @@ void ScenarioDirector::PlayAction(const DirectorAction& action, Context& ctx)
 		RequestHitStop(ctx.attacker, ctx.hitStopFrames);
 		GameObject* other = ctx.victim;
 		if (other == nullptr)
-			if (const IAttacker* source = dynamic_cast<const IAttacker*>(ctx.attacker)) other = source->CurrentTarget();
+			if (const IAttacker* source = dynamic_cast<const IAttacker*>(ctx.attacker)) other = source->GetCurrentTarget();
 		RequestHitStop(other, ctx.hitStopFrames);
 	}
 	else if (name == "sequence.Counter") { if (hasPair) StartCounter(ctx, action); }
@@ -540,7 +540,7 @@ void ScenarioDirector::PlayAction(const DirectorAction& action, Context& ctx)
 	else if (name == "camera.KickSideways")
 	{
 		const IAttacker* attacker = dynamic_cast<const IAttacker*>(ctx.attacker);
-		if (m_camera && attacker) m_camera->KickSideways(attacker->StrikeSide() * action.Num("sideSign"), action.Num("amount"));
+		if (m_camera && attacker) m_camera->KickSideways(attacker->GetStrikeSide() * action.Num("sideSign"), action.Num("amount"));
 	}
 	else if (name == "sparks.Burst")
 	{
@@ -554,7 +554,7 @@ void ScenarioDirector::PlayAction(const DirectorAction& action, Context& ctx)
 		const IHitReceiver* victim = dynamic_cast<const IHitReceiver*>(ctx.victim);
 		DirectX::XMFLOAT3 knee{};
 		if (attacker == nullptr || victim == nullptr || !attacker->StrikePoint(knee)) return;
-		m_sparks.KneePressure(knee, victim->BodyCenter(), { action.Num("scale"), (int)action.Num("jetCount"), (int)action.Num("ringCount"), action.Num("bodyRingBack") });
+		m_sparks.KneePressure(knee, victim->GetBodyCenter(), { action.Num("scale"), (int)action.Num("jetCount"), (int)action.Num("ringCount"), action.Num("bodyRingBack") });
 	}
 	else if (name == "vfx.PlayHit" || name == "vfx.PlaySplash")
 	{
@@ -594,7 +594,7 @@ void ScenarioDirector::PlayAction(const DirectorAction& action, Context& ctx)
 	else if (name == "target.FreezeForFury" || name == "target.EndFuryFreeze")
 	{
 		const IAttacker* source = dynamic_cast<const IAttacker*>(ctx.attacker);
-		IHitReceiver* target = source != nullptr ? dynamic_cast<IHitReceiver*>(source->CurrentTarget()) : nullptr;
+		IHitReceiver* target = source != nullptr ? dynamic_cast<IHitReceiver*>(source->GetCurrentTarget()) : nullptr;
 		if (target == nullptr) return;
 		if (name == "target.FreezeForFury") target->FreezeForFury();
 		else target->EndFuryFreeze();
@@ -668,7 +668,7 @@ void ScenarioDirector::UpdateCounter(float realDeltaTime)
 	if (!m_counter.active) return;
 	m_counter.time += realDeltaTime;
 	const float t = m_counter.time;
-	const float slowEnd = m_counter.window.HoldEnd();
+	const float slowEnd = m_counter.window.GetHoldEnd();
 	RequestTimeScale(ScaleFor(m_counter.window, t));
 
 	if (t >= slowEnd && m_counter.victim != nullptr && !m_counter.knockbackTold)
@@ -678,7 +678,7 @@ void ScenarioDirector::UpdateCounter(float realDeltaTime)
 		if (HitMotion* motion = m_counter.victim->GetComponent<HitMotion>())
 			motion->PlayKnockback(m_counter.knockbackDir, m_counter.knockbackDistance, m_counter.knockbackSeconds, t, slowEnd);
 	}
-	if (t >= m_counter.window.End() && t >= slowEnd + m_counter.knockbackSeconds)
+	if (t >= m_counter.window.GetEnd() && t >= slowEnd + m_counter.knockbackSeconds)
 	{
 		m_counter.active = false;
 		RequestTimeScale(1.0f);
@@ -690,7 +690,7 @@ void ScenarioDirector::UpdateDodge(float realDeltaTime)
 	if (!m_dodge.active) return;
 	m_dodge.time += realDeltaTime;
 	RequestTimeScale(ScaleFor(m_dodge.window, m_dodge.time));
-	if (m_dodge.time >= m_dodge.window.End()) m_dodge.active = false;
+	if (m_dodge.time >= m_dodge.window.GetEnd()) m_dodge.active = false;
 }
 
 void ScenarioDirector::UpdateWorldSlow()
@@ -709,7 +709,7 @@ float ScenarioDirector::ScaleFor(const SlowWindow& window, float t) const
 	}
 }
 
-std::vector<std::string> ScenarioDirector::MissingScreenProfiles() const
+std::vector<std::string> ScenarioDirector::GetMissingScreenProfiles() const
 {
 	std::vector<std::string> missing;
 	for (const Cue& cue : m_cues)

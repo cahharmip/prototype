@@ -221,7 +221,7 @@ void ActorTab::EditBody(int a, const std::function<void(OrderedJson& body)>& cha
 		{
 			OrderedJson body = Body(d);
 			change(body);
-			ActorFormat::Set(d, "body", std::move(body), ActorFormat::TopLevelOrder());
+			ActorFormat::Set(d, "body", std::move(body), ActorFormat::GetTopLevelOrder());
 		});
 }
 
@@ -232,7 +232,7 @@ void ActorTab::EditList(int a, const ListSpec& spec, const std::function<void(Or
 	{
 		OrderedJson list = owner.contains(key) && owner[key].is_array() ? owner[key] : OrderedJson::array();
 		change(list);
-		ActorFormat::Set(owner, key, std::move(list), spec.section[0] != '\0' ? ActorFormat::EntryOrder(spec.section) : ActorFormat::TopLevelOrder());
+		ActorFormat::Set(owner, key, std::move(list), spec.section[0] != '\0' ? ActorFormat::EntryOrder(spec.section) : ActorFormat::GetTopLevelOrder());
 	};
 	if (spec.section[0] != '\0') EditBody(a, apply);
 	else m_ws->Edit(a, apply);
@@ -261,7 +261,7 @@ void ActorTab::Select(const std::string& actorId)
 
 void ActorTab::FollowSelection()
 {
-	const std::string id = m_ws->SelectedId();
+	const std::string id = m_ws->GetSelectedId();
 	if (id == m_viewOf) return;
 	m_viewOf = id;
 	m_clip = -1;
@@ -273,11 +273,11 @@ void ActorTab::FollowSelection()
 	m_renaming = -1;
 }
 
-int ActorTab::Current() const { return m_ws->Selected(); }
+int ActorTab::GetCurrent() const { return m_ws->GetSelected(); }
 
 void ActorTab::OpenEntry(const std::string& list, int index)
 {
-	const int a = Current();
+	const int a = GetCurrent();
 	if (a < 0 || m_ws->At(a).refused) return;
 	const ListSpec& spec = Spec(list);
 	if (spec.key != list) return;
@@ -309,7 +309,7 @@ ActorTab::Goto ActorTab::Draw(ImVec2 origin, ImVec2 size)
 	if (BeginPanel("##actor_list", origin, ImVec2(kListWidth, size.y), true)) DrawActorList(ImGui::GetContentRegionAvail());
 	ImGui::End();
 
-	const int a = Current();
+	const int a = GetCurrent();
 	if (a >= 0 && m_clip == -1)
 	{
 		const OrderedJson& body = Body(m_ws->At(a).doc);
@@ -320,7 +320,7 @@ ActorTab::Goto ActorTab::Draw(ImVec2 origin, ImVec2 size)
 	if (BeginPanel("##actor_parts", ImVec2(origin.x + kListWidth + kPanelGap, origin.y), ImVec2(partsWidth, size.y), true))
 	{
 		if (a >= 0) DrawParts(a, ImGui::GetContentRegionAvail(), go);
-		else if (m_ws->Count() > 0) EditorStyle::Hint("Please select an actor in the list on the left.");
+		else if (m_ws->GetCount() > 0) EditorStyle::Hint("Please select an actor in the list on the left.");
 		else EditorStyle::Hint("No actors yet. Press \"+ Add Actor\" on the left.");
 	}
 	ImGui::End();
@@ -356,7 +356,7 @@ ActorTab::Goto ActorTab::Draw(ImVec2 origin, ImVec2 size)
 			DrawViewportClips(a);
 			ImGui::PushStyleColor(ImGuiCol_Text, EditorStyle::kViewportText);
 		}
-		const std::string& status = show ? m_preview->Status() : std::string("Nothing to show");
+		const std::string& status = show ? m_preview->GetStatus() : std::string("Nothing to show");
 		if (!status.empty())
 		{
 			const ImVec2 ts = ImGui::CalcTextSize(status.c_str());
@@ -397,13 +397,13 @@ void ActorTab::DrawActorList(ImVec2 size)
 		ImGui::PushFont(EditorStyle::GetFonts().heading);
 		ImGui::TableHeadersRow();
 		ImGui::PopFont();
-		for (int i = 0; i < m_ws->Count(); ++i)
+		for (int i = 0; i < m_ws->GetCount(); ++i)
 		{
 			const ActorDocument& d = m_ws->At(i);
 			ImGui::TableNextRow(ImGuiTableRowFlags_None, ImGui::GetFrameHeight());
 			ImGui::TableSetColumnIndex(0);
 			ImGui::PushID(i);
-			const bool selected = i == Current();
+			const bool selected = i == GetCurrent();
 			if (d.refused) ImGui::PushStyleColor(ImGuiCol_Text, EditorStyle::kBad);
 			if (ImGui::Selectable(d.GetId().c_str(), selected, ImGuiSelectableFlags_SpanAllColumns | ImGuiSelectableFlags_AllowDoubleClick, ImVec2(0, ImGui::GetFrameHeight())))
 			{
@@ -411,7 +411,7 @@ void ActorTab::DrawActorList(ImVec2 size)
 				if (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left) && !d.refused)
 				{
 					m_renaming = i;
-					strncpy_s(m_renameBuffer, d.Name().c_str(), _TRUNCATE);
+					strncpy_s(m_renameBuffer, d.GetName().c_str(), _TRUNCATE);
 					m_renameFocus = true;
 				}
 			}
@@ -427,14 +427,14 @@ void ActorTab::DrawActorList(ImVec2 size)
 				else if (enter || ImGui::IsItemDeactivated())
 				{
 					const std::string name = m_renameBuffer;
-					if (!name.empty() && name != d.Name()) m_ws->Edit(i, [&](OrderedJson& doc) { doc["name"] = name; });
+					if (!name.empty() && name != d.GetName()) m_ws->Edit(i, [&](OrderedJson& doc) { doc["name"] = name; });
 					m_renaming = -1;
 				}
 			}
 			else
 			{
 				ImGui::AlignTextToFramePadding();
-				ImGui::TextUnformatted((d.Name() + (d.dirty ? "  *" : "")).c_str());
+				ImGui::TextUnformatted((d.GetName() + (d.dirty ? "  *" : "")).c_str());
 			}
 			ImGui::PopID();
 		}
@@ -465,7 +465,7 @@ void ActorTab::DrawParts(int a, ImVec2, Goto& go)
 	if (m_scrollTo != Section::Top) { m_scrollPending = true; m_scrollTop = false; }
 
 	ImGui::PushFont(EditorStyle::GetFonts().title);
-	ImGui::TextUnformatted(d.Name().c_str());
+	ImGui::TextUnformatted(d.GetName().c_str());
 	ImGui::PopFont();
 	ImGui::PushStyleColor(ImGuiCol_Text, EditorStyle::kTextMuted);
 	ImGui::Text("ID  %s     %s", d.GetId().c_str(), d.path.c_str());

@@ -110,8 +110,8 @@ void ActorBody::LoadParts(const std::string& actorFile, std::vector<std::string>
 	{
 		m_controller = std::make_unique<EnemyAIController>();
 		m_controller->ReadTuning(actorFile);
-		std::vector<std::string> picked = EnemyAIController::CycleAttacks();
-		for (const std::string& name : EnemyAIController::RunInAttacks())
+		std::vector<std::string> picked = EnemyAIController::GetCycleAttacks();
+		for (const std::string& name : EnemyAIController::GetRunInAttacks())
 			if (std::find(picked.begin(), picked.end(), name) == picked.end()) picked.push_back(name);
 		for (const std::string& name : picked)
 			if (std::find(m_attackNames.begin(), m_attackNames.end(), name) == m_attackNames.end())
@@ -139,8 +139,8 @@ void ActorBody::AssembleParts()
 	m_attackBoxes.Set(std::move(attackBoxes));
 	if (m_stateTimelines.empty()) return;
 
-	m_timelineBindings = FileBindings();
-	m_timelineBindings.reactions.names = ActorTimelines::ReactionNames();
+	m_timelineBindings = GetFileBindings();
+	m_timelineBindings.reactions.names = ActorTimelines::GetReactionNames();
 	m_timelineBindings.reactions.frames = [this](const std::string& reaction) { return m_bodyReactions.ClipFrames(ReactionKind(reaction)); };
 	m_timelineBindings.reactions.apply = [this](const std::string& reaction, float progress) { m_bodyReactions.ApplyClip(*m_skeleton, ReactionKind(reaction), progress); };
 	m_timelineBindings.reactions.clear = [this] { m_skeleton->ClearBoneOffsets(); };
@@ -149,9 +149,9 @@ void ActorBody::AssembleParts()
 	const std::string actorId = m_actor != nullptr ? m_actor->GetId() : std::string();
 	AttackSet* attackSet = GetComponent<AttackSet>();
 	attackSet->Load(actorId, m_attackNames, m_timelineBindings, *m_playlist, [this](const char* id, const std::string& name) { PostToDirector(id, name); });
-	m_directorEventNames = attackSet->StepNames();
+	m_directorEventNames = attackSet->GetStepNames();
 	m_directorEventNames.push_back({ "EnemyRoar", "" });
-	for (const std::string& name : attackSet->Names()) m_directorEventNames.push_back({ "EnemyAttackEnded", name });
+	for (const std::string& name : attackSet->GetNames()) m_directorEventNames.push_back({ "EnemyAttackEnded", name });
 
 	for (const auto& [id, from] : m_heldTimelines)
 	{
@@ -187,7 +187,7 @@ bool ActorBody::BindParts(std::vector<std::string>& problems)
 	if (m_controller != nullptr)
 	{
 		m_controller->BindActions(actor.GetInput(), problems);
-		actor.SetController([this](Actor& self) { m_controller->PressActions(self.GetInput(), m_target != nullptr, DistanceToTarget()); });
+		actor.SetController([this](Actor& self) { m_controller->PressActions(self.GetInput(), m_target != nullptr, GetDistanceToTarget()); });
 		for (const char* id : { "hp", "stagger", "staggerMax" })
 			if (actor.GetStats().Find(id) < 0) problems.push_back(std::string("stats: no \"") + id + "\" (its stagger gauge and HP)");
 	}
@@ -218,13 +218,13 @@ void ActorBody::Update(float deltaTime)
 
 void ActorBody::UpdateFreezes(bool getsTimeUnderFury)
 {
-	if (m_freezes->AfterUpdate(*m_playlist, m_attackBoxes.Boxes(), getsTimeUnderFury)) EndCounterFreeze();
+	if (m_freezes->AfterUpdate(*m_playlist, m_attackBoxes.GetBoxes(), getsTimeUnderFury)) EndCounterFreeze();
 }
 
 void ActorBody::UpdateAttackBoxes(bool boxesOff)
 {
 	if (boxesOff)
-		for (BaseCollider* box : m_attackBoxes.Boxes()) box->SetEnable(false);
+		for (BaseCollider* box : m_attackBoxes.GetBoxes()) box->SetEnable(false);
 	if (m_def.newAttackPerBoxOpening)
 		m_attackBoxes.AfterTimeline([this](BaseCollider& box) { if (&box == m_slamHitbox) EmitSlamRing(m_slamHitbox->GetCenterPosition()); });
 }
@@ -281,7 +281,7 @@ bool ActorBody::IsStateTimeline(const std::string& name) const
 	return std::find(m_stateTimelines.begin(), m_stateTimelines.end(), name) != m_stateTimelines.end();
 }
 
-std::string ActorBody::AttackTag() const
+std::string ActorBody::GetAttackTag() const
 {
 	if (m_controller != nullptr && m_actor != nullptr) return m_actor->GetId() + "." + m_pendingAttack;
 	return m_attackTag;
@@ -356,10 +356,10 @@ void ActorBody::EmitSlamRing(DirectX::XMFLOAT3 center)
 {
 	const GroundSlam* groundSlam = GetComponent<GroundSlam>();
 	if (groundSlam == nullptr || !groundSlam->IsOn()) return;
-	if (m_actor != nullptr) m_actor->PostToDirector(groundSlam->Landed(center, transform->GetPosition().y, SlamRadius(), this));
+	if (m_actor != nullptr) m_actor->PostToDirector(groundSlam->Landed(center, transform->GetPosition().y, GetSlamRadius(), this));
 }
 
-float& ActorBody::SlamRadius()
+float& ActorBody::GetSlamRadius()
 {
 	assert(m_slamIndex >= 0 && m_slamIndex < (int)m_def.colliders.size());
 	return m_def.colliders[m_slamIndex].radius;
@@ -384,7 +384,7 @@ void ActorBody::TurnTowardTarget(float maxDegrees, float yawOffset)
 	if (m_target != nullptr) TargetMoves::TurnToward(*m_motor, *m_target, maxDegrees, yawOffset);
 }
 
-float ActorBody::DistanceToTarget() const
+float ActorBody::GetDistanceToTarget() const
 {
 	return m_target != nullptr ? TargetMoves::Distance(*m_motor, *m_target) : FLT_MAX;
 }
@@ -421,26 +421,26 @@ void ActorBody::DrawTuningUI()
 	}
 }
 
-const char* ActorBody::HeadlessStateName() const
+const char* ActorBody::GetHeadlessStateName() const
 {
 	const StateDef* state = m_actor != nullptr ? m_actor->GetCurrentState() : nullptr;
 	return state != nullptr ? state->name.c_str() : "Idle";
 }
 
-int ActorBody::HeadlessHp() const { return m_actor != nullptr ? (int)m_actor->GetStats().ValueOr(kHpStat, 0.0f) : 0; }
-int ActorBody::HeadlessStagger() const { return m_actor != nullptr ? (int)m_actor->GetStats().ValueOr("stagger", 0.0f) : 0; }
-float ActorBody::HeadlessFrame() const { return m_playlist->CurrentFrame(); }
+int ActorBody::GetHeadlessHp() const { return m_actor != nullptr ? (int)m_actor->GetStats().ValueOr(kHpStat, 0.0f) : 0; }
+int ActorBody::GetHeadlessStagger() const { return m_actor != nullptr ? (int)m_actor->GetStats().ValueOr("stagger", 0.0f) : 0; }
+float ActorBody::GetHeadlessFrame() const { return m_playlist->CurrentFrame(); }
 
-std::vector<std::string> ActorBody::RefusedAttacks()
+std::vector<std::string> ActorBody::GetRefusedAttacks()
 {
 	const AttackSet* attackSet = GetComponent<AttackSet>();
-	return attackSet != nullptr ? attackSet->Refused() : std::vector<std::string>{};
+	return attackSet != nullptr ? attackSet->GetRefused() : std::vector<std::string>{};
 }
 
-int ActorBody::RepeatAttackKey()
+int ActorBody::GetRepeatAttackKey()
 {
 	const AttackSet* attackSet = GetComponent<AttackSet>();
-	return attackSet != nullptr ? attackSet->RepeatKey() : -1;
+	return attackSet != nullptr ? attackSet->GetRepeatKey() : -1;
 }
 
 void ActorBody::KeepHeadTwist()

@@ -122,7 +122,7 @@ namespace ActorFormat
 		RenameStatKeys(doc);
 	}
 
-	const std::vector<std::string>& TopLevelOrder()
+	const std::vector<std::string>& GetTopLevelOrder()
 	{
 		static const std::vector<std::string> order = { "version", "id", "name", "body", "stats", "reactions", "phases", "freezes", "neckTwist", "tracking", "controller", "timelines", "groundSlam", "inputActions",
 			"effects", "signals", "modes", "hitRules", "staggerConditions", "counterBoxConditions", "damageReactions", "behavior" };
@@ -181,7 +181,7 @@ std::string ActorDocument::GetId() const
 	return std::filesystem::path(path).filename().string();
 }
 
-std::string ActorDocument::Name() const
+std::string ActorDocument::GetName() const
 {
 	if (doc.is_object() && doc.contains("name") && doc["name"].is_string()) return doc["name"].get<std::string>();
 	return "(cannot read)";
@@ -318,9 +318,9 @@ int ActorWorkspace::AddActor(const std::string& displayName)
 	return (int)m_docs.size() - 1;
 }
 
-bool ActorWorkspace::AnyDirty() const { return DirtyCount() > 0; }
+bool ActorWorkspace::AnyDirty() const { return GetDirtyCount() > 0; }
 
-int ActorWorkspace::DirtyCount() const
+int ActorWorkspace::GetDirtyCount() const
 {
 	int n = 0;
 	for (const ActorDocument& d : m_docs) n += d.dirty ? 1 : 0;
@@ -337,7 +337,7 @@ bool ActorWorkspace::SaveAll(std::string& message)
 		Refresh(d);
 		if (d.problems.empty()) continue;
 		problems += (int)d.problems.size();
-		list += "\n" + d.Name() + " (" + d.path + "):";
+		list += "\n" + d.GetName() + " (" + d.path + "):";
 		for (const std::string& p : d.problems) list += "\n  - " + p;
 	}
 	if (problems > 0)

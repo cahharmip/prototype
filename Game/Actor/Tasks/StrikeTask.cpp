@@ -71,11 +71,11 @@ namespace
 		void Update(TaskContext& ctx) override
 		{
 			if (m_body == nullptr) return;
-			m_body->Motor()->TurnTowardLockTarget(ctx.deltaTime, m_tuning.turnSpeed);
+			m_body->GetMotor()->TurnTowardLockTarget(ctx.deltaTime, m_tuning.turnSpeed);
 			if (!m_memory.leaping) UpdateStrikeStep();
 		}
 
-		bool Done() const override { return m_body != nullptr && m_body->Playlist()->IsCurrentFinished(); }
+		bool Done() const override { return m_body != nullptr && m_body->GetPlaylist()->IsCurrentFinished(); }
 
 	private:
 		struct Strike
@@ -97,15 +97,15 @@ namespace
 
 		bool WantsLeap() const
 		{
-			const BodyMotor* motor = m_body->Motor();
-			if (!m_tuning.hasLeap || motor->LockTarget() == nullptr) return false;
-			const DirectX::XMFLOAT3 pos = motor->Position();
-			const DirectX::XMFLOAT3 targetPos = motor->LockTarget()->transform->GetPosition();
+			const BodyMotor* motor = m_body->GetMotor();
+			if (!m_tuning.hasLeap || motor->GetLockTarget() == nullptr) return false;
+			const DirectX::XMFLOAT3 pos = motor->GetPosition();
+			const DirectX::XMFLOAT3 targetPos = motor->GetLockTarget()->transform->GetPosition();
 			const float dx = targetPos.x - pos.x;
 			const float dz = targetPos.z - pos.z;
 			const float distance = sqrtf(dx * dx + dz * dz);
 			if (distance < FLT_EPSILON) return false;
-			const float yawRad = DirectX::XMConvertToRadians(motor->Yaw());
+			const float yawRad = DirectX::XMConvertToRadians(motor->GetYaw());
 			const float facingDot = (sinf(yawRad) * dx + cosf(yawRad) * dz) / distance;
 			const bool aimed = motor->IsLockedOn() || facingDot > m_tuning.aimDot;
 			return aimed && distance > m_tuning.strikeRange + m_tuning.stepInMax && distance <= m_tuning.leapRangeMax;
@@ -114,15 +114,15 @@ namespace
 		void StartStrikeStep(const TimelineFile::Doc& doc)
 		{
 			m_memory.stepFramesLeft = 0;
-			const BodyMotor* motor = m_body->Motor();
-			if (motor->LockTarget() == nullptr) return;
-			const DirectX::XMFLOAT3 pos = motor->Position();
-			const DirectX::XMFLOAT3 targetPos = motor->LockTarget()->transform->GetPosition();
+			const BodyMotor* motor = m_body->GetMotor();
+			if (motor->GetLockTarget() == nullptr) return;
+			const DirectX::XMFLOAT3 pos = motor->GetPosition();
+			const DirectX::XMFLOAT3 targetPos = motor->GetLockTarget()->transform->GetPosition();
 			const float dx = targetPos.x - pos.x;
 			const float dz = targetPos.z - pos.z;
 			const float distance = sqrtf(dx * dx + dz * dz);
 			if (distance < FLT_EPSILON) return;
-			const float yawRad = DirectX::XMConvertToRadians(motor->Yaw());
+			const float yawRad = DirectX::XMConvertToRadians(motor->GetYaw());
 			const float facingDot = (sinf(yawRad) * dx + cosf(yawRad) * dz) / distance;
 			const bool aimed = motor->IsLockedOn() || facingDot > m_tuning.aimDot;
 			if (!aimed || fabsf(distance - m_tuning.strikeRange) > m_tuning.stepInMax) return;
@@ -131,10 +131,10 @@ namespace
 
 		void UpdateStrikeStep()
 		{
-			BodyMotor* motor = m_body->Motor();
-			if (m_memory.stepFramesLeft <= 0 || motor->LockTarget() == nullptr) return;
-			DirectX::XMFLOAT3 pos = motor->Position();
-			const DirectX::XMFLOAT3 targetPos = motor->LockTarget()->transform->GetPosition();
+			BodyMotor* motor = m_body->GetMotor();
+			if (m_memory.stepFramesLeft <= 0 || motor->GetLockTarget() == nullptr) return;
+			DirectX::XMFLOAT3 pos = motor->GetPosition();
+			const DirectX::XMFLOAT3 targetPos = motor->GetLockTarget()->transform->GetPosition();
 			const float dx = targetPos.x - pos.x;
 			const float dz = targetPos.z - pos.z;
 			const float distance = sqrtf(dx * dx + dz * dz);

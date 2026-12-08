@@ -18,7 +18,7 @@ public:
 	void Update(float realDeltaTime, bool driftOn, const CameraTuning::Drift& drift);
 	Offsets Evaluate(float yawDeg, float pitchDeg, float distance, const CameraTuning::Drift& drift) const;
 	void Clear() { m_kicks.clear(); m_driftWeight = 0.0f; }
-	int ActiveKicks() const { return (int)m_kicks.size(); }
+	int GetActiveKicks() const { return (int)m_kicks.size(); }
 
 private:
 	struct Active

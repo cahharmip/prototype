@@ -65,6 +65,6 @@ std::vector<RefusedActorFile> ActorSpawner::RefusedFiles()
 	StatusResolver status;
 	status.Load(kStatusPath);
 	ActorSpawner spawner;
-	spawner.Check(status.DamageSignalIds());
+	spawner.Check(status.GetDamageSignalIds());
 	return std::move(spawner.refused);
 }

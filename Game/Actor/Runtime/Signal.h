@@ -96,7 +96,7 @@ public:
 		return out;
 	}
 	void Clear() { m_entries.clear(); }
-	size_t Size() const { return m_entries.size(); }
+	size_t GetSize() const { return m_entries.size(); }
 
 private:
 	struct Entry

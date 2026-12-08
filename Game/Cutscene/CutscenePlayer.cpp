@@ -21,9 +21,9 @@ namespace
 			if (bar == nullptr)
 			{
 				std::string types;
-				for (const std::string& known : CutsceneBars::Types()) types += (types.empty() ? "" : ", ") + known;
-				item.Problems().Warn(item.Where() + ".type = \"" + type + "\" is not a bar type (" + types + "): the bar is left out");
-				for (const std::string& other : item.Keys()) (void)other;
+				for (const std::string& known : CutsceneBars::GetTypes()) types += (types.empty() ? "" : ", ") + known;
+				item.GetProblems().Warn(item.GetWhere() + ".type = \"" + type + "\" is not a bar type (" + types + "): the bar is left out");
+				for (const std::string& other : item.GetKeys()) (void)other;
 				continue;
 			}
 			if (bar->Read(item)) bars.push_back(std::move(bar));
@@ -34,7 +34,7 @@ namespace
 	{
 		DataReader reader = step.Child("until");
 		const int named = (int)reader.Has("seconds") + (int)reader.Has("reached") + (int)reader.Has("clipDone") + (int)reader.Has("barsDone");
-		if (named != 1) reader.Problems().Warn(reader.Where() + " needs exactly one of seconds, reached, clipDone, barsDone (read in that order)");
+		if (named != 1) reader.GetProblems().Warn(reader.GetWhere() + " needs exactly one of seconds, reached, clipDone, barsDone (read in that order)");
 		if (reader.Has("seconds"))
 		{
 			until.type = Cutscene::Until::Type::Seconds;
@@ -44,7 +44,7 @@ namespace
 		{
 			until.type = Cutscene::Until::Type::Reached;
 			reader.Text("reached", until.actor);
-			if (until.actor != "player") reader.Problems().Warn(reader.Where() + ".reached: only \"player\" walks to his spot (read as player)");
+			if (until.actor != "player") reader.GetProblems().Warn(reader.GetWhere() + ".reached: only \"player\" walks to his spot (read as player)");
 			until.actor = "player";
 			until.seconds = 4.0f;
 			reader.Number("timeoutSeconds", until.seconds, 0.0f, 60.0f);
@@ -53,7 +53,7 @@ namespace
 		{
 			until.type = Cutscene::Until::Type::ClipDone;
 			reader.Text("clipDone", until.actor);
-			if (until.actor != "enemy") reader.Problems().Warn(reader.Where() + ".clipDone: only the enemy's clip is watched (read as enemy)");
+			if (until.actor != "enemy") reader.GetProblems().Warn(reader.GetWhere() + ".clipDone: only the enemy's clip is watched (read as enemy)");
 			until.actor = "enemy";
 		}
 		else if (reader.Has("barsDone"))

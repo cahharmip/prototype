@@ -10,7 +10,7 @@ public:
 	void Draw(ImVec2 origin, ImVec2 size);
 
 	void SelectActor(const std::string& actorId);
-	std::string SelectedActor() const { return m_ws->SelectedId(); }
+	std::string GetSelectedActor() const { return m_ws->GetSelectedId(); }
 	void SelectRow(int layer, int state);
 
 private:
@@ -19,7 +19,7 @@ private:
 		int layer = -1, state = -1, reaction = -1;
 	};
 
-	int Current() const;
+	int GetCurrent() const;
 	void FollowSelection();
 	void Clamp(const OrderedJson& doc);
 	void DrawTopBar(int actor, float width);

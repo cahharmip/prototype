@@ -35,9 +35,9 @@ namespace
 		GaugesReader(HudLayout& layout, std::vector<GaugeDecl>& gauges) : m_layout(layout), m_gauges(gauges) {}
 		void Read(DataReader& section) override
 		{
-			for (DataReader& entry : section.Items())
+			for (DataReader& entry : section.GetItems())
 			{
-				if (!entry.IsObject()) { entry.Problems().Warn(entry.Where() + " is not an object: left out"); continue; }
+				if (!entry.IsObject()) { entry.GetProblems().Warn(entry.GetWhere() + " is not an object: left out"); continue; }
 				GaugeDecl gauge;
 				entry.Text("id", gauge.id);
 				entry.Text("actor", gauge.actor);
@@ -56,7 +56,7 @@ namespace
 					entry.Text("under", gauge.under);
 				}
 				const std::string problem = ProblemWith(gauge);
-				if (!problem.empty()) { entry.Problems().Warn(entry.Where() + ": " + problem + ": left out"); continue; }
+				if (!problem.empty()) { entry.GetProblems().Warn(entry.GetWhere() + ": " + problem + ": left out"); continue; }
 				m_gauges.push_back(gauge);
 			}
 		}

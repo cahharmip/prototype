@@ -47,7 +47,7 @@ public:
 		for (size_t i = 0; i < m_decls.size(); ++i) if (m_decls[i].id == id) return (int)i;
 		return -1;
 	}
-	const std::vector<ModeDecl>& Decls() const { return m_decls; }
+	const std::vector<ModeDecl>& GetDecls() const { return m_decls; }
 	int Choice(int mode) const { return m_choice[mode]; }
 	const ModeOption& Chosen(int mode) const { return m_decls[mode].options[m_choice[mode]]; }
 	void Choose(int mode, int option)
@@ -122,8 +122,8 @@ public:
 	void Post(const Signal& signal) { m_signals.Post(signal); }
 	void PostToDirector(const Signal& signal) { if (m_directorInbox != nullptr) m_directorInbox->Post(signal); }
 
-	const StateDef* GetCurrentState() const { return m_behavior.Current(); }
-	const StateDef* GetPreviousState() const { return m_behavior.Previous(); }
+	const StateDef* GetCurrentState() const { return m_behavior.GetCurrent(); }
+	const StateDef* GetPreviousState() const { return m_behavior.GetPrevious(); }
 	bool CurrentParamOn(const std::string& paramId) const { return m_behavior.CurrentParamOn(paramId); }
 	bool RowsHold(const std::vector<RequireTag>& rows) const { return m_behavior.AllTrue(rows); }
 	void StartBehavior() { m_behavior.Start(); }

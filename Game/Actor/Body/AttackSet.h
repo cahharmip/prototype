@@ -17,14 +17,14 @@ public:
 
 	void Load(const std::string& actorId, const std::vector<std::string>& names, const TimelineFile::Bindings& bindings,
 		TimelinePlaylist& playlist, const EnemyAttackEvents::Post& post);
-	const std::vector<std::string>& Names() const { return m_names; }
-	const std::vector<std::string>& Refused() const { return m_refused; }
-	const EnemyAttackEvents::Names& StepNames() const { return m_stepNames; }
+	const std::vector<std::string>& GetNames() const { return m_names; }
+	const std::vector<std::string>& GetRefused() const { return m_refused; }
+	const EnemyAttackEvents::Names& GetStepNames() const { return m_stepNames; }
 
 	void UseReloaded(const std::string& name);
 	void Update(float deltaTime) override;
 	std::string CycleRepeat();
-	int RepeatKey() const { return m_test.repeatKey; }
+	int GetRepeatKey() const { return m_test.repeatKey; }
 
 private:
 	struct AttackFile

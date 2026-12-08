@@ -44,9 +44,9 @@ public:
 	bool Buffered(int action) const { return m_slot == action && m_framesLeft > 0; }
 	void Consume() { m_slot = -1; m_framesLeft = 0; }
 
-	int SlotAction() const { return m_slot; }
-	int SlotFramesLeft() const { return m_framesLeft; }
-	const std::vector<InputActionDef>& Defs() const { return m_defs; }
+	int GetSlotAction() const { return m_slot; }
+	int GetSlotFramesLeft() const { return m_framesLeft; }
+	const std::vector<InputActionDef>& GetDefs() const { return m_defs; }
 
 private:
 	std::vector<InputActionDef> m_defs;

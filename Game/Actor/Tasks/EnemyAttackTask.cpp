@@ -11,7 +11,7 @@ namespace
 		}
 		void Exit(TaskContext&) override
 		{
-			m_enemy->Ai().RestartCooldown();
+			m_enemy->GetAi().RestartCooldown();
 			m_enemy->EndPendingAttack();
 		}
 		bool Done() const override { return m_enemy->IsTimelineFinished(); }

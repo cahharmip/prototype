@@ -24,7 +24,7 @@ namespace
 		if (IsOneOf(value, names)) return true;
 		std::string list;
 		for (const char* name : names) list += (list.empty() ? "" : ", ") + std::string(name);
-		bar.Problems().Warn(bar.Where() + "." + key + " = \"" + value + "\" is not one of " + list + ": the bar is left out");
+		bar.GetProblems().Warn(bar.GetWhere() + "." + key + " = \"" + value + "\" is not one of " + list + ": the bar is left out");
 		return false;
 	}
 
@@ -97,7 +97,7 @@ namespace
 			if (stage.camera == nullptr || stage.player == nullptr || stage.enemy == nullptr) return;
 			const DirectX::XMFLOAT3 player = stage.player->transform->GetPosition();
 			const DirectX::XMFLOAT3 enemy = stage.enemy->transform->GetPosition();
-			stage.camera->BlendFov(stage.camera->BaseFov(), stage.releaseSeconds);
+			stage.camera->BlendFov(stage.camera->GetBaseFov(), stage.releaseSeconds);
 			stage.camera->EndCinematic(stage.releaseSeconds, DirectX::XMConvertToDegrees(atan2f(enemy.x - player.x, enemy.z - player.z)));
 		}
 	};
@@ -139,7 +139,7 @@ namespace
 		{
 			bar.Text("profile", m_profile);
 			bar.Whole("level", m_level, 0, 10);
-			if (m_profile.empty()) { bar.Problems().Warn(bar.Where() + ": no \"profile\" (an aura in aura.json): the bar is left out"); return false; }
+			if (m_profile.empty()) { bar.GetProblems().Warn(bar.GetWhere() + ": no \"profile\" (an aura in aura.json): the bar is left out"); return false; }
 			return ReadName(bar, "actor", m_actor, { "player", "enemy" });
 		}
 		void Start(CutsceneStage& stage) override { if (stage.aura != nullptr) stage.aura->Show(m_profile, stage.Actor(m_actor), m_level); }
@@ -156,7 +156,7 @@ namespace
 			bar.Text("effect", m_effect);
 			bar.Number("offsetY", m_offsetY, -2.0f, 8.0f);
 			bar.Number("scale", m_scale, 0.1f, 10.0f);
-			if (m_effect.empty()) { bar.Problems().Warn(bar.Where() + ": no \"effect\" (a file in Game/Assets/Vfx/): the bar is left out"); return false; }
+			if (m_effect.empty()) { bar.GetProblems().Warn(bar.GetWhere() + ": no \"effect\" (a file in Game/Assets/Vfx/): the bar is left out"); return false; }
 			return ReadName(bar, "actor", m_actor, { "player", "enemy" });
 		}
 		void Start(CutsceneStage& stage) override
@@ -176,7 +176,7 @@ namespace
 		{
 			bar.Text("timeline", m_timeline);
 			bar.Flag("letGo", m_letGo);
-			if (m_timeline.empty()) { bar.Problems().Warn(bar.Where() + ": no \"timeline\" (one of the actor's timelines): the bar is left out"); return false; }
+			if (m_timeline.empty()) { bar.GetProblems().Warn(bar.GetWhere() + ": no \"timeline\" (one of the actor's timelines): the bar is left out"); return false; }
 			return ReadName(bar, "actor", m_actor, { "enemy" });
 		}
 		void Start(CutsceneStage& stage) override { if (stage.enemy != nullptr) stage.enemy->PlayCutsceneTimeline(m_timeline, m_letGo); }
@@ -301,7 +301,7 @@ std::unique_ptr<ICutsceneBar> CutsceneBars::Make(const std::string& type)
 	return nullptr;
 }
 
-std::vector<std::string> CutsceneBars::Types()
+std::vector<std::string> CutsceneBars::GetTypes()
 {
 	std::vector<std::string> types;
 	for (const auto& [name, make] : kKinds) types.push_back(name);

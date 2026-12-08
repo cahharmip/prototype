@@ -130,7 +130,7 @@ void DataReader::Color3(const std::string& key, DirectX::XMFLOAT3& out, float mi
 	if (wasClamped) m_problems.Warn(PathOf(key) + " = " + value->dump() + ": each channel is " + Format(min) + " .. " + Format(max) + ", clamped");
 }
 
-std::vector<std::string> DataReader::Keys()
+std::vector<std::string> DataReader::GetKeys()
 {
 	std::vector<std::string> keys;
 	if (!m_value->is_object()) return keys;
@@ -165,7 +165,7 @@ std::vector<DataReader> DataReader::Items(const std::string& key)
 	return items;
 }
 
-std::vector<DataReader> DataReader::Items()
+std::vector<DataReader> DataReader::GetItems()
 {
 	std::vector<DataReader> items;
 	if (m_value->is_object() && m_value->empty()) return items;

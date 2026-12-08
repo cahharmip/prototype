@@ -62,7 +62,7 @@ void ScreenFx::Update(float realDeltaTime)
 			default: break;
 			}
 		}
-		std::erase_if(r.told, [](const Told& t) { return !t.window.UntilStop() && t.time >= t.window.End(); });
+		std::erase_if(r.told, [](const Told& t) { return !t.window.UntilStop() && t.time >= t.window.GetEnd(); });
 		const float step = 1.0f / (float)(std::max)(1, target > r.strength ? p->inFrames : p->outFrames);
 		r.strength = target > r.strength ? (std::min)(target, r.strength + step) : (std::max)(target, r.strength - step);
 	}
@@ -79,7 +79,7 @@ void ScreenFx::Reset()
 	m_hurtFresh = false;
 }
 
-float ScreenFx::Saturation() const
+float ScreenFx::GetSaturation() const
 {
 	float s = 1.0f;
 	for (const Running& r : m_running)
@@ -88,7 +88,7 @@ float ScreenFx::Saturation() const
 	return s;
 }
 
-EdgeEcho ScreenFx::Echo() const
+EdgeEcho ScreenFx::GetEcho() const
 {
 	EdgeEcho best;
 	for (const Running& r : m_running)

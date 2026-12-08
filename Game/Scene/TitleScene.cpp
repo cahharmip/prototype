@@ -125,7 +125,7 @@ void TitleScene::FitRefusedPanel(ImFont* font, float x, float top)
 	for (; files < m_refused.size(); ++files)
 	{
 		const bool last = files + 1 == m_refused.size();
-		const float h = heightOf(m_refused[files].Heading()) + (m_refused[files].problems.empty() ? 0.0f : moreHeight);
+		const float h = heightOf(m_refused[files].GetHeading()) + (m_refused[files].problems.empty() ? 0.0f : moreHeight);
 		if (used + h + (last ? 0.0f : moreHeight) > room) break;
 		used += h;
 	}
@@ -152,7 +152,7 @@ void TitleScene::FitRefusedPanel(ImFont* font, float x, float top)
 	for (size_t f = 0; f < files; ++f)
 	{
 		const RefusedActorFile& file = m_refused[f];
-		add(file.Heading(), true);
+		add(file.GetHeading(), true);
 		for (size_t i = 0; i < shown[f]; ++i) add("- " + file.problems[i], false);
 		if (shown[f] < file.problems.size()) add(moreLine(file.problems.size() - shown[f], "line"), false);
 	}

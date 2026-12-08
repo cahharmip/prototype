@@ -11,29 +11,29 @@ class BodyMotor : public Component
 public:
 	void SetCamera(const CameraComponent* camera) { m_camera = camera; }
 	void SetLockTarget(GameObject* target) { m_lockTarget = target; }
-	GameObject* LockTarget() const { return m_lockTarget; }
+	GameObject* GetLockTarget() const { return m_lockTarget; }
 	bool IsLockedOn() const { return m_lockedOn; }
 	void ToggleLockOn() { if (m_lockTarget != nullptr) m_lockedOn = !m_lockedOn; }
 	bool UseStrafe() const { return m_lockedOn && m_lockTarget != nullptr; }
 
 	void SetScripted(bool scripted, DirectX::XMFLOAT3 move) { m_scripted = scripted; m_scriptedMove = move; }
 	bool IsScripted() const { return m_scripted; }
-	DirectX::XMFLOAT3 ScriptedMove() const { return m_scriptedMove; }
+	DirectX::XMFLOAT3 GetScriptedMove() const { return m_scriptedMove; }
 
 	void ReadMove(InputAxisValue axis);
-	DirectX::XMFLOAT3 MoveDir() const { return m_moveDir; }
+	DirectX::XMFLOAT3 GetMoveDir() const { return m_moveDir; }
 	bool IsMoveHeld() const { return m_moveDir.x * m_moveDir.x + m_moveDir.z * m_moveDir.z > 0.0f; }
-	DirectX::XMFLOAT2 LocalMoveDir() const;
+	DirectX::XMFLOAT2 GetLocalMoveDir() const;
 
 	void TurnToward(float targetYawDeg, float deltaTime, float speed);
 	void TurnTowardLockTarget(float deltaTime, float speed);
-	float DistanceToLockTarget() const;
+	float GetDistanceToLockTarget() const;
 
 	void BeginDecide();
 	void MoveTo(const DirectX::XMFLOAT3& wanted);
 	void TurnTo(float yawDegrees);
-	DirectX::XMFLOAT3 Position() const;
-	float Yaw() const;
+	DirectX::XMFLOAT3 GetPosition() const;
+	float GetYaw() const;
 	void ApplyDecided();
 
 private:

@@ -28,7 +28,7 @@ public:
 		float tanHalfFovX, float axisYawDeg);
 	float Compose(const CameraTuning::Composer& c, const DirectX::XMFLOAT3& anchor, const Shot& shot, const DirectX::XMFLOAT3& target,
 		float tanHalfFovX, float axisYawDeg, float realDeltaTime);
-	const Readout& Last() const { return m_readout; }
+	const Readout& GetLast() const { return m_readout; }
 
 private:
 	static float ScreenX(const DirectX::XMFLOAT3& anchor, float yawDeg, const Shot& shot, const DirectX::XMFLOAT3& target, float tanHalfFovX);

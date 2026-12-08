@@ -27,9 +27,9 @@ bool MotionDef::Reads(MotionNumber n) const { return std::find(reads.begin(), re
 
 MotionState& MotionDef::StateOn(MotionOwner& owner) const
 {
-	MotionMemory& memory = owner.Memory();
-	if (MotionState* state = memory.Find(MemoryKey())) return *state;
-	return *memory.Add(MemoryKey(), newState());
+	MotionMemory& memory = owner.GetMemory();
+	if (MotionState* state = memory.Find(GetMemoryKey())) return *state;
+	return *memory.Add(GetMemoryKey(), newState());
 }
 
 bool MotionRegistry::Register(MotionDef def)
@@ -55,7 +55,7 @@ const MotionDef* MotionRegistry::Find(const std::string& id)
 	return nullptr;
 }
 
-std::vector<std::string> MotionRegistry::Ids()
+std::vector<std::string> MotionRegistry::GetIds()
 {
 	std::vector<std::string> ids;
 	for (const MotionDef& m : Motions()) ids.push_back(m.id);

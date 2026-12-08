@@ -30,9 +30,9 @@ namespace
 			m_body->BeginAttack(m_tuning.attackTag, true, m_tuning.side);
 			m_timelines.Play(m_timeline, false);
 		}
-		void Update(TaskContext& ctx) override { if (m_body) m_body->Motor()->TurnTowardLockTarget(ctx.deltaTime, m_tuning.turnSpeed); }
+		void Update(TaskContext& ctx) override { if (m_body) m_body->GetMotor()->TurnTowardLockTarget(ctx.deltaTime, m_tuning.turnSpeed); }
 		void Exit(TaskContext&) override { if (m_body) m_body->EndCounter(); }
-		bool Done() const override { return m_body != nullptr && m_body->Playlist()->IsCurrentFinished(); }
+		bool Done() const override { return m_body != nullptr && m_body->GetPlaylist()->IsCurrentFinished(); }
 
 	private:
 		struct Tuning

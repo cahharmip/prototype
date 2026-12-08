@@ -33,7 +33,7 @@ class MotionTurner
 public:
 	virtual ~MotionTurner() = default;
 	virtual void AimAtTarget(float yawOffsetDegrees) = 0;
-	virtual float WindUpYawOffset() const = 0;
+	virtual float GetWindUpYawOffset() const = 0;
 	virtual void KeepHeadTwist() = 0;
 	virtual void TwistHead(float degrees) = 0;
 };
@@ -42,10 +42,10 @@ class MotionOwner
 {
 public:
 	virtual ~MotionOwner() = default;
-	virtual GameObject& MovedBody() = 0;
-	virtual const GameObject* MotionTarget() const = 0;
-	virtual MotionMemory& Memory() = 0;
-	virtual MotionTurner* Turner() { return nullptr; }
+	virtual GameObject& GetMovedBody() = 0;
+	virtual const GameObject* GetMotionTarget() const = 0;
+	virtual MotionMemory& GetMemory() = 0;
+	virtual MotionTurner* GetTurner() { return nullptr; }
 };
 
 struct MotionDef
@@ -60,7 +60,7 @@ struct MotionDef
 	bool turns = false;
 	bool held = false;
 	bool Reads(MotionNumber n) const;
-	const std::string& MemoryKey() const { return memory.empty() ? id : memory; }
+	const std::string& GetMemoryKey() const { return memory.empty() ? id : memory; }
 	MotionState& StateOn(MotionOwner& owner) const;
 };
 
@@ -69,7 +69,7 @@ class MotionRegistry
 public:
 	static bool Register(MotionDef def);
 	static const MotionDef* Find(const std::string& id);
-	static std::vector<std::string> Ids();
+	static std::vector<std::string> GetIds();
 	static std::vector<std::string> IdsFor(bool bodyTurns);
 	static void RegisterGameMotions();
 };

@@ -131,7 +131,7 @@ sequenceDiagram
   CP-->>S: done (release over) → Flow::Playing
 ```
 
-- `phaseEnded` is the Status resolver's: the victim died and `IHitReceiver::PhasesLeft()` says it has a phase left.
+- `phaseEnded` is the Status resolver's: the victim died and `IHitReceiver::GetPhasesLeft()` says it has a phase left.
   The enemy's phases are its actor file's `phases` section ([enemy.md](enemy.md)).
 - The `phase_line` row matches the damage event alone: only an actor with a phase left produces it. (`enemy_down` names
   `victimActor: "enemy"`, which the enemy doesn't report yet, so that row never fires: as before this task.)

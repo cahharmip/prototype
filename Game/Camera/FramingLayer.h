@@ -19,7 +19,7 @@ public:
 	void Update(float realDeltaTime);
 	Offsets Evaluate() const;
 	bool LimbPoint(DirectX::XMFLOAT3& out);
-	int Running() const { return (int)m_running.size(); }
+	int GetRunning() const { return (int)m_running.size(); }
 
 private:
 	struct Run

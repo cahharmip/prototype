@@ -37,12 +37,12 @@ static std::string HeadlessPlayerJson(GameObject* body, const std::vector<std::u
 	const TimelinePlaylist* tl = body->GetComponent<TimelinePlaylist>();
 	const char* state = a != nullptr && a->GetCurrentState() != nullptr ? a->GetCurrentState()->name.c_str() : "-";
 	const int hp = a != nullptr ? (int)a->GetStats().ValueOr("hp", 0.0f) : 0;
-	const int slot = a != nullptr ? a->GetInput().SlotAction() : -1;
-	const char* action = slot >= 0 ? a->GetInput().Defs()[slot].id.c_str() : "none";
+	const int slot = a != nullptr ? a->GetInput().GetSlotAction() : -1;
+	const char* action = slot >= 0 ? a->GetInput().GetDefs()[slot].id.c_str() : "none";
 	std::string effects;
 	if (a != nullptr)
-		for (const EffectSet::Active& e : a->GetEffects().ActiveEffects())
-			if (e.stacks > 0) effects += std::string(effects.empty() ? "" : ",") + "\"" + (*a->GetEffects().Defs())[e.def].id + "\":" + std::to_string(e.stacks);
+		for (const EffectSet::Active& e : a->GetEffects().GetActiveEffects())
+			if (e.stacks > 0) effects += std::string(effects.empty() ? "" : ",") + "\"" + (*a->GetEffects().GetDefs())[e.def].id + "\":" + std::to_string(e.stacks);
 	std::string rage;
 	if (const float r = a != nullptr ? a->GetStats().ValueOr("rage", 0.0f) : 0.0f; r > 0.0f)
 	{
@@ -52,7 +52,7 @@ static std::string HeadlessPlayerJson(GameObject* body, const std::vector<std::u
 	}
 	char s[512];
 	snprintf(s, sizeof(s), "{\"state\":\"%s\",\"pos\":[%.4f,%.4f,%.4f],\"yaw\":%.4f,\"hp\":%d,\"frame\":%.4f,\"buffer\":{\"action\":\"%s\",\"frames\":%d}",
-		state, pp.x, pp.y, pp.z, body->transform->GetRotation().y, hp, tl != nullptr ? tl->CurrentFrame() : 0.0f, action, a != nullptr ? a->GetInput().SlotFramesLeft() : 0);
+		state, pp.x, pp.y, pp.z, body->transform->GetRotation().y, hp, tl != nullptr ? tl->CurrentFrame() : 0.0f, action, a != nullptr ? a->GetInput().GetSlotFramesLeft() : 0);
 	return s + rage + (effects.empty() ? std::string() : ",\"effects\":{" + effects + "}") + "}";
 }
 static std::string HeadlessHitsJson(const std::vector<HitResult>& hits, GameObject* playerBody, ActorBody* enemy)
@@ -74,7 +74,7 @@ static void HeadlessLogTick(const std::string& player, const std::string& hits, 
 	{
 		const DirectX::XMFLOAT3 ep = e->transform->GetPosition();
 		snprintf(enemy, sizeof(enemy), "{\"state\":\"%s\",\"pos\":[%.4f,%.4f,%.4f],\"yaw\":%.4f,\"hp\":%d,\"stagger\":%d,\"frame\":%.4f}",
-			e->HeadlessStateName(), ep.x, ep.y, ep.z, e->transform->GetRotation().y, e->HeadlessHp(), e->HeadlessStagger(), e->HeadlessFrame());
+			e->GetHeadlessStateName(), ep.x, ep.y, ep.z, e->transform->GetRotation().y, e->GetHeadlessHp(), e->GetHeadlessStagger(), e->GetHeadlessFrame());
 	}
 	char line[1024];
 	snprintf(line, sizeof(line), "{\"tick\":%d,\"input\":[%s],\"player\":%s,\"enemy\":%s,\"timescale\":%.4f,\"hits\":[%s]",
@@ -160,14 +160,14 @@ void DemoScene::SpawnActors(ID3D11Device* device)
 	m_playerScript = nullptr;
 	m_enemyPtr = nullptr;
 	ActorSpawner spawner;
-	spawner.Build(device, m_status.DamageSignalIds());
+	spawner.Build(device, m_status.GetDamageSignalIds());
 	for (ActorSpawner::Member& member : spawner.members)
 	{
 		ActorBody* body = member.body.get();
 		body->transform->SetPosition(m_playerSpawnPoint.x, m_playerSpawnPoint.y, m_playerSpawnPoint.z);
-		const float scale = body->DefaultScale();
+		const float scale = body->GetDefaultScale();
 		body->transform->SetScale(scale, scale, scale);
-		body->Motor()->SetCamera(m_camera);
+		body->GetMotor()->SetCamera(m_camera);
 		body->SetVfxPlayer(VfxPlayer());
 		member.actor->StartBehavior();
 		if (member.actor->GetId() == kPlayerActorId)
@@ -175,7 +175,7 @@ void DemoScene::SpawnActors(ID3D11Device* device)
 			m_playerBody = body;
 			m_playerArenaCollider = ArenaColliderOf(*member.actor);
 			body->GetComponent<ArenaMover>()->SetArena(&m_arenaPtr->GetCollision(), &m_tune.stage, &m_playerArenaCollider);
-			BodyMotor* motor = body->Motor();
+			BodyMotor* motor = body->GetMotor();
 			m_playerScript = [motor](bool scripted, DirectX::XMFLOAT3 move) { motor->SetScripted(scripted, move); };
 		}
 		m_actors.push_back(std::move(member.actor));
@@ -189,7 +189,7 @@ void DemoScene::SpawnActors(ID3D11Device* device)
 		m_enemy->Init(device);
 		spawner.enemyActor->StartBehavior();
 		m_enemy->SetVfxPlayer(VfxPlayer());
-		const float scale = m_enemy->DefaultScale();
+		const float scale = m_enemy->GetDefaultScale();
 		m_enemy->transform->SetScale(scale, scale, scale);
 		m_enemy->transform->SetPosition(5.0f, 0.0f, 5.0f);
 		m_enemyArenaCollider = ArenaColliderOf(*spawner.enemyActor);
@@ -207,7 +207,7 @@ void DemoScene::ConnectCamera()
 	m_main_camera->SetEnemyBody(m_enemyArenaCollider.radius, m_enemyArenaCollider.height);
 	if (ActorBody* player = dynamic_cast<ActorBody*>(m_playerBody))
 	{
-		BodyMotor* motor = player->Motor();
+		BodyMotor* motor = player->GetMotor();
 		motor->SetLockTarget(m_enemyPtr);
 		m_main_camera->SetLockSource([motor] { return motor->IsLockedOn(); });
 	}
@@ -231,12 +231,12 @@ void DemoScene::InitDirector()
 	m_director.SetVfx(&m_vfx, &m_tune.hitVfx);
 	m_director.SetScreenFx(&m_screenFx);
 	m_director.SetAura(&m_aura);
-	m_director.SetEventNames(m_enemyPtr != nullptr ? m_enemyPtr->DirectorEventNames() : EnemyAttackEvents::Names{});
-	m_director.SetRefusedSources(m_enemyPtr != nullptr ? m_enemyPtr->RefusedAttacks() : ActorBody::AttackNamesOf(ActorSpawner::kEnemyActorId, std::string(ActorSpawner::kActorsFolder) + ActorSpawner::kEnemyActorId + ".actor.json"));
+	m_director.SetEventNames(m_enemyPtr != nullptr ? m_enemyPtr->GetDirectorEventNames() : EnemyAttackEvents::Names{});
+	m_director.SetRefusedSources(m_enemyPtr != nullptr ? m_enemyPtr->GetRefusedAttacks() : ActorBody::AttackNamesOf(ActorSpawner::kEnemyActorId, std::string(ActorSpawner::kActorsFolder) + ActorSpawner::kEnemyActorId + ".actor.json"));
 	m_director.SetCutscenes(&m_cutscenes);
 	m_director.Load(kDirectorPath);
 	m_director.Reset();
-	for (auto& actor : m_actors) actor->SetDirectorInbox(&m_director.Inbox());
+	for (auto& actor : m_actors) actor->SetDirectorInbox(&m_director.GetInbox());
 }
 
 void DemoScene::InitTestTools()
@@ -301,13 +301,13 @@ void DemoScene::UpdateTestTools()
 	}
 	if (m_lookDev) UpdateLookDev();
 	if (InputManager::Get().IsKeyPressed(VK_F1)) ImGuiLayer::Get().ToggleDebug();
-	if (const int key = m_enemyPtr != nullptr ? m_enemyPtr->RepeatAttackKey() : -1; key >= 0 && InputManager::Get().IsKeyPressed(key)) m_enemyPtr->CycleRepeatAttack();
+	if (const int key = m_enemyPtr != nullptr ? m_enemyPtr->GetRepeatAttackKey() : -1; key >= 0 && InputManager::Get().IsKeyPressed(key)) m_enemyPtr->CycleRepeatAttack();
 }
 
 void DemoScene::ApplyDecidedMoves()
 {
 	for (const std::unique_ptr<Actor>& actor : m_actors)
-		if (ActorBody* body = dynamic_cast<ActorBody*>(actor->GetBody())) body->Motor()->ApplyDecided();
+		if (ActorBody* body = dynamic_cast<ActorBody*>(actor->GetBody())) body->GetMotor()->ApplyDecided();
 }
 
 void DemoScene::UpdateBodies(float realDeltaTime)
@@ -456,9 +456,9 @@ void DemoScene::Draw(uint64_t deltaTime)
 	view.nearZ = m_camera->GetNearZ();
 	view.farZ = m_camera->GetFarZ();
 	view.look = m_look;
-	view.saturation = (std::min)(1.0f - drain, m_screenFx.Saturation());
+	view.saturation = (std::min)(1.0f - drain, m_screenFx.GetSaturation());
 	view.sky = m_skybox.get();
-	view.echo = m_screenFx.Echo();
+	view.echo = m_screenFx.GetEcho();
 	if (DirectX::XMFLOAT3 center{}; FightCenter(center))
 	{
 		view.hasFocus = true;
@@ -649,7 +649,7 @@ std::string DemoScene::ReloadTuning()
 {
 	m_tune.Load();
 	m_particles.emissive = m_tune.hitVfx.sparkEmissive;
-	const std::vector<std::string> missing = m_director.MissingScreenProfiles();
+	const std::vector<std::string> missing = m_director.GetMissingScreenProfiles();
 	if (missing.empty()) return "tuning reloaded";
 	std::wstring msg = L"TUNING RELOAD: " + std::to_wstring(missing.size()) + L" cues name a screen profile the file no longer has (they show nothing):\n";
 	for (const std::string& m : missing) msg += L"  - " + Debug::ToWideString(m.c_str()) + L"\n";
@@ -700,11 +700,11 @@ void DemoScene::DrawHud()
 	const bool cutsceneReleased = m_flow == Flow::Cutscene && m_cutscenes.InRelease();
 	if (m_flow == Flow::Playing || m_flow == Flow::Victory || m_flow == Flow::PlayerDown || cutsceneReleased)
 	{
-		const std::string& modeTag = m_status.ModeEffectTag();
+		const std::string& modeTag = m_status.GetModeEffectTag();
 		auto isInMode = [&modeTag](const GameObject* actor)
 			{
 				const IHitReceiver* receiver = dynamic_cast<const IHitReceiver*>(actor);
-				return receiver != nullptr && receiver->Effects() != nullptr && receiver->Effects()->HasTag(modeTag);
+				return receiver != nullptr && receiver->GetEffects() != nullptr && receiver->GetEffects()->HasTag(modeTag);
 			};
 		m_hudGauges.Draw(dl, W, H, m_rageGauge, isInMode);
 	}
@@ -923,10 +923,10 @@ void DemoScene::UpdateBehaviors(float realDeltaTime)
 	}
 }
 
-float DemoScene::PlayerHpRatio() const
+float DemoScene::GetPlayerHpRatio() const
 {
 	IHitReceiver* body = dynamic_cast<IHitReceiver*>(m_playerBody);
-	ActorStats* attrs = body != nullptr ? body->Stats() : nullptr;
+	ActorStats* attrs = body != nullptr ? body->GetStats() : nullptr;
 	const int hp = attrs != nullptr ? attrs->Find("hp") : -1;
 	return hp >= 0 && attrs->Max(hp) > 0.0f ? attrs->Value(hp) / attrs->Max(hp) : 1.0f;
 }
@@ -958,7 +958,7 @@ ArenaCollider DemoScene::ArenaColliderOf(const Actor& actor) const
 
 bool DemoScene::PlayerDead() const
 {
-	return m_playerBody != nullptr && PlayerHpRatio() <= 0.0f;
+	return m_playerBody != nullptr && GetPlayerHpRatio() <= 0.0f;
 }
 
 bool DemoScene::FightCenter(DirectX::XMFLOAT3& out) const

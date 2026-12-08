@@ -81,7 +81,7 @@ classDiagram
   class GaugeView {
     decl, actor, value, max
     OnEvent(event)
-    Ratio()
+    GetRatio()
   }
   class HudGauges {
     Load(hud.json)

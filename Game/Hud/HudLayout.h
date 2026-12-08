@@ -32,10 +32,10 @@ public:
 
 	bool Load(const std::string& path);
 	bool IsLoaded() const { return m_isLoaded; }
-	const std::vector<GaugeDecl>& Gauges() const { return m_gauges; }
+	const std::vector<GaugeDecl>& GetGauges() const { return m_gauges; }
 	const GaugeDecl* Find(const std::string& id) const;
-	float FrameSize() const { return m_frameSize; }
-	const DirectX::XMFLOAT4& FrameColor() const { return m_frameColor; }
+	float GetFrameSize() const { return m_frameSize; }
+	const DirectX::XMFLOAT4& GetFrameColor() const { return m_frameColor; }
 
 private:
 	bool m_isLoaded = false;

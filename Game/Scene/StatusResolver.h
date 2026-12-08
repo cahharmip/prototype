@@ -33,10 +33,10 @@ public:
 	std::vector<DamageEvent> Resolve(const std::vector<HitResult>& hits);
 	void DecayMeters(const std::vector<std::unique_ptr<Actor>>& actors);
 	void RefillHp(GameObject* body) const;
-	const std::string& RageStat() const { return m_rage.stat; }
-	const std::string& ModeEffectTag() const { return m_rage.modeEffectTag; }
+	const std::string& GetRageStat() const { return m_rage.stat; }
+	const std::string& GetModeEffectTag() const { return m_rage.modeEffectTag; }
 
-	std::vector<std::string> DamageSignalIds() const;
+	std::vector<std::string> GetDamageSignalIds() const;
 
 	static constexpr const char* kDamaged = "Damaged";
 	static constexpr const char* kDied = "Died";

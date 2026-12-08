@@ -43,16 +43,16 @@ public:
 	void Draw(ImVec2 origin, ImVec2 size);
 
 	void Select(const std::string& name);
-	const Entry* Selected() const;
-	int DirtyCount() const;
-	std::string DirtyActors() const;
-	const std::string& Status() const { return m_status; }
+	const Entry* GetSelected() const;
+	int GetDirtyCount() const;
+	std::string GetDirtyActors() const;
+	const std::string& GetStatus() const { return m_status; }
 
 	void SelectTrack(int index);
 	void SelectClip(int index);
 	void SetFrame(int frame);
-	TimelineFile::Track* SelectedTrack();
-	TimelineFile::Clip* SelectedClip();
+	TimelineFile::Track* GetSelectedTrack();
+	TimelineFile::Clip* GetSelectedClip();
 	void BeginDrag(Drag mode, bool clip, int index, int frame);
 	void DragTo(int frame);
 	void EndDrag();
@@ -78,7 +78,7 @@ private:
 
 	void FollowSelection();
 	void DropGoneActors();
-	Entry* Current();
+	Entry* GetCurrent();
 	void Refresh(Entry& e);
 	void Commit();
 	std::vector<std::string> ProblemsOf(const Entry& e) const;
@@ -92,7 +92,7 @@ private:
 	void DrawTransport(Entry& e);
 	void DrawLanes(Entry& e);
 	void DrawPreview(const Entry* e, ImVec2 pos, ImVec2 size);
-	std::string NoTimelinesHint() const;
+	std::string GetNoTimelinesHint() const;
 	void DrawInspector(Entry& e);
 	void DrawTrackInspector(Entry& e, TimelineFile::Track& t);
 	void DrawClipInspector(Entry& e, TimelineFile::Clip& c);

@@ -59,8 +59,8 @@ state's rows ask for (`current: canRoar` …); the four reactions take it from a
   board every tick they hold (tick lifetime); "Staggered" is posted by its damage reactions (below).
 - **Where it steps:** in `UpdateBehaviors`, with the player, before any body updates (RF-4c-8b). Nothing moves while
   they decide (RF-12): a Task moves and turns its body through its `BodyMotor` (`MoveTo`, `TurnTo`, its own pose from
-  `Position`, `Yaw`), and `ApplyDecidedMoves` moves every body after all have decided, so both read the other's position
-  from last tick. While a Fury holds it, its behavior gets no time (`Actor::bodyTime`, the freezes' `BodyTime`). Its body's damage reactions run first, in `BeforeBehavior`. Its body then updates its
+  `GetPosition`, `GetYaw`), and `ApplyDecidedMoves` moves every body after all have decided, so both read the other's position
+  from last tick. While a Fury holds it, its behavior gets no time (`Actor::BodyHooks::bodyTime`, the freezes' `BodyTime`). Its body's damage reactions run first, in `BeforeBehavior`. Its body then updates its
   components in the order they were added, so its colliders follow this tick's pose.
 - The Attacking state is two leaves (an OR is two states): after a run-in, or after a roar. Both are named Attacking.
 - **Its moves** (run forward, strafe round the target, turn toward it at most `Track deg/frame`) are `TargetMoves`
@@ -148,7 +148,7 @@ classDiagram
   class AttackBoxes {
     Set(boxes)
     NewAttack()
-    AttackId()
+    GetAttackId()
     AfterTimeline(opened)
   }
   class GroundSlam {
@@ -164,13 +164,13 @@ classDiagram
     UseReloaded(name)
     Update(deltaTime): watches its files
     CycleRepeat()
-    RepeatKey()
+    GetRepeatKey()
   }
   Component <|-- AttackSet
   ActorBody *-- AttackSet : component when its file has state timelines (its attack timelines)
   class BodyPhases {
     Read(actorFile)
-    PhasesLeft()
+    GetPhasesLeft()
     AtPhaseLine(isDead)
     EnterBreak(playlist, timeline)
     HoldBreakPose(playlist, timeline)
@@ -227,7 +227,7 @@ sequenceDiagram
   participant E as ActorBody (enemy)
   participant D as ScenarioDirector
   participant C as CutscenePlayer
-  S->>D: damage event died + phaseEnded (PhasesLeft() > 0)
+  S->>D: damage event died + phaseEnded (GetPhasesLeft() > 0)
   D->>C: phase_line row: cutscene.Play("phase2")
   E->>E: PhaseBreak (hurt clip, held)
   C->>E: break: both placed on their spots, a cut (1.0 s)
@@ -268,8 +268,8 @@ is the same `Actor::Tick` as the player's; its body's posts (Down, PhaseLeft, Co
 classDiagram
   class EnemyAIController {
     Tuning: attackRange, cooldownSeconds, runInDistance, forcedAttack
-    CycleAttacks()$
-    RunInAttacks()$
+    GetCycleAttacks()$
+    GetRunInAttacks()$
     RunCooldown(deltaTime)
     RestartCooldown()
     CooldownOver() bool

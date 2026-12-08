@@ -96,17 +96,17 @@ public:
 	void Tick(float deltaTime);
 
 	bool IsStarted() const { return m_current >= 0; }
-	const StateDef* Current() const { return m_current >= 0 ? &Layer().states[m_current] : nullptr; }
+	const StateDef* GetCurrent() const { return m_current >= 0 ? &GetLayer().states[m_current] : nullptr; }
 	bool CurrentParamOn(const std::string& paramId) const
 	{
-		const StateDef* state = Current();
+		const StateDef* state = GetCurrent();
 		const int slot = state != nullptr ? ParamTable::FindIn(state->params, paramId) : -1;
-		return slot >= 0 && slot < (int)m_instance.Size() && m_instance.Number(slot) != 0.0f;
+		return slot >= 0 && slot < (int)m_instance.GetSize() && m_instance.Number(slot) != 0.0f;
 	}
-	int CurrentIndex() const { return m_current; }
-	const StateDef* Previous() const { return m_previous >= 0 ? &Layer().states[m_previous] : nullptr; }
-	ParamTable& Instance() { return m_instance; }
-	int TickCount() const { return m_tick; }
+	int GetCurrentIndex() const { return m_current; }
+	const StateDef* GetPrevious() const { return m_previous >= 0 ? &GetLayer().states[m_previous] : nullptr; }
+	ParamTable& GetInstance() { return m_instance; }
+	int GetTickCount() const { return m_tick; }
 	void SetTrace(bool on) { m_trace = on; }
 	void SetTraceSink(std::string* sink) { m_traceSink = sink; }
 	bool TraceOn() const { return m_trace; }
@@ -116,7 +116,7 @@ public:
 	void SetIncomingHit(const IncomingHit* hit) { m_incomingHit = hit; }
 
 private:
-	LayerDef& Layer() const { return m_def->layers[0]; }
+	LayerDef& GetLayer() const { return m_def->layers[0]; }
 	bool Matches(int state, std::string* whyNot) const;
 	bool LeaveAllowed() const;
 	void Change(int to);

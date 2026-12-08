@@ -323,7 +323,7 @@ void ActorBody::AttachActor(Actor* actor)
 	if (actor == nullptr) return;
 	m_moveAction = m_def.moveAction.empty() ? -1 : actor->GetInput().Find(m_def.moveAction);
 	m_lockOnAction = m_def.lockOnAction.empty() ? -1 : actor->GetInput().Find(m_def.lockOnAction);
-	if (!m_def.moveAction.empty() && (m_moveAction < 0 || !actor->GetInput().Defs()[m_moveAction].isAxis))
+	if (!m_def.moveAction.empty() && (m_moveAction < 0 || !actor->GetInput().GetDefs()[m_moveAction].isAxis))
 		Debug::Log(L"ActorBody: \"" + Debug::ToWideString(m_def.moveAction.c_str()) + L"\" is not an axis input action of " + Debug::ToWideString(actor->GetId().c_str()) + L": it never moves\n");
 	if (!m_def.lockOnAction.empty() && m_lockOnAction < 0)
 		Debug::Log(L"ActorBody: no input action \"" + Debug::ToWideString(m_def.lockOnAction.c_str()) + L"\" on " + Debug::ToWideString(actor->GetId().c_str()) + L": lock-on never toggles\n");
@@ -340,14 +340,14 @@ void ActorBody::BeforeBehavior(Actor& actor)
 	if (m_motor->IsScripted())
 	{
 		actor.GetInput().ClearThisTick();
-		const DirectX::XMFLOAT3 m = m_motor->ScriptedMove();
+		const DirectX::XMFLOAT3 m = m_motor->GetScriptedMove();
 		if (m_moveAction >= 0) actor.GetInput().InjectAxis(m_moveAction, { m.x, m.z });
 		m_motor->ReadMove({});
 		return;
 	}
 	m_motor->ReadMove(m_moveAction >= 0 ? actor.GetInput().Axis(m_moveAction) : InputAxisValue{});
 	if (m_lockOnAction >= 0 && actor.GetInput().PressedNow(m_lockOnAction)) m_motor->ToggleLockOn();
-	const bool holds[] = { IsDead(), m_phases.PhasesLeft() > 0, m_counterReleased };
+	const bool holds[] = { IsDead(), m_phases.GetPhasesLeft() > 0, m_counterReleased };
 	for (size_t i = 0; i < m_bodySignals.size() && i < std::size(holds); ++i)
 		if (holds[i] && m_bodySignals[i] >= 0) actor.Post(actor.MakeSignal(m_bodySignals[i]));
 }
@@ -375,7 +375,7 @@ HitResult ActorBody::ClassifyHit(const std::vector<HitInfo>& hits)
 		if (it != m_lastHitAttackId.end() && it->second == attackId) continue;
 		m_lastHitAttackId[other] = attackId;
 		hitBy = info.collide->owner;
-		hitBySwing = otherAttacker->CurrentSwing();
+		hitBySwing = otherAttacker->GetCurrentSwing();
 		hitByCounterMove = otherAttacker->IsCounterAttack();
 	}
 	HitResult result{};
@@ -394,7 +394,7 @@ HitResult ActorBody::ClassifyHit(const std::vector<HitInfo>& hits)
 	result.staggerable = hitClass.staggerable;
 	static const wchar_t* kNames[] = { L"None", L"Normal", L"Absorbed", L"Counter", L"PerfectDodge" };
 	Debug::Log(L"Actor " + Debug::ToWideString(m_actor->GetId().c_str()) + L": hit, " + kNames[(int)result.type] + L" (state " +
-		Debug::ToWideString(StateName()) + L")\n");
+		Debug::ToWideString(GetStateName()) + L")\n");
 	return result;
 }
 
@@ -434,11 +434,11 @@ bool ActorBody::HasClip(const std::string& id) const
 	return false;
 }
 
-GameObject* ActorBody::CurrentTarget() const { return m_motor != nullptr ? m_motor->LockTarget() : nullptr; }
+GameObject* ActorBody::GetCurrentTarget() const { return m_motor != nullptr ? m_motor->GetLockTarget() : nullptr; }
 
-const GameObject* ActorBody::MotionTarget() const { return m_target != nullptr ? m_target : CurrentTarget(); }
+const GameObject* ActorBody::GetMotionTarget() const { return m_target != nullptr ? m_target : GetCurrentTarget(); }
 
-TimelineFile::Bindings ActorBody::FileBindings()
+TimelineFile::Bindings ActorBody::GetFileBindings()
 {
 	TimelineFile::Bindings bindings;
 	bindings.animator = m_animator;
@@ -479,7 +479,7 @@ bool ActorBody::IsAttackCollider(const BaseCollider* collider) const
 	return RoleOf(m_colliders, m_def.colliders, collider) == ColliderRole::Attack;
 }
 
-float ActorBody::StrikeSide() const
+float ActorBody::GetStrikeSide() const
 {
 	for (size_t i = 0; i < m_colliders.size(); ++i)
 		if (m_def.colliders[i].strikeSide != 0.0f && m_colliders[i]->IsEnabled()) return m_def.colliders[i].strikeSide;
@@ -491,24 +491,24 @@ bool ActorBody::StrikePoint(DirectX::XMFLOAT3& out) const
 	for (size_t i = 0; i < m_colliders.size(); ++i)
 		if (m_def.colliders[i].strikePoint) { out = m_colliders[i]->GetCenterPosition(); return true; }
 	if (m_slamHitbox != nullptr && m_slamHitbox->IsEnabled()) { out = m_slamHitbox->GetCenterPosition(); return true; }
-	for (const BaseCollider* box : m_attackBoxes.Boxes())
+	for (const BaseCollider* box : m_attackBoxes.GetBoxes())
 		if (box->IsEnabled()) { out = box->GetCenterPosition(); return true; }
 	return false;
 }
 
-ActorStats* ActorBody::Stats() { return m_actor != nullptr ? &m_actor->GetStats() : nullptr; }
-const EffectSet* ActorBody::Effects() const { return m_actor != nullptr ? &m_actor->GetEffects() : nullptr; }
+ActorStats* ActorBody::GetStats() { return m_actor != nullptr ? &m_actor->GetStats() : nullptr; }
+const EffectSet* ActorBody::GetEffects() const { return m_actor != nullptr ? &m_actor->GetEffects() : nullptr; }
 void ActorBody::PostSignal(const Signal& signal) { if (m_actor != nullptr) m_actor->Post(signal); }
 
-const char* ActorBody::StateName() const
+const char* ActorBody::GetStateName() const
 {
 	const StateDef* s = m_actor != nullptr ? m_actor->GetCurrentState() : nullptr;
 	return s != nullptr ? s->id.c_str() : "-";
 }
 
-const char* ActorBody::ActorId() const { return m_actor != nullptr ? m_actor->GetId().c_str() : ""; }
+const char* ActorBody::GetActorId() const { return m_actor != nullptr ? m_actor->GetId().c_str() : ""; }
 
-DirectX::XMFLOAT3 ActorBody::BodyCenter() const
+DirectX::XMFLOAT3 ActorBody::GetBodyCenter() const
 {
 	if (!m_def.centerBone.empty())
 	{

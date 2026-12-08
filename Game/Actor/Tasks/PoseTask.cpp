@@ -49,12 +49,12 @@ namespace
 			if (m_hasArmor)
 				tl->AddTrack(TaskTuning::ArmorTrack(m_tuning.armor, m_armor));
 			m_timeline = "pose." + m_tuning.clip + "." + m_tuning.releaseSignal;
-			m_body->Playlist()->AddTimeline(tl, m_timeline);
+			m_body->GetPlaylist()->AddTimeline(tl, m_timeline);
 		}
 
-		void Enter(TaskContext&) override { if (m_body) m_body->Playlist()->Play(m_timeline, true); }
-		void Update(TaskContext& ctx) override { if (m_body) m_body->Motor()->TurnTowardLockTarget(ctx.deltaTime, m_tuning.turnSpeed); }
-		bool Done() const override { return m_body != nullptr && m_body->Playlist()->IsCurrentFinished(); }
+		void Enter(TaskContext&) override { if (m_body) m_body->GetPlaylist()->Play(m_timeline, true); }
+		void Update(TaskContext& ctx) override { if (m_body) m_body->GetMotor()->TurnTowardLockTarget(ctx.deltaTime, m_tuning.turnSpeed); }
+		bool Done() const override { return m_body != nullptr && m_body->GetPlaylist()->IsCurrentFinished(); }
 
 	private:
 		void Release()

@@ -38,6 +38,6 @@ public:
 	static void Register(const std::string& id, Factory factory);
 	static bool Has(const std::string& id);
 	static std::unique_ptr<Task> Create(const std::string& id);
-	static std::vector<std::string> Ids();
+	static std::vector<std::string> GetIds();
 	static void RegisterGameTasks();
 };

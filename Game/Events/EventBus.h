@@ -16,7 +16,7 @@ public:
 
 	[[nodiscard]] Subscription Subscribe(const std::string& eventId, IEventListener* listener);
 	void Publish(const BusEvent& event) const;
-	size_t ListenerCount() const;
+	size_t GetListenerCount() const;
 
 private:
 	std::shared_ptr<ListenerRegistry> m_registry;

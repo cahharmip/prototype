@@ -19,13 +19,13 @@ inline bool ParseSwingSide(const std::string& text, SwingSide& out)
 class IAttacker
 {
 public:
-	virtual GameObject* CurrentTarget() const { return nullptr; }
+	virtual GameObject* GetCurrentTarget() const { return nullptr; }
 	virtual ~IAttacker() = default;
 	virtual uint32_t GetAttackId() const = 0;
 	virtual bool IsAttackCollider(const BaseCollider* collider) const = 0;
 	virtual bool IsCounterAttack() const { return false; }
-	virtual std::string AttackTag() const { return "unknown"; }
-	virtual float StrikeSide() const { return 0.0f; }
-	virtual SwingSide CurrentSwing() const { return SwingSide::Straight; }
+	virtual std::string GetAttackTag() const { return "unknown"; }
+	virtual float GetStrikeSide() const { return 0.0f; }
+	virtual SwingSide GetCurrentSwing() const { return SwingSide::Straight; }
 	virtual bool StrikePoint(DirectX::XMFLOAT3& out) const { (void)out; return false; }
 };

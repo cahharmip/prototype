@@ -44,8 +44,8 @@ public:
 	void Tick(float seconds);
 	void Draw(float x, float y, float width, float height, bool mouseOver);
 
-	const std::string& Status() const { return m_status; }
-	const std::string& ClipName() const { return m_clipFile; }
+	const std::string& GetStatus() const { return m_status; }
+	const std::string& GetClipName() const { return m_clipFile; }
 	static std::vector<std::string> Bones(const std::string& modelFile);
 
 private:

@@ -31,7 +31,7 @@ namespace
 void Behavior::BindTasks(std::vector<std::string>& problems)
 {
 	if (m_def == nullptr || m_def->layers.empty()) return;
-	for (StateDef& s : Layer().states)
+	for (StateDef& s : GetLayer().states)
 	{
 		if (!s.task) continue;
 		std::vector<std::string> taskProblems;
@@ -43,7 +43,7 @@ void Behavior::BindTasks(std::vector<std::string>& problems)
 bool Behavior::Start()
 {
 	if (m_def == nullptr || m_def->layers.empty()) return false;
-	LayerDef& layer = Layer();
+	LayerDef& layer = GetLayer();
 	m_todoReported.assign(layer.states.size(), false);
 	if (layer.initial < 0) return false;
 	StateDef& s = layer.states[layer.initial];
@@ -66,7 +66,7 @@ void Behavior::Tick(float deltaTime)
 	if (m_current < 0) return;
 	++m_tick;
 	m_deltaTime = deltaTime;
-	LayerDef& layer = Layer();
+	LayerDef& layer = GetLayer();
 
 	for (int s = m_current; s >= 0; s = layer.states[s].parent)
 		for (const Reaction& r : layer.states[s].reactions)
@@ -130,7 +130,7 @@ void Behavior::Tick(float deltaTime)
 
 bool Behavior::Matches(int state, std::string* whyNot) const
 {
-	const LayerDef& layer = Layer();
+	const LayerDef& layer = GetLayer();
 	for (int s = state; s >= 0; s = layer.states[s].parent)
 	{
 		const std::vector<RequireTag>& rows = layer.states[s].require;
@@ -149,7 +149,7 @@ bool Behavior::Matches(int state, std::string* whyNot) const
 
 bool Behavior::LeaveAllowed() const
 {
-	const LayerDef& layer = Layer();
+	const LayerDef& layer = GetLayer();
 	for (int s = m_current; s >= 0; s = layer.states[s].parent)
 	{
 		const StateDef& d = layer.states[s];
@@ -179,7 +179,7 @@ bool Behavior::TagTrue(const RequireTag& row, std::string* value) const
 	{
 		const InputActionSet& in = m_actor->GetInput();
 		if (row.inputIs == RequireTag::InputIs::Pressed)
-			v = in.Defs()[row.index].bufferFrames > 0 ? in.Buffered(row.index) : in.PressedNow(row.index);
+			v = in.GetDefs()[row.index].bufferFrames > 0 ? in.Buffered(row.index) : in.PressedNow(row.index);
 		else v = row.inputIs == RequireTag::InputIs::Held ? in.Held(row.index) : in.Released(row.index);
 		if (value) *value = v ? "yes" : "no";
 		break;
@@ -201,7 +201,7 @@ bool Behavior::TagTrue(const RequireTag& row, std::string* value) const
 	case RequireTag::Group::Current:
 	{
 		const int slot = m_current >= 0 ? row.currentSlot[m_current] : -1;
-		if (slot < 0 || slot >= (int)m_instance.Size())
+		if (slot < 0 || slot >= (int)m_instance.GetSize())
 		{
 			v = false;
 			if (value) *value = "the current state has no such param";
@@ -218,7 +218,7 @@ bool Behavior::TagTrue(const RequireTag& row, std::string* value) const
 		break;
 	case RequireTag::Group::TaskDone:
 	{
-		const StateDef* cur = Current();
+		const StateDef* cur = GetCurrent();
 		v = cur != nullptr && cur->task && cur->task->Done();
 		if (value) *value = v ? "done" : "not done";
 		break;
@@ -237,7 +237,7 @@ bool Behavior::TagTrue(const RequireTag& row, std::string* value) const
 
 void Behavior::Change(int to)
 {
-	LayerDef& layer = Layer();
+	LayerDef& layer = GetLayer();
 	StateDef& from = layer.states[m_current];
 	if (from.task)
 	{
@@ -250,7 +250,7 @@ void Behavior::Change(int to)
 	Debug::Log(L"Behavior " + Wide(m_actor->GetId()) + L": " + Wide(from.id) + L" -> " + Wide(next.id) + L"\n");
 	std::vector<std::pair<int, float>> kept;
 	if (to == m_previous)
-		for (int i = 0; i < (int)m_instance.Size(); ++i)
+		for (int i = 0; i < (int)m_instance.GetSize(); ++i)
 			if (next.params[i].keepOnRestart) kept.push_back({ i, m_instance.Number(i) });
 	m_instance.Reset(&next.params);
 	for (const auto& [slot, value] : kept) m_instance.SetNumber(slot, value);
@@ -276,7 +276,7 @@ void Behavior::RunActions(const std::vector<DataAction>& actions)
 			break;
 		}
 		case DataAction::Do::Consume: m_actor->m_signals.Consume(a.id); break;
-		case DataAction::Do::SetParam: if (a.index >= 0 && a.index < (int)m_instance.Size()) m_instance.SetNumber(a.index, a.value); break;
+		case DataAction::Do::SetParam: if (a.index >= 0 && a.index < (int)m_instance.GetSize()) m_instance.SetNumber(a.index, a.value); break;
 		case DataAction::Do::ClearInputBuffer: m_actor->GetInput().Consume(); break;
 		}
 	}
@@ -284,7 +284,7 @@ void Behavior::RunActions(const std::vector<DataAction>& actions)
 
 void Behavior::Trace(const StateDef& candidate, const std::string& why) const
 {
-	const StateDef* cur = Current();
+	const StateDef* cur = GetCurrent();
 	if (m_traceSink != nullptr)
 	{
 		*m_traceSink += std::string(m_traceSink->empty() ? "" : ",") + "{\"actor\":\"" + m_actor->GetId() + "\",\"current\":\"" +

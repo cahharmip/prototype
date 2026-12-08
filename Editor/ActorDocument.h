@@ -9,7 +9,7 @@ using OrderedJson = nlohmann::ordered_json;
 
 namespace ActorFormat
 {
-	const std::vector<std::string>& TopLevelOrder();
+	const std::vector<std::string>& GetTopLevelOrder();
 	const std::vector<std::string>& EntryOrder(const std::string& list);
 
 	void UpgradeKeys(OrderedJson& doc);
@@ -31,25 +31,25 @@ struct ActorDocument
 
 	bool OnDisk() const { return !diskText.empty(); }
 	std::string GetId() const;
-	std::string Name() const;
+	std::string GetName() const;
 };
 
 class ActorWorkspace
 {
 public:
 	void Configure(ActorLoadContext context) { m_context = std::move(context); }
-	const ActorLoadContext& Context() const { return m_context; }
+	const ActorLoadContext& GetContext() const { return m_context; }
 
 	void LoadFolder(const std::string& folder);
-	const std::string& Folder() const { return m_folder; }
+	const std::string& GetFolder() const { return m_folder; }
 
-	int Count() const { return (int)m_docs.size(); }
+	int GetCount() const { return (int)m_docs.size(); }
 	const ActorDocument& At(int i) const { return m_docs[i]; }
 	int Find(const std::string& id) const;
 
 	void Select(const std::string& actorId) { m_selectedId = actorId; KeepSelection(); }
-	int Selected() const { return Find(m_selectedId); }
-	std::string SelectedId() const { return Selected() >= 0 ? At(Selected()).GetId() : std::string(); }
+	int GetSelected() const { return Find(m_selectedId); }
+	std::string GetSelectedId() const { return GetSelected() >= 0 ? At(GetSelected()).GetId() : std::string(); }
 
 	void Edit(int actor, const std::function<void(OrderedJson&)>& change);
 	bool CanUndo() const { return !m_undo.empty(); }
@@ -57,7 +57,7 @@ public:
 	int AddActor(const std::string& displayName);
 
 	bool AnyDirty() const;
-	int DirtyCount() const;
+	int GetDirtyCount() const;
 	bool SaveAll(std::string& message);
 
 	std::vector<std::string> Validate(const OrderedJson& doc, const std::string& label) const;

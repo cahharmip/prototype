@@ -276,7 +276,7 @@ void BehaviorTab::SelectActor(const std::string& actorId)
 
 void BehaviorTab::FollowSelection()
 {
-	const std::string id = m_ws->SelectedId();
+	const std::string id = m_ws->GetSelectedId();
 	if (id == m_viewOf) return;
 	m_viewOf = id;
 	m_layer = 0;
@@ -290,7 +290,7 @@ void BehaviorTab::SelectRow(int layer, int state)
 	m_scrollToSelection = true;
 }
 
-int BehaviorTab::Current() const { return m_ws->Selected(); }
+int BehaviorTab::GetCurrent() const { return m_ws->GetSelected(); }
 
 void BehaviorTab::Clamp(const OrderedJson& doc)
 {
@@ -326,7 +326,7 @@ void BehaviorTab::EditState(int actor, int layer, int state, const std::function
 void BehaviorTab::Draw(ImVec2 origin, ImVec2 size)
 {
 	FollowSelection();
-	const int a = Current();
+	const int a = GetCurrent();
 	EditorStyle::Hairlines(origin, ImVec2(origin.x + size.x, origin.y + size.y));
 	const ImGuiWindowFlags flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoBringToFrontOnFocus;
 
@@ -348,7 +348,7 @@ void BehaviorTab::Draw(ImVec2 origin, ImVec2 size)
 	ImGui::SetNextWindowSize(ImVec2(sheetW, bodyH));
 	ImGui::PushStyleColor(ImGuiCol_WindowBg, EditorStyle::kBackground);
 	ImGui::Begin("##behavior_sheet", nullptr, flags);
-	if (a < 0 && m_ws->Count() > 0) EditorStyle::Hint("Please select an actor (the box above, or the Actor Editor's list).");
+	if (a < 0 && m_ws->GetCount() > 0) EditorStyle::Hint("Please select an actor (the box above, or the Actor Editor's list).");
 	else if (a < 0) EditorStyle::Hint("No actors yet. Add one in the Actor Editor first: the actor supplies the words a behavior uses.");
 	else if (m_ws->At(a).refused)
 	{
@@ -396,7 +396,7 @@ void BehaviorTab::DrawTopBar(int a, float width)
 	ImGui::PopFont();
 	ImGui::SameLine();
 	const bool usable = a >= 0 && !m_ws->At(a).refused;
-	const std::string behaviorName = usable ? m_ws->At(a).Name() + " behavior" : std::string("(none)");
+	const std::string behaviorName = usable ? m_ws->At(a).GetName() + " behavior" : std::string("(none)");
 	ImGui::SetNextItemWidth(220);
 	if (ImGui::BeginCombo("##behavior", behaviorName.c_str()))
 	{
@@ -469,7 +469,7 @@ void BehaviorTab::DrawSheet(int a, ImVec2 size)
 {
 	const ActorDocument& d = m_ws->At(a);
 	Clamp(d.doc);
-	m_words = BehaviorFormat::Collect(d.doc, m_layer, m_ws->Context());
+	m_words = BehaviorFormat::Collect(d.doc, m_layer, m_ws->GetContext());
 	const std::vector<std::string> warnings = BehaviorFormat::Warnings(d.doc);
 
 	DrawProblems(d, warnings);
@@ -719,7 +719,7 @@ void BehaviorTab::DrawLayerInspector(int a, int l)
 		m_ws->Edit(a, [&](OrderedJson& doc)
 			{
 				OrderedJson& lj = doc["behavior"]["layers"][l];
-				if (value.is_null()) lj.erase(key); else ActorFormat::Set(lj, key, value, BehaviorFormat::LayerOrder());
+				if (value.is_null()) lj.erase(key); else ActorFormat::Set(lj, key, value, BehaviorFormat::GetLayerOrder());
 			});
 	};
 	Label("Name");

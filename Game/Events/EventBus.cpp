@@ -21,7 +21,7 @@ void EventBus::Publish(const BusEvent& event) const
 		if (const ListenerRegistry::Entry* entry = m_registry->Find(token)) entry->listener->OnEvent(event);
 }
 
-size_t EventBus::ListenerCount() const
+size_t EventBus::GetListenerCount() const
 {
 	return m_registry->entries.size();
 }

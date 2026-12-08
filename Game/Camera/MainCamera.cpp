@@ -108,7 +108,7 @@ void MainCamera::DrawTuningUI()
 	else
 	{
 		static const char* kZoneNames[] = { "dead", "soft", "fast", "hard limit" };
-		if (const LockOnRig::Readout* r = LockReadout())
+		if (const LockOnRig::Readout* r = GetLockReadout())
 			ImGui::Text("enemy at x %+.2f (%s), yaw %.1f (%+.1f off the axis%s), back %.2f up %.2f side %.2f", r->screenX, kZoneNames[(int)r->zone],
 				r->yaw, r->axisDriftDeg, r->driftCapped ? ", capped" : "", r->shot.back, r->shot.up, r->shot.side);
 		CameraTuning::Composer& c = m_tuning.composer;
@@ -130,7 +130,7 @@ void MainCamera::DrawTuningUI()
 		{
 			if (ImGui::Button(("Test kick: " + k.name).c_str())) m_impulses.Kick(k);
 		}
-		ImGui::Text("framing profiles running: %d", m_framing.Running());
+		ImGui::Text("framing profiles running: %d", m_framing.GetRunning());
 		for (const CameraTuning::FramingProfile& p : m_tuning.framingProfiles)
 		{
 			if (ImGui::Button(("Test framing: " + p.name).c_str())) m_framing.Play(p, m_enemy);
@@ -215,7 +215,7 @@ void MainCamera::ApplyOrbit(const Orbit& stateOrbit, bool rootAtPlayer)
 	m_camera->SetLookAt(look);
 }
 
-float MainCamera::TanHalfFovX() const
+float MainCamera::GetTanHalfFovX() const
 {
 	return tanf(DirectX::XMConvertToRadians(m_camera->GetFov()) * 0.5f) * m_aspect;
 }
@@ -224,7 +224,7 @@ DirectX::XMFLOAT3 MainCamera::KeepInsideHardLimit(const DirectX::XMFLOAT3& eye, 
 {
 	using namespace DirectX;
 	const CameraTuning::Composer& c = m_tuning.composer;
-	const float tanHalfX = TanHalfFovX();
+	const float tanHalfX = GetTanHalfFovX();
 	for (int step = 0; step < kKeepOnScreenSteps; ++step)
 	{
 		const XMVECTOR e = XMLoadFloat3(&eye);
@@ -638,7 +638,7 @@ void MainCamera::UpdateLockComposed(const DirectX::XMFLOAT3& playerPos, const Di
 {
 	const float gapX = enemyPos.x - playerPos.x, gapZ = enemyPos.z - playerPos.z;
 	const float gap = sqrtf(gapX * gapX + gapZ * gapZ);
-	const float tanHalfFovX = TanHalfFovX();
+	const float tanHalfFovX = GetTanHalfFovX();
 
 	LockOnRig::Shot shot = LockOnRig::Frame(m_tuning.framing, gap, m_collision.enemyHeight, m_baseFov);
 	const FramingLayer::Offsets react = m_framing.Evaluate();
@@ -674,7 +674,7 @@ void MainCamera::UpdateLockComposed(const DirectX::XMFLOAT3& playerPos, const Di
 	else DampPoint(f.lean, leanTarget, f.leanVelocity, damp.framingSeconds, deltaTime);
 	const DirectX::XMFLOAT3 look{ enemyLook.x + f.lean.x, enemyLook.y + f.lean.y, enemyLook.z + f.lean.z };
 	if (start) m_lockRig.Start(m_tuning.composer, f.anchor, f.shot, look, tanHalfFovX, axisYawDeg);
-	const float yaw = start ? m_lockRig.Last().yaw : m_lockRig.Compose(m_tuning.composer, f.anchor, f.shot, look, tanHalfFovX, axisYawDeg, deltaTime);
+	const float yaw = start ? m_lockRig.GetLast().yaw : m_lockRig.Compose(m_tuning.composer, f.anchor, f.shot, look, tanHalfFovX, axisYawDeg, deltaTime);
 	m_lockRigRan = true;
 
 	const DirectX::XMFLOAT3 eye = LockOnRig::EyeFor(f.anchor, yaw, f.shot);

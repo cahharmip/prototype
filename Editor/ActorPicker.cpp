@@ -3,17 +3,17 @@
 
 bool ActorPicker(const char* id, const ActorWorkspace& workspace, float width, std::string& chosen)
 {
-	const int selected = workspace.Selected();
+	const int selected = workspace.GetSelected();
 	bool picked = false;
 	ImGui::SetNextItemWidth(width);
-	if (ImGui::BeginCombo(id, selected >= 0 ? workspace.At(selected).Name().c_str() : workspace.Count() > 0 ? "(select an actor)" : "(no actors)"))
+	if (ImGui::BeginCombo(id, selected >= 0 ? workspace.At(selected).GetName().c_str() : workspace.GetCount() > 0 ? "(select an actor)" : "(no actors)"))
 	{
-		if (workspace.Count() == 0) ImGui::TextDisabled("%s", "nothing to choose yet");
-		for (int i = 0; i < workspace.Count(); ++i)
+		if (workspace.GetCount() == 0) ImGui::TextDisabled("%s", "nothing to choose yet");
+		for (int i = 0; i < workspace.GetCount(); ++i)
 		{
 			const ActorDocument& d = workspace.At(i);
 			ImGui::PushID(i);
-			if (ImGui::Selectable((d.Name() + (d.dirty ? "  *" : "")).c_str(), i == selected) && i != selected)
+			if (ImGui::Selectable((d.GetName() + (d.dirty ? "  *" : "")).c_str(), i == selected) && i != selected)
 			{
 				chosen = d.GetId();
 				picked = true;

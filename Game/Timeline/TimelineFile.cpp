@@ -164,7 +164,7 @@ const char* TimelineFile::TypeName(Type type)
 	}
 }
 
-std::vector<std::string> TimelineFile::VfxNames()
+std::vector<std::string> TimelineFile::GetVfxNames()
 {
 	const std::string ext = ".vfx.json";
 	std::vector<std::string> names;
@@ -215,8 +215,8 @@ bool TimelineFile::Parse(const std::string& text, Doc& doc, std::vector<std::str
 			s.Int(c, "start", clip.start, 0, length - 1, where);
 			s.Int(c, "clipIn", clip.clipIn, 0, kMaxFrames - 1, where);
 			s.Int(c, "clipOut", clip.clipOut, clip.clipIn + 1, kMaxFrames, where);
-			if (clip.clipOut > clip.clipIn && clip.End() > length)
-				problems.push_back(where + " \"" + clip.clip + "\" ends on frame " + std::to_string(clip.End()) +
+			if (clip.clipOut > clip.clipIn && clip.GetEnd() > length)
+				problems.push_back(where + " \"" + clip.clip + "\" ends on frame " + std::to_string(clip.GetEnd()) +
 					", after the timeline's length " + std::to_string(length));
 			doc.clips.push_back(clip);
 		}
@@ -343,9 +343,9 @@ Timeline* TimelineFile::Build(const std::string& path, const Bindings& bindings,
 {
 	Offer offer;
 	for (const auto& [name, collider] : bindings.hitboxes) offer.hitboxes.push_back(name);
-	if (bindings.motions != nullptr) offer.tracking = MotionRegistry::IdsFor(bindings.motions->Turner() != nullptr);
+	if (bindings.motions != nullptr) offer.tracking = MotionRegistry::IdsFor(bindings.motions->GetTurner() != nullptr);
 	for (const auto& [name, write] : bindings.params) offer.params.push_back(name);
-	if (bindings.vfx) offer.vfx = VfxNames();
+	if (bindings.vfx) offer.vfx = GetVfxNames();
 	offer.reactions = bindings.reactions.names;
 	offer.clipFrames = [](const std::string& clip)
 		{

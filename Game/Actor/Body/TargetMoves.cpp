@@ -29,8 +29,8 @@ TargetMoves::Tracking TargetMoves::ReadTracking(const std::string& actorFile)
 
 void TargetMoves::MoveForward(BodyMotor& body, float distance)
 {
-	DirectX::XMFLOAT3 pos = body.Position();
-	float yawRad = DirectX::XMConvertToRadians(body.Yaw());
+	DirectX::XMFLOAT3 pos = body.GetPosition();
+	float yawRad = DirectX::XMConvertToRadians(body.GetYaw());
 	pos.x += sinf(yawRad) * distance;
 	pos.z += cosf(yawRad) * distance;
 	body.MoveTo(pos);
@@ -38,7 +38,7 @@ void TargetMoves::MoveForward(BodyMotor& body, float distance)
 
 void TargetMoves::Orbit(BodyMotor& body, const GameObject& target, float arcLength)
 {
-	DirectX::XMFLOAT3 pos = body.Position();
+	DirectX::XMFLOAT3 pos = body.GetPosition();
 	DirectX::XMFLOAT3 targetPos = target.transform->GetPosition();
 	float dx = pos.x - targetPos.x;
 	float dz = pos.z - targetPos.z;
@@ -55,9 +55,9 @@ void TargetMoves::Orbit(BodyMotor& body, const GameObject& target, float arcLeng
 
 void TargetMoves::TurnToward(BodyMotor& body, const GameObject& target, float maxDegrees, float yawOffset)
 {
-	DirectX::XMFLOAT3 pos = body.Position();
+	DirectX::XMFLOAT3 pos = body.GetPosition();
 	DirectX::XMFLOAT3 targetPos = target.transform->GetPosition();
-	DirectX::XMFLOAT3 rot{ 0.0f, body.Yaw(), 0.0f };
+	DirectX::XMFLOAT3 rot{ 0.0f, body.GetYaw(), 0.0f };
 
 	float targetYaw = DirectX::XMConvertToDegrees(atan2f(targetPos.x - pos.x, targetPos.z - pos.z));
 	targetYaw += yawOffset;
@@ -73,7 +73,7 @@ void TargetMoves::TurnToward(BodyMotor& body, const GameObject& target, float ma
 
 float TargetMoves::Distance(const BodyMotor& body, const GameObject& target)
 {
-	DirectX::XMFLOAT3 pos = body.Position();
+	DirectX::XMFLOAT3 pos = body.GetPosition();
 	DirectX::XMFLOAT3 targetPos = target.transform->GetPosition();
 	float dx = targetPos.x - pos.x;
 	float dz = targetPos.z - pos.z;

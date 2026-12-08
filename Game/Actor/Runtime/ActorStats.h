@@ -54,7 +54,7 @@ public:
 	}
 
 	const std::vector<StatDecl>& GetStats() const { return m_decls; }
-	size_t Size() const { return m_decls.size(); }
+	size_t GetSize() const { return m_decls.size(); }
 
 private:
 	std::vector<StatDecl> m_decls;

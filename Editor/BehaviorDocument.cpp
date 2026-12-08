@@ -15,7 +15,7 @@ namespace
 		OrderedJson& layers = b["layers"];
 		if (layer < 0 || layer >= (int)layers.size() || !layers[layer].is_object()) return nullptr;
 		OrderedJson& l = layers[layer];
-		if (!l.contains("states") || !l["states"].is_array()) ActorFormat::Set(l, "states", OrderedJson::array(), BehaviorFormat::LayerOrder());
+		if (!l.contains("states") || !l["states"].is_array()) ActorFormat::Set(l, "states", OrderedJson::array(), BehaviorFormat::GetLayerOrder());
 		return &l["states"];
 	}
 
@@ -102,19 +102,19 @@ namespace BehaviorFormat
 						if (!id.empty() && std::none_of(v.params.begin(), v.params.end(), [&](const Pick& k) { return k.id == id; }))
 							v.params.push_back({ id, Text(p, "name").empty() ? id : Text(p, "name") });
 					}
-		v.tasks = TaskRegistry::Ids();
+		v.tasks = TaskRegistry::GetIds();
 		std::sort(v.tasks.begin(), v.tasks.end());
 		return v;
 	}
 
-	const std::vector<std::string>& StateOrder()
+	const std::vector<std::string>& GetStateOrder()
 	{
 		static const std::vector<std::string> order = { "id", "name", "parent", "group", kTaskFileKey, "todoNote", "forced", "restartable",
 			"final", "leaveConditions", "params", "require", "onEnter", "reactions", "exitGuard", "tuning" };
 		return order;
 	}
 
-	const std::vector<std::string>& LayerOrder()
+	const std::vector<std::string>& GetLayerOrder()
 	{
 		static const std::vector<std::string> order = { "id", "name", "initial", "fallback", "states" };
 		return order;
@@ -183,7 +183,7 @@ namespace BehaviorFormat
 	{
 		if (!doc.is_object()) return -1;
 		if (!doc.contains("behavior") || !doc["behavior"].is_object())
-			ActorFormat::Set(doc, "behavior", OrderedJson{ { "isReadInput", false }, { "layers", OrderedJson::array() } }, ActorFormat::TopLevelOrder());
+			ActorFormat::Set(doc, "behavior", OrderedJson{ { "isReadInput", false }, { "layers", OrderedJson::array() } }, ActorFormat::GetTopLevelOrder());
 		OrderedJson& b = doc["behavior"];
 		if (!b.contains("layers") || !b["layers"].is_array()) b["layers"] = OrderedJson::array();
 		OrderedJson layer = OrderedJson::object();
@@ -210,7 +210,7 @@ namespace BehaviorFormat
 		const std::string id = s["id"].get<std::string>();
 		states->insert(states->begin() + at, std::move(s));
 		OrderedJson& l = doc["behavior"]["layers"][layer];
-		if (!group && Text(l, "initial").empty()) ActorFormat::Set(l, "initial", id, LayerOrder());
+		if (!group && Text(l, "initial").empty()) ActorFormat::Set(l, "initial", id, GetLayerOrder());
 		return at;
 	}
 
@@ -278,7 +278,7 @@ namespace BehaviorFormat
 	void SetStateKey(OrderedJson& state, const std::string& key, const OrderedJson& value)
 	{
 		if (value.is_null()) { if (state.is_object()) state.erase(key); return; }
-		ActorFormat::Set(state, key, value, StateOrder());
+		ActorFormat::Set(state, key, value, GetStateOrder());
 	}
 
 	void AddRow(OrderedJson& owner, const char* list, OrderedJson row)

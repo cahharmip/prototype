@@ -8,8 +8,8 @@ class BodyPhases
 public:
 	void Read(const std::string& actorFile);
 
-	int Phase() const { return m_phase; }
-	int PhasesLeft() const { return m_count > m_phase ? m_count - m_phase : 0; }
+	int GetPhase() const { return m_phase; }
+	int GetPhasesLeft() const { return m_count > m_phase ? m_count - m_phase : 0; }
 	bool AtPhaseLine(bool isDead) const { return isDead && m_phase < m_count; }
 
 	void EnterBreak(TimelinePlaylist& playlist, const std::string& timeline) const;

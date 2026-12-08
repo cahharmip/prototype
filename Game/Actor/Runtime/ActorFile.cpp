@@ -147,7 +147,7 @@ struct ActorFileLoader
 			else if (is == "held") row.inputIs = RequireTag::InputIs::Held;
 			else if (is == "released") row.inputIs = RequireTag::InputIs::Released;
 			else { r.Bad(w, "\"is\" must be pressed / held / released"); return false; }
-			if (actor.m_input.Defs()[row.index].isAxis && row.inputIs != RequireTag::InputIs::Held)
+			if (actor.m_input.GetDefs()[row.index].isAxis && row.inputIs != RequireTag::InputIs::Held)
 			{
 				r.Bad(w, "\"" + id + "\" is an axis: a row can only ask whether it is held");
 				return false;
@@ -212,7 +212,7 @@ struct ActorFileLoader
 			if (row.index < 0) { r.Bad(w, "unknown mode \"" + id + "\" (declare it in \"modes\")"); return false; }
 			std::string is;
 			if (!r.Str(j, "is", is, w)) return false;
-			const ModeDecl& mode = actor.m_modes.Decls()[row.index];
+			const ModeDecl& mode = actor.m_modes.GetDecls()[row.index];
 			row.option = mode.FindOption(is);
 			if (row.option < 0) { r.Bad(w, "mode \"" + id + "\" has no option \"" + is + "\""); return false; }
 			if (hasOp) { r.Bad(w, "a mode row has no \"op\" (it asks \"is\" one option; \"not\" for the opposite)"); return false; }
@@ -386,7 +386,7 @@ struct ActorFileLoader
 					static const json kNoTuning = json::object();
 					auto t = s.find("tuning");
 					std::vector<std::string> taskProblems;
-					state.task->Configure(t != s.end() ? *t : kNoTuning, state.params, actor.m_behavior.Instance(), taskProblems);
+					state.task->Configure(t != s.end() ? *t : kNoTuning, state.params, actor.m_behavior.GetInstance(), taskProblems);
 					for (const std::string& p : taskProblems) r.Bad(where, p);
 				}
 			}
@@ -397,7 +397,7 @@ struct ActorFileLoader
 		const auto usesSlot = [this](const RequireTag& row)
 		{
 			return row.group == RequireTag::Group::Input && row.inputIs == RequireTag::InputIs::Pressed && row.expect &&
-				actor.m_input.Defs()[row.index].bufferFrames > 0;
+				actor.m_input.GetDefs()[row.index].bufferFrames > 0;
 		};
 		for (int p = state.parent; p >= 0; p = layer.states[p].parent)
 			state.consumesInput |= std::any_of(layer.states[p].require.begin(), layer.states[p].require.end(), usesSlot);
@@ -633,7 +633,7 @@ struct ActorFileLoader
 			if (d.options.size() < 2) { r.Bad(w, "a mode needs at least two options (it is a switch)"); ok = false; }
 			d.defaultOption = d.FindOption(def);
 			if (!def.empty() && d.defaultOption < 0) { r.Bad(w, "\"default\" \"" + def + "\" is not one of its options"); ok = false; }
-			for (const ModeDecl& other : actor.m_modes.Decls())
+			for (const ModeDecl& other : actor.m_modes.GetDecls())
 				if (!d.headlessFlag.empty() && other.headlessFlag == d.headlessFlag) { r.Bad(w, "\"headlessFlag\" " + d.headlessFlag + " is already the flag of mode \"" + other.id + "\""); ok = false; }
 			if (!ok) continue;
 			if (!actor.m_modes.Declare(d)) r.Bad(w, "mode \"" + d.id + "\" is declared twice");
@@ -738,14 +738,14 @@ RefusedActorFile::RefusedActorFile(const std::filesystem::path& path)
 	file.assign(utf8.begin(), utf8.end());
 }
 
-std::string RefusedActorFile::Heading() const
+std::string RefusedActorFile::GetHeading() const
 {
 	return "ACTOR REFUSED " + file + " (" + std::to_string(problems.size()) + " problems, nothing of it runs):";
 }
 
 void LogRefusedActor(const RefusedActorFile& refused)
 {
-	std::wstring msg = Debug::ToWideString(refused.Heading().c_str()) + L"\n";
+	std::wstring msg = Debug::ToWideString(refused.GetHeading().c_str()) + L"\n";
 	for (const std::string& line : refused.problems) msg += L"  - " + Debug::ToWideString(line.c_str()) + L"\n";
 	Debug::Log(msg);
 }

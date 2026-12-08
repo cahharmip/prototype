@@ -17,8 +17,8 @@ public:
 
 	bool IsObject() const;
 	bool Has(const std::string& key) const;
-	const std::string& Where() const { return m_where; }
-	DataProblems& Problems() { return m_problems; }
+	const std::string& GetWhere() const { return m_where; }
+	DataProblems& GetProblems() { return m_problems; }
 
 	void Number(const std::string& key, float& out, float min, float max);
 	void Whole(const std::string& key, int& out, int min, int max);
@@ -28,8 +28,8 @@ public:
 	void Color3(const std::string& key, DirectX::XMFLOAT3& out, float min, float max);
 	DataReader Child(const std::string& key);
 	std::vector<DataReader> Items(const std::string& key);
-	std::vector<DataReader> Items();
-	std::vector<std::string> Keys();
+	std::vector<DataReader> GetItems();
+	std::vector<std::string> GetKeys();
 
 	void MarkRead(const std::string& key);
 	void Finish();

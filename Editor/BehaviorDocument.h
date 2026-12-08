@@ -28,8 +28,8 @@ namespace BehaviorFormat
 	};
 	Vocabulary Collect(const OrderedJson& doc, int layer, const ActorLoadContext& context);
 
-	const std::vector<std::string>& StateOrder();
-	const std::vector<std::string>& LayerOrder();
+	const std::vector<std::string>& GetStateOrder();
+	const std::vector<std::string>& GetLayerOrder();
 
 	const OrderedJson* Layers(const OrderedJson& doc);
 	const OrderedJson* States(const OrderedJson& doc, int layer);

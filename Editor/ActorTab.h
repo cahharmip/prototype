@@ -19,7 +19,7 @@ public:
 	Goto Draw(ImVec2 origin, ImVec2 size);
 
 	void Select(const std::string& actorId);
-	std::string SelectedId() const { return m_ws->SelectedId(); }
+	std::string GetSelectedId() const { return m_ws->GetSelectedId(); }
 	void ScrollTo(Section section) { m_scrollTo = section; }
 	void OpenEntry(const std::string& list, int index);
 
@@ -35,7 +35,7 @@ private:
 		std::string error;
 	};
 
-	int Current() const;
+	int GetCurrent() const;
 	void FollowSelection();
 	void DrawActorList(ImVec2 size);
 	void DrawParts(int actor, ImVec2 size, Goto& go);

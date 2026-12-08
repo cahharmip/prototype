@@ -37,7 +37,7 @@ TimelineFile::Offer ActorTimelines::OfferOf(const ActorBody::BodyDef& body, cons
 	TimelineFile::Offer offer;
 	offer.hitboxes = HitboxNames(body);
 	offer.tracking = MotionRegistry::IdsFor(BodyTurnsForMotions(actorId));
-	offer.vfx = TimelineFile::VfxNames();
+	offer.vfx = TimelineFile::GetVfxNames();
 	offer.clipFrames = [clips = body.clips](const std::string& clip)
 		{
 			for (const ActorBody::ClipDef& c : clips)
@@ -103,7 +103,7 @@ std::vector<std::string> ActorTimelines::ParamsFor(const nlohmann::json& actorFi
 	return common;
 }
 
-std::vector<std::string> ActorTimelines::ReactionNames()
+std::vector<std::string> ActorTimelines::GetReactionNames()
 {
 	std::vector<std::string> names;
 	for (int kind = 0; kind < (int)HitReaction::Kind::Count; ++kind) names.push_back(HitReaction::KindName((HitReaction::Kind)kind));
@@ -112,7 +112,7 @@ std::vector<std::string> ActorTimelines::ReactionNames()
 
 std::vector<std::string> ActorTimelines::ReactionsOf(const nlohmann::json& actorFile)
 {
-	return actorFile.is_object() && actorFile.contains("reactions") ? ReactionNames() : std::vector<std::string>{};
+	return actorFile.is_object() && actorFile.contains("reactions") ? GetReactionNames() : std::vector<std::string>{};
 }
 
 std::string ActorTimelines::ActorOfTuning(const nlohmann::json& tuningFile)

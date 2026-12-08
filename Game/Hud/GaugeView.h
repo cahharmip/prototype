@@ -15,10 +15,10 @@ public:
 
 	void OnEvent(const BusEvent& event) override;
 
-	const GaugeDecl& Decl() const { return m_decl; }
-	const GameObject* Actor() const { return m_actor; }
+	const GaugeDecl& GetDecl() const { return m_decl; }
+	const GameObject* GetActor() const { return m_actor; }
 	bool HasMax() const { return m_max > 0.0f; }
-	float Ratio() const { return HasMax() ? m_value / m_max : 1.0f; }
+	float GetRatio() const { return HasMax() ? m_value / m_max : 1.0f; }
 
 private:
 	GaugeDecl m_decl;

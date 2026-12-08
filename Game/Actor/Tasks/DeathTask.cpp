@@ -14,9 +14,9 @@ namespace
 		void Bind(Actor& actor, std::vector<std::string>& problems) override
 		{
 			m_body = TaskTuning::BodyOf(actor);
-			if (m_body && TaskTuning::Clip(*m_body, "clip", m_tuning.clip, problems)) m_body->Playlist()->AddTimeline(new OneShotTimeline(m_body->GetAnimator(), m_tuning.clip.c_str()), kTimeline);
+			if (m_body && TaskTuning::Clip(*m_body, "clip", m_tuning.clip, problems)) m_body->GetPlaylist()->AddTimeline(new OneShotTimeline(m_body->GetAnimator(), m_tuning.clip.c_str()), kTimeline);
 		}
-		void Enter(TaskContext&) override { if (m_body) m_body->Playlist()->Play(kTimeline); }
+		void Enter(TaskContext&) override { if (m_body) m_body->GetPlaylist()->Play(kTimeline); }
 
 	private:
 		static constexpr const char* kTimeline = "death.fall";

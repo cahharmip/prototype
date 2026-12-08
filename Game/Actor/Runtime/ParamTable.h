@@ -43,7 +43,7 @@ public:
 		return -1;
 	}
 
-	size_t Size() const { return m_values.size(); }
+	size_t GetSize() const { return m_values.size(); }
 	float Number(int slot) const { return m_values[slot]; }
 	void SetNumber(int slot, float value)
 	{
@@ -51,7 +51,7 @@ public:
 		m_values[slot] = t == ParamType::Bool ? (value != 0.0f ? 1.0f : 0.0f) : t == ParamType::Int ? (float)(int)value : value;
 	}
 	const ParamDecl& Decl(int slot) const { return (*m_schema)[slot]; }
-	const std::vector<ParamDecl>* Schema() const { return m_schema; }
+	const std::vector<ParamDecl>* GetSchema() const { return m_schema; }
 
 private:
 	const std::vector<ParamDecl>* m_schema = nullptr;
@@ -81,7 +81,7 @@ public:
 		m_schema = schema.data();
 	}
 	bool IsBound() const { return m_table != nullptr; }
-	bool IsCurrent() const { return m_table != nullptr && m_table->Schema() != nullptr && m_table->Schema()->data() == m_schema; }
+	bool IsCurrent() const { return m_table != nullptr && m_table->GetSchema() != nullptr && m_table->GetSchema()->data() == m_schema; }
 
 	T Get() const
 	{

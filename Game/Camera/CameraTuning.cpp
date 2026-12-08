@@ -26,7 +26,7 @@ namespace
 		section.Number("minPitchDeg", orbit.minPitchDeg, -89.0f, 89.0f);
 		if (orbit.minPitchDeg >= orbit.maxPitchDeg)
 		{
-			section.Problems().Warn(section.Where() + ": minPitchDeg must be below maxPitchDeg: the shipped pitch limits are used");
+			section.GetProblems().Warn(section.GetWhere() + ": minPitchDeg must be below maxPitchDeg: the shipped pitch limits are used");
 			orbit.minPitchDeg = shipped.minPitchDeg;
 			orbit.maxPitchDeg = shipped.maxPitchDeg;
 		}
@@ -54,7 +54,7 @@ namespace
 	{
 		section.Number("goneAt", fade.goneAt, 0.0f, 1.0f);
 		section.Number("solidFrom", fade.solidFrom, 0.05f, 2.0f);
-		if (fade.solidFrom <= fade.goneAt) section.Problems().Warn(section.Where() + ": solidFrom should be above goneAt (the fade becomes a cut)");
+		if (fade.solidFrom <= fade.goneAt) section.GetProblems().Warn(section.GetWhere() + ": solidFrom should be above goneAt (the fade becomes a cut)");
 	}
 
 	void ReadCounter(DataReader& section, CameraTuning::CounterImpact& impact, CameraTuning::CounterShot& shot)
@@ -118,7 +118,7 @@ namespace
 			bool isAscending = !keys.empty();
 			for (size_t i = 1; i < keys.size(); ++i) isAscending &= keys[i].gap > keys[i - 1].gap;
 			if (isAscending) tuning.framing.keys = keys;
-			else framing.Problems().Warn(framing.Where() + ".keys must be at least one key, each gap larger than the one before: the shipped keys are used");
+			else framing.GetProblems().Warn(framing.GetWhere() + ".keys must be at least one key, each gap larger than the one before: the shipped keys are used");
 		}
 
 		DataReader composer = section.Child("composer");
@@ -131,9 +131,9 @@ namespace
 		composer.Number("fastTurnDegPerSec", read.fastTurnDegPerSec, 0.0f, 5000.0f);
 		composer.Number("maxAxisDriftDeg", read.maxAxisDriftDeg, 0.0f, 180.0f);
 		if (!(read.deadZone < read.softZone && read.softZone <= read.hardLimit))
-			composer.Problems().Warn(composer.Where() + ": needs deadZone < softZone <= hardLimit: the shipped composer is used");
+			composer.GetProblems().Warn(composer.GetWhere() + ": needs deadZone < softZone <= hardLimit: the shipped composer is used");
 		else if (std::fabs(read.centerX) + read.hardLimit > 0.98f)
-			composer.Problems().Warn(composer.Where() + ": |centerX| + hardLimit must stay inside the screen (<= 0.98): the shipped composer is used");
+			composer.GetProblems().Warn(composer.GetWhere() + ": |centerX| + hardLimit must stay inside the screen (<= 0.98): the shipped composer is used");
 		else tuning.composer = read;
 	}
 
@@ -149,9 +149,9 @@ namespace
 	bool TakeId(DataReader& item, std::string& id, const std::vector<std::string>& taken)
 	{
 		item.Text("id", id);
-		if (id.empty()) { item.Problems().Warn(item.Where() + ": has no \"id\": left out"); return false; }
+		if (id.empty()) { item.GetProblems().Warn(item.GetWhere() + ": has no \"id\": left out"); return false; }
 		for (const std::string& other : taken)
-			if (other == id) { item.Problems().Warn(item.Where() + ": the id \"" + id + "\" is used twice: the second is left out"); return false; }
+			if (other == id) { item.GetProblems().Warn(item.GetWhere() + ": the id \"" + id + "\" is used twice: the second is left out"); return false; }
 		return true;
 	}
 
@@ -198,7 +198,7 @@ void CameraTuning::Read(DataReader& file)
 {
 	std::string clock = "real";
 	file.Text("clock", clock);
-	if (clock != "real") file.Problems().Warn("\"clock\" = \"" + clock + "\": every second / Hz here is real time (read as \"real\")");
+	if (clock != "real") file.GetProblems().Warn("\"clock\" = \"" + clock + "\": every second / Hz here is real time (read as \"real\")");
 
 	DataReader viewSection = file.Child("view");
 	ReadView(viewSection, view);

@@ -8,14 +8,14 @@ struct SlowWindow
 
 	enum class Phase { Before, Hold, Release, After };
 	bool UntilStop() const { return holdSeconds < 0.0f; }
-	float HoldEnd() const { return delaySeconds + holdSeconds; }
-	float End() const { return HoldEnd() + releaseSeconds; }
+	float GetHoldEnd() const { return delaySeconds + holdSeconds; }
+	float GetEnd() const { return GetHoldEnd() + releaseSeconds; }
 	Phase At(float t, float& releaseShare) const
 	{
 		releaseShare = 0.0f;
 		if (t < delaySeconds) return Phase::Before;
-		if (UntilStop() || t < HoldEnd()) return Phase::Hold;
-		if (t < End()) { releaseShare = (t - HoldEnd()) / releaseSeconds; return Phase::Release; }
+		if (UntilStop() || t < GetHoldEnd()) return Phase::Hold;
+		if (t < GetEnd()) { releaseShare = (t - GetHoldEnd()) / releaseSeconds; return Phase::Release; }
 		return Phase::After;
 	}
 };

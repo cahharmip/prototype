@@ -9,10 +9,10 @@ class AttackBoxes
 {
 public:
 	void Set(std::vector<BaseCollider*> boxes);
-	const std::vector<BaseCollider*>& Boxes() const { return m_boxes; }
+	const std::vector<BaseCollider*>& GetBoxes() const { return m_boxes; }
 
 	void NewAttack() { ++m_attackId; }
-	uint32_t AttackId() const { return m_attackId; }
+	uint32_t GetAttackId() const { return m_attackId; }
 
 	void AfterTimeline(const std::function<void(BaseCollider& box)>& opened);
 

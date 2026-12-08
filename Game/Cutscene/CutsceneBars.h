@@ -7,5 +7,5 @@
 namespace CutsceneBars
 {
 	std::unique_ptr<ICutsceneBar> Make(const std::string& type);
-	std::vector<std::string> Types();
+	std::vector<std::string> GetTypes();
 }

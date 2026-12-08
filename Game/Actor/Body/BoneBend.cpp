@@ -24,7 +24,7 @@ void BoneBend::Read(DataReader& section)
 		hurt.Whole("riseFrames", m_hurtRiseFrames, 0, kHurtMaxFrames - 1);
 		if (m_hurtRiseFrames >= m_hurtFrames)
 		{
-			hurt.Problems().Warn(hurt.Where() + ".riseFrames must be below frames (the bend has to settle after it peaks): used " + std::to_string(m_hurtFrames - 1));
+			hurt.GetProblems().Warn(hurt.GetWhere() + ".riseFrames must be below frames (the bend has to settle after it peaks): used " + std::to_string(m_hurtFrames - 1));
 			m_hurtRiseFrames = m_hurtFrames - 1;
 		}
 		DataReader countered = kinds.Child("countered");
@@ -33,7 +33,7 @@ void BoneBend::Read(DataReader& section)
 	m_bones.clear();
 	for (DataReader& entry : section.Items("bones"))
 	{
-		if (!entry.IsObject()) { entry.Problems().Warn(entry.Where() + " is not an object: left out"); continue; }
+		if (!entry.IsObject()) { entry.GetProblems().Warn(entry.GetWhere() + " is not an object: left out"); continue; }
 		BendBone bendBone;
 		entry.Text("bone", bendBone.bone);
 		entry.Text("role", bendBone.roleId);
@@ -46,8 +46,8 @@ void BoneBend::Read(DataReader& section)
 			for (int kind = 0; kind < (int)HitReaction::Kind::Count; ++kind)
 				row.Number(HitReaction::KindName((HitReaction::Kind)kind), bendBone.degrees.values[from][kind], 0.0f, kDegreesMax);
 		}
-		if (bendBone.bone.empty()) { entry.Problems().Warn(entry.Where() + ": \"bone\" is needed: left out"); continue; }
-		if (bendBone.role == nullptr) { entry.Problems().Warn(entry.Where() + ".role = \"" + bendBone.roleId + "\" is no bend role (tip, twist, snap): left out"); continue; }
+		if (bendBone.bone.empty()) { entry.GetProblems().Warn(entry.GetWhere() + ": \"bone\" is needed: left out"); continue; }
+		if (bendBone.role == nullptr) { entry.GetProblems().Warn(entry.GetWhere() + ".role = \"" + bendBone.roleId + "\" is no bend role (tip, twist, snap): left out"); continue; }
 		m_bones.push_back(bendBone);
 	}
 }

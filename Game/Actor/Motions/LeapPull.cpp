@@ -16,14 +16,14 @@ namespace
 
 	void Pull(MotionOwner& owner, MotionState& state, float t, const MotionNumbers& numbers)
 	{
-		const GameObject* target = owner.MotionTarget();
+		const GameObject* target = owner.GetMotionTarget();
 		if (target == nullptr) return;
 		FlightDone& done = static_cast<FlightDone&>(state);
 		const float eased = t * t * (3.0f - 2.0f * t);
 		if (eased <= done.eased) return;
 		const float share = done.eased >= 1.0f ? 1.0f : (eased - done.eased) / (1.0f - done.eased);
 		done.eased = eased;
-		GameObject& body = owner.MovedBody();
+		GameObject& body = owner.GetMovedBody();
 		DirectX::XMFLOAT3 pos = body.transform->GetPosition();
 		const DirectX::XMFLOAT3 targetPos = target->transform->GetPosition();
 		const float dx = targetPos.x - pos.x;

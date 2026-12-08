@@ -43,7 +43,7 @@ public:
 	void Shake(float seconds, float amplitude, float sustain = 0.0f, float rampIn = 0.0f);
 	void BlendFov(float degrees, float seconds);
 	void KickSideways(float side, float peak);
-	float BaseFov() const { return m_baseFov; }
+	float GetBaseFov() const { return m_baseFov; }
 
 	bool LoadTuning(const std::string& path);
 	bool TuningLoaded() const { return m_tuning.loaded; }
@@ -53,7 +53,7 @@ public:
 	void Frame(const std::string& id, const GameObject* subject);
 	void ReleaseFraming(const std::string& id) { m_framing.Release(id); }
 	void SetAspect(float aspect) { m_aspect = aspect; }
-	const LockOnRig::Readout* LockReadout() const { return m_lockRigRan ? &m_lockRig.Last() : nullptr; }
+	const LockOnRig::Readout* GetLockReadout() const { return m_lockRigRan ? &m_lockRig.GetLast() : nullptr; }
 
 private:
 
@@ -152,7 +152,7 @@ private:
 	void ApplyStartView();
 	void UpdateLockComposed(const DirectX::XMFLOAT3& playerPos, const DirectX::XMFLOAT3& enemyPos, float axisYawDeg, float deltaTime);
 	DirectX::XMFLOAT3 KeepInsideHardLimit(const DirectX::XMFLOAT3& eye, DirectX::XMFLOAT3 look, const DirectX::XMFLOAT3& point) const;
-	float TanHalfFovX() const;
+	float GetTanHalfFovX() const;
 	void UpdateDodgeZoom(float deltaTime);
 	void UpdateShakeAndFov(float deltaTime);
 

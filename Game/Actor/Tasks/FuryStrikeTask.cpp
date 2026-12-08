@@ -56,10 +56,10 @@ namespace
 		void Update(TaskContext& ctx) override
 		{
 			if (m_body == nullptr || m_memory.step < 0) return;
-			m_body->Motor()->TurnTowardLockTarget(ctx.deltaTime, m_tuning.turnSpeed);
+			m_body->GetMotor()->TurnTowardLockTarget(ctx.deltaTime, m_tuning.turnSpeed);
 			StepIn();
 			const bool last = m_memory.step + 1 >= (int)m_tuning.strikes.size();
-			if (!last && (m_handOver.Get() || m_body->Playlist()->IsCurrentFinished())) StartStrike(m_memory.step + 1);
+			if (!last && (m_handOver.Get() || m_body->GetPlaylist()->IsCurrentFinished())) StartStrike(m_memory.step + 1);
 		}
 
 		void Exit(TaskContext&) override
@@ -71,7 +71,7 @@ namespace
 
 		bool Done() const override
 		{
-			return m_body != nullptr && m_memory.step + 1 >= (int)m_tuning.strikes.size() && m_body->Playlist()->IsCurrentFinished();
+			return m_body != nullptr && m_memory.step + 1 >= (int)m_tuning.strikes.size() && m_body->GetPlaylist()->IsCurrentFinished();
 		}
 
 	private:
@@ -94,10 +94,10 @@ namespace
 
 		void StepIn()
 		{
-			BodyMotor* motor = m_body->Motor();
-			if (m_memory.stepFramesLeft <= 0 || motor->LockTarget() == nullptr) return;
-			DirectX::XMFLOAT3 pos = motor->Position();
-			const DirectX::XMFLOAT3 targetPos = motor->LockTarget()->transform->GetPosition();
+			BodyMotor* motor = m_body->GetMotor();
+			if (m_memory.stepFramesLeft <= 0 || motor->GetLockTarget() == nullptr) return;
+			DirectX::XMFLOAT3 pos = motor->GetPosition();
+			const DirectX::XMFLOAT3 targetPos = motor->GetLockTarget()->transform->GetPosition();
 			const float dx = targetPos.x - pos.x;
 			const float dz = targetPos.z - pos.z;
 			const float distance = sqrtf(dx * dx + dz * dz);

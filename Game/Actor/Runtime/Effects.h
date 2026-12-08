@@ -41,8 +41,8 @@ public:
 	float Modify(const std::string& statId, float value) const;
 
 	struct Active { int def = -1; int stacks = 0; float age = 0.0f; };
-	const std::vector<Active>& ActiveEffects() const { return m_active; }
-	const std::vector<EffectDef>* Defs() const { return m_defs; }
+	const std::vector<Active>& GetActiveEffects() const { return m_active; }
+	const std::vector<EffectDef>* GetDefs() const { return m_defs; }
 
 private:
 	const std::vector<EffectDef>* m_defs = nullptr;

@@ -19,8 +19,8 @@ public:
 	void Update(float realDeltaTime);
 	void Reset();
 
-	float Saturation() const;
-	EdgeEcho Echo() const;
+	float GetSaturation() const;
+	EdgeEcho GetEcho() const;
 	void DrawHud(ImDrawList* dl, float width, float height) const;
 	void DrawDebugUI() const;
 

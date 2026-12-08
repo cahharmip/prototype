@@ -50,11 +50,11 @@ namespace
 			for (size_t i = 0; i < m_tuning.strafe.size(); ++i)
 				ok &= TaskTuning::Clip(*m_body, "strafe[" + std::to_string(i) + "].clip", m_tuning.strafe[i].clip, problems);
 			if (!ok) return;
-			TimelinePlaylist* playlist = m_body->Playlist();
+			TimelinePlaylist* playlist = m_body->GetPlaylist();
 			playlist->AddTimeline(new ClipTimeline(m_body->GetAnimator(), m_tuning.runClip.c_str(), true), kRunTimeline);
 
-			BodyMotor* motor = m_body->Motor();
-			m_strafeTrack = new BlendSpaceTrack(m_body->GetAnimator(), [motor] { return motor->LocalMoveDir(); });
+			BodyMotor* motor = m_body->GetMotor();
+			m_strafeTrack = new BlendSpaceTrack(m_body->GetAnimator(), [motor] { return motor->GetLocalMoveDir(); });
 			m_strafeTrack->SetTargetSpeed(Speed());
 			ResourceManager& rm = ResourceManager::GetInstance();
 			for (const Sample& s : m_tuning.strafe)
@@ -71,13 +71,13 @@ namespace
 		{
 			if (m_body == nullptr) return;
 			PlayGait();
-			BodyMotor* motor = m_body->Motor();
+			BodyMotor* motor = m_body->GetMotor();
 			if (!motor->IsMoveHeld()) return;
 			const float speed = Speed();
 			m_strafeTrack->SetTargetSpeed(speed);
 			const float step = speed * ctx.deltaTime;
-			const DirectX::XMFLOAT3 dir = motor->MoveDir();
-			DirectX::XMFLOAT3 pos = motor->Position();
+			const DirectX::XMFLOAT3 dir = motor->GetMoveDir();
+			DirectX::XMFLOAT3 pos = motor->GetPosition();
 			pos.x += dir.x * step;
 			pos.z += dir.z * step;
 			motor->MoveTo(pos);
@@ -88,7 +88,7 @@ namespace
 	private:
 		static constexpr const char* kRunTimeline = "locomotion.run";
 		static constexpr const char* kStrafeTimeline = "locomotion.strafe";
-		void PlayGait() { if (m_body) m_body->Playlist()->Play(m_body->Motor()->UseStrafe() ? kStrafeTimeline : kRunTimeline); }
+		void PlayGait() { if (m_body) m_body->GetPlaylist()->Play(m_body->GetMotor()->UseStrafe() ? kStrafeTimeline : kRunTimeline); }
 		float Speed() const { return m_speedSlot >= 0 ? m_actor->GetStats().Value(m_speedSlot) : 0.0f; }
 
 		struct Sample

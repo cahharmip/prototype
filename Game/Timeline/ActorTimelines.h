@@ -18,7 +18,7 @@ namespace ActorTimelines
 	bool BodyTurnsForMotions(const std::string& actorId);
 	TimelineFile::Offer OfferOf(const ActorBody::BodyDef& body, const std::string& actorId);
 	std::vector<std::string> ParamsFor(const nlohmann::json& actorFile, const std::string& timeline);
-	std::vector<std::string> ReactionNames();
+	std::vector<std::string> GetReactionNames();
 	std::vector<std::string> ReactionsOf(const nlohmann::json& actorFile);
 	std::string ActorOfTuning(const nlohmann::json& tuningFile);
 }

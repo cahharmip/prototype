@@ -84,7 +84,7 @@ namespace
 	int ClipsEnd(const Doc& d)
 	{
 		int end = 0;
-		for (const Clip& c : d.clips) end = (std::max)(end, c.End());
+		for (const Clip& c : d.clips) end = (std::max)(end, c.GetEnd());
 		return end;
 	}
 
@@ -95,7 +95,7 @@ namespace
 		for (size_t i = 0; i < d.clips.size(); ++i)
 		{
 			const Clip& o = d.clips[i];
-			if (i == index || o.start >= c.start || o.End() <= c.start) continue;
+			if (i == index || o.start >= c.start || o.GetEnd() <= c.start) continue;
 			if (best < 0 || o.start > d.clips[best].start) best = (int)i;
 		}
 		return best;
@@ -194,7 +194,7 @@ void TimelineTab::DropGoneActors()
 void TimelineTab::FollowSelection()
 {
 	DropGoneActors();
-	const int a = m_ws->Selected();
+	const int a = m_ws->GetSelected();
 	const std::string id = a >= 0 ? m_ws->At(a).GetId() : std::string();
 	const std::string file = a >= 0 && m_ws->At(a).OnDisk() ? m_ws->At(a).path : std::string();
 	if (m_followed && id == m_actorId)
@@ -257,7 +257,7 @@ TimelineFile::Offer TimelineTab::OfferFor(const std::string& name) const
 void TimelineTab::Reload()
 {
 	ReadBody();
-	const std::string keep = Selected() != nullptr ? Selected()->name : "";
+	const std::string keep = GetSelected() != nullptr ? GetSelected()->name : "";
 	std::vector<Entry> old;
 	old.swap(m_entries);
 	int kept = 0;
@@ -324,7 +324,7 @@ void TimelineTab::Refresh(Entry& e)
 
 void TimelineTab::Commit()
 {
-	Entry* e = Current();
+	Entry* e = GetCurrent();
 	if (e == nullptr) return;
 	const std::string text = TimelineFile::ToText(e->doc);
 	const bool gesture = m_drag != Drag::None || ImGui::IsAnyItemActive();
@@ -343,30 +343,30 @@ void TimelineTab::Select(const std::string& name)
 		if (m_entries[i].name == name && m_selected != (int)i) { m_selected = (int)i; m_track = m_clip = -1; m_frame = 0; m_playing = false; }
 }
 
-TimelineTab::Entry* TimelineTab::Current()
+TimelineTab::Entry* TimelineTab::GetCurrent()
 {
 	return m_selected >= 0 && m_selected < (int)m_entries.size() ? &m_entries[m_selected] : nullptr;
 }
 
-const TimelineTab::Entry* TimelineTab::Selected() const
+const TimelineTab::Entry* TimelineTab::GetSelected() const
 {
 	return m_selected >= 0 && m_selected < (int)m_entries.size() ? &m_entries[m_selected] : nullptr;
 }
 
-int TimelineTab::DirtyCount() const
+int TimelineTab::GetDirtyCount() const
 {
 	int n = DirtyIn(m_entries);
 	for (const auto& [id, kept] : m_kept) n += DirtyIn(kept.entries);
 	return n;
 }
 
-std::string TimelineTab::DirtyActors() const
+std::string TimelineTab::GetDirtyActors() const
 {
 	std::string names;
 	auto add = [&](const std::string& id)
 		{
 			const int a = m_ws->Find(id);
-			names += (names.empty() ? "" : ", ") + (a >= 0 ? m_ws->At(a).Name() : id);
+			names += (names.empty() ? "" : ", ") + (a >= 0 ? m_ws->At(a).GetName() : id);
 		};
 	if (DirtyIn(m_entries) > 0) add(m_actorId);
 	for (const auto& [id, kept] : m_kept) if (DirtyIn(kept.entries) > 0) add(id);
@@ -378,25 +378,25 @@ void TimelineTab::SelectClip(int index) { m_clip = index; m_track = -1; }
 
 void TimelineTab::SetFrame(int frame)
 {
-	const Entry* e = Selected();
+	const Entry* e = GetSelected();
 	m_frame = e != nullptr ? std::clamp(frame, 0, (std::max)(0, e->doc.length - 1)) : 0;
 }
 
-TimelineFile::Track* TimelineTab::SelectedTrack()
+TimelineFile::Track* TimelineTab::GetSelectedTrack()
 {
-	Entry* e = Current();
+	Entry* e = GetCurrent();
 	return e != nullptr && m_track >= 0 && m_track < (int)e->doc.tracks.size() ? &e->doc.tracks[m_track] : nullptr;
 }
 
-TimelineFile::Clip* TimelineTab::SelectedClip()
+TimelineFile::Clip* TimelineTab::GetSelectedClip()
 {
-	Entry* e = Current();
+	Entry* e = GetCurrent();
 	return e != nullptr && m_clip >= 0 && m_clip < (int)e->doc.clips.size() ? &e->doc.clips[m_clip] : nullptr;
 }
 
 void TimelineTab::BeginDrag(Drag mode, bool clip, int index, int frame)
 {
-	Entry* e = Current();
+	Entry* e = GetCurrent();
 	if (e == nullptr || !e->Editable()) return;
 	m_drag = mode;
 	m_dragClip = clip;
@@ -405,13 +405,13 @@ void TimelineTab::BeginDrag(Drag mode, bool clip, int index, int frame)
 	m_laneFrames = LaneFrames(*e);
 	if (mode == Drag::Scrub || index < 0) return;
 	if (clip) SelectClip(index); else SelectTrack(index);
-	if (clip) { const Clip& c = e->doc.clips[index]; m_dragStart0 = c.start; m_dragEnd0 = c.End(); m_dragIn0 = c.clipIn; }
+	if (clip) { const Clip& c = e->doc.clips[index]; m_dragStart0 = c.start; m_dragEnd0 = c.GetEnd(); m_dragIn0 = c.clipIn; }
 	else { const Track& t = e->doc.tracks[index]; m_dragStart0 = t.start; m_dragEnd0 = t.end; }
 }
 
 void TimelineTab::DragTo(int f)
 {
-	Entry* e = Current();
+	Entry* e = GetCurrent();
 	if (e == nullptr || m_drag == Drag::None) return;
 	m_playing = false;
 	const int length = (std::max)(1, e->doc.length);
@@ -429,7 +429,7 @@ void TimelineTab::DragTo(int f)
 			c.clipIn = in;
 			m_frame = c.start;
 		}
-		else if (m_drag == Drag::End) { c.clipOut = Within(c.clipIn + (f - c.start), c.clipIn + 1, source); m_frame = c.End() - 1; }
+		else if (m_drag == Drag::End) { c.clipOut = Within(c.clipIn + (f - c.start), c.clipIn + 1, source); m_frame = c.GetEnd() - 1; }
 	}
 	else if (!m_dragClip && m_dragIndex >= 0 && m_dragIndex < (int)e->doc.tracks.size())
 	{
@@ -451,20 +451,20 @@ void TimelineTab::EndDrag() { m_drag = Drag::None; m_dragIndex = -1; }
 
 void TimelineTab::SetBarEnd(int frame)
 {
-	Entry* e = Current();
-	Track* t = SelectedTrack();
+	Entry* e = GetCurrent();
+	Track* t = GetSelectedTrack();
 	if (e == nullptr || t == nullptr) return;
 	t->end = Within(frame, t->start + 1, (std::max)(1, e->doc.length));
 }
 
 void TimelineTab::SetLength(int frames)
 {
-	if (Entry* e = Current()) e->doc.length = std::clamp(frames, 1, kMaxFrames);
+	if (Entry* e = GetCurrent()) e->doc.length = std::clamp(frames, 1, kMaxFrames);
 }
 
 void TimelineTab::AddTrack(Type type)
 {
-	Entry* e = Current();
+	Entry* e = GetCurrent();
 	if (e == nullptr || !e->Editable()) return;
 	Track t;
 	t.type = type;
@@ -509,7 +509,7 @@ void TimelineTab::AddTrack(Type type)
 
 void TimelineTab::DuplicateTrack(int index)
 {
-	Entry* e = Current();
+	Entry* e = GetCurrent();
 	if (e == nullptr || !e->Editable() || index < 0 || index >= (int)e->doc.tracks.size()) return;
 	Track copy = e->doc.tracks[index];
 	copy.id = UniqueId(e->doc, (copy.id + "_").c_str());
@@ -520,7 +520,7 @@ void TimelineTab::DuplicateTrack(int index)
 
 void TimelineTab::DeleteTrack(int index)
 {
-	Entry* e = Current();
+	Entry* e = GetCurrent();
 	if (e == nullptr || !e->Editable() || index < 0 || index >= (int)e->doc.tracks.size()) return;
 	m_status = "Deleted " + e->doc.tracks[index].id;
 	e->doc.tracks.erase(e->doc.tracks.begin() + index);
@@ -529,7 +529,7 @@ void TimelineTab::DeleteTrack(int index)
 
 void TimelineTab::AddClip(const std::string& clip)
 {
-	Entry* e = Current();
+	Entry* e = GetCurrent();
 	const int frames = m_offer.clipFrames(clip);
 	if (e == nullptr || !e->Editable() || frames <= 0) return;
 	Clip c{ clip, ClipsEnd(e->doc), 0, frames };
@@ -540,7 +540,7 @@ void TimelineTab::AddClip(const std::string& clip)
 
 void TimelineTab::DeleteClip(int index)
 {
-	Entry* e = Current();
+	Entry* e = GetCurrent();
 	if (e == nullptr || !e->Editable() || index < 0 || index >= (int)e->doc.clips.size()) return;
 	m_status = "Deleted clip " + std::to_string(index + 1) + " (" + e->doc.clips[index].clip + ")";
 	e->doc.clips.erase(e->doc.clips.begin() + index);
@@ -549,15 +549,15 @@ void TimelineTab::DeleteClip(int index)
 
 void TimelineTab::DeleteSelected()
 {
-	if (SelectedTrack() != nullptr) DeleteTrack(m_track);
-	else if (SelectedClip() != nullptr) DeleteClip(m_clip);
+	if (GetSelectedTrack() != nullptr) DeleteTrack(m_track);
+	else if (GetSelectedClip() != nullptr) DeleteClip(m_clip);
 }
 
 void TimelineTab::Undo()
 {
-	Entry* e = Current();
+	Entry* e = GetCurrent();
 	if (e == nullptr || e->undo.empty() || m_drag != Drag::None) return;
-	const std::string selected = SelectedTrack() != nullptr ? SelectedTrack()->id : "";
+	const std::string selected = GetSelectedTrack() != nullptr ? GetSelectedTrack()->id : "";
 	e->doc = e->undo.back();
 	e->undo.pop_back();
 	e->committed = e->doc;
@@ -570,7 +570,7 @@ void TimelineTab::Undo()
 
 void TimelineTab::Revert()
 {
-	Entry* e = Current();
+	Entry* e = GetCurrent();
 	if (e == nullptr || !e->Dirty()) return;
 	e->undo.push_back(e->doc);
 	e->doc = e->disk;
@@ -582,7 +582,7 @@ void TimelineTab::Revert()
 
 bool TimelineTab::Save()
 {
-	Entry* e = Current();
+	Entry* e = GetCurrent();
 	if (e == nullptr) return false;
 	Refresh(*e);
 	if (!e->problems.empty())
@@ -628,7 +628,7 @@ float TimelineTab::SpeedAt(const Entry& e, int frame) const
 void TimelineTab::Tick(float seconds)
 {
 	FollowSelection();
-	const Entry* e = Selected();
+	const Entry* e = GetSelected();
 	if (e == nullptr || !m_playing || e->doc.length <= 0) return;
 	m_frameAccum += seconds * 60.0f * SpeedAt(*e, m_frame);
 	while (m_frameAccum >= 1.0f)
@@ -648,7 +648,7 @@ void TimelineTab::HandleKeys()
 {
 	const ImGuiIO& io = ImGui::GetIO();
 	if (io.WantTextInput) return;
-	Entry* e = Current();
+	Entry* e = GetCurrent();
 	if (e == nullptr) return;
 	if (io.KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_S)) Save();
 	if (io.KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_Z)) Undo();
@@ -658,7 +658,7 @@ void TimelineTab::HandleKeys()
 	if (ImGui::IsKeyPressed(ImGuiKey_RightArrow)) { m_playing = false; m_frame = (m_frame + 1) % length; }
 	if (ImGui::IsKeyPressed(ImGuiKey_LeftArrow)) { m_playing = false; m_frame = (m_frame - 1 + length) % length; }
 	if (ImGui::IsKeyPressed(ImGuiKey_Delete) || ImGui::IsKeyPressed(ImGuiKey_Backspace)) DeleteSelected();
-	if (Track* t = SelectedTrack(); t != nullptr && e->Editable())
+	if (Track* t = GetSelectedTrack(); t != nullptr && e->Editable())
 	{
 		if (ImGui::IsKeyPressed(ImGuiKey_LeftBracket)) t->start = (std::min)(m_frame, t->end - 1);
 		if (ImGui::IsKeyPressed(ImGuiKey_RightBracket)) t->end = (std::max)(m_frame + 1, t->start + 1);
@@ -679,13 +679,13 @@ void TimelineTab::Draw(ImVec2 origin, ImVec2 size)
 	ImGui::PopStyleVar();
 	ImGui::PopStyleColor();
 
-	Entry* e = Current();
+	Entry* e = GetCurrent();
 	ImGui::PushStyleColor(ImGuiCol_WindowBg, EditorStyle::kBackground);
 	ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(18, 16));
 	if (BeginPanel("##timeline_body", ImVec2(origin.x + kListWidth + kPanelGap, origin.y), ImVec2(middleWidth, size.y), true))
 	{
 		if (e != nullptr) DrawBody(*e, ImGui::GetContentRegionAvail());
-		else EditorStyle::Hint(NoTimelinesHint().c_str());
+		else EditorStyle::Hint(GetNoTimelinesHint().c_str());
 	}
 	ImGui::End();
 	ImGui::PopStyleVar();
@@ -711,9 +711,9 @@ void TimelineTab::Draw(ImVec2 origin, ImVec2 size)
 	Commit();
 }
 
-std::string TimelineTab::NoTimelinesHint() const
+std::string TimelineTab::GetNoTimelinesHint() const
 {
-	if (m_actorId.empty() && m_ws->Count() > 0) return "Please select an actor (the box above, or the Actor Editor's list).";
+	if (m_actorId.empty() && m_ws->GetCount() > 0) return "Please select an actor (the box above, or the Actor Editor's list).";
 	if (m_actorId.empty()) return "No actors yet. Add one in the Actor Editor first.";
 	return "No timelines yet: nothing in " + ActorTimelines::FolderOf(m_actorId) + ". Moves still built in code show up here once they are "
 		+ ActorTimelines::kExtension + " files.";
@@ -787,7 +787,7 @@ void TimelineTab::DrawBody(Entry& e, ImVec2 size)
 	if (e.Dirty()) { ImGui::SameLine(0, 12); EditorStyle::Chip("unsaved", EditorStyle::kWarn); }
 	const float buttons = 4 * 86.0f + 3 * ImGui::GetStyle().ItemSpacing.x;
 	ImGui::SameLine(size.x - buttons);
-	ImGui::BeginDisabled(!e.Editable() || (SelectedTrack() == nullptr && SelectedClip() == nullptr));
+	ImGui::BeginDisabled(!e.Editable() || (GetSelectedTrack() == nullptr && GetSelectedClip() == nullptr));
 	if (ImGui::Button("Delete", ImVec2(86, 0))) DeleteSelected();
 	ImGui::EndDisabled();
 	ImGui::SameLine();
@@ -935,7 +935,7 @@ void TimelineTab::DrawLanes(Entry& e)
 		if (r.clip)
 		{
 			const Clip& c = d.clips[r.index];
-			s = c.start; en = c.End();
+			s = c.start; en = c.GetEnd();
 			const int source = m_offer.clipFrames(c.clip);
 			if (source > 0)
 				dl->AddRectFilled(ImVec2((std::max)(x0, X((float)(c.start - c.clipIn))), y + kBarInset + 3), ImVec2((std::min)(x0 + laneW, X((float)(c.start - c.clipIn + source))), y + h - kBarInset - 3),
@@ -946,7 +946,7 @@ void TimelineTab::DrawLanes(Entry& e)
 			float solid = a.x;
 			if (from >= 0)
 			{
-				const int fadeEnd = (std::min)(d.clips[from].End(), en);
+				const int fadeEnd = (std::min)(d.clips[from].GetEnd(), en);
 				dl->AddRectFilled(a, ImVec2(X((float)fadeEnd), b.y), ImGui::GetColorU32(EditorStyle::WithAlpha(EditorStyle::kPanelRaised, 1.0f - kFadeAlpha)), kRounding);
 				solid = X((float)fadeEnd);
 			}
@@ -1088,7 +1088,7 @@ void TimelineTab::DrawPreview(const Entry* e, ImVec2 pos, ImVec2 size)
 	m_preview.SetColliders(shapes);
 
 	const Track* reach = nullptr;
-	if (const Track* t = SelectedTrack(); t != nullptr && t->type == Type::Tracking) reach = t;
+	if (const Track* t = GetSelectedTrack(); t != nullptr && t->type == Type::Tracking) reach = t;
 	for (const Track& t : doc.tracks)
 		if (reach == nullptr && t.type == Type::Tracking && m_frame >= t.start && m_frame < t.end) reach = &t;
 	m_preview.SetReachMarker(reach != nullptr ? reach->reach.reach : 0.0f);
@@ -1109,10 +1109,10 @@ void TimelineTab::DrawPreview(const Entry* e, ImVec2 pos, ImVec2 size)
 	if (reach != nullptr) ImGui::Text("ring: %s ends %s from the target", reach->id.c_str(), Metres(reach->reach.reach).c_str());
 	else ImGui::TextUnformatted("ring: no tracking bar here");
 	ImGui::PopStyleColor();
-	if (!m_preview.Status().empty())
+	if (!m_preview.GetStatus().empty())
 	{
 		ImGui::SetCursorScreenPos(ImVec2(pos.x + 14, pos.y + size.y * 0.5f));
-		ImGui::TextUnformatted(m_preview.Status().c_str());
+		ImGui::TextUnformatted(m_preview.GetStatus().c_str());
 	}
 	ImGui::PopStyleColor();
 }
@@ -1120,8 +1120,8 @@ void TimelineTab::DrawPreview(const Entry* e, ImVec2 pos, ImVec2 size)
 void TimelineTab::DrawInspector(Entry& e)
 {
 	if (!e.Editable()) { EditorStyle::Hint("A refused file is shown read-only."); return; }
-	if (Track* t = SelectedTrack()) DrawTrackInspector(e, *t);
-	else if (Clip* c = SelectedClip()) DrawClipInspector(e, *c);
+	if (Track* t = GetSelectedTrack()) DrawTrackInspector(e, *t);
+	else if (Clip* c = GetSelectedClip()) DrawClipInspector(e, *c);
 	else
 	{
 		EditorStyle::SectionTitle("Selected bar");
@@ -1268,7 +1268,7 @@ void TimelineTab::DrawClipInspector(Entry& e, Clip& c)
 	ImGui::SetNextItemWidth(130);
 	if (ImGui::InputInt("Clip out", &c.clipOut)) c.clipOut = Within(c.clipOut, c.clipIn + 1, source);
 	ImGui::PushStyleColor(ImGuiCol_Text, EditorStyle::kTextMuted);
-	ImGui::Text("Timeline %d-%d plays clip frames %d-%d (of %d)", c.start, c.End(), c.clipIn, c.clipOut, source);
+	ImGui::Text("Timeline %d-%d plays clip frames %d-%d (of %d)", c.start, c.GetEnd(), c.clipIn, c.clipOut, source);
 	ImGui::PopStyleColor();
 
 	int prev = -1;
@@ -1277,13 +1277,13 @@ void TimelineTab::DrawClipInspector(Entry& e, Clip& c)
 	if (prev >= 0)
 	{
 		const Clip& p = e.doc.clips[prev];
-		const int gap = c.start - p.End();
+		const int gap = c.start - p.GetEnd();
 		if (gap > 0) ImGui::Text("After clip %d: a %d frame gap (it holds its last frame)", prev + 1, gap);
 		else if (gap == 0) ImGui::Text("Right after clip %d (a cut, no blend)", prev + 1);
 		else ImGui::Text("Crossfades in from clip %d over %d frames", prev + 1, -gap);
-		if (EditorStyle::QuietButton("Cut after previous")) c.start = p.End();
+		if (EditorStyle::QuietButton("Cut after previous")) c.start = p.GetEnd();
 		ImGui::SameLine();
-		if (EditorStyle::QuietButton("Crossfade")) c.start = (std::max)(p.start + 1, p.End() - m_blendFrames);
+		if (EditorStyle::QuietButton("Crossfade")) c.start = (std::max)(p.start + 1, p.GetEnd() - m_blendFrames);
 		ImGui::SameLine();
 		ImGui::SetNextItemWidth(90);
 		if (ImGui::InputInt("frames##blend", &m_blendFrames)) m_blendFrames = (std::max)(1, m_blendFrames);
@@ -1320,7 +1320,7 @@ bool TimelineTab::NewTimeline(const std::string& name, std::string& error)
 	e.text = TimelineFile::ToText(doc);
 	m_entries.push_back(e);
 	Select(id);
-	if (Entry* added = Current()) Refresh(*added);
+	if (Entry* added = GetCurrent()) Refresh(*added);
 	m_status = "New timeline \"" + id + "\": press Save (Ctrl+S) to write " + path;
 	return true;
 }

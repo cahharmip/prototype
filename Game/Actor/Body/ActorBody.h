@@ -94,45 +94,45 @@ public:
 	void AttachActor(Actor* actor);
 	bool BindParts(std::vector<std::string>& problems);
 	Actor* GetActor() const { return m_actor; }
-	float DefaultScale() const { return m_def.scale; }
+	float GetDefaultScale() const { return m_def.scale; }
 	void Update(float deltaTime) override;
 
-	BodyMotor* Motor() const { return m_motor; }
+	BodyMotor* GetMotor() const { return m_motor; }
 	Animator* GetAnimator() const { return m_animator; }
-	TimelinePlaylist* Playlist() const { return m_playlist; }
+	TimelinePlaylist* GetPlaylist() const { return m_playlist; }
 	BaseCollider* FindCollider(const std::string& id) const;
 	bool HasClip(const std::string& id) const;
-	TimelineFile::Bindings FileBindings();
+	TimelineFile::Bindings GetFileBindings();
 	using VfxPlayer = std::function<void(const std::string& effect, GameObject& body, float offsetY, float scale)>;
 	void SetVfxPlayer(VfxPlayer play) { m_vfxPlayer = std::move(play); }
 
 	void BeginAttack(const std::string& tag, bool isCounter, SwingSide swing);
 	void EndCounter() { m_isCounter = false; }
 
-	uint32_t GetAttackId() const override { return m_attackBoxes.AttackId(); }
+	uint32_t GetAttackId() const override { return m_attackBoxes.GetAttackId(); }
 	bool IsAttackCollider(const BaseCollider* collider) const override;
 	bool IsCounterAttack() const override { return m_isCounter; }
-	std::string AttackTag() const override;
-	GameObject* CurrentTarget() const override;
-	float StrikeSide() const override;
-	SwingSide CurrentSwing() const override { return m_swing; }
+	std::string GetAttackTag() const override;
+	GameObject* GetCurrentTarget() const override;
+	float GetStrikeSide() const override;
+	SwingSide GetCurrentSwing() const override { return m_swing; }
 	bool StrikePoint(DirectX::XMFLOAT3& out) const override;
 
-	ActorStats* Stats() override;
-	const EffectSet* Effects() const override;
+	ActorStats* GetStats() override;
+	const EffectSet* GetEffects() const override;
 	void PostSignal(const Signal& signal) override;
-	const char* StateName() const override;
-	const char* ActorId() const override;
-	DirectX::XMFLOAT3 BodyCenter() const override;
-	int PhasesLeft() const override { return m_phases.PhasesLeft(); }
+	const char* GetStateName() const override;
+	const char* GetActorId() const override;
+	DirectX::XMFLOAT3 GetBodyCenter() const override;
+	int GetPhasesLeft() const override { return m_phases.GetPhasesLeft(); }
 	void EndCounterFreeze() override;
 	void FreezeForFury() override;
 	void EndFuryFreeze() override;
 
-	GameObject& MovedBody() override { return *this; }
-	const GameObject* MotionTarget() const override;
-	MotionMemory& Memory() override { return m_motionMemory; }
-	MotionTurner* Turner() override { return m_hasTracking ? this : nullptr; }
+	GameObject& GetMovedBody() override { return *this; }
+	const GameObject* GetMotionTarget() const override;
+	MotionMemory& GetMemory() override { return m_motionMemory; }
+	MotionTurner* GetTurner() override { return m_hasTracking ? this : nullptr; }
 
 	MeshRenderer* GetLookMesh() const { return m_mesh; }
 	bool SaveMaterials() { return m_materials != nullptr && SaveMaterialSet(*m_materials); }
@@ -142,10 +142,10 @@ public:
 	bool IsDead() const;
 
 	void SetTarget(GameObject* target) { m_target = target; }
-	const EnemyAttackEvents::Names& DirectorEventNames() const { return m_directorEventNames; }
-	std::vector<std::string> RefusedAttacks();
+	const EnemyAttackEvents::Names& GetDirectorEventNames() const { return m_directorEventNames; }
+	std::vector<std::string> GetRefusedAttacks();
 	bool HasController() const { return m_controller != nullptr; }
-	EnemyAIController& Ai() { return *m_controller; }
+	EnemyAIController& GetAi() { return *m_controller; }
 	bool StateParamOn(const char* paramId) const;
 	bool IsStateTimeline(const std::string& name) const;
 	void PlayStateTimeline(const std::string& name, bool restart);
@@ -163,20 +163,20 @@ public:
 	bool IsTimelineFinished() const;
 	bool AtPhaseLine() const { return m_phases.AtPhaseLine(IsDead()); }
 	void StartNextPhase();
-	int Phase() const { return m_phases.Phase(); }
+	int GetPhase() const { return m_phases.GetPhase(); }
 	void PlayCutsceneTimeline(const std::string& name, bool letGo);
 	void EmitLandingDust();
 	void ForceNextAttack(const std::string& timeline) { if (m_controller) m_controller->ForceNextAttack(timeline); }
 	void CycleRepeatAttack();
-	int RepeatAttackKey();
+	int GetRepeatAttackKey();
 	void DrawTuningUI();
-	const char* HeadlessStateName() const;
-	int HeadlessHp() const;
-	int HeadlessStagger() const;
-	float HeadlessFrame() const;
+	const char* GetHeadlessStateName() const;
+	int GetHeadlessHp() const;
+	int GetHeadlessStagger() const;
+	float GetHeadlessFrame() const;
 
 	void AimAtTarget(float yawOffsetDegrees) override { TurnTowardTarget(m_tracking.degreesPerFrame, yawOffsetDegrees); }
-	float WindUpYawOffset() const override { return m_tracking.windUpYawOffset; }
+	float GetWindUpYawOffset() const override { return m_tracking.windUpYawOffset; }
 	void KeepHeadTwist() override;
 	void TwistHead(float degrees) override;
 
@@ -196,10 +196,10 @@ private:
 	void UpdateCounterBoxes();
 	void StartReaction(HitReaction::Kind kind);
 	void EmitSlamRing(DirectX::XMFLOAT3 center);
-	float& SlamRadius();
+	float& GetSlamRadius();
 	void PostToDirector(const char* id, const std::string& name);
 	void TurnTowardTarget(float maxDegrees, float yawOffset = 0.0f);
-	float DistanceToTarget() const;
+	float GetDistanceToTarget() const;
 
 	BodyDef m_def;
 	bool m_loaded = false;
