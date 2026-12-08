@@ -40,24 +40,32 @@ flowchart TB
 
 ## One frame (`DemoScene::Update`)
 
+`Update` is a list of steps, one call per line; each step works on one system (S-13, D-208).
+
 ```mermaid
 sequenceDiagram
   participant D as DemoScene
-  participant A as ActorRuntime (player)
-  participant E as ActorBody (enemy)
+  participant A as ActorRuntime (each actor)
+  participant B as bodies (GameTime channels)
+  participant C as MainCamera
   participant ER as EventResolver
   participant SR as StatusResolver
   participant SD as ScenarioDirector
-  D->>A: UpdateActors: input → behavior → Task
-  D->>E: UpdateObjectsOnChannels: objects step on their GameTime channel
-  D->>D: ResolveWalls, camera
-  D->>ER: Resolve(colliders)
+  D->>D: UpdateTestTools: headless forced attack, look-dev, F1, repeat-attack key
+  D->>A: UpdateBehaviors: input → behavior → Task
+  D->>B: UpdateBodies: objects step on their GameTime channel
+  D->>D: ResolveArenaWalls: body push, arena walls
+  D->>C: UpdateCamera
+  D->>D: FadeBodiesNearCamera: mesh fades
+  D->>ER: ResolveHits: Resolve(colliders)
   ER-->>D: HitResults (each victim classifies its own hit)
-  D->>SR: Resolve(hits)
-  SR-->>D: StatusResults (HP, stagger, Rage written here only)
+  D->>SR: DecayMeters(actors), Resolve(hits)
+  SR-->>D: DamageEvents (HP, stagger, Rage written here only)
   D->>SD: Resolve(hits, damageEvents)
   SD->>SD: first matching cue row → actions on receivers
-  D->>D: Director.Update, HitMotion, VFX, particles, ScreenFx, HUD
+  D->>SD: UpdateDirector
+  D->>D: UpdateHitMotion, UpdateEffects (embers, aura, VFX, particles, ScreenFx, rage gauge)
+  D->>D: UpdateFlow, FinishTick (headless log line, scene change)
 ```
 
 Why this order: every hit of the tick is collected before anything is decided, so a trade or a counter never

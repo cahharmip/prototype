@@ -29,7 +29,7 @@ flowchart LR
 classDiagram
   class StatusResolver {
     Resolve(hits) DamageEvent[]
-    DecayMeters(bodies)
+    DecayMeters(actors)
   }
   class DamageEvent {
     attacker, victim, type

@@ -42,6 +42,15 @@ protected:
 		FadeToTitle
 	};
 
+	void UpdateTestTools();
+	void UpdateBodies(float realDeltaTime);
+	void UpdateCamera(float realDeltaTime);
+	void FadeBodiesNearCamera();
+	void ResolveHits();
+	void UpdateDirector(float realDeltaTime);
+	void UpdateHitMotion(float realDeltaTime);
+	void UpdateEffects(float realDeltaTime, float gameDeltaTime);
+	void FinishTick();
 	void UpdateFlow(float deltaTime);
 	CutscenePlayer m_cutscenes;
 	void SetUpCutscenes(ActorBody* enemy);
@@ -74,7 +83,8 @@ protected:
 	static constexpr const char* kPlayerActorId = "player";
 	std::vector<std::unique_ptr<ActorRuntime>> m_actors;
 	std::unique_ptr<ActorRuntime> m_enemyActor;
-	void UpdateActors(float realDeltaTime);
+	void UpdateBehaviors(float realDeltaTime);
+	std::vector<HitResult> m_hits;
 	GameObject* m_playerBody = nullptr;
 	std::function<void(bool scripted, DirectX::XMFLOAT3 move)> m_playerScript;
 	float PlayerHpRatio() const;
@@ -146,7 +156,7 @@ protected:
 	ArenaCollider ArenaColliderOf(const ActorRuntime& actor) const;
 	struct PushTouchedArena { bool player = false, enemy = false; };
 	PushTouchedArena ResolveBodyPush(float playerShare);
-	void ResolveWalls();
+	void ResolveArenaWalls();
 	float m_playerPushShare = 0.9f;
 
 };

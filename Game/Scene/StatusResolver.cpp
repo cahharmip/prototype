@@ -233,12 +233,22 @@ void StatusResolver::GainRage(GameObject* body, float amount, const StatWriteKey
 		Debug::Log(L"Status: " + Debug::ToWideString(r->ActorId()) + L" rage full (" + std::to_wstring((int)attrs->Max(slot)) + L")\n");
 }
 
-void StatusResolver::DecayMeters(const std::vector<GameObject*>& bodies)
+void StatusResolver::LogDamage(const DamageEvent& damage) const
+{
+	const IHitReceiver* r = dynamic_cast<const IHitReceiver*>(damage.victim);
+	if (r == nullptr) return;
+	Debug::Log(L"Status: " + Debug::ToWideString(r->ActorId()) + L" took " + std::to_wstring(damage.damage) + L", hp " + std::to_wstring((int)damage.hpBefore) + L" -> " + std::to_wstring((int)damage.hpAfter) +
+		(damage.died ? L", died" : L"") + L"\n");
+}
+
+void StatusResolver::DecayMeters(const std::vector<std::unique_ptr<ActorRuntime>>& actors)
 {
 	if (!m_loaded) return;
 	const StatWriteKey key;
-	for (GameObject* body : bodies)
+	for (const std::unique_ptr<ActorRuntime>& actor : actors)
 	{
+		GameObject* body = actor->body;
+		if (body == nullptr) continue;
 		IHitReceiver* r = dynamic_cast<IHitReceiver*>(body);
 		ActorStats* attrs = r != nullptr ? r->Stats() : nullptr;
 		const EffectSet* effects = r != nullptr ? r->Effects() : nullptr;
@@ -346,5 +356,6 @@ std::vector<DamageEvent> StatusResolver::Resolve(const std::vector<HitResult>& h
 		GainRage(hit.victim, m_rage.onTaken[(int)hit.type], key);
 		results.push_back(result);
 	}
+	for (const DamageEvent& damage : results) LogDamage(damage);
 	return results;
 }

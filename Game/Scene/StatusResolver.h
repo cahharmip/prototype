@@ -31,7 +31,7 @@ public:
 	void SetEventBus(EventBus* bus) { m_eventBus = bus; }
 	bool CheckActors(const std::vector<std::unique_ptr<ActorRuntime>>& actors);
 	std::vector<DamageEvent> Resolve(const std::vector<HitResult>& hits);
-	void DecayMeters(const std::vector<GameObject*>& bodies);
+	void DecayMeters(const std::vector<std::unique_ptr<ActorRuntime>>& actors);
 	void RefillHp(GameObject* body) const;
 	const std::string& RageStat() const { return m_rage.stat; }
 	const std::string& ModeEffectTag() const { return m_rage.modeEffectTag; }
@@ -66,6 +66,7 @@ private:
 	};
 	bool InMode(GameObject* body) const;
 	void GainRage(GameObject* body, float amount, const StatWriteKey& key) const;
+	void LogDamage(const DamageEvent& damage) const;
 
 	bool m_loaded = false;
 	EventBus* m_eventBus = nullptr;

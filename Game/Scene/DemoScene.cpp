@@ -27,7 +27,6 @@
 #include <algorithm>
 #include <cmath>
 
-static std::string s_headlessHits;
 static std::string s_headlessWhyNot;
 static std::string HeadlessPlayerJson(GameObject* body, const std::vector<std::unique_ptr<ActorRuntime>>& actors)
 {
@@ -56,7 +55,19 @@ static std::string HeadlessPlayerJson(GameObject* body, const std::vector<std::u
 		state, pp.x, pp.y, pp.z, body->transform->GetRotation().y, hp, tl != nullptr ? tl->CurrentFrame() : 0.0f, action, a != nullptr ? a->input.SlotFramesLeft() : 0);
 	return s + rage + (effects.empty() ? std::string() : ",\"effects\":{" + effects + "}") + "}";
 }
-static void HeadlessLogTick(const std::string& player, ActorBody* e)
+static std::string HeadlessHitsJson(const std::vector<HitResult>& hits, GameObject* playerBody, ActorBody* enemy)
+{
+	static const char* kHit[] = { "None", "Normal", "Absorbed", "Counter", "PerfectDodge" };
+	std::string text;
+	for (const HitResult& r : hits)
+	{
+		if (r.type == HitType::None) continue;
+		const char* victim = r.victim == playerBody && playerBody != nullptr ? "Player" : r.victim == enemy ? "Enemy" : "Other";
+		text += std::string(text.empty() ? "\"" : ",\"") + kHit[(int)r.type] + ":" + victim + "\"";
+	}
+	return text;
+}
+static void HeadlessLogTick(const std::string& player, const std::string& hits, ActorBody* e)
 {
 	char enemy[512] = "null";
 	if (e != nullptr)
@@ -67,7 +78,7 @@ static void HeadlessLogTick(const std::string& player, ActorBody* e)
 	}
 	char line[1024];
 	snprintf(line, sizeof(line), "{\"tick\":%d,\"input\":[%s],\"player\":%s,\"enemy\":%s,\"timescale\":%.4f,\"hits\":[%s]",
-		Headless::Tick(), Headless::PressedText().c_str(), player.c_str(), enemy, GameTime::GetTimeScale(), s_headlessHits.c_str());
+		Headless::Tick(), Headless::PressedText().c_str(), player.c_str(), enemy, GameTime::GetTimeScale(), hits.c_str());
 	const std::string whyNot = s_headlessWhyNot.empty() ? std::string() : ",\"whynot\":[" + s_headlessWhyNot + "]";
 	Headless::WriteLine(line + whyNot + "}");
 }
@@ -81,6 +92,7 @@ void DemoScene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Rendere
 	m_renderer = renderer;
 	m_HitboxDebugRenderer.Init(device, L"Engine/Shader/");
 	m_particles.Init(device, L"Engine/Shader/");
+	m_particles.emissive = m_tune.hitVfx.sparkEmissive;
 	m_vfx.Init(device, &m_particles, "Game/Assets/Vfx/");
 	m_main_camera = std::make_unique<MainCamera>();
 	m_main_camera->Init(device);
@@ -221,8 +233,24 @@ void DemoScene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Rendere
 
 void DemoScene::Update(uint64_t deltaTime)
 {
-	float dT_f = deltaTime / 1000000.0f;
-	s_headlessHits.clear();
+	const float realDeltaTime = deltaTime / 1000000.0f;
+	UpdateTestTools();
+	const float gameDeltaTime = realDeltaTime * GameTime::GetTimeScale();
+	UpdateBehaviors(realDeltaTime);
+	UpdateBodies(realDeltaTime);
+	ResolveArenaWalls();
+	UpdateCamera(realDeltaTime);
+	FadeBodiesNearCamera();
+	ResolveHits();
+	UpdateDirector(realDeltaTime);
+	UpdateHitMotion(realDeltaTime);
+	UpdateEffects(realDeltaTime, gameDeltaTime);
+	UpdateFlow(realDeltaTime);
+	FinishTick();
+}
+
+void DemoScene::UpdateTestTools()
+{
 	s_headlessWhyNot.clear();
 	if (Headless::Active())
 	{
@@ -230,61 +258,66 @@ void DemoScene::Update(uint64_t deltaTime)
 		if (!forced.empty() && m_enemyPtr != nullptr) m_enemyPtr->ForceNextAttack(forced);
 	}
 	if (m_lookDev) UpdateLookDev();
-	float gameDt = dT_f * GameTime::GetTimeScale();
-	UpdateActors(dT_f);
-	UpdateObjectsOnChannels(dT_f); 
-	ResolveWalls(); 
+	if (InputManager::Get().IsKeyPressed(VK_F1)) ImGuiLayer::Get().ToggleDebug();
+	if (const int key = m_enemyPtr != nullptr ? m_enemyPtr->RepeatAttackKey() : -1; key >= 0 && InputManager::Get().IsKeyPressed(key)) m_enemyPtr->CycleRepeatAttack();
+}
+
+void DemoScene::UpdateBodies(float realDeltaTime)
+{
+	UpdateObjectsOnChannels(realDeltaTime);
+}
+
+void DemoScene::UpdateCamera(float realDeltaTime)
+{
 	bool roaring = m_enemyPtr != nullptr && m_enemyPtr->IsRoaring();
 	if (roaring && !m_enemyWasRoaring && m_flow == Flow::Playing)
 		m_main_camera->Shake(2.0f, m_fightRoarShakeAmplitude, 0.6f, m_roarShakeRampIn);
 	m_enemyWasRoaring = roaring;
 	m_main_camera->SetEnemyBody(m_enemyArenaCollider.radius, m_enemyArenaCollider.height);
 	m_main_camera->SetAspect(m_height > 0 ? (float)m_width / (float)m_height : 1.0f);
-	m_main_camera->Update(dT_f);
+	m_main_camera->Update(realDeltaTime);
+}
+
+void DemoScene::FadeBodiesNearCamera()
+{
 	if (MeshRenderer* mesh = m_playerBody != nullptr ? m_playerBody->GetComponent<MeshRenderer>() : nullptr)
 		mesh->SetFade(m_main_camera->OcclusionFade(m_playerBody->transform->GetPosition(), m_playerArenaCollider.radius, m_playerArenaCollider.height));
 	if (m_enemyPtr != nullptr && m_enemyPtr->GetLookMesh()) m_enemyPtr->GetLookMesh()->SetFade(m_main_camera->OcclusionFade(m_enemyPtr->transform->GetPosition(), m_enemyArenaCollider.radius, m_enemyArenaCollider.height));
+}
 
-	const std::vector<HitResult> hits = EventResolver::Resolve(GetComponents<Collider>());
-	{
-		std::vector<GameObject*> bodies;
-		for (const auto& actor : m_actors) if (actor->body != nullptr) bodies.push_back(actor->body);
-		m_status.DecayMeters(bodies);
-	}
-	const std::vector<DamageEvent> damageEvents = m_status.Resolve(hits);
-	for (const DamageEvent& v : damageEvents)
-		if (v.victim != nullptr && v.victim == m_playerBody)
-			Debug::Log(L"Status: player took " + std::to_wstring(v.damage) + L", hp " + std::to_wstring((int)v.hpBefore) + L" -> " + std::to_wstring((int)v.hpAfter) +
-				(v.died ? L", died" : L"") + L"\n");
-	m_director.Resolve(hits, damageEvents);
-	for (const HitResult& r : hits)
-	{
-		static const char* kHit[] = { "None", "Normal", "Absorbed", "Counter", "PerfectDodge" };
-		if (r.type == HitType::None) continue;
-		const char* victim = r.victim == m_playerBody && m_playerBody != nullptr ? "Player" : r.victim == m_enemyPtr ? "Enemy" : "Other";
-		s_headlessHits += std::string(s_headlessHits.empty() ? "\"" : ",\"") + kHit[(int)r.type] + ":" + victim + "\"";
-	}
-	m_director.Update(dT_f);
+void DemoScene::ResolveHits()
+{
+	m_hits = EventResolver::Resolve(GetComponents<Collider>());
+	m_status.DecayMeters(m_actors);
+	const std::vector<DamageEvent> damageEvents = m_status.Resolve(m_hits);
+	m_director.Resolve(m_hits, damageEvents);
+}
+
+void DemoScene::UpdateDirector(float realDeltaTime)
+{
+	m_director.Update(realDeltaTime);
+}
+
+void DemoScene::UpdateHitMotion(float realDeltaTime)
+{
 	for (std::unique_ptr<GameObject>& obj : m_objects)
-		if (HitMotion* motion = obj->GetComponent<HitMotion>()) motion->Advance(dT_f, dT_f * GameTime::ScaleOf(obj.get()));
-	m_particles.emissive = m_tune.hitVfx.sparkEmissive;
-	UpdateEmbers(gameDt);
+		if (HitMotion* motion = obj->GetComponent<HitMotion>()) motion->Advance(realDeltaTime, realDeltaTime * GameTime::ScaleOf(obj.get()));
+}
+
+void DemoScene::UpdateEffects(float realDeltaTime, float gameDeltaTime)
+{
+	UpdateEmbers(gameDeltaTime);
 	m_aura.Update();
-	m_vfx.Update(gameDt);
-	m_particles.Update(gameDt, dT_f);
-	m_screenFx.Update(dT_f);
-	m_rageGauge.Update(dT_f);
+	m_vfx.Update(gameDeltaTime);
+	m_particles.Update(gameDeltaTime, realDeltaTime);
+	m_screenFx.Update(realDeltaTime);
+	m_rageGauge.Update(realDeltaTime);
+}
 
-	if (InputManager::Get().IsKeyPressed(VK_F1)) ImGuiLayer::Get().ToggleDebug();
-	if (const int key = m_enemyPtr != nullptr ? m_enemyPtr->RepeatAttackKey() : -1; key >= 0 && InputManager::Get().IsKeyPressed(key)) m_enemyPtr->CycleRepeatAttack();
-	UpdateFlow(dT_f);
-
-	if (Headless::Active()) HeadlessLogTick(HeadlessPlayerJson(m_playerBody, m_actors), m_enemyPtr);
-	if (!m_pendingScene.empty())
-	{
-		SceneManager::GetInstance().SetScene(m_pendingScene);
-		return;
-	}
+void DemoScene::FinishTick()
+{
+	if (Headless::Active()) HeadlessLogTick(HeadlessPlayerJson(m_playerBody, m_actors), HeadlessHitsJson(m_hits, m_playerBody, m_enemyPtr), m_enemyPtr);
+	if (!m_pendingScene.empty()) SceneManager::GetInstance().SetScene(m_pendingScene);
 }
 
 void DemoScene::UpdateFlow(float deltaTime)
@@ -571,6 +604,7 @@ void DemoScene::DrawLookFilesUI()
 std::string DemoScene::ReloadTuning()
 {
 	m_tune.Load();
+	m_particles.emissive = m_tune.hitVfx.sparkEmissive;
 	const std::vector<std::string> missing = m_director.MissingScreenProfiles();
 	if (missing.empty()) return "tuning reloaded";
 	std::wstring msg = L"TUNING RELOAD: " + std::to_wstring(missing.size()) + L" cues name a screen profile the file no longer has (they show nothing):\n";
@@ -721,7 +755,7 @@ DemoScene::PushTouchedArena DemoScene::ResolveBodyPush(float playerShare)
 	return touched;
 }
 
-void DemoScene::ResolveWalls()
+void DemoScene::ResolveArenaWalls()
 {
 	const PushTouchedArena touched = ResolveBodyPush(m_playerPushShare);
 	if (touched.player && !touched.enemy) ResolveBodyPush(0.0f);
@@ -751,6 +785,7 @@ void DemoScene::DrawDebugUI()
 	{
 		m_tune.embers.DrawUI();
 		m_tune.hitVfx.DrawUI();
+		m_particles.emissive = m_tune.hitVfx.sparkEmissive;
 	}
 	if (ImGui::CollapsingHeader("Intro"))
 	{
@@ -834,7 +869,7 @@ void DemoScene::Dispose()
 	m_director.Reset();
 }
 
-void DemoScene::UpdateActors(float realDeltaTime)
+void DemoScene::UpdateBehaviors(float realDeltaTime)
 {
 	const float world = GameTime::CurveScale();
 	for (std::unique_ptr<ActorRuntime>& actor : m_actors)
