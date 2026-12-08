@@ -6,8 +6,8 @@ every timeline it plays (`Timelines/enemy/*.timeline`: its attacks, and idle, de
 strafe_right, roar_once for its states) and its states are data: its states are the `behavior` of
 `enemy.actor.json`, the same runtime as the player's ([actor.md](actor.md)), driven by its
 AI controller's presses. The hurt and countered files play the body reactions with a `bodyReaction` bar
-([timeline.md](timeline.md)). Its Tasks drive its `ActorBody` (one with a `controller`). Until RF-4c-8b its actor is kept
-apart from the player's (`DemoScene::m_enemyActor`) and keeps its old update order (its body's `behaviorInBody`).
+([timeline.md](timeline.md)). Its Tasks drive its `ActorBody` (one with a `controller`). Since RF-4c-8b its actor is in
+`DemoScene::m_actors` with the player's and steps on the same path (`UpdateBehaviors`).
 
 ## States
 
@@ -57,8 +57,9 @@ state's rows ask for (`current: canRoar` …); the four reactions take it from a
 - **Who presses what:** its AI controller presses `engage` (held while it has a target), `roar`, `approach` and
   `strike` every tick (see Decisions below). Its body posts `Down`, `PhaseLeft` and `CounterReleased` on its own
   board every tick they hold (tick lifetime); "Staggered" is posted by its damage reactions (below).
-- **Where it steps:** inside its body's update (its body key `behaviorInBody`, until RF-4c-8b): between its animator and
-  its timelines, with the time its parts get (none while a Fury holds it), and its colliders before its pose.
+- **Where it steps:** in `UpdateBehaviors`, with the player, before any body updates (RF-4c-8b): both read the other's
+  position from last tick. Its body's damage reactions run first, in `BeforeBehavior`. Its body then updates its
+  components in the order they were added, so its colliders follow this tick's pose.
 - The Attacking state is two leaves (an OR is two states): after a run-in, or after a roar. Both are named Attacking.
 - **Its moves** (run forward, strafe round the target, turn toward it at most `Track deg/frame`) are `TargetMoves`
   (`Game/Actor/Body/TargetMoves.h`): body moves any actor's Tasks can use, every step through the one ArenaMover.
@@ -190,19 +191,17 @@ classDiagram
 
 ## One body tick (`ActorBody::Update`)
 
-A list of steps, one call per line, each on one part of the body (S-13, D-208). The two state params are read before the
-components update, because a body whose behavior runs inside it (`behaviorInBody`) can change state during that update.
+A list of steps, one call per line, each on one part of the body (S-13, D-208). The behavior already ran this tick
+(`UpdateBehaviors`); its damage reactions ran before it, in `BeforeBehavior`.
 
 ```mermaid
 sequenceDiagram
   participant B as ActorBody
-  participant D as DamageReactions
   participant F as TimelineFreezes
   participant C as components
   participant A as AttackBoxes
-  B->>D: ReadDamageSignals: this tick's damage signals → reactions
-  B->>B: read timeUnderFury, attackBoxesOff (the state's params at the tick's start)
-  B->>C: UpdateComponents(body time from the freezes)
+  B->>B: read timeUnderFury, attackBoxesOff (the state's params)
+  B->>C: GameObject::Update(body time from the freezes): pose, then colliders
   B->>F: UpdateFreezes: Fury / counter holds, a counter freeze that ran out ends
   B->>A: UpdateAttackBoxes: off while the state says so, a new attack per box opening
   B->>B: UpdateCounterBoxes, NeckTwist.Update, ApplyBodyReactions, AttackSet.Watch

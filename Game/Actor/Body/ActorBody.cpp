@@ -334,6 +334,7 @@ void ActorBody::AttachActor(ActorRuntime* actor)
 
 void ActorBody::BeforeBehavior(ActorRuntime& actor)
 {
+	ReadDamageSignals();
 	if (m_motor->IsScripted())
 	{
 		actor.input.ClearThisTick();

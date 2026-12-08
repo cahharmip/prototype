@@ -202,7 +202,6 @@ bool ActorBody::BindParts(std::vector<std::string>& problems)
 
 void ActorBody::Update(float deltaTime)
 {
-	ReadDamageSignals();
 	const bool getsTimeUnderFury = m_freezes.IsFuryFrozen() && StateParamOn("timeUnderFury");
 	const bool attackBoxesOff = StateParamOn("attackBoxesOff");
 	GameObject::Update(m_freezes.BodyTime(deltaTime, getsTimeUnderFury));
