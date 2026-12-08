@@ -142,7 +142,6 @@ bool ActorBody::ParseBody(const std::string& actorText, BodyDef& def, std::vecto
 	if (body.contains("moveAction")) text(body, "moveAction", def.moveAction, "body");
 	if (body.contains("centerBone")) text(body, "centerBone", def.centerBone, "body");
 	flag(body, "newAttackPerBoxOpening", def.newAttackPerBoxOpening, "body");
-	flag(body, "behaviorInBody", def.behaviorInBody, "body");
 	auto clips = body.find("clips");
 	if (clips == body.end() || !clips->is_array() || clips->empty()) problems.push_back("body: \"clips\" needs at least one clip");
 	else

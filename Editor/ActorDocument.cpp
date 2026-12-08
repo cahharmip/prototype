@@ -132,7 +132,7 @@ namespace ActorFormat
 	const std::vector<std::string>& EntryOrder(const std::string& list)
 	{
 		static const std::vector<std::string> body = { "model", "materials", "vertexShader", "scale", "yaw", "clips", "standClip",
-			"lockOnAction", "moveAction", "centerBone", "newAttackPerBoxOpening", "behaviorInBody", "colliders" };
+			"lockOnAction", "moveAction", "centerBone", "newAttackPerBoxOpening", "colliders" };
 		static const std::vector<std::string> clips = { "id", "file" };
 		static const std::vector<std::string> stats = { "id", "name", "unit", "min", "max", "default" };
 		static const std::vector<std::string> effects = { "id", "name", "tag", "durationFrames", "clock", "maxStacks", "modifiers" };

@@ -25,7 +25,6 @@
     "standClip": "roar",
     "centerBone": "mixamorig:Spine2",
     "newAttackPerBoxOpening": true,
-    "behaviorInBody": true,
     "colliders": [
       { "id": "hips", "shape": "capsule", "role": "hurt", "enabled": true, "radius": 0.9, "bone": "mixamorig:Hips", "halfHeight": 0.3, "axis": [0, 1, 0], "offset": [0, 10, 0] },
       { "id": "chest", "shape": "capsule", "role": "hurt", "enabled": true, "radius": 1.0, "bone": "mixamorig:Spine2", "halfHeight": 0.5, "axis": [0, 1, 0], "offset": [0, 15, 0] },

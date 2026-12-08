@@ -205,19 +205,13 @@ void ActorBody::Update(float deltaTime)
 	ReadDamageSignals();
 	const bool getsTimeUnderFury = m_freezes.IsFuryFrozen() && StateParamOn("timeUnderFury");
 	const bool attackBoxesOff = StateParamOn("attackBoxesOff");
-	UpdateComponents(m_freezes.BodyTime(deltaTime, getsTimeUnderFury));
+	GameObject::Update(m_freezes.BodyTime(deltaTime, getsTimeUnderFury));
 	UpdateFreezes(getsTimeUnderFury);
 	UpdateAttackBoxes(attackBoxesOff);
 	UpdateCounterBoxes();
 	m_neck.Update(*m_skeleton, deltaTime);
 	ApplyBodyReactions(deltaTime);
 	m_attackSet.Watch();
-}
-
-void ActorBody::UpdateComponents(float bodyTime)
-{
-	if (m_def.behaviorInBody) UpdateComponentsInOldOrder(bodyTime);
-	else GameObject::Update(bodyTime);
 }
 
 void ActorBody::UpdateFreezes(bool getsTimeUnderFury)
@@ -231,19 +225,6 @@ void ActorBody::UpdateAttackBoxes(bool boxesOff)
 		for (BaseCollider* box : m_attackBoxes.Boxes()) box->SetEnable(false);
 	if (m_def.newAttackPerBoxOpening)
 		m_attackBoxes.AfterTimeline([this](BaseCollider& box) { if (&box == m_slamHitbox) EmitSlamRing(m_slamHitbox->GetCenterPosition()); });
-}
-
-void ActorBody::UpdateComponentsInOldOrder(float deltaTime)
-{
-	m_mesh->Update(deltaTime);
-	m_collider->Update(deltaTime);
-	m_skeleton->Update(deltaTime);
-	m_animator->Update(deltaTime);
-	if (m_actor != nullptr) m_actor->Tick(nullptr, false, ClockSteps{}, deltaTime);
-	m_playlist->Update(deltaTime);
-	GetComponent<HitMotion>()->Update(deltaTime);
-	GetComponent<ArenaMover>()->Update(deltaTime);
-	m_motor->Update(deltaTime);
 }
 
 void ActorBody::ReadDamageSignals()

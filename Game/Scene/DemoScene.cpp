@@ -193,7 +193,7 @@ void DemoScene::SpawnActors(ID3D11Device* device)
 		m_enemy->transform->SetScale(scale, scale, scale);
 		m_enemy->transform->SetPosition(5.0f, 0.0f, 5.0f);
 		m_enemyArenaCollider = ArenaColliderOf(*spawner.enemyActor);
-		m_enemyActor = std::move(spawner.enemyActor);
+		m_actors.push_back(std::move(spawner.enemyActor));
 		m_enemy->GetComponent<ArenaMover>()->SetArena(&m_arenaPtr->GetCollision(), &m_tune.stage, &m_enemyArenaCollider);
 		m_enemyPtr = m_enemy.get();
 		m_objects.push_back(std::move(m_enemy));
@@ -219,7 +219,6 @@ void DemoScene::ConnectEnemy()
 	if (!m_lookDev) m_enemyPtr->SetTarget(m_playerBody);
 	m_enemyPtr->SetParticles(&m_particles);
 	m_enemyPtr->SetDirectorInbox(&m_director.Inbox());
-	if (m_enemyActor != nullptr) m_enemyActor->directorInbox = &m_director.Inbox();
 }
 
 void DemoScene::InitDirector()
@@ -887,7 +886,6 @@ void DemoScene::Dispose()
 	m_playerScript = nullptr;
 	m_hudGauges.Clear();
 	m_actors.clear();
-	m_enemyActor.reset();
 	m_enemyPtr = nullptr;
 	m_arenaPtr = nullptr;
 	m_director.SetCamera(nullptr);
@@ -925,7 +923,6 @@ float DemoScene::PlayerHpRatio() const
 
 GameObject* DemoScene::FindActorBody(const std::string& actorId) const
 {
-	if (actorId == ActorSpawner::kEnemyActorId) return m_enemyPtr;
 	for (const std::unique_ptr<ActorRuntime>& actor : m_actors) if (actor->id == actorId) return actor->body;
 	return nullptr;
 }

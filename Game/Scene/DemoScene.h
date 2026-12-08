@@ -90,7 +90,6 @@ protected:
 	static constexpr const char* kCameraPath = "Game/Assets/Tuning/camera.json";
 	static constexpr const char* kPlayerActorId = "player";
 	std::vector<std::unique_ptr<ActorRuntime>> m_actors;
-	std::unique_ptr<ActorRuntime> m_enemyActor;
 	void UpdateBehaviors(float realDeltaTime);
 	std::vector<HitResult> m_hits;
 	GameObject* m_playerBody = nullptr;
