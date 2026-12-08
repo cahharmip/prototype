@@ -405,9 +405,9 @@ void ActorTab::DrawActorList(ImVec2 size)
 			ImGui::PushID(i);
 			const bool selected = i == Current();
 			if (d.refused) ImGui::PushStyleColor(ImGuiCol_Text, EditorStyle::kBad);
-			if (ImGui::Selectable(d.Id().c_str(), selected, ImGuiSelectableFlags_SpanAllColumns | ImGuiSelectableFlags_AllowDoubleClick, ImVec2(0, ImGui::GetFrameHeight())))
+			if (ImGui::Selectable(d.GetId().c_str(), selected, ImGuiSelectableFlags_SpanAllColumns | ImGuiSelectableFlags_AllowDoubleClick, ImVec2(0, ImGui::GetFrameHeight())))
 			{
-				Select(d.Id());
+				Select(d.GetId());
 				if (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left) && !d.refused)
 				{
 					m_renaming = i;
@@ -468,7 +468,7 @@ void ActorTab::DrawParts(int a, ImVec2, Goto& go)
 	ImGui::TextUnformatted(d.Name().c_str());
 	ImGui::PopFont();
 	ImGui::PushStyleColor(ImGuiCol_Text, EditorStyle::kTextMuted);
-	ImGui::Text("ID  %s     %s", d.Id().c_str(), d.path.c_str());
+	ImGui::Text("ID  %s     %s", d.GetId().c_str(), d.path.c_str());
 	ImGui::PopStyleColor();
 	ImGui::Dummy(ImVec2(0, 2));
 	if (d.refused) { DrawRefused(d); return; }
@@ -1172,7 +1172,7 @@ void ActorTab::DrawAddActor()
 	if (EditorStyle::AccentButton("Add", ImVec2(110, 0)) || (enter && m_addActorName[0] != '\0'))
 	{
 		const int i = m_ws->AddActor(m_addActorName);
-		Select(m_ws->At(i).Id());
+		Select(m_ws->At(i).GetId());
 		ImGui::CloseCurrentPopup();
 	}
 	ImGui::EndDisabled();
@@ -1243,7 +1243,7 @@ void ActorTab::ImportFbx(int a)
 {
 	std::string fbx;
 	if (!FbxImport::PickFbx(fbx)) return;
-	const std::string actorId = m_ws->At(a).Id();
+	const std::string actorId = m_ws->At(a).GetId();
 	const std::string anim = FbxImport::AnimPathFor(actorId, fbx);
 	std::string message;
 	if (!FbxImport::ConvertAnimation(fbx, anim, m_importInPlace, message))

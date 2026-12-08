@@ -61,7 +61,7 @@ namespace
 		{
 			const int decl = m_actor != nullptr ? m_actor->FindSignalDecl(m_tuning.releaseSignal) : -1;
 			if (decl >= 0)
-				m_actor->PostToDirector(m_actor->MakeSignal(decl, { m_actor->Body(), nullptr, {}, 0.0f }));
+				m_actor->PostToDirector(m_actor->MakeSignal(decl, { m_actor->GetBody(), nullptr, {}, 0.0f }));
 		}
 
 		struct Tuning

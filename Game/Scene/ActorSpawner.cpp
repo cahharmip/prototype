@@ -20,10 +20,10 @@ void ActorSpawner::Run(ID3D11Device* device, const std::vector<std::string>& ext
 	std::vector<std::unique_ptr<Actor>> actors = LoadActorFolder(kActorsFolder, ctx, &refused);
 	for (std::unique_ptr<Actor>& actor : actors)
 	{
-		if (actor->Id() == kEnemyActorId) { enemyActor = std::move(actor); continue; }
-		RefusedActorFile refusal(actor->File());
+		if (actor->GetId() == kEnemyActorId) { enemyActor = std::move(actor); continue; }
+		RefusedActorFile refusal(actor->GetFile());
 		std::unique_ptr<ActorBody> body = std::make_unique<ActorBody>();
-		if (body->Load(actor->File(), refusal.problems))
+		if (body->Load(actor->GetFile(), refusal.problems))
 		{
 			if (device != nullptr) body->Init(device);
 			else body->Assemble();
@@ -42,9 +42,9 @@ void ActorSpawner::Run(ID3D11Device* device, const std::vector<std::string>& ext
 	}
 	if (enemyActor != nullptr)
 	{
-		RefusedActorFile refusal(enemyActor->File());
+		RefusedActorFile refusal(enemyActor->GetFile());
 		enemy = std::make_unique<ActorBody>();
-		if (enemy->Load(enemyActor->File(), refusal.problems))
+		if (enemy->Load(enemyActor->GetFile(), refusal.problems))
 		{
 			enemy->AttachActor(enemyActor.get());
 			enemy->BindParts(refusal.problems);

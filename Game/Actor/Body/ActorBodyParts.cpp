@@ -146,7 +146,7 @@ void ActorBody::AssembleParts()
 	m_timelineBindings.reactions.clear = [this] { m_skeleton->ClearBoneOffsets(); };
 	for (const std::string& name : m_stateTimelines) m_playlist->AddTimeline(LoadStateTimeline(name), name);
 
-	const std::string actorId = m_actor != nullptr ? m_actor->Id() : std::string();
+	const std::string actorId = m_actor != nullptr ? m_actor->GetId() : std::string();
 	AttackSet* attackSet = GetComponent<AttackSet>();
 	attackSet->Load(actorId, m_attackNames, m_timelineBindings, *m_playlist, [this](const char* id, const std::string& name) { PostToDirector(id, name); });
 	m_directorEventNames = attackSet->StepNames();
@@ -163,7 +163,7 @@ void ActorBody::AssembleParts()
 
 Timeline* ActorBody::LoadStateTimeline(const std::string& name)
 {
-	const std::string actorId = m_actor != nullptr ? m_actor->Id() : std::string();
+	const std::string actorId = m_actor != nullptr ? m_actor->GetId() : std::string();
 	TimelineFile::Doc doc;
 	Timeline* timeline = TimelineFile::Load(ActorTimelines::PathOf(actorId, name), m_timelineBindings, doc);
 	if (timeline != nullptr) return timeline;
@@ -186,12 +186,12 @@ bool ActorBody::BindParts(std::vector<std::string>& problems)
 	}
 	if (m_controller != nullptr)
 	{
-		m_controller->BindActions(actor.Input(), problems);
-		actor.SetController([this](Actor& self) { m_controller->PressActions(self.Input(), m_target != nullptr, DistanceToTarget()); });
+		m_controller->BindActions(actor.GetInput(), problems);
+		actor.SetController([this](Actor& self) { m_controller->PressActions(self.GetInput(), m_target != nullptr, DistanceToTarget()); });
 		for (const char* id : { "hp", "stagger", "staggerMax" })
-			if (actor.Stats().Find(id) < 0) problems.push_back(std::string("stats: no \"") + id + "\" (its stagger gauge and HP)");
+			if (actor.GetStats().Find(id) < 0) problems.push_back(std::string("stats: no \"") + id + "\" (its stagger gauge and HP)");
 	}
-	if (!actor.DamageReactionRules().empty())
+	if (!actor.GetDamageReactionRules().empty())
 	{
 		DamageReactions::Body body;
 		body.startReaction = [this](HitReaction::Kind kind) { StartReaction(kind); };
@@ -231,12 +231,12 @@ void ActorBody::UpdateAttackBoxes(bool boxesOff)
 
 void ActorBody::ReadDamageSignals()
 {
-	if (m_actor == nullptr || m_actor->DamageReactionRules().empty()) return;
+	if (m_actor == nullptr || m_actor->GetDamageReactionRules().empty()) return;
 	const SignalBoard& board = m_actor->OpenSignals();
-	const std::wstring who = Debug::ToWideString(m_actor->Id().c_str());
-	const int hp = m_actor->Stats().Find(kHpStat);
+	const std::wstring who = Debug::ToWideString(m_actor->GetId().c_str());
+	const int hp = m_actor->GetStats().Find(kHpStat);
 	if (const Signal* damaged = board.Find(StatusResolver::kDamaged); damaged != nullptr && hp >= 0)
-		Debug::Log(who + L" : HP " + std::to_wstring((int)m_actor->Stats().Value(hp)) + L"/" + std::to_wstring((int)m_actor->Stats().Max(hp)) +
+		Debug::Log(who + L" : HP " + std::to_wstring((int)m_actor->GetStats().Value(hp)) + L"/" + std::to_wstring((int)m_actor->GetStats().Max(hp)) +
 			L" (-" + std::to_wstring((int)damaged->payload.value) + L")\n");
 	if (board.Has(StatusResolver::kDied)) Debug::Log(who + L" : dead\n");
 	m_damageReactions.Run(board);
@@ -283,7 +283,7 @@ bool ActorBody::IsStateTimeline(const std::string& name) const
 
 std::string ActorBody::AttackTag() const
 {
-	if (m_controller != nullptr && m_actor != nullptr) return m_actor->Id() + "." + m_pendingAttack;
+	if (m_controller != nullptr && m_actor != nullptr) return m_actor->GetId() + "." + m_pendingAttack;
 	return m_attackTag;
 }
 
@@ -409,10 +409,10 @@ void ActorBody::DrawTuningUI()
 			ImGui::Text("Counter box: %s", m_colliders[i]->IsEnabled() ? "on" : "off");
 			break;
 		}
-	if (m_actor != nullptr && m_actor->Stats().Find("stagger") >= 0 && m_actor->Stats().Find("staggerMax") >= 0)
+	if (m_actor != nullptr && m_actor->GetStats().Find("stagger") >= 0 && m_actor->GetStats().Find("staggerMax") >= 0)
 	{
 		ImGui::SeparatorText("Stagger");
-		ImGui::Text("Points %.0f / %.0f", m_actor->Stats().Value(m_actor->Stats().Find("stagger")), m_actor->Stats().Value(m_actor->Stats().Find("staggerMax")));
+		ImGui::Text("Points %.0f / %.0f", m_actor->GetStats().Value(m_actor->GetStats().Find("stagger")), m_actor->GetStats().Value(m_actor->GetStats().Find("staggerMax")));
 	}
 	if (m_hasReactions)
 	{
@@ -423,12 +423,12 @@ void ActorBody::DrawTuningUI()
 
 const char* ActorBody::HeadlessStateName() const
 {
-	const StateDef* state = m_actor != nullptr ? m_actor->CurrentState() : nullptr;
+	const StateDef* state = m_actor != nullptr ? m_actor->GetCurrentState() : nullptr;
 	return state != nullptr ? state->name.c_str() : "Idle";
 }
 
-int ActorBody::HeadlessHp() const { return m_actor != nullptr ? (int)m_actor->Stats().ValueOr(kHpStat, 0.0f) : 0; }
-int ActorBody::HeadlessStagger() const { return m_actor != nullptr ? (int)m_actor->Stats().ValueOr("stagger", 0.0f) : 0; }
+int ActorBody::HeadlessHp() const { return m_actor != nullptr ? (int)m_actor->GetStats().ValueOr(kHpStat, 0.0f) : 0; }
+int ActorBody::HeadlessStagger() const { return m_actor != nullptr ? (int)m_actor->GetStats().ValueOr("stagger", 0.0f) : 0; }
 float ActorBody::HeadlessFrame() const { return m_playlist->CurrentFrame(); }
 
 std::vector<std::string> ActorBody::RefusedAttacks()

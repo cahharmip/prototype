@@ -777,7 +777,7 @@ std::vector<std::unique_ptr<Actor>> LoadActorFolder(const std::string& folder, c
 		actors.push_back(std::move(actor));
 	}
 	std::wstring list;
-	for (const auto& a : actors) list += (list.empty() ? L" (" : L", ") + Debug::ToWideString(a->Id().c_str());
+	for (const auto& a : actors) list += (list.empty() ? L" (" : L", ") + Debug::ToWideString(a->GetId().c_str());
 	if (!list.empty()) list += L")";
 	Debug::Log(L"actors: " + std::to_wstring(actors.size()) + list + L" loaded from " + Debug::ToWideString(folder.c_str()) + L"\n");
 	return actors;

@@ -30,7 +30,7 @@ struct ActorDocument
 	bool dirty = false;
 
 	bool OnDisk() const { return !diskText.empty(); }
-	std::string Id() const;
+	std::string GetId() const;
 	std::string Name() const;
 };
 
@@ -49,7 +49,7 @@ public:
 
 	void Select(const std::string& actorId) { m_selectedId = actorId; KeepSelection(); }
 	int Selected() const { return Find(m_selectedId); }
-	std::string SelectedId() const { return Selected() >= 0 ? At(Selected()).Id() : std::string(); }
+	std::string SelectedId() const { return Selected() >= 0 ? At(Selected()).GetId() : std::string(); }
 
 	void Edit(int actor, const std::function<void(OrderedJson&)>& change);
 	bool CanUndo() const { return !m_undo.empty(); }

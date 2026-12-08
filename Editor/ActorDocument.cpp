@@ -175,7 +175,7 @@ namespace ActorFormat
 	}
 }
 
-std::string ActorDocument::Id() const
+std::string ActorDocument::GetId() const
 {
 	if (doc.is_object() && doc.contains("id") && doc["id"].is_string()) return doc["id"].get<std::string>();
 	return std::filesystem::path(path).filename().string();
@@ -255,17 +255,17 @@ void ActorWorkspace::LoadFolder(const std::string& folder)
 	}
 	for (size_t i = 0; i < m_docs.size(); ++i)
 		for (size_t k = 0; k < m_docs.size(); ++k)
-			if (i != k && !m_docs[i].doc.is_null() && m_docs[i].Id() == m_docs[k].Id())
+			if (i != k && !m_docs[i].doc.is_null() && m_docs[i].GetId() == m_docs[k].GetId())
 			{
 				m_docs[i].refused = true;
-				m_docs[i].problems.push_back("id \"" + m_docs[i].Id() + "\" is also used by " + m_docs[k].path);
+				m_docs[i].problems.push_back("id \"" + m_docs[i].GetId() + "\" is also used by " + m_docs[k].path);
 			}
 	KeepSelection();
 }
 
 int ActorWorkspace::Find(const std::string& id) const
 {
-	for (size_t i = 0; i < m_docs.size(); ++i) if (m_docs[i].Id() == id) return (int)i;
+	for (size_t i = 0; i < m_docs.size(); ++i) if (m_docs[i].GetId() == id) return (int)i;
 	return -1;
 }
 
@@ -295,7 +295,7 @@ void ActorWorkspace::Undo()
 int ActorWorkspace::AddActor(const std::string& displayName)
 {
 	std::vector<std::string> taken;
-	for (const ActorDocument& d : m_docs) taken.push_back(d.Id());
+	for (const ActorDocument& d : m_docs) taken.push_back(d.GetId());
 	const std::string id = MakeId(displayName, taken);
 	m_undo.push_back(m_docs);
 	ActorDocument d;

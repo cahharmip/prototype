@@ -6,10 +6,10 @@ void DamageReactions::Bind(Actor& actor, const Body& body, std::vector<std::stri
 {
 	m_actor = &actor;
 	m_body = body;
-	m_kinds.assign(actor.DamageReactionRules().size(), -1);
-	for (size_t i = 0; i < actor.DamageReactionRules().size(); ++i)
+	m_kinds.assign(actor.GetDamageReactionRules().size(), -1);
+	for (size_t i = 0; i < actor.GetDamageReactionRules().size(); ++i)
 	{
-		const DamageReaction& entry = actor.DamageReactionRules()[i];
+		const DamageReaction& entry = actor.GetDamageReactionRules()[i];
 		const std::string where = "damageReactions[" + std::to_string(i) + "]";
 		if (!entry.reaction.empty())
 		{
@@ -25,11 +25,11 @@ void DamageReactions::Bind(Actor& actor, const Body& body, std::vector<std::stri
 void DamageReactions::Run(const SignalBoard& board)
 {
 	if (m_actor == nullptr) return;
-	for (size_t i = 0; i < m_actor->DamageReactionRules().size(); ++i)
+	for (size_t i = 0; i < m_actor->GetDamageReactionRules().size(); ++i)
 	{
-		const DamageReaction& entry = m_actor->DamageReactionRules()[i];
+		const DamageReaction& entry = m_actor->GetDamageReactionRules()[i];
 		if (!board.Has(entry.signal) || !m_actor->RowsHold(entry.when)) continue;
-		std::wstring log = Debug::ToWideString((m_actor->Id() + ": " + entry.signal).c_str());
+		std::wstring log = Debug::ToWideString((m_actor->GetId() + ": " + entry.signal).c_str());
 		if (entry.post >= 0)
 		{
 			m_actor->Post(m_actor->MakeSignal(entry.post));

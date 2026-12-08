@@ -321,12 +321,12 @@ void ActorBody::AttachActor(Actor* actor)
 {
 	m_actor = actor;
 	if (actor == nullptr) return;
-	m_moveAction = m_def.moveAction.empty() ? -1 : actor->Input().Find(m_def.moveAction);
-	m_lockOnAction = m_def.lockOnAction.empty() ? -1 : actor->Input().Find(m_def.lockOnAction);
-	if (!m_def.moveAction.empty() && (m_moveAction < 0 || !actor->Input().Defs()[m_moveAction].isAxis))
-		Debug::Log(L"ActorBody: \"" + Debug::ToWideString(m_def.moveAction.c_str()) + L"\" is not an axis input action of " + Debug::ToWideString(actor->Id().c_str()) + L": it never moves\n");
+	m_moveAction = m_def.moveAction.empty() ? -1 : actor->GetInput().Find(m_def.moveAction);
+	m_lockOnAction = m_def.lockOnAction.empty() ? -1 : actor->GetInput().Find(m_def.lockOnAction);
+	if (!m_def.moveAction.empty() && (m_moveAction < 0 || !actor->GetInput().Defs()[m_moveAction].isAxis))
+		Debug::Log(L"ActorBody: \"" + Debug::ToWideString(m_def.moveAction.c_str()) + L"\" is not an axis input action of " + Debug::ToWideString(actor->GetId().c_str()) + L": it never moves\n");
 	if (!m_def.lockOnAction.empty() && m_lockOnAction < 0)
-		Debug::Log(L"ActorBody: no input action \"" + Debug::ToWideString(m_def.lockOnAction.c_str()) + L"\" on " + Debug::ToWideString(actor->Id().c_str()) + L": lock-on never toggles\n");
+		Debug::Log(L"ActorBody: no input action \"" + Debug::ToWideString(m_def.lockOnAction.c_str()) + L"\" on " + Debug::ToWideString(actor->GetId().c_str()) + L": lock-on never toggles\n");
 	Actor::BodyHooks hooks;
 	hooks.beforeBehavior = [this](Actor& self) { BeforeBehavior(self); };
 	hooks.bodyTime = [this](float deltaTime) { return m_freezes->BodyTime(deltaTime, m_freezes->IsFuryFrozen() && StateParamOn("timeUnderFury")); };
@@ -339,14 +339,14 @@ void ActorBody::BeforeBehavior(Actor& actor)
 	ReadDamageSignals();
 	if (m_motor->IsScripted())
 	{
-		actor.Input().ClearThisTick();
+		actor.GetInput().ClearThisTick();
 		const DirectX::XMFLOAT3 m = m_motor->ScriptedMove();
-		if (m_moveAction >= 0) actor.Input().InjectAxis(m_moveAction, { m.x, m.z });
+		if (m_moveAction >= 0) actor.GetInput().InjectAxis(m_moveAction, { m.x, m.z });
 		m_motor->ReadMove({});
 		return;
 	}
-	m_motor->ReadMove(m_moveAction >= 0 ? actor.Input().Axis(m_moveAction) : InputAxisValue{});
-	if (m_lockOnAction >= 0 && actor.Input().PressedNow(m_lockOnAction)) m_motor->ToggleLockOn();
+	m_motor->ReadMove(m_moveAction >= 0 ? actor.GetInput().Axis(m_moveAction) : InputAxisValue{});
+	if (m_lockOnAction >= 0 && actor.GetInput().PressedNow(m_lockOnAction)) m_motor->ToggleLockOn();
 	const bool holds[] = { IsDead(), m_phases.PhasesLeft() > 0, m_counterReleased };
 	for (size_t i = 0; i < m_bodySignals.size() && i < std::size(holds); ++i)
 		if (holds[i] && m_bodySignals[i] >= 0) actor.Post(actor.MakeSignal(m_bodySignals[i]));
@@ -354,7 +354,7 @@ void ActorBody::BeforeBehavior(Actor& actor)
 
 bool ActorBody::IsDead() const
 {
-	return m_actor != nullptr && m_actor->Stats().ValueOr(kHpStat, 1.0f) <= 0.0f;
+	return m_actor != nullptr && m_actor->GetStats().ValueOr(kHpStat, 1.0f) <= 0.0f;
 }
 
 HitResult ActorBody::ClassifyHit(const std::vector<HitInfo>& hits)
@@ -393,7 +393,7 @@ HitResult ActorBody::ClassifyHit(const std::vector<HitInfo>& hits)
 	result.type = HitTypeOf(hitClass.hitType);
 	result.staggerable = hitClass.staggerable;
 	static const wchar_t* kNames[] = { L"None", L"Normal", L"Absorbed", L"Counter", L"PerfectDodge" };
-	Debug::Log(L"Actor " + Debug::ToWideString(m_actor->Id().c_str()) + L": hit, " + kNames[(int)result.type] + L" (state " +
+	Debug::Log(L"Actor " + Debug::ToWideString(m_actor->GetId().c_str()) + L": hit, " + kNames[(int)result.type] + L" (state " +
 		Debug::ToWideString(StateName()) + L")\n");
 	return result;
 }
@@ -496,17 +496,17 @@ bool ActorBody::StrikePoint(DirectX::XMFLOAT3& out) const
 	return false;
 }
 
-ActorStats* ActorBody::Stats() { return m_actor != nullptr ? &m_actor->Stats() : nullptr; }
-const EffectSet* ActorBody::Effects() const { return m_actor != nullptr ? &m_actor->Effects() : nullptr; }
+ActorStats* ActorBody::Stats() { return m_actor != nullptr ? &m_actor->GetStats() : nullptr; }
+const EffectSet* ActorBody::Effects() const { return m_actor != nullptr ? &m_actor->GetEffects() : nullptr; }
 void ActorBody::PostSignal(const Signal& signal) { if (m_actor != nullptr) m_actor->Post(signal); }
 
 const char* ActorBody::StateName() const
 {
-	const StateDef* s = m_actor != nullptr ? m_actor->CurrentState() : nullptr;
+	const StateDef* s = m_actor != nullptr ? m_actor->GetCurrentState() : nullptr;
 	return s != nullptr ? s->id.c_str() : "-";
 }
 
-const char* ActorBody::ActorId() const { return m_actor != nullptr ? m_actor->Id().c_str() : ""; }
+const char* ActorBody::ActorId() const { return m_actor != nullptr ? m_actor->GetId().c_str() : ""; }
 
 DirectX::XMFLOAT3 ActorBody::BodyCenter() const
 {

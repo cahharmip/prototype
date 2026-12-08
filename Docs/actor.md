@@ -28,14 +28,14 @@ classDiagram
     -m_behaviorDef, m_behavior, m_signalDecls, m_effectDefs
     -m_hitRules, m_staggerConditions, m_damageReactions, m_counterBoxConditions
     -m_body, m_directorInbox, m_hooks, m_controller
-    +Id() Name() File()
-    +Stats() Input() Effects() const Modes() const ChooseMode(mode, option)
-    +Signals() OpenSignals() Post(signal) PostToDirector(signal) FindSignalDecl(id) MakeSignal(decl, payload)
-    +CurrentState() PreviousState() CurrentParamOn(id) RowsHold(rows)
+    +GetId() GetName() GetFile()
+    +GetStats() GetInput() GetEffects() const GetModes() const ChooseMode(mode, option)
+    +GetSignals() OpenSignals() Post(signal) PostToDirector(signal) FindSignalDecl(id) MakeSignal(decl, payload)
+    +GetCurrentState() GetPreviousState() CurrentParamOn(id) RowsHold(rows)
     +StartBehavior() BindTasks(problems) TraceBehavior(sink)
     +ClassifyHit(IncomingHit) HitClass
-    +HasCounterBoxRule() CounterBoxOn() DamageReactionRules()
-    +Body() AttachBody(body, hooks) DetachBody() SetController(f) SetDirectorInbox(inbox)
+    +HasCounterBoxRule() CounterBoxOn() GetDamageReactionRules()
+    +GetBody() AttachBody(body, hooks) DetachBody() SetController(f) SetDirectorInbox(inbox)
     +Tick(input, frozen, steps, dt)
   }
   class HitClass {

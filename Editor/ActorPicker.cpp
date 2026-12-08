@@ -15,10 +15,10 @@ bool ActorPicker(const char* id, const ActorWorkspace& workspace, float width, s
 			ImGui::PushID(i);
 			if (ImGui::Selectable((d.Name() + (d.dirty ? "  *" : "")).c_str(), i == selected) && i != selected)
 			{
-				chosen = d.Id();
+				chosen = d.GetId();
 				picked = true;
 			}
-			if (ImGui::IsItemHovered()) ImGui::SetTooltip("ID: %s", d.Id().c_str());
+			if (ImGui::IsItemHovered()) ImGui::SetTooltip("ID: %s", d.GetId().c_str());
 			ImGui::PopID();
 		}
 		ImGui::EndCombo();

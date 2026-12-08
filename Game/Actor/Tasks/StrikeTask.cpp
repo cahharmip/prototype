@@ -51,7 +51,7 @@ namespace
 		void Enter(TaskContext&) override
 		{
 			if (m_body == nullptr) return;
-			const bool chained = m_actor->PreviousState() == m_actor->CurrentState();
+			const bool chained = m_actor->GetPreviousState() == m_actor->GetCurrentState();
 			m_memory.leaping = !chained && WantsLeap();
 			if (m_memory.leaping)
 			{
@@ -90,7 +90,7 @@ namespace
 		}
 		void AddTimeline(Actor& actor, Strike& s, const std::string& key, std::vector<std::string>& problems)
 		{
-			s.timeline = m_timelines.Add(*m_body, actor.Id(), s.file, "strike." + s.file, key, problems);
+			s.timeline = m_timelines.Add(*m_body, actor.GetId(), s.file, "strike." + s.file, key, problems);
 			if (s.timeline >= 0 && TaskTimelines::FirstHitFrame(m_timelines.Doc(s.timeline)) < 0)
 				problems.push_back("tuning \"" + key + "\": \"" + s.file + "\" has no hitbox bar (the step-in lands on its first one)");
 		}

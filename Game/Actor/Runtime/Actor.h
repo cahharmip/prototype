@@ -95,19 +95,19 @@ public:
 		std::function<float(float)> bodyTime;
 	};
 
-	const std::string& Id() const { return m_id; }
-	const std::string& Name() const { return m_name; }
-	const std::string& File() const { return m_file; }
+	const std::string& GetId() const { return m_id; }
+	const std::string& GetName() const { return m_name; }
+	const std::string& GetFile() const { return m_file; }
 
-	ActorStats& Stats() { return m_stats; }
-	const ActorStats& Stats() const { return m_stats; }
-	const EffectSet& Effects() const { return m_effects; }
-	InputActionSet& Input() { return m_input; }
-	const InputActionSet& Input() const { return m_input; }
-	const ModeSet& Modes() const { return m_modes; }
+	ActorStats& GetStats() { return m_stats; }
+	const ActorStats& GetStats() const { return m_stats; }
+	const EffectSet& GetEffects() const { return m_effects; }
+	InputActionSet& GetInput() { return m_input; }
+	const InputActionSet& GetInput() const { return m_input; }
+	const ModeSet& GetModes() const { return m_modes; }
 	void ChooseMode(int mode, int option) { m_modes.Choose(mode, option); }
 
-	const SignalBoard& Signals() const { return m_signals; }
+	const SignalBoard& GetSignals() const { return m_signals; }
 	const SignalBoard& OpenSignals()
 	{
 		m_signals.BeginTick();
@@ -122,8 +122,8 @@ public:
 	void Post(const Signal& signal) { m_signals.Post(signal); }
 	void PostToDirector(const Signal& signal) { if (m_directorInbox != nullptr) m_directorInbox->Post(signal); }
 
-	const StateDef* CurrentState() const { return m_behavior.Current(); }
-	const StateDef* PreviousState() const { return m_behavior.Previous(); }
+	const StateDef* GetCurrentState() const { return m_behavior.Current(); }
+	const StateDef* GetPreviousState() const { return m_behavior.Previous(); }
 	bool CurrentParamOn(const std::string& paramId) const { return m_behavior.CurrentParamOn(paramId); }
 	bool RowsHold(const std::vector<RequireTag>& rows) const { return m_behavior.AllTrue(rows); }
 	void StartBehavior() { m_behavior.Start(); }
@@ -150,9 +150,9 @@ public:
 	}
 	bool HasCounterBoxRule() const { return !m_counterBoxConditions.empty(); }
 	bool CounterBoxOn() const { return m_behavior.AllTrue(m_counterBoxConditions); }
-	const std::vector<DamageReaction>& DamageReactionRules() const { return m_damageReactions; }
+	const std::vector<DamageReaction>& GetDamageReactionRules() const { return m_damageReactions; }
 
-	GameObject* Body() const { return m_body; }
+	GameObject* GetBody() const { return m_body; }
 	void AttachBody(GameObject* body, BodyHooks hooks)
 	{
 		m_body = body;

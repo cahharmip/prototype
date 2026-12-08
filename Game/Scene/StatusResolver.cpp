@@ -161,13 +161,13 @@ bool StatusResolver::CheckActors(const std::vector<std::unique_ptr<Actor>>& acto
 	bool hasMeter = false, hasMode = false;
 	for (const auto& actor : actors)
 	{
-		hasMeter |= actor->Stats().Find(m_rage.stat) >= 0;
-		for (const EffectDef& d : *actor->Effects().Defs())
+		hasMeter |= actor->GetStats().Find(m_rage.stat) >= 0;
+		for (const EffectDef& d : *actor->GetEffects().Defs())
 		{
 			if (d.tag != m_rage.modeEffectTag) continue;
 			hasMode = true;
 			if (d.durationFrames <= 0)
-				problems.push_back("rage.modeEffectTag \"" + m_rage.modeEffectTag + "\": " + actor->Id() + "'s effect " + d.id +
+				problems.push_back("rage.modeEffectTag \"" + m_rage.modeEffectTag + "\": " + actor->GetId() + "'s effect " + d.id +
 					" has no durationFrames (the meter drains with the mode's time left, so the mode needs a timer)");
 		}
 	}
@@ -247,7 +247,7 @@ void StatusResolver::DecayMeters(const std::vector<std::unique_ptr<Actor>>& acto
 	const StatWriteKey key;
 	for (const std::unique_ptr<Actor>& actor : actors)
 	{
-		GameObject* body = actor->Body();
+		GameObject* body = actor->GetBody();
 		if (body == nullptr) continue;
 		IHitReceiver* r = dynamic_cast<IHitReceiver*>(body);
 		ActorStats* attrs = r != nullptr ? r->Stats() : nullptr;

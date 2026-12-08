@@ -195,7 +195,7 @@ void TimelineTab::FollowSelection()
 {
 	DropGoneActors();
 	const int a = m_ws->Selected();
-	const std::string id = a >= 0 ? m_ws->At(a).Id() : std::string();
+	const std::string id = a >= 0 ? m_ws->At(a).GetId() : std::string();
 	const std::string file = a >= 0 && m_ws->At(a).OnDisk() ? m_ws->At(a).path : std::string();
 	if (m_followed && id == m_actorId)
 	{

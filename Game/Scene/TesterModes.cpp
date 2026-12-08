@@ -25,7 +25,7 @@ namespace
 	};
 	LabelLook s_look;
 
-	std::string Key(const Actor& a, const ModeDecl& m) { return a.Id() + "/" + m.id; }
+	std::string Key(const Actor& a, const ModeDecl& m) { return a.GetId() + "/" + m.id; }
 	std::wstring Wide(const std::string& s) { return Debug::ToWideString(s.c_str()); }
 	std::string Narrow(const std::wstring& s)
 	{
@@ -37,8 +37,8 @@ namespace
 
 	void Log(const Actor& a, int mode, const wchar_t* why)
 	{
-		const ModeDecl& m = a.Modes().Decls()[mode];
-		Debug::Log(L"Mode " + Wide(a.Id()) + L"." + Wide(m.id) + L" = " + Wide(a.Modes().Chosen(mode).id) + L" (" + why + L")\n");
+		const ModeDecl& m = a.GetModes().Decls()[mode];
+		Debug::Log(L"Mode " + Wide(a.GetId()) + L"." + Wide(m.id) + L" = " + Wide(a.GetModes().Chosen(mode).id) + L" (" + why + L")\n");
 	}
 
 	void LoadLook()
@@ -90,10 +90,10 @@ std::wstring TesterModes::Apply(std::vector<std::unique_ptr<Actor>>& actors)
 	std::map<std::string, std::string> flagOwner;
 	std::string picked;
 	for (auto& a : actors)
-		for (int i = 0; i < (int)a->Modes().Decls().size(); ++i)
+		for (int i = 0; i < (int)a->GetModes().Decls().size(); ++i)
 		{
-			const ModeDecl& m = a->Modes().Decls()[i];
-			const std::string who = a->Id() + "." + m.id;
+			const ModeDecl& m = a->GetModes().Decls()[i];
+			const std::string who = a->GetId() + "." + m.id;
 			if (Headless::Active())
 			{
 				if (m.headlessFlag.empty()) { Log(*a, i, L"default"); continue; }
@@ -130,31 +130,31 @@ std::wstring TesterModes::Apply(std::vector<std::unique_ptr<Actor>>& actors)
 
 void TesterModes::Switch(Actor& actor, int mode, int option)
 {
-	if (mode < 0 || mode >= (int)actor.Modes().Decls().size()) return;
-	const ModeDecl& m = actor.Modes().Decls()[mode];
+	if (mode < 0 || mode >= (int)actor.GetModes().Decls().size()) return;
+	const ModeDecl& m = actor.GetModes().Decls()[mode];
 	if (option < 0 || option >= (int)m.options.size()) return;
 	actor.ChooseMode(mode, option);
 	s_picked[Key(actor, m)] = m.options[option].id;
 	Log(actor, mode, L"switched by the tester");
 	if (Headless::Active())
-		Headless::WriteLine("{\"modes\":{\"" + actor.Id() + "." + m.id + "\":\"" + m.options[option].id + "\"},\"fromTick\":" + std::to_string(Headless::Tick()) + "}");
+		Headless::WriteLine("{\"modes\":{\"" + actor.GetId() + "." + m.id + "\":\"" + m.options[option].id + "\"},\"fromTick\":" + std::to_string(Headless::Tick()) + "}");
 }
 
 void TesterModes::DrawPanel(std::vector<std::unique_ptr<Actor>>& actors)
 {
 	bool any = false;
-	for (const auto& a : actors) any |= !a->Modes().Decls().empty();
+	for (const auto& a : actors) any |= !a->GetModes().Decls().empty();
 	if (!any || !ImGui::CollapsingHeader("Test modes", ImGuiTreeNodeFlags_DefaultOpen)) return;
 	for (auto& a : actors)
-		for (int i = 0; i < (int)a->Modes().Decls().size(); ++i)
+		for (int i = 0; i < (int)a->GetModes().Decls().size(); ++i)
 		{
-			const ModeDecl& m = a->Modes().Decls()[i];
+			const ModeDecl& m = a->GetModes().Decls()[i];
 			ImGui::PushID(Key(*a, m).c_str());
-			ImGui::TextUnformatted((a->Name() + ": " + m.name).c_str());
+			ImGui::TextUnformatted((a->GetName() + ": " + m.name).c_str());
 			for (int o = 0; o < (int)m.options.size(); ++o)
 			{
 				ImGui::SameLine();
-				if (ImGui::RadioButton(m.options[o].name.c_str(), a->Modes().Choice(i) == o) && a->Modes().Choice(i) != o) Switch(*a, i, o);
+				if (ImGui::RadioButton(m.options[o].name.c_str(), a->GetModes().Choice(i) == o) && a->GetModes().Choice(i) != o) Switch(*a, i, o);
 			}
 			ImGui::PopID();
 		}
@@ -165,9 +165,9 @@ void TesterModes::DrawLabel(ImDrawList* dl, ImFont* font, const ImVec2& barTopLe
 	if (!s_look.ok || ImGuiLayer::Get().IsDebugVisible()) return;
 	float y = barTopLeft.y - s_look.gapAboveBar;
 	for (const auto& a : actors)
-		for (int i = 0; i < (int)a->Modes().Decls().size(); ++i)
+		for (int i = 0; i < (int)a->GetModes().Decls().size(); ++i)
 		{
-			std::string text = a->Modes().Decls()[i].name + ": " + a->Modes().Chosen(i).name;
+			std::string text = a->GetModes().Decls()[i].name + ": " + a->GetModes().Chosen(i).name;
 			if (!s_look.hint.empty()) text += "   " + s_look.hint;
 			y -= font->CalcTextSizeA(s_look.size, FLT_MAX, 0.0f, text.c_str()).y;
 			const float o = s_look.shadowOffset;
