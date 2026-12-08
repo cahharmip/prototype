@@ -266,8 +266,8 @@ void Behavior::RunActions(const std::vector<DataAction>& actions)
 	{
 		switch (a.what)
 		{
-		case DataAction::Do::AddEffect: m_actor->m_effects.Add(a.index); break;
-		case DataAction::Do::RemoveEffect: m_actor->m_effects.Remove(a.index); break;
+		case DataAction::Do::AddEffect: m_effects->Add(a.index); break;
+		case DataAction::Do::RemoveEffect: m_effects->Remove(a.index); break;
 		case DataAction::Do::Post:
 		{
 			Signal e = m_actor->MakeSignal(a.index, { m_actor->GetBody(), nullptr, {}, 0.0f });
@@ -275,7 +275,7 @@ void Behavior::RunActions(const std::vector<DataAction>& actions)
 			else m_actor->Post(e);
 			break;
 		}
-		case DataAction::Do::Consume: m_actor->m_signals.Consume(a.id); break;
+		case DataAction::Do::Consume: m_board->Consume(a.id); break;
 		case DataAction::Do::SetParam: if (a.index >= 0 && a.index < (int)m_instance.GetSize()) m_instance.SetNumber(a.index, a.value); break;
 		case DataAction::Do::ClearInputBuffer: m_actor->GetInput().Consume(); break;
 		}

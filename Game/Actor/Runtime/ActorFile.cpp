@@ -92,7 +92,7 @@ namespace
 
 }
 
-struct ActorFileLoader
+struct Actor::FileLoader
 {
 	static void Begin(Actor& actor, const std::string& fileLabel)
 	{
@@ -720,11 +720,11 @@ std::unique_ptr<Actor> LoadActorText(const std::string& text, const std::string&
 	if (root.is_discarded()) { problems.push_back("not valid JSON"); return nullptr; }
 	RenamedIds::Check(root, problems);
 	auto actor = std::make_unique<Actor>();
-	ActorFileLoader::Begin(*actor, fileLabel);
-	ActorFileLoader loader{ Reader{ problems }, *actor, ctx };
+	Actor::FileLoader::Begin(*actor, fileLabel);
+	Actor::FileLoader loader{ Reader{ problems }, *actor, ctx };
 	loader.Read(root);
 	if (!problems.empty()) return nullptr;
-	ActorFileLoader::Finish(*actor);
+	Actor::FileLoader::Finish(*actor);
 	return actor;
 }
 

@@ -6,6 +6,8 @@
 #include <string>
 #include <vector>
 
+class EffectSet;
+
 class Actor;
 
 struct RequireTag
@@ -90,7 +92,13 @@ struct BehaviorDef
 class Behavior
 {
 public:
-	void Bind(Actor* actor, BehaviorDef* def) { m_actor = actor; m_def = def; }
+	void Bind(Actor* actor, BehaviorDef* def, SignalBoard* board, EffectSet* effects)
+	{
+		m_actor = actor;
+		m_def = def;
+		m_board = board;
+		m_effects = effects;
+	}
 	void BindTasks(std::vector<std::string>& problems);
 	bool Start();
 	void Tick(float deltaTime);
@@ -124,6 +132,8 @@ private:
 	void Trace(const StateDef& candidate, const std::string& why) const;
 
 	Actor* m_actor = nullptr;
+	SignalBoard* m_board = nullptr;
+	EffectSet* m_effects = nullptr;
 	BehaviorDef* m_def = nullptr;
 	ParamTable m_instance;
 	int m_current = -1;

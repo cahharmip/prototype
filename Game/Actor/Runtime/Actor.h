@@ -91,6 +91,8 @@ public:
 		std::string hitType;
 		bool staggerable = true;
 	};
+	struct FileLoader;
+
 	struct BodyHooks
 	{
 		std::function<void(Actor&)> beforeBehavior;
@@ -196,14 +198,11 @@ public:
 	}
 
 private:
-	friend class Behavior;
-	friend struct ActorFileLoader;
-
 	void Wire()
 	{
 		m_effects.SetDefs(&m_effectDefs);
 		m_stats.SetEffects(&m_effects);
-		m_behavior.Bind(this, &m_behaviorDef);
+		m_behavior.Bind(this, &m_behaviorDef, &m_signals, &m_effects);
 	}
 	void AnnounceEffectChanges(const std::vector<int>& stacksBefore)
 	{
