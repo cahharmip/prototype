@@ -74,6 +74,11 @@ private:
 	};
 
 	bool Matches(const Cue& cue, const HitResult& hit, const DamageEvent* damage) const;
+	void PlayHitCues(const std::vector<HitResult>& hits, const std::vector<DamageEvent>& damageEvents);
+	void PlaySignalCues();
+	void UpdateCounter(float realDeltaTime);
+	void UpdateDodge(float realDeltaTime);
+	void UpdateWorldSlow();
 	void Play(const Cue& cue, Context& ctx);
 	void PlayAction(const DirectorAction& action, Context& ctx);
 	DirectX::XMFLOAT3 ContactPoint(GameObject* attacker, GameObject* victim) const;

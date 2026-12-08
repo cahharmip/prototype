@@ -146,6 +146,19 @@ matching row decides; rows marked `also` play on top and never decide. Row order
 | sound | `sound.Play` | `Sound` |
 | fury | `target.FreezeForFury`, `target.EndFuryFreeze` | the enemy |
 
+One tick of the Director is two steps in `DemoScene::ResolveHits` / `UpdateDirector` (S-13):
+
+```mermaid
+sequenceDiagram
+  participant S as DemoScene
+  participant D as ScenarioDirector
+  S->>D: Resolve(hits, damageEvents)
+  D->>D: PlayHitCues: each hit, first matching row decides
+  D->>D: PlaySignalCues: each inbox signal, first matching row decides
+  S->>D: Update(realDeltaTime)
+  D->>D: UpdateCounter, UpdateDodge, UpdateWorldSlow (each asks for a time scale)
+```
+
 ## Game time (`Engine/Core/GameTime.h`)
 
 One time curve for the world plus a per-actor channel table: an actor on the table runs at 1× while the world

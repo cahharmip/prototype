@@ -187,6 +187,26 @@ classDiagram
   EnemyTask --> Enemy : drives
 ```
 
+## One body tick (`ActorBody::Update`)
+
+A list of steps, one call per line, each on one part of the body (S-13, D-208). The two state params are read before the
+components update, because a body whose behavior runs inside it (`behaviorInBody`) can change state during that update.
+
+```mermaid
+sequenceDiagram
+  participant B as ActorBody
+  participant D as DamageReactions
+  participant F as TimelineFreezes
+  participant C as components
+  participant A as AttackBoxes
+  B->>D: ReadDamageSignals: this tick's damage signals → reactions
+  B->>B: read timeUnderFury, attackBoxesOff (the state's params at the tick's start)
+  B->>C: UpdateComponents(body time from the freezes)
+  B->>F: UpdateFreezes: Fury / counter holds, a counter freeze that ran out ends
+  B->>A: UpdateAttackBoxes: off while the state says so, a new attack per box opening
+  B->>B: UpdateCounterBoxes, NeckTwist.Update, ApplyBodyReactions, AttackSet.Watch
+```
+
 ## Phases (its actor file's `phases`)
 
 HP 0 before the last phase is not death: the enemy enters its "PhaseBreak" state (hits stop counting, attack boxes off, the hurt

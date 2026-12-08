@@ -90,15 +90,47 @@ void DemoScene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Rendere
 	m_device = device;
 	m_context = context;
 	m_renderer = renderer;
+	m_look = &m_renderer->Look(kLookName);
 	m_HitboxDebugRenderer.Init(device, L"Engine/Shader/");
+	InitEffects(device);
+	InitCamera(device);
+	InitSkybox(device);
+	InitArena(device);
+	m_status.Load(ActorSpawner::kStatusPath);
+	SpawnActors(device);
+	m_status.CheckActors(m_actors);
+	ConnectCamera();
+	ConnectEnemy();
+	m_vfx.StopAll();
+	SetUpCutscenes();
+	InitDirector();
+	InitTestTools();
+	m_status.SetEventBus(&m_eventBus);
+	InitHud();
+	StartFlow();
+}
+
+void DemoScene::InitEffects(ID3D11Device* device)
+{
 	m_particles.Init(device, L"Engine/Shader/");
 	m_particles.emissive = m_tune.hitVfx.sparkEmissive;
 	m_vfx.Init(device, &m_particles, "Game/Assets/Vfx/");
+	m_screenFx.SetTuning(&m_tune.screen);
+	m_screenFx.Reset();
+	m_aura.SetVfx(&m_vfx);
+	m_aura.Load(kAuraPath);
+}
+
+void DemoScene::InitCamera(ID3D11Device* device)
+{
 	m_main_camera = std::make_unique<MainCamera>();
 	m_main_camera->Init(device);
 	m_main_camera->LoadTuning(kCameraPath);
 	m_camera = m_main_camera->GetComponent<CameraComponent>();
+}
 
+void DemoScene::InitSkybox(ID3D11Device* device)
+{
 	m_skybox = std::make_unique<Skybox>();
 	std::string skyFaces[6] = {
 		"Game/Assets/Texture/sky_17_2k/sky_17_cubemap_2k/px.png",
@@ -112,18 +144,23 @@ void DemoScene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Rendere
 	{
 		MessageBox(nullptr, L"Skybox: failed to load cubemap faces", L"Error", MB_OK);
 	}
+}
 
+void DemoScene::InitArena(ID3D11Device* device)
+{
 	m_arena = std::make_unique<Arena>();
 	m_arena->Init(device);
 	m_arenaPtr = m_arena.get();
 	m_objects.push_back(std::move(m_arena));
+}
 
+void DemoScene::SpawnActors(ID3D11Device* device)
+{
 	m_playerBody = nullptr;
 	m_playerScript = nullptr;
-	m_status.Load(ActorSpawner::kStatusPath);
+	m_enemyPtr = nullptr;
 	ActorSpawner spawner;
 	spawner.Build(device, m_status.DamageSignalIds());
-	ActorBody* playerBody = nullptr;
 	for (ActorSpawner::Member& member : spawner.members)
 	{
 		ActorBody* body = member.body.get();
@@ -135,22 +172,16 @@ void DemoScene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Rendere
 		member.actor->behavior.Start();
 		if (member.actor->id == kPlayerActorId)
 		{
-			playerBody = body;
+			m_playerBody = body;
 			m_playerArenaCollider = ArenaColliderOf(*member.actor);
 			body->GetComponent<ArenaMover>()->SetArena(&m_arenaPtr->GetCollision(), &m_tune.stage, &m_playerArenaCollider);
+			BodyMotor* motor = body->Motor();
+			m_playerScript = [motor](bool scripted, DirectX::XMFLOAT3 move) { motor->SetScripted(scripted, move); };
 		}
 		m_actors.push_back(std::move(member.actor));
 		m_objects.push_back(std::move(member.body));
 	}
-	m_playerBody = playerBody;
-	m_status.CheckActors(m_actors);
-	if (playerBody != nullptr)
-	{
-		BodyMotor* motor = playerBody->Motor();
-		m_playerScript = [motor](bool scripted, DirectX::XMFLOAT3 move) { motor->SetScripted(scripted, move); };
-	}
 
-	ActorBody* enemyPtr = nullptr;
 	if (spawner.enemyActor == nullptr) Debug::Log(L"DemoScene: no \"" + Debug::ToWideString(ActorSpawner::kEnemyActorId) + L"\" actor in " + Debug::ToWideString(ActorSpawner::kActorsFolder) + L": the fight has no enemy\n");
 	else if (spawner.enemy != nullptr)
 	{
@@ -164,71 +195,79 @@ void DemoScene::Init(ID3D11Device* device, ID3D11DeviceContext* context, Rendere
 		m_enemyArenaCollider = ArenaColliderOf(*spawner.enemyActor);
 		m_enemyActor = std::move(spawner.enemyActor);
 		m_enemy->GetComponent<ArenaMover>()->SetArena(&m_arenaPtr->GetCollision(), &m_tune.stage, &m_enemyArenaCollider);
-		enemyPtr = m_enemy.get();
+		m_enemyPtr = m_enemy.get();
 		m_objects.push_back(std::move(m_enemy));
 	}
+}
 
-	m_main_camera->SetTargets(m_playerBody, enemyPtr);
+void DemoScene::ConnectCamera()
+{
+	m_main_camera->SetTargets(m_playerBody, m_enemyPtr);
 	m_main_camera->SetCollisionWorld(&m_arenaPtr->GetCollision());
 	m_main_camera->SetEnemyBody(m_enemyArenaCollider.radius, m_enemyArenaCollider.height);
-	if (playerBody != nullptr)
+	if (ActorBody* player = dynamic_cast<ActorBody*>(m_playerBody))
 	{
-		BodyMotor* motor = playerBody->Motor();
-		motor->SetLockTarget(enemyPtr);
+		BodyMotor* motor = player->Motor();
+		motor->SetLockTarget(m_enemyPtr);
 		m_main_camera->SetLockSource([motor] { return motor->IsLockedOn(); });
 	}
-	if (enemyPtr != nullptr)
-	{
-		if (!m_lookDev) enemyPtr->SetTarget(m_playerBody);
-		enemyPtr->SetParticles(&m_particles);
-		enemyPtr->SetDirectorInbox(&m_director.Inbox());
-	}
-	m_vfx.StopAll();
+}
 
+void DemoScene::ConnectEnemy()
+{
+	if (m_enemyPtr == nullptr) return;
+	if (!m_lookDev) m_enemyPtr->SetTarget(m_playerBody);
+	m_enemyPtr->SetParticles(&m_particles);
+	m_enemyPtr->SetDirectorInbox(&m_director.Inbox());
+}
+
+void DemoScene::InitDirector()
+{
 	m_director.SetCamera(m_main_camera.get());
 	m_director.SetParticles(&m_particles);
 	m_director.SetVfx(&m_vfx, &m_tune.hitVfx);
-	m_screenFx.SetTuning(&m_tune.screen);
-	m_screenFx.Reset();
 	m_director.SetScreenFx(&m_screenFx);
-	m_aura.SetVfx(&m_vfx);
-	m_aura.Load(kAuraPath);
-	m_rageGauge.Load(kRageGaugePath);
 	m_director.SetAura(&m_aura);
-	m_director.SetEventNames(enemyPtr != nullptr ? enemyPtr->DirectorEventNames() : EnemyAttackEvents::Names{});
-	m_director.SetRefusedSources(enemyPtr != nullptr ? enemyPtr->RefusedAttacks() : ActorBody::AttackNamesOf(ActorSpawner::kEnemyActorId, std::string(ActorSpawner::kActorsFolder) + ActorSpawner::kEnemyActorId + ".actor.json"));
-	SetUpCutscenes(enemyPtr);
+	m_director.SetEventNames(m_enemyPtr != nullptr ? m_enemyPtr->DirectorEventNames() : EnemyAttackEvents::Names{});
+	m_director.SetRefusedSources(m_enemyPtr != nullptr ? m_enemyPtr->RefusedAttacks() : ActorBody::AttackNamesOf(ActorSpawner::kEnemyActorId, std::string(ActorSpawner::kActorsFolder) + ActorSpawner::kEnemyActorId + ".actor.json"));
 	m_director.SetCutscenes(&m_cutscenes);
 	m_director.Load(kDirectorPath);
 	m_director.Reset();
 	for (auto& actor : m_actors) actor->directorInbox = &m_director.Inbox();
+}
+
+void DemoScene::InitTestTools()
+{
 	Headless::RefuseFlagProblems(TesterModes::Apply(m_actors));
 	if (Headless::TraceOn())
 		for (auto& actor : m_actors) { actor->behavior.SetTrace(true); actor->behavior.SetTraceSink(&s_headlessWhyNot); }
+	m_lookTick = 0;
+	if (m_lookDev && !ImGuiLayer::Get().IsDebugVisible()) ImGuiLayer::Get().ToggleDebug();
+}
 
-	m_enemyPtr = enemyPtr;
-	m_status.SetEventBus(&m_eventBus);
+void DemoScene::InitHud()
+{
+	m_rageGauge.Load(kRageGaugePath);
 	m_hudGauges.Load(kHudPath);
 	m_hudGauges.Build(m_eventBus, [this](const std::string& actorId) { return FindActorBody(actorId); });
+}
+
+void DemoScene::StartFlow()
+{
 	m_flow = Flow::Playing;
 	m_flowTime = 0.0f;
 	m_pendingScene.clear();
 	m_enemyWasRoaring = false;
-	if (!Headless::Active() && m_playIntro && !m_lookDev && m_playerBody != nullptr && enemyPtr != nullptr && m_cutscenes.Has("intro"))
+	if (!Headless::Active() && m_playIntro && !m_lookDev && m_playerBody != nullptr && m_enemyPtr != nullptr && m_cutscenes.Has("intro"))
 	{
 		m_cutscenes.Play("intro");
 		ChangeFlow(Flow::Cutscene);
 	}
-	else if (m_playerBody == nullptr && enemyPtr != nullptr)
+	else if (m_playerBody == nullptr && m_enemyPtr != nullptr)
 	{
 		m_main_camera->BeginCinematic();
-		m_main_camera->SetCinematicShot({ m_playerSpawnPoint.x, m_playerSpawnPoint.y + m_playerArenaCollider.height, m_playerSpawnPoint.z }, enemyPtr, m_enemyArenaCollider.height * 0.5f, 0.0f);
+		m_main_camera->SetCinematicShot({ m_playerSpawnPoint.x, m_playerSpawnPoint.y + m_playerArenaCollider.height, m_playerSpawnPoint.z }, m_enemyPtr, m_enemyArenaCollider.height * 0.5f, 0.0f);
 	}
-	m_lookTick = 0;
-	if (m_lookDev && !ImGuiLayer::Get().IsDebugVisible()) ImGuiLayer::Get().ToggleDebug();
-
-	m_look = &m_renderer->Look(kLookName);
-
 }
 
 void DemoScene::Update(uint64_t deltaTime)
@@ -384,12 +423,12 @@ bool DemoScene::SkipPressed()
 	return InputManager::Get().IsKeyPressed(VK_RETURN) || InputManager::Get().GetPad().IsPressed(PadButton::Options);
 }
 
-void DemoScene::SetUpCutscenes(ActorBody* enemy)
+void DemoScene::SetUpCutscenes()
 {
 	CutsceneStage stage;
 	stage.camera = m_main_camera.get();
 	stage.player = m_playerBody;
-	stage.enemy = enemy;
+	stage.enemy = m_enemyPtr;
 	stage.aura = &m_aura;
 	stage.vfx = &m_vfx;
 	stage.status = &m_status;

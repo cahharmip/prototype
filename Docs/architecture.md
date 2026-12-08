@@ -38,6 +38,18 @@ flowchart TB
   Game --> Assets["Assets/<br/>Actors · Timelines · Cutscenes · Tuning · Animations · Model · Vfx"]
 ```
 
+## Fight start (`DemoScene::Init`)
+
+Also a list of one-system steps (D-208):
+
+```mermaid
+flowchart LR
+  E[InitEffects<br/>particles, VFX, ScreenFx, aura] --> C[InitCamera] --> K[InitSkybox] --> A[InitArena]
+  A --> SL[StatusResolver Load] --> SP[SpawnActors<br/>player, enemy] --> CK[StatusResolver CheckActors]
+  CK --> CC[ConnectCamera] --> CE[ConnectEnemy] --> CU[SetUpCutscenes] --> D[InitDirector]
+  D --> T[InitTestTools] --> H[InitHud] --> F[StartFlow<br/>intro or play]
+```
+
 ## One frame (`DemoScene::Update`)
 
 `Update` is a list of steps, one call per line; each step works on one system (S-13, D-208).

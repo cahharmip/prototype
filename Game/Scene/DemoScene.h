@@ -42,6 +42,17 @@ protected:
 		FadeToTitle
 	};
 
+	void InitEffects(ID3D11Device* device);
+	void InitCamera(ID3D11Device* device);
+	void InitSkybox(ID3D11Device* device);
+	void InitArena(ID3D11Device* device);
+	void SpawnActors(ID3D11Device* device);
+	void ConnectCamera();
+	void ConnectEnemy();
+	void InitDirector();
+	void InitTestTools();
+	void InitHud();
+	void StartFlow();
 	void UpdateTestTools();
 	void UpdateBodies(float realDeltaTime);
 	void UpdateCamera(float realDeltaTime);
@@ -53,7 +64,7 @@ protected:
 	void FinishTick();
 	void UpdateFlow(float deltaTime);
 	CutscenePlayer m_cutscenes;
-	void SetUpCutscenes(ActorBody* enemy);
+	void SetUpCutscenes();
 	static bool SkipPressed();
 	bool m_playIntro = true;
 	DirectX::XMFLOAT3 m_playerSpawnPoint{ 0.0f, 0.0f, 0.0f };

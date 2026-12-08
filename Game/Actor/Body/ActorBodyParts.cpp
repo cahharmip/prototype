@@ -202,22 +202,35 @@ bool ActorBody::BindParts(std::vector<std::string>& problems)
 
 void ActorBody::Update(float deltaTime)
 {
-	if (m_actor != nullptr && !m_actor->damageReactions.empty()) ReadDamageSignals();
+	ReadDamageSignals();
 	const bool getsTimeUnderFury = m_freezes.IsFuryFrozen() && StateParamOn("timeUnderFury");
 	const bool attackBoxesOff = StateParamOn("attackBoxesOff");
-	const float bodyTime = m_freezes.BodyTime(deltaTime, getsTimeUnderFury);
-	if (m_def.behaviorInBody) UpdateComponentsInOldOrder(bodyTime);
-	else GameObject::Update(bodyTime);
-	const bool counterFreezeRanOut = m_freezes.AfterUpdate(*m_playlist, m_attackBoxes.Boxes(), getsTimeUnderFury);
-	if (attackBoxesOff)
-		for (BaseCollider* box : m_attackBoxes.Boxes()) box->SetEnable(false);
-	if (counterFreezeRanOut) EndCounterFreeze();
-	if (m_def.newAttackPerBoxOpening)
-		m_attackBoxes.AfterTimeline([this](BaseCollider& box) { if (&box == m_slamHitbox) EmitSlamRing(m_slamHitbox->GetCenterPosition()); });
+	UpdateComponents(m_freezes.BodyTime(deltaTime, getsTimeUnderFury));
+	UpdateFreezes(getsTimeUnderFury);
+	UpdateAttackBoxes(attackBoxesOff);
 	UpdateCounterBoxes();
 	m_neck.Update(*m_skeleton, deltaTime);
-	if (m_hasReactions) ApplyBodyReactions(deltaTime);
+	ApplyBodyReactions(deltaTime);
 	m_attackSet.Watch();
+}
+
+void ActorBody::UpdateComponents(float bodyTime)
+{
+	if (m_def.behaviorInBody) UpdateComponentsInOldOrder(bodyTime);
+	else GameObject::Update(bodyTime);
+}
+
+void ActorBody::UpdateFreezes(bool getsTimeUnderFury)
+{
+	if (m_freezes.AfterUpdate(*m_playlist, m_attackBoxes.Boxes(), getsTimeUnderFury)) EndCounterFreeze();
+}
+
+void ActorBody::UpdateAttackBoxes(bool boxesOff)
+{
+	if (boxesOff)
+		for (BaseCollider* box : m_attackBoxes.Boxes()) box->SetEnable(false);
+	if (m_def.newAttackPerBoxOpening)
+		m_attackBoxes.AfterTimeline([this](BaseCollider& box) { if (&box == m_slamHitbox) EmitSlamRing(m_slamHitbox->GetCenterPosition()); });
 }
 
 void ActorBody::UpdateComponentsInOldOrder(float deltaTime)
@@ -235,6 +248,7 @@ void ActorBody::UpdateComponentsInOldOrder(float deltaTime)
 
 void ActorBody::ReadDamageSignals()
 {
+	if (m_actor == nullptr || m_actor->damageReactions.empty()) return;
 	SignalBoard& board = m_actor->signals;
 	board.BeginTick();
 	const std::wstring who = Debug::ToWideString(m_actor->id.c_str());
@@ -266,6 +280,7 @@ void ActorBody::StartReaction(HitReaction::Kind kind)
 
 void ActorBody::ApplyBodyReactions(float deltaTime)
 {
+	if (!m_hasReactions) return;
 	BodyReactionFrame frame;
 	frame.skeleton = m_skeleton;
 	frame.deltaTime = deltaTime;

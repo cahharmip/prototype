@@ -193,7 +193,10 @@ private:
 	void LoadParts(const std::string& actorFile, std::vector<std::string>& problems);
 	void AssembleParts();
 	Timeline* LoadStateTimeline(const std::string& name);
+	void UpdateComponents(float bodyTime);
 	void UpdateComponentsInOldOrder(float deltaTime);
+	void UpdateFreezes(bool getsTimeUnderFury);
+	void UpdateAttackBoxes(bool boxesOff);
 	void ReadDamageSignals();
 	void ApplyBodyReactions(float deltaTime);
 	void UpdateCounterBoxes();

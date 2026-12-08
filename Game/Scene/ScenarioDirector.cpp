@@ -412,6 +412,12 @@ bool ScenarioDirector::Matches(const Cue& cue, const HitResult& hit, const Damag
 void ScenarioDirector::Resolve(const std::vector<HitResult>& hits, const std::vector<DamageEvent>& damageEvents)
 {
 	if (!m_loaded) return;
+	PlayHitCues(hits, damageEvents);
+	PlaySignalCues();
+}
+
+void ScenarioDirector::PlayHitCues(const std::vector<HitResult>& hits, const std::vector<DamageEvent>& damageEvents)
+{
 	for (const HitResult& hit : hits)
 	{
 		if (hit.type == HitType::None) continue;
@@ -427,7 +433,10 @@ void ScenarioDirector::Resolve(const std::vector<HitResult>& hits, const std::ve
 			decided |= !cue.also;
 		}
 	}
+}
 
+void ScenarioDirector::PlaySignalCues()
+{
 	m_inbox.BeginTick();
 	for (const Signal* e : m_inbox.Visible())
 	{
@@ -642,32 +651,43 @@ void ScenarioDirector::StartPerfectDodge(Context& ctx)
 
 void ScenarioDirector::Update(float realDeltaTime)
 {
-	if (m_counter.active)
-	{
-		m_counter.time += realDeltaTime;
-		const float t = m_counter.time;
-		const float slowEnd = m_counter.window.HoldEnd();
-		RequestTimeScale(ScaleFor(m_counter.window, t));
+	UpdateCounter(realDeltaTime);
+	UpdateDodge(realDeltaTime);
+	UpdateWorldSlow();
+}
 
-		if (t >= slowEnd && m_counter.victim != nullptr && !m_counter.knockbackTold)
-		{
-			m_counter.knockbackTold = true;
-			if (IHitReceiver* victim = dynamic_cast<IHitReceiver*>(m_counter.victim)) victim->EndCounterFreeze();
-			if (HitMotion* motion = m_counter.victim->GetComponent<HitMotion>())
-				motion->PlayKnockback(m_counter.knockbackDir, m_counter.knockbackDistance, m_counter.knockbackSeconds, t, slowEnd);
-		}
-		if (t >= m_counter.window.End() && t >= slowEnd + m_counter.knockbackSeconds)
-		{
-			m_counter.active = false;
-			RequestTimeScale(1.0f);
-		}
-	}
-	if (m_dodge.active)
+void ScenarioDirector::UpdateCounter(float realDeltaTime)
+{
+	if (!m_counter.active) return;
+	m_counter.time += realDeltaTime;
+	const float t = m_counter.time;
+	const float slowEnd = m_counter.window.HoldEnd();
+	RequestTimeScale(ScaleFor(m_counter.window, t));
+
+	if (t >= slowEnd && m_counter.victim != nullptr && !m_counter.knockbackTold)
 	{
-		m_dodge.time += realDeltaTime;
-		RequestTimeScale(ScaleFor(m_dodge.window, m_dodge.time));
-		if (m_dodge.time >= m_dodge.window.End()) m_dodge.active = false;
+		m_counter.knockbackTold = true;
+		if (IHitReceiver* victim = dynamic_cast<IHitReceiver*>(m_counter.victim)) victim->EndCounterFreeze();
+		if (HitMotion* motion = m_counter.victim->GetComponent<HitMotion>())
+			motion->PlayKnockback(m_counter.knockbackDir, m_counter.knockbackDistance, m_counter.knockbackSeconds, t, slowEnd);
 	}
+	if (t >= m_counter.window.End() && t >= slowEnd + m_counter.knockbackSeconds)
+	{
+		m_counter.active = false;
+		RequestTimeScale(1.0f);
+	}
+}
+
+void ScenarioDirector::UpdateDodge(float realDeltaTime)
+{
+	if (!m_dodge.active) return;
+	m_dodge.time += realDeltaTime;
+	RequestTimeScale(ScaleFor(m_dodge.window, m_dodge.time));
+	if (m_dodge.time >= m_dodge.window.End()) m_dodge.active = false;
+}
+
+void ScenarioDirector::UpdateWorldSlow()
+{
 	if (m_worldSlow.active) RequestTimeScale(m_worldSlow.scale, { m_worldSlow.keep });
 }
 
