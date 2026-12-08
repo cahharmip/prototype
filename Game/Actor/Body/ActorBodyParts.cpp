@@ -88,10 +88,10 @@ void ActorBody::LoadParts(const std::string& actorFile, std::vector<std::string>
 	const nlohmann::json root = ReadJson(actorFile);
 	const std::string actorId = root.is_object() && root.contains("id") && root["id"].is_string() ? root["id"].get<std::string>() : std::string();
 
-	m_groundSlam.Read(actorFile);
-	if (m_groundSlam.IsOn())
+	if (root.is_object() && root.contains("groundSlam")) AddComponent<GroundSlam>()->Read(actorFile);
+	if (GroundSlam* groundSlam = GetComponent<GroundSlam>())
 	{
-		const std::string& box = m_groundSlam.GetTuning().box;
+		const std::string& box = groundSlam->GetTuning().box;
 		auto slam = std::find_if(m_def.colliders.begin(), m_def.colliders.end(), [&box](const ColliderDef& c) { return c.id == box; });
 		if (slam == m_def.colliders.end()) problems.push_back("groundSlam: no collider \"" + box + "\" in body.colliders (the slam is where it opens)");
 		else if (slam->role != ColliderRole::Attack) problems.push_back("groundSlam: the collider \"" + box + "\" must be an attack box (\"role\": \"attack\")");
@@ -101,7 +101,11 @@ void ActorBody::LoadParts(const std::string& actorFile, std::vector<std::string>
 	for (const std::string& name : m_stateTimelines)
 		if (!std::filesystem::exists(ActorTimelines::PathOf(actorId, name)))
 			problems.push_back("timelines: its states play \"" + name + "\", there is no " + ActorTimelines::PathOf(actorId, name));
-	if (!m_stateTimelines.empty()) m_attackNames = AttackSet::NamesOf(actorId, m_stateTimelines);
+	if (!m_stateTimelines.empty())
+	{
+		m_attackNames = AttackSet::NamesOf(actorId, m_stateTimelines);
+		AddComponent<AttackSet>();
+	}
 
 	if (root.is_object() && root.contains("controller"))
 	{
@@ -118,8 +122,8 @@ void ActorBody::LoadParts(const std::string& actorFile, std::vector<std::string>
 	m_phases.Read(actorFile);
 	m_hasTracking = root.is_object() && root.contains("tracking");
 	if (m_hasTracking) m_tracking = TargetMoves::ReadTracking(actorFile);
-	m_neck.Read(actorFile);
-	m_freezes.Read(actorFile);
+	if (root.is_object() && root.contains("neckTwist")) AddComponent<NeckTwist>()->Read(actorFile);
+	m_freezes->Read(actorFile);
 	m_hasReactions = root.is_object() && root.contains("reactions");
 	if (m_hasReactions) m_bodyReactions.Load(actorFile);
 }
@@ -131,7 +135,7 @@ void ActorBody::AssembleParts()
 	{
 		if (m_def.colliders[i].role != ColliderRole::Attack) continue;
 		attackBoxes.push_back(m_colliders[i]);
-		if (m_groundSlam.IsOn() && m_def.colliders[i].id == m_groundSlam.GetTuning().box) { m_slamHitbox = m_colliders[i]; m_slamIndex = (int)i; }
+		if (GroundSlam* groundSlam = GetComponent<GroundSlam>(); groundSlam != nullptr && m_def.colliders[i].id == groundSlam->GetTuning().box) { m_slamHitbox = m_colliders[i]; m_slamIndex = (int)i; }
 	}
 	m_attackBoxes.Set(std::move(attackBoxes));
 	if (m_stateTimelines.empty()) return;
@@ -144,10 +148,11 @@ void ActorBody::AssembleParts()
 	for (const std::string& name : m_stateTimelines) m_playlist->AddTimeline(LoadStateTimeline(name), name);
 
 	const std::string actorId = m_actor != nullptr ? m_actor->id : std::string();
-	m_attackSet.Load(actorId, m_attackNames, m_timelineBindings, *m_playlist, [this](const char* id, const std::string& name) { PostToDirector(id, name); });
-	m_directorEventNames = m_attackSet.StepNames();
+	AttackSet* attackSet = GetComponent<AttackSet>();
+	attackSet->Load(actorId, m_attackNames, m_timelineBindings, *m_playlist, [this](const char* id, const std::string& name) { PostToDirector(id, name); });
+	m_directorEventNames = attackSet->StepNames();
 	m_directorEventNames.push_back({ "EnemyRoar", "" });
-	for (const std::string& name : m_attackSet.Names()) m_directorEventNames.push_back({ "EnemyAttackEnded", name });
+	for (const std::string& name : attackSet->Names()) m_directorEventNames.push_back({ "EnemyAttackEnded", name });
 
 	for (const auto& [id, from] : m_heldTimelines)
 	{
@@ -191,7 +196,7 @@ bool ActorBody::BindParts(std::vector<std::string>& problems)
 	{
 		DamageReactions::Body body;
 		body.startReaction = [this](HitReaction::Kind kind) { StartReaction(kind); };
-		body.startCounterFreeze = [this] { m_freezes.StartCounterFreeze(*m_playlist); };
+		body.startCounterFreeze = [this] { m_freezes->StartCounterFreeze(*m_playlist); };
 		body.hasTimeline = [this](const std::string& timeline) { return IsStateTimeline(timeline); };
 		body.replay = [this](const std::string& timeline) { m_playlist->Play(timeline, true); };
 		body.isDead = [this] { return IsDead(); };
@@ -202,20 +207,19 @@ bool ActorBody::BindParts(std::vector<std::string>& problems)
 
 void ActorBody::Update(float deltaTime)
 {
-	const bool getsTimeUnderFury = m_freezes.IsFuryFrozen() && StateParamOn("timeUnderFury");
+	const bool getsTimeUnderFury = m_freezes->IsFuryFrozen() && StateParamOn("timeUnderFury");
 	const bool attackBoxesOff = StateParamOn("attackBoxesOff");
-	GameObject::Update(m_freezes.BodyTime(deltaTime, getsTimeUnderFury));
+	GameObject::Update(m_freezes->BodyTime(deltaTime, getsTimeUnderFury));
 	UpdateFreezes(getsTimeUnderFury);
 	UpdateAttackBoxes(attackBoxesOff);
 	UpdateCounterBoxes();
-	m_neck.Update(*m_skeleton, deltaTime);
+	if (NeckTwist* neck = GetComponent<NeckTwist>()) neck->Update(*m_skeleton, deltaTime);
 	ApplyBodyReactions(deltaTime);
-	m_attackSet.Watch();
 }
 
 void ActorBody::UpdateFreezes(bool getsTimeUnderFury)
 {
-	if (m_freezes.AfterUpdate(*m_playlist, m_attackBoxes.Boxes(), getsTimeUnderFury)) EndCounterFreeze();
+	if (m_freezes->AfterUpdate(*m_playlist, m_attackBoxes.Boxes(), getsTimeUnderFury)) EndCounterFreeze();
 }
 
 void ActorBody::UpdateAttackBoxes(bool boxesOff)
@@ -264,7 +268,7 @@ void ActorBody::ApplyBodyReactions(float deltaTime)
 	BodyReactionFrame frame;
 	frame.skeleton = m_skeleton;
 	frame.deltaTime = deltaTime;
-	frame.isHeld = m_freezes.HitStopped(*m_playlist);
+	frame.isHeld = m_freezes->HitStopped(*m_playlist);
 	frame.isReactionClipPlaying = StateParamOn("reactionClip");
 	m_bodyReactions.Apply(frame);
 }
@@ -308,7 +312,7 @@ void ActorBody::StrafeStep(float deltaTime, float speed)
 void ActorBody::StartPendingAttack()
 {
 	m_attackBoxes.NewAttack();
-	m_attackSet.UseReloaded(m_pendingAttack);
+	if (AttackSet* attackSet = GetComponent<AttackSet>()) attackSet->UseReloaded(m_pendingAttack);
 	m_playlist->Play(m_pendingAttack);
 }
 
@@ -337,22 +341,24 @@ void ActorBody::StartNextPhase()
 
 void ActorBody::EndCounterFreeze()
 {
-	if (!m_freezes.EndCounterFreeze(*m_playlist)) return;
+	if (!m_freezes->EndCounterFreeze(*m_playlist)) return;
 	if (!IsDead()) m_counterReleased = true;
 }
 
-void ActorBody::FreezeForFury() { m_freezes.FreezeForFury(*m_playlist); }
-void ActorBody::EndFuryFreeze() { m_freezes.EndFuryFreeze(*m_playlist); }
+void ActorBody::FreezeForFury() { m_freezes->FreezeForFury(*m_playlist); }
+void ActorBody::EndFuryFreeze() { m_freezes->EndFuryFreeze(*m_playlist); }
 
 void ActorBody::CycleRepeatAttack()
 {
-	if (m_controller != nullptr) m_controller->SetRepeatAttack(m_attackSet.CycleRepeat());
+	AttackSet* attackSet = GetComponent<AttackSet>();
+	if (m_controller != nullptr && attackSet != nullptr) m_controller->SetRepeatAttack(attackSet->CycleRepeat());
 }
 
 void ActorBody::EmitSlamRing(DirectX::XMFLOAT3 center)
 {
-	if (!m_groundSlam.IsOn()) return;
-	m_groundSlam.Land(center, transform->GetPosition().y, SlamRadius(), m_particles, m_directorInbox, this);
+	const GroundSlam* groundSlam = GetComponent<GroundSlam>();
+	if (groundSlam == nullptr || !groundSlam->IsOn()) return;
+	groundSlam->Land(center, transform->GetPosition().y, SlamRadius(), m_particles, m_directorInbox, this);
 }
 
 float& ActorBody::SlamRadius()
@@ -426,3 +432,25 @@ const char* ActorBody::HeadlessStateName() const
 int ActorBody::HeadlessHp() const { return m_actor != nullptr ? (int)m_actor->stats.ValueOr(kHpStat, 0.0f) : 0; }
 int ActorBody::HeadlessStagger() const { return m_actor != nullptr ? (int)m_actor->stats.ValueOr("stagger", 0.0f) : 0; }
 float ActorBody::HeadlessFrame() const { return m_playlist->CurrentFrame(); }
+
+std::vector<std::string> ActorBody::RefusedAttacks()
+{
+	const AttackSet* attackSet = GetComponent<AttackSet>();
+	return attackSet != nullptr ? attackSet->Refused() : std::vector<std::string>{};
+}
+
+int ActorBody::RepeatAttackKey()
+{
+	const AttackSet* attackSet = GetComponent<AttackSet>();
+	return attackSet != nullptr ? attackSet->RepeatKey() : -1;
+}
+
+void ActorBody::KeepHeadTwist()
+{
+	if (NeckTwist* neck = GetComponent<NeckTwist>()) neck->Keep();
+}
+
+void ActorBody::TwistHead(float degrees)
+{
+	if (NeckTwist* neck = GetComponent<NeckTwist>()) neck->Twist(degrees);
+}

@@ -127,7 +127,8 @@ classDiagram
     Twist(degrees)
     Update(skeleton, deltaTime)
   }
-  ActorBody *-- NeckTwist : its face stays on the target
+  Component <|-- NeckTwist
+  ActorBody *-- NeckTwist : component, its file's neckTwist (its face stays on the target)
   class TimelineFreezes {
     Tuning: counterMaxFrames, furyFreezeFrames
     Read(actorFile)
@@ -142,7 +143,8 @@ classDiagram
     Bind(actor, body, problems)
     Run(board)
   }
-  ActorBody *-- TimelineFreezes : counter and Fury holds
+  Component <|-- TimelineFreezes
+  ActorBody *-- TimelineFreezes : component on every body (counter and Fury holds, its clock)
   class AttackBoxes {
     Set(boxes)
     NewAttack()
@@ -159,11 +161,12 @@ classDiagram
     NamesOf(actorId, stateTimelines)$
     Load(actorId, names, bindings, playlist, post)
     UseReloaded(name)
-    Watch()
+    Update(deltaTime): watches its files
     CycleRepeat()
     RepeatKey()
   }
-  ActorBody *-- AttackSet : its attack timelines
+  Component <|-- AttackSet
+  ActorBody *-- AttackSet : component when its file has state timelines (its attack timelines)
   class BodyPhases {
     Read(actorFile)
     PhasesLeft()
@@ -174,7 +177,8 @@ classDiagram
     StartNext(playlist)
   }
   ActorBody *-- BodyPhases : its phases
-  ActorBody *-- GroundSlam : its file's groundSlam
+  Component <|-- GroundSlam
+  ActorBody *-- GroundSlam : component, its file's groundSlam
   ActorBody *-- DamageReactions : its file's damageReactions
   DamageReactions ..> Actor : reads damageReactions, rows, posts
   ActorBody --> Actor : its behavior, input actions, board

@@ -30,6 +30,7 @@ ActorBody::ActorBody()
 	AddComponent<HitMotion>();
 	AddComponent<ArenaMover>();
 	m_motor = AddComponent<BodyMotor>();
+	m_freezes = AddComponent<TimelineFreezes>();
 }
 
 ActorBody::~ActorBody()
@@ -330,7 +331,7 @@ void ActorBody::AttachActor(Actor* actor)
 	if (!m_def.lockOnAction.empty() && m_lockOnAction < 0)
 		Debug::Log(L"ActorBody: no input action \"" + Debug::ToWideString(m_def.lockOnAction.c_str()) + L"\" on " + Debug::ToWideString(actor->id.c_str()) + L": lock-on never toggles\n");
 	actor->beforeBehavior = [this](Actor& a) { BeforeBehavior(a); };
-	actor->bodyTime = [this](float deltaTime) { return m_freezes.BodyTime(deltaTime, m_freezes.IsFuryFrozen() && StateParamOn("timeUnderFury")); };
+	actor->bodyTime = [this](float deltaTime) { return m_freezes->BodyTime(deltaTime, m_freezes->IsFuryFrozen() && StateParamOn("timeUnderFury")); };
 }
 
 void ActorBody::BeforeBehavior(Actor& actor)

@@ -1,10 +1,11 @@
 #pragma once
+#include "../../../Engine/Component/Component.h"
 #include <DirectXMath.h>
 #include <string>
 
 class Skeleton;
 
-class NeckTwist
+class NeckTwist : public Component
 {
 public:
 	struct Tuning

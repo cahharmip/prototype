@@ -145,7 +145,7 @@ public:
 	void SetParticles(ParticleSystem* particles) { m_particles = particles; }
 	void SetDirectorInbox(SignalBoard* inbox) { m_directorInbox = inbox; }
 	const EnemyAttackEvents::Names& DirectorEventNames() const { return m_directorEventNames; }
-	const std::vector<std::string>& RefusedAttacks() const { return m_attackSet.Refused(); }
+	std::vector<std::string> RefusedAttacks();
 	bool HasController() const { return m_controller != nullptr; }
 	EnemyAIController& Ai() { return *m_controller; }
 	bool StateParamOn(const char* paramId) const;
@@ -170,7 +170,7 @@ public:
 	void EmitLandingDust();
 	void ForceNextAttack(const std::string& timeline) { if (m_controller) m_controller->ForceNextAttack(timeline); }
 	void CycleRepeatAttack();
-	int RepeatAttackKey() const { return m_attackSet.RepeatKey(); }
+	int RepeatAttackKey();
 	void DrawTuningUI();
 	const char* HeadlessStateName() const;
 	int HeadlessHp() const;
@@ -179,8 +179,8 @@ public:
 
 	void AimAtTarget(float yawOffsetDegrees) override { TurnTowardTarget(m_tracking.degreesPerFrame, yawOffsetDegrees); }
 	float WindUpYawOffset() const override { return m_tracking.windUpYawOffset; }
-	void KeepHeadTwist() override { m_neck.Keep(); }
-	void TwistHead(float degrees) override { m_neck.Twist(degrees); }
+	void KeepHeadTwist() override;
+	void TwistHead(float degrees) override;
 
 private:
 	VfxLibrary* m_vfx = nullptr;
@@ -230,16 +230,13 @@ private:
 	std::vector<std::string> m_stateTimelines;
 	std::vector<std::pair<std::string, std::string>> m_heldTimelines;
 	std::vector<std::string> m_attackNames;
-	AttackSet m_attackSet;
 	TimelineFile::Bindings m_timelineBindings;
 	EnemyAttackEvents::Names m_directorEventNames;
 	DamageReactions m_damageReactions;
-	TimelineFreezes m_freezes;
-	GroundSlam m_groundSlam;
+	TimelineFreezes* m_freezes = nullptr;
 	BaseCollider* m_slamHitbox = nullptr;
 	int m_slamIndex = -1;
 	BodyPhases m_phases;
-	NeckTwist m_neck;
 	bool m_hasTracking = false;
 	TargetMoves::Tracking m_tracking;
 	bool m_hasReactions = false;

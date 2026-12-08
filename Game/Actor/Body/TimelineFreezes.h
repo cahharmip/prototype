@@ -1,11 +1,12 @@
 #pragma once
+#include "../../../Engine/Component/Component.h"
 #include <string>
 #include <vector>
 
 class BaseCollider;
 class TimelinePlaylist;
 
-class TimelineFreezes
+class TimelineFreezes : public Component
 {
 public:
 	struct Tuning

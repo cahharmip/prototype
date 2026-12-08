@@ -1,4 +1,5 @@
 #pragma once
+#include "../../../Engine/Component/Component.h"
 #include <DirectXMath.h>
 #include <string>
 
@@ -6,7 +7,7 @@ class SignalBoard;
 class GameObject;
 class ParticleSystem;
 
-class GroundSlam
+class GroundSlam : public Component
 {
 public:
 	struct Burst

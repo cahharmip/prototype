@@ -1,4 +1,5 @@
 #pragma once
+#include "../../../Engine/Component/Component.h"
 #include "../../Timeline/AttackHits.h"
 #include "../../Timeline/EnemyAttackEvents.h"
 #include "../../Timeline/EnemyAttackTest.h"
@@ -9,7 +10,7 @@
 
 class TimelinePlaylist;
 
-class AttackSet
+class AttackSet : public Component
 {
 public:
 	static std::vector<std::string> NamesOf(const std::string& actorId, const std::vector<std::string>& stateTimelines);
@@ -21,7 +22,7 @@ public:
 	const EnemyAttackEvents::Names& StepNames() const { return m_stepNames; }
 
 	void UseReloaded(const std::string& name);
-	void Watch();
+	void Update(float deltaTime) override;
 	std::string CycleRepeat();
 	int RepeatKey() const { return m_test.repeatKey; }
 

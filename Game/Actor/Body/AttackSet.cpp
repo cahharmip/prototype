@@ -72,7 +72,7 @@ void AttackSet::UseReloaded(const std::string& name)
 	}
 }
 
-void AttackSet::Watch()
+void AttackSet::Update(float)
 {
 	if (m_test.fileCheckTicks <= 0 || ++m_fileCheckTick % m_test.fileCheckTicks != 0) return;
 	for (size_t i = 0; i < m_files.size(); ++i)
