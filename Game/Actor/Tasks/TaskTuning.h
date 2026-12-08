@@ -72,7 +72,7 @@ namespace TaskTuning
 		return new StateTimelineTrack<bool>(window.start, window.end, true, false, [&armor](const bool& on) { armor.Set(on); });
 	}
 
-	inline ActorBody* BodyOf(Actor& actor) { return dynamic_cast<ActorBody*>(actor.body); }
+	inline ActorBody* BodyOf(Actor& actor) { return dynamic_cast<ActorBody*>(actor.Body()); }
 
 	inline bool Clip(const ActorBody& body, const std::string& key, const std::string& id, std::vector<std::string>& problems)
 	{

@@ -8,7 +8,7 @@ class EnemyTask : public Task
 public:
 	void Bind(Actor& actor, std::vector<std::string>& problems) override
 	{
-		m_enemy = dynamic_cast<ActorBody*>(actor.body);
+		m_enemy = dynamic_cast<ActorBody*>(actor.Body());
 		if (m_enemy == nullptr || !m_enemy->HasController())
 		{
 			problems.push_back("its body has no \"controller\" (its AI), the only kind of body this Task drives");

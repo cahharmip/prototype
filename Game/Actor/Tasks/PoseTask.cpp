@@ -60,8 +60,8 @@ namespace
 		void Release()
 		{
 			const int decl = m_actor != nullptr ? m_actor->FindSignalDecl(m_tuning.releaseSignal) : -1;
-			if (decl >= 0 && m_actor->directorInbox != nullptr)
-				m_actor->directorInbox->Post(m_actor->signalDecls[decl].Make({ m_actor->body, nullptr, {}, 0.0f }));
+			if (decl >= 0)
+				m_actor->PostToDirector(m_actor->MakeSignal(decl, { m_actor->Body(), nullptr, {}, 0.0f }));
 		}
 
 		struct Tuning

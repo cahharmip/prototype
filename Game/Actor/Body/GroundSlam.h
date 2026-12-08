@@ -1,9 +1,9 @@
 #pragma once
 #include "../../../Engine/Component/Component.h"
+#include "../Runtime/Signal.h"
 #include <DirectXMath.h>
 #include <string>
 
-class SignalBoard;
 class GameObject;
 class ParticleSystem;
 
@@ -37,7 +37,7 @@ public:
 	bool IsOn() const { return m_on; }
 	Tuning& GetTuning() { return m_tuning; }
 
-	void Land(DirectX::XMFLOAT3 center, float feetY, float radius, SignalBoard* directorInbox, GameObject* source) const;
+	Signal Landed(DirectX::XMFLOAT3 center, float feetY, float radius, GameObject* source) const;
 	void EmitRing(ParticleSystem& particles, DirectX::XMFLOAT3 ground, float radius) const;
 
 private:

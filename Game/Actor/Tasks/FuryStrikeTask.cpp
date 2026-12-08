@@ -41,7 +41,7 @@ namespace
 			{
 				Strike& s = m_tuning.strikes[i];
 				const std::string key = "strikes[" + std::to_string(i) + "].timeline";
-				s.timeline = m_timelines.Add(*m_body, actor.id, s.file, "fury." + s.file, key, problems);
+				s.timeline = m_timelines.Add(*m_body, actor.Id(), s.file, "fury." + s.file, key, problems);
 				if (s.timeline >= 0 && TaskTimelines::FirstHitFrame(m_timelines.Doc(s.timeline)) < 0)
 					problems.push_back("tuning \"" + key + "\": \"" + s.file + "\" has no hitbox bar (the step-in lands on its first one)");
 			}
@@ -65,8 +65,8 @@ namespace
 		void Exit(TaskContext&) override
 		{
 			const int decl = m_actor != nullptr ? m_actor->FindSignalDecl(m_tuning.endSignal) : -1;
-			if (decl >= 0 && m_actor->directorInbox != nullptr)
-				m_actor->directorInbox->Post(m_actor->signalDecls[decl].Make({ m_actor->body, nullptr, {}, 0.0f }));
+			if (decl >= 0)
+				m_actor->PostToDirector(m_actor->MakeSignal(decl, { m_actor->Body(), nullptr, {}, 0.0f }));
 		}
 
 		bool Done() const override

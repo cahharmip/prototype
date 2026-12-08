@@ -161,13 +161,13 @@ bool StatusResolver::CheckActors(const std::vector<std::unique_ptr<Actor>>& acto
 	bool hasMeter = false, hasMode = false;
 	for (const auto& actor : actors)
 	{
-		hasMeter |= actor->stats.Find(m_rage.stat) >= 0;
-		for (const EffectDef& d : actor->effectDefs)
+		hasMeter |= actor->Stats().Find(m_rage.stat) >= 0;
+		for (const EffectDef& d : *actor->Effects().Defs())
 		{
 			if (d.tag != m_rage.modeEffectTag) continue;
 			hasMode = true;
 			if (d.durationFrames <= 0)
-				problems.push_back("rage.modeEffectTag \"" + m_rage.modeEffectTag + "\": " + actor->id + "'s effect " + d.id +
+				problems.push_back("rage.modeEffectTag \"" + m_rage.modeEffectTag + "\": " + actor->Id() + "'s effect " + d.id +
 					" has no durationFrames (the meter drains with the mode's time left, so the mode needs a timer)");
 		}
 	}
@@ -201,9 +201,9 @@ const StatusResolver::AttackRow* StatusResolver::FindAttack(const std::string& t
 void StatusResolver::Post(GameObject* who, const char* signalId, const SignalPayload& payload) const
 {
 	IHitReceiver* receiver = dynamic_cast<IHitReceiver*>(who);
-	if (receiver == nullptr || receiver->Signals() == nullptr) return;
+	if (receiver == nullptr) return;
 	for (const SignalDecl& d : m_damageSignals)
-		if (d.id == signalId) { receiver->Signals()->Post(d.Make(payload)); return; }
+		if (d.id == signalId) { receiver->PostSignal(d.Make(payload)); return; }
 }
 
 void StatusResolver::Write(GameObject* body, ActorStats& attributes, int slot, float value, const StatWriteKey& key) const
@@ -247,7 +247,7 @@ void StatusResolver::DecayMeters(const std::vector<std::unique_ptr<Actor>>& acto
 	const StatWriteKey key;
 	for (const std::unique_ptr<Actor>& actor : actors)
 	{
-		GameObject* body = actor->body;
+		GameObject* body = actor->Body();
 		if (body == nullptr) continue;
 		IHitReceiver* r = dynamic_cast<IHitReceiver*>(body);
 		ActorStats* attrs = r != nullptr ? r->Stats() : nullptr;

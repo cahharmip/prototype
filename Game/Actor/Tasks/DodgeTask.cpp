@@ -68,7 +68,7 @@ namespace
 			if (hurtbox == nullptr || sphere == nullptr || !clipKnown) return;
 			if (!t.stackEffect.empty())
 			{
-				m_stackEffect = actor.effects.Find(t.stackEffect);
+				m_stackEffect = actor.Effects().Find(t.stackEffect);
 				if (m_stackEffect < 0) problems.push_back("tuning \"fasterWithStacks.effect\": \"" + t.stackEffect + "\" is not one of the actor's effects");
 			}
 			AddTimeline(hurtbox, sphere, t.hurtboxOff.start, kTimeline);
@@ -109,7 +109,7 @@ namespace
 			{
 				m_body->Motor()->TurnTo(DirectX::XMConvertToDegrees(atan2f(-m_memory.direction.z, m_memory.direction.x)));
 			}
-			const int stacks = m_stackEffect >= 0 ? ctx.actor.effects.Stacks(m_stackEffect) : 0;
+			const int stacks = m_stackEffect >= 0 ? ctx.actor.Effects().Stacks(m_stackEffect) : 0;
 			const int level = (std::min)(stacks, (int)m_tuning.hurtboxOffStartPerStack.size());
 			const std::string name = level == 0 ? std::string(kTimeline) : std::string(kTimeline) + ".stacks" + std::to_string(level);
 			m_body->Playlist()->Play(name, true);

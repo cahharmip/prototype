@@ -6,10 +6,10 @@ void DamageReactions::Bind(Actor& actor, const Body& body, std::vector<std::stri
 {
 	m_actor = &actor;
 	m_body = body;
-	m_kinds.assign(actor.damageReactions.size(), -1);
-	for (size_t i = 0; i < actor.damageReactions.size(); ++i)
+	m_kinds.assign(actor.DamageReactionRules().size(), -1);
+	for (size_t i = 0; i < actor.DamageReactionRules().size(); ++i)
 	{
-		const DamageReaction& entry = actor.damageReactions[i];
+		const DamageReaction& entry = actor.DamageReactionRules()[i];
 		const std::string where = "damageReactions[" + std::to_string(i) + "]";
 		if (!entry.reaction.empty())
 		{
@@ -25,15 +25,15 @@ void DamageReactions::Bind(Actor& actor, const Body& body, std::vector<std::stri
 void DamageReactions::Run(const SignalBoard& board)
 {
 	if (m_actor == nullptr) return;
-	for (size_t i = 0; i < m_actor->damageReactions.size(); ++i)
+	for (size_t i = 0; i < m_actor->DamageReactionRules().size(); ++i)
 	{
-		const DamageReaction& entry = m_actor->damageReactions[i];
-		if (!board.Has(entry.signal) || !m_actor->behavior.AllTrue(entry.when)) continue;
-		std::wstring log = Debug::ToWideString((m_actor->id + ": " + entry.signal).c_str());
+		const DamageReaction& entry = m_actor->DamageReactionRules()[i];
+		if (!board.Has(entry.signal) || !m_actor->RowsHold(entry.when)) continue;
+		std::wstring log = Debug::ToWideString((m_actor->Id() + ": " + entry.signal).c_str());
 		if (entry.post >= 0)
 		{
-			m_actor->signals.Post(m_actor->signalDecls[entry.post].Make());
-			log += L", posts " + Debug::ToWideString(m_actor->signalDecls[entry.post].id.c_str());
+			m_actor->Post(m_actor->MakeSignal(entry.post));
+			log += L", posts " + Debug::ToWideString(m_actor->MakeSignal(entry.post).id.c_str());
 		}
 		if (m_kinds[i] >= 0)
 		{
@@ -45,7 +45,7 @@ void DamageReactions::Run(const SignalBoard& board)
 			m_body.startCounterFreeze();
 			log += L", counter freeze";
 		}
-		if (!entry.replay.empty() && !m_body.isDead() && m_actor->behavior.AllTrue(entry.replayConditions))
+		if (!entry.replay.empty() && !m_body.isDead() && m_actor->RowsHold(entry.replayConditions))
 		{
 			m_body.replay(entry.replay);
 			log += L", " + Debug::ToWideString(entry.replay.c_str()) + L" played again";

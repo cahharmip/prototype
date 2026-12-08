@@ -67,15 +67,14 @@ void GroundSlam::Read(const std::string& actorFile)
 	m_on = true;
 }
 
-void GroundSlam::Land(DirectX::XMFLOAT3 center, float feetY, float radius, SignalBoard* directorInbox, GameObject* source) const
+Signal GroundSlam::Landed(DirectX::XMFLOAT3 center, float feetY, float radius, GameObject* source) const
 {
-	if (directorInbox == nullptr) return;
 	Signal landed;
 	landed.id = m_tuning.signal;
 	landed.lifetime = SignalLifetime::Tick;
 	landed.clock = DurationClock::World;
 	landed.payload = { source, nullptr, { center.x, feetY + m_tuning.feetLift, center.z }, radius };
-	directorInbox->Post(landed);
+	return landed;
 }
 
 void GroundSlam::EmitRing(ParticleSystem& particles, DirectX::XMFLOAT3 ground, float radius) const

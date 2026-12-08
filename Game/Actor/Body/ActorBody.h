@@ -120,7 +120,7 @@ public:
 
 	ActorStats* Stats() override;
 	const EffectSet* Effects() const override;
-	SignalBoard* Signals() override;
+	void PostSignal(const Signal& signal) override;
 	const char* StateName() const override;
 	const char* ActorId() const override;
 	DirectX::XMFLOAT3 BodyCenter() const override;

@@ -49,7 +49,7 @@ bool Behavior::Start()
 	StateDef& s = layer.states[layer.initial];
 	if (!s.task)
 	{
-		Debug::Log(L"Behavior " + Wide(m_actor->id) + L": would enter " + Wide(s.id) + L" (" + Wide(kTodoTaskId) + L"), so nothing runs\n");
+		Debug::Log(L"Behavior " + Wide(m_actor->Id()) + L": would enter " + Wide(s.id) + L" (" + Wide(kTodoTaskId) + L"), so nothing runs\n");
 		return false;
 	}
 	m_current = layer.initial;
@@ -97,7 +97,7 @@ void Behavior::Tick(float deltaTime)
 			{
 				todoNow[i] = true;
 				if (!m_todoReported[i])
-					Debug::Log(L"Behavior " + Wide(m_actor->id) + L": would enter " + Wide(c.id) + L" (" + Wide(kTodoTaskId) + L"), skipped\n");
+					Debug::Log(L"Behavior " + Wide(m_actor->Id()) + L": would enter " + Wide(c.id) + L" (" + Wide(kTodoTaskId) + L"), skipped\n");
 				if (m_trace) Trace(c, "\"reason\":\"todo\",\"row\":\"no Task yet\"");
 				continue;
 			}
@@ -115,7 +115,7 @@ void Behavior::Tick(float deltaTime)
 			{
 				todoNow[layer.fallback] = true;
 				if (!m_todoReported[layer.fallback])
-					Debug::Log(L"Behavior " + Wide(m_actor->id) + L": would enter " + Wide(fb.id) + L" (" + Wide(kTodoTaskId) + L"), skipped\n");
+					Debug::Log(L"Behavior " + Wide(m_actor->Id()) + L": would enter " + Wide(fb.id) + L" (" + Wide(kTodoTaskId) + L"), skipped\n");
 			}
 		}
 	}
@@ -177,7 +177,7 @@ bool Behavior::TagTrue(const RequireTag& row, std::string* value) const
 	{
 	case RequireTag::Group::Input:
 	{
-		const InputActionSet& in = m_actor->input;
+		const InputActionSet& in = m_actor->Input();
 		if (row.inputIs == RequireTag::InputIs::Pressed)
 			v = in.Defs()[row.index].bufferFrames > 0 ? in.Buffered(row.index) : in.PressedNow(row.index);
 		else v = row.inputIs == RequireTag::InputIs::Held ? in.Held(row.index) : in.Released(row.index);
@@ -186,14 +186,14 @@ bool Behavior::TagTrue(const RequireTag& row, std::string* value) const
 	}
 	case RequireTag::Group::Stat:
 	{
-		const float x = m_actor->stats.Value(row.index);
-		v = Compare(x, row.op, row.valueIsMax ? m_actor->stats.Max(row.index) : row.value);
+		const float x = m_actor->Stats().Value(row.index);
+		v = Compare(x, row.op, row.valueIsMax ? m_actor->Stats().Max(row.index) : row.value);
 		if (value) *value = Number(x);
 		break;
 	}
 	case RequireTag::Group::Effect:
 	{
-		const int stacks = m_actor->effects.Stacks(row.index);
+		const int stacks = m_actor->Effects().Stacks(row.index);
 		v = row.compare ? Compare((float)stacks, row.op, row.value) : stacks > 0;
 		if (value) *value = "stacks " + std::to_string(stacks);
 		break;
@@ -213,7 +213,7 @@ bool Behavior::TagTrue(const RequireTag& row, std::string* value) const
 		break;
 	}
 	case RequireTag::Group::Signal:
-		v = m_actor->signals.Has(row.id);
+		v = m_actor->Signals().Has(row.id);
 		if (value) *value = v ? "on the board" : "not on the board";
 		break;
 	case RequireTag::Group::TaskDone:
@@ -224,8 +224,8 @@ bool Behavior::TagTrue(const RequireTag& row, std::string* value) const
 		break;
 	}
 	case RequireTag::Group::Mode:
-		v = m_actor->modes.Choice(row.index) == row.option;
-		if (value) *value = m_actor->modes.Chosen(row.index).id;
+		v = m_actor->Modes().Choice(row.index) == row.option;
+		if (value) *value = m_actor->Modes().Chosen(row.index).id;
 		break;
 	case RequireTag::Group::Hit:
 		v = m_incomingHit != nullptr && m_incomingHit->counterMove;
@@ -247,14 +247,14 @@ void Behavior::Change(int to)
 	m_previous = m_current;
 	m_current = to;
 	StateDef& next = layer.states[to];
-	Debug::Log(L"Behavior " + Wide(m_actor->id) + L": " + Wide(from.id) + L" -> " + Wide(next.id) + L"\n");
+	Debug::Log(L"Behavior " + Wide(m_actor->Id()) + L": " + Wide(from.id) + L" -> " + Wide(next.id) + L"\n");
 	std::vector<std::pair<int, float>> kept;
 	if (to == m_previous)
 		for (int i = 0; i < (int)m_instance.Size(); ++i)
 			if (next.params[i].keepOnRestart) kept.push_back({ i, m_instance.Number(i) });
 	m_instance.Reset(&next.params);
 	for (const auto& [slot, value] : kept) m_instance.SetNumber(slot, value);
-	if (next.consumesInput) m_actor->input.Consume();
+	if (next.consumesInput) m_actor->Input().Consume();
 	RunActions(next.onEnter);
 	TaskContext ctx{ *m_actor, m_instance, m_deltaTime };
 	next.task->Enter(ctx);
@@ -266,18 +266,18 @@ void Behavior::RunActions(const std::vector<DataAction>& actions)
 	{
 		switch (a.what)
 		{
-		case DataAction::Do::AddEffect: m_actor->effects.Add(a.index); break;
-		case DataAction::Do::RemoveEffect: m_actor->effects.Remove(a.index); break;
+		case DataAction::Do::AddEffect: m_actor->Effects().Add(a.index); break;
+		case DataAction::Do::RemoveEffect: m_actor->Effects().Remove(a.index); break;
 		case DataAction::Do::Post:
 		{
-			Signal e = m_actor->signalDecls[a.index].Make({ m_actor->body, nullptr, {}, 0.0f });
-			if (a.toDirector) { if (m_actor->directorInbox != nullptr) m_actor->directorInbox->Post(e); }
-			else m_actor->signals.Post(e);
+			Signal e = m_actor->MakeSignal(a.index, { m_actor->Body(), nullptr, {}, 0.0f });
+			if (a.toDirector) m_actor->PostToDirector(e);
+			else m_actor->Post(e);
 			break;
 		}
-		case DataAction::Do::Consume: m_actor->signals.Consume(a.id); break;
+		case DataAction::Do::Consume: m_actor->m_signals.Consume(a.id); break;
 		case DataAction::Do::SetParam: if (a.index >= 0 && a.index < (int)m_instance.Size()) m_instance.SetNumber(a.index, a.value); break;
-		case DataAction::Do::ClearInputBuffer: m_actor->input.Consume(); break;
+		case DataAction::Do::ClearInputBuffer: m_actor->Input().Consume(); break;
 		}
 	}
 }
@@ -287,10 +287,10 @@ void Behavior::Trace(const StateDef& candidate, const std::string& why) const
 	const StateDef* cur = Current();
 	if (m_traceSink != nullptr)
 	{
-		*m_traceSink += std::string(m_traceSink->empty() ? "" : ",") + "{\"actor\":\"" + m_actor->id + "\",\"current\":\"" +
+		*m_traceSink += std::string(m_traceSink->empty() ? "" : ",") + "{\"actor\":\"" + m_actor->Id() + "\",\"current\":\"" +
 			(cur != nullptr ? cur->id : std::string("-")) + "\",\"candidate\":\"" + candidate.id + "\"," + why + "}";
 		return;
 	}
-	Debug::Log(L"WHYNOT {\"tick\":" + std::to_wstring(m_tick) + L",\"actor\":\"" + Wide(m_actor->id) + L"\",\"current\":\"" +
+	Debug::Log(L"WHYNOT {\"tick\":" + std::to_wstring(m_tick) + L",\"actor\":\"" + Wide(m_actor->Id()) + L"\",\"current\":\"" +
 		Wide(cur != nullptr ? cur->id : std::string("-")) + L"\",\"candidate\":\"" + Wide(candidate.id) + L"\"," + Wide(why) + L"}\n");
 }

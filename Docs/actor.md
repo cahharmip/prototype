@@ -23,23 +23,20 @@ flowchart LR
 ```mermaid
 classDiagram
   class Actor {
-    id, name, file
-    ActorStats stats
-    EffectSet effects
-    SignalBoard signals
-    InputActionSet input
-    BehaviorDef behaviorDef
-    Behavior behavior
-    vector~HitRule~ hitRules
-    vector~RequireTag~ staggerConditions
-    vector~DamageReaction~ damageReactions
-    vector~RequireTag~ counterBoxConditions
-    ModeSet modes
-    GameObject* body
-    SignalBoard* directorInbox
-    Tick(input, frozen, steps, dt)
-    controller (the AI's presses, or null = the pad)
-    ClassifyHit(IncomingHit) HitClass
+    -m_id, m_name, m_file
+    -m_stats, m_effects, m_signals, m_input, m_modes
+    -m_behaviorDef, m_behavior, m_signalDecls, m_effectDefs
+    -m_hitRules, m_staggerConditions, m_damageReactions, m_counterBoxConditions
+    -m_body, m_directorInbox, m_hooks, m_controller
+    +Id() Name() File()
+    +Stats() Effects() Input() Modes()
+    +Signals() OpenSignals() Post(signal) PostToDirector(signal) FindSignalDecl(id) MakeSignal(decl, payload)
+    +CurrentState() PreviousState() CurrentParamOn(id) RowsHold(rows)
+    +StartBehavior() BindTasks(problems) TraceBehavior(sink)
+    +ClassifyHit(IncomingHit) HitClass
+    +HasCounterBoxRule() CounterBoxOn() DamageReactionRules()
+    +Body() AttachBody(body, hooks) DetachBody() SetController(f) SetDirectorInbox(inbox)
+    +Tick(input, frozen, steps, dt)
   }
   class HitClass {
     hitType

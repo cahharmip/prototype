@@ -25,7 +25,7 @@ namespace
 	};
 	LabelLook s_look;
 
-	std::string Key(const Actor& a, const ModeDecl& m) { return a.id + "/" + m.id; }
+	std::string Key(const Actor& a, const ModeDecl& m) { return a.Id() + "/" + m.id; }
 	std::wstring Wide(const std::string& s) { return Debug::ToWideString(s.c_str()); }
 	std::string Narrow(const std::wstring& s)
 	{
@@ -37,8 +37,8 @@ namespace
 
 	void Log(const Actor& a, int mode, const wchar_t* why)
 	{
-		const ModeDecl& m = a.modes.Decls()[mode];
-		Debug::Log(L"Mode " + Wide(a.id) + L"." + Wide(m.id) + L" = " + Wide(a.modes.Chosen(mode).id) + L" (" + why + L")\n");
+		const ModeDecl& m = a.Modes().Decls()[mode];
+		Debug::Log(L"Mode " + Wide(a.Id()) + L"." + Wide(m.id) + L" = " + Wide(a.Modes().Chosen(mode).id) + L" (" + why + L")\n");
 	}
 
 	void LoadLook()
@@ -90,10 +90,10 @@ std::wstring TesterModes::Apply(std::vector<std::unique_ptr<Actor>>& actors)
 	std::map<std::string, std::string> flagOwner;
 	std::string picked;
 	for (auto& a : actors)
-		for (int i = 0; i < (int)a->modes.Decls().size(); ++i)
+		for (int i = 0; i < (int)a->Modes().Decls().size(); ++i)
 		{
-			const ModeDecl& m = a->modes.Decls()[i];
-			const std::string who = a->id + "." + m.id;
+			const ModeDecl& m = a->Modes().Decls()[i];
+			const std::string who = a->Id() + "." + m.id;
 			if (Headless::Active())
 			{
 				if (m.headlessFlag.empty()) { Log(*a, i, L"default"); continue; }
@@ -112,7 +112,7 @@ std::wstring TesterModes::Apply(std::vector<std::unique_ptr<Actor>>& actors)
 					problems += L"  " + Wide(m.headlessFlag) + L" " + value + L": not an option of " + Wide(who) + L" (" + known + L")\n";
 					continue;
 				}
-				a->modes.Choose(i, option);
+				a->Modes().Choose(i, option);
 				Log(*a, i, Wide(m.headlessFlag).c_str());
 				if (option != m.defaultOption) picked += std::string(picked.empty() ? "" : ",") + "\"" + who + "\":\"" + m.options[option].id + "\"";
 				continue;
@@ -121,7 +121,7 @@ std::wstring TesterModes::Apply(std::vector<std::unique_ptr<Actor>>& actors)
 			if (kept == s_picked.end()) continue;
 			const int option = m.FindOption(kept->second);
 			if (option < 0) continue;
-			a->modes.Choose(i, option);
+			a->Modes().Choose(i, option);
 			Log(*a, i, L"the tester's pick, kept through the restart");
 		}
 	if (problems.empty() && !picked.empty()) Headless::WriteLine("{\"modes\":{" + picked + "}}");
@@ -130,31 +130,31 @@ std::wstring TesterModes::Apply(std::vector<std::unique_ptr<Actor>>& actors)
 
 void TesterModes::Switch(Actor& actor, int mode, int option)
 {
-	if (mode < 0 || mode >= (int)actor.modes.Decls().size()) return;
-	const ModeDecl& m = actor.modes.Decls()[mode];
+	if (mode < 0 || mode >= (int)actor.Modes().Decls().size()) return;
+	const ModeDecl& m = actor.Modes().Decls()[mode];
 	if (option < 0 || option >= (int)m.options.size()) return;
-	actor.modes.Choose(mode, option);
+	actor.Modes().Choose(mode, option);
 	s_picked[Key(actor, m)] = m.options[option].id;
 	Log(actor, mode, L"switched by the tester");
 	if (Headless::Active())
-		Headless::WriteLine("{\"modes\":{\"" + actor.id + "." + m.id + "\":\"" + m.options[option].id + "\"},\"fromTick\":" + std::to_string(Headless::Tick()) + "}");
+		Headless::WriteLine("{\"modes\":{\"" + actor.Id() + "." + m.id + "\":\"" + m.options[option].id + "\"},\"fromTick\":" + std::to_string(Headless::Tick()) + "}");
 }
 
 void TesterModes::DrawPanel(std::vector<std::unique_ptr<Actor>>& actors)
 {
 	bool any = false;
-	for (const auto& a : actors) any |= !a->modes.Decls().empty();
+	for (const auto& a : actors) any |= !a->Modes().Decls().empty();
 	if (!any || !ImGui::CollapsingHeader("Test modes", ImGuiTreeNodeFlags_DefaultOpen)) return;
 	for (auto& a : actors)
-		for (int i = 0; i < (int)a->modes.Decls().size(); ++i)
+		for (int i = 0; i < (int)a->Modes().Decls().size(); ++i)
 		{
-			const ModeDecl& m = a->modes.Decls()[i];
+			const ModeDecl& m = a->Modes().Decls()[i];
 			ImGui::PushID(Key(*a, m).c_str());
-			ImGui::TextUnformatted((a->name + ": " + m.name).c_str());
+			ImGui::TextUnformatted((a->Name() + ": " + m.name).c_str());
 			for (int o = 0; o < (int)m.options.size(); ++o)
 			{
 				ImGui::SameLine();
-				if (ImGui::RadioButton(m.options[o].name.c_str(), a->modes.Choice(i) == o) && a->modes.Choice(i) != o) Switch(*a, i, o);
+				if (ImGui::RadioButton(m.options[o].name.c_str(), a->Modes().Choice(i) == o) && a->Modes().Choice(i) != o) Switch(*a, i, o);
 			}
 			ImGui::PopID();
 		}
@@ -165,9 +165,9 @@ void TesterModes::DrawLabel(ImDrawList* dl, ImFont* font, const ImVec2& barTopLe
 	if (!s_look.ok || ImGuiLayer::Get().IsDebugVisible()) return;
 	float y = barTopLeft.y - s_look.gapAboveBar;
 	for (const auto& a : actors)
-		for (int i = 0; i < (int)a->modes.Decls().size(); ++i)
+		for (int i = 0; i < (int)a->Modes().Decls().size(); ++i)
 		{
-			std::string text = a->modes.Decls()[i].name + ": " + a->modes.Chosen(i).name;
+			std::string text = a->Modes().Decls()[i].name + ": " + a->Modes().Chosen(i).name;
 			if (!s_look.hint.empty()) text += "   " + s_look.hint;
 			y -= font->CalcTextSizeA(s_look.size, FLT_MAX, 0.0f, text.c_str()).y;
 			const float o = s_look.shadowOffset;

@@ -3,7 +3,7 @@
 
 class ActorStats;
 class EffectSet;
-class SignalBoard;
+struct Signal;
 
 class IHitReceiver
 {
@@ -11,7 +11,7 @@ public:
 	virtual ~IHitReceiver() = default;
 	virtual ActorStats* Stats() = 0;
 	virtual const EffectSet* Effects() const { return nullptr; }
-	virtual SignalBoard* Signals() = 0;
+	virtual void PostSignal(const Signal& signal) = 0;
 	virtual const char* StateName() const = 0;
 	virtual const char* ActorId() const { return ""; }
 	virtual DirectX::XMFLOAT3 BodyCenter() const = 0;

@@ -32,19 +32,19 @@ static std::string HeadlessPlayerJson(GameObject* body, const std::vector<std::u
 {
 	if (body == nullptr) return "null";
 	const Actor* a = nullptr;
-	for (const auto& x : actors) if (x->body == body) a = x.get();
+	for (const auto& x : actors) if (x->Body() == body) a = x.get();
 	const DirectX::XMFLOAT3 pp = body->transform->GetPosition();
 	const TimelinePlaylist* tl = body->GetComponent<TimelinePlaylist>();
-	const char* state = a != nullptr && a->behavior.Current() != nullptr ? a->behavior.Current()->name.c_str() : "-";
-	const int hp = a != nullptr ? (int)a->stats.ValueOr("hp", 0.0f) : 0;
-	const int slot = a != nullptr ? a->input.SlotAction() : -1;
-	const char* action = slot >= 0 ? a->input.Defs()[slot].id.c_str() : "none";
+	const char* state = a != nullptr && a->CurrentState() != nullptr ? a->CurrentState()->name.c_str() : "-";
+	const int hp = a != nullptr ? (int)a->Stats().ValueOr("hp", 0.0f) : 0;
+	const int slot = a != nullptr ? a->Input().SlotAction() : -1;
+	const char* action = slot >= 0 ? a->Input().Defs()[slot].id.c_str() : "none";
 	std::string effects;
 	if (a != nullptr)
-		for (const EffectSet::Active& e : a->effects.ActiveEffects())
-			if (e.stacks > 0) effects += std::string(effects.empty() ? "" : ",") + "\"" + (*a->effects.Defs())[e.def].id + "\":" + std::to_string(e.stacks);
+		for (const EffectSet::Active& e : a->Effects().ActiveEffects())
+			if (e.stacks > 0) effects += std::string(effects.empty() ? "" : ",") + "\"" + (*a->Effects().Defs())[e.def].id + "\":" + std::to_string(e.stacks);
 	std::string rage;
-	if (const float r = a != nullptr ? a->stats.ValueOr("rage", 0.0f) : 0.0f; r > 0.0f)
+	if (const float r = a != nullptr ? a->Stats().ValueOr("rage", 0.0f) : 0.0f; r > 0.0f)
 	{
 		char rs[32];
 		snprintf(rs, sizeof(rs), ",\"rage\":%.4f", r);
@@ -52,7 +52,7 @@ static std::string HeadlessPlayerJson(GameObject* body, const std::vector<std::u
 	}
 	char s[512];
 	snprintf(s, sizeof(s), "{\"state\":\"%s\",\"pos\":[%.4f,%.4f,%.4f],\"yaw\":%.4f,\"hp\":%d,\"frame\":%.4f,\"buffer\":{\"action\":\"%s\",\"frames\":%d}",
-		state, pp.x, pp.y, pp.z, body->transform->GetRotation().y, hp, tl != nullptr ? tl->CurrentFrame() : 0.0f, action, a != nullptr ? a->input.SlotFramesLeft() : 0);
+		state, pp.x, pp.y, pp.z, body->transform->GetRotation().y, hp, tl != nullptr ? tl->CurrentFrame() : 0.0f, action, a != nullptr ? a->Input().SlotFramesLeft() : 0);
 	return s + rage + (effects.empty() ? std::string() : ",\"effects\":{" + effects + "}") + "}";
 }
 static std::string HeadlessHitsJson(const std::vector<HitResult>& hits, GameObject* playerBody, ActorBody* enemy)
@@ -169,8 +169,8 @@ void DemoScene::SpawnActors(ID3D11Device* device)
 		body->transform->SetScale(scale, scale, scale);
 		body->Motor()->SetCamera(m_camera);
 		body->SetVfxPlayer(VfxPlayer());
-		member.actor->behavior.Start();
-		if (member.actor->id == kPlayerActorId)
+		member.actor->StartBehavior();
+		if (member.actor->Id() == kPlayerActorId)
 		{
 			m_playerBody = body;
 			m_playerArenaCollider = ArenaColliderOf(*member.actor);
@@ -187,7 +187,7 @@ void DemoScene::SpawnActors(ID3D11Device* device)
 	{
 		m_enemy = std::move(spawner.enemy);
 		m_enemy->Init(device);
-		spawner.enemyActor->behavior.Start();
+		spawner.enemyActor->StartBehavior();
 		m_enemy->SetVfxPlayer(VfxPlayer());
 		const float scale = m_enemy->DefaultScale();
 		m_enemy->transform->SetScale(scale, scale, scale);
@@ -236,14 +236,14 @@ void DemoScene::InitDirector()
 	m_director.SetCutscenes(&m_cutscenes);
 	m_director.Load(kDirectorPath);
 	m_director.Reset();
-	for (auto& actor : m_actors) actor->directorInbox = &m_director.Inbox();
+	for (auto& actor : m_actors) actor->SetDirectorInbox(&m_director.Inbox());
 }
 
 void DemoScene::InitTestTools()
 {
 	Headless::RefuseFlagProblems(TesterModes::Apply(m_actors));
 	if (Headless::TraceOn())
-		for (auto& actor : m_actors) { actor->behavior.SetTrace(true); actor->behavior.SetTraceSink(&s_headlessWhyNot); }
+		for (auto& actor : m_actors) actor->TraceBehavior(&s_headlessWhyNot);
 	m_lookTick = 0;
 	if (m_lookDev && !ImGuiLayer::Get().IsDebugVisible()) ImGuiLayer::Get().ToggleDebug();
 }
@@ -307,7 +307,7 @@ void DemoScene::UpdateTestTools()
 void DemoScene::ApplyDecidedMoves()
 {
 	for (const std::unique_ptr<Actor>& actor : m_actors)
-		if (ActorBody* body = dynamic_cast<ActorBody*>(actor->body)) body->Motor()->ApplyDecided();
+		if (ActorBody* body = dynamic_cast<ActorBody*>(actor->Body())) body->Motor()->ApplyDecided();
 }
 
 void DemoScene::UpdateBodies(float realDeltaTime)
@@ -915,10 +915,10 @@ void DemoScene::UpdateBehaviors(float realDeltaTime)
 	const float world = GameTime::CurveScale();
 	for (std::unique_ptr<Actor>& actor : m_actors)
 	{
-		GameTime::Scope scope(actor->body);
+		GameTime::Scope scope(actor->Body());
 		const float scale = GameTime::GetTimeScale();
 		const ClockSteps steps{ 1.0f, world, scale };
-		const TimelinePlaylist* playlist = actor->body != nullptr ? actor->body->GetComponent<TimelinePlaylist>() : nullptr;
+		const TimelinePlaylist* playlist = actor->Body() != nullptr ? actor->Body()->GetComponent<TimelinePlaylist>() : nullptr;
 		actor->Tick(&InputManager::Get(), playlist != nullptr && playlist->IsFrozen(), steps, realDeltaTime * scale);
 	}
 }
@@ -933,23 +933,23 @@ float DemoScene::PlayerHpRatio() const
 
 GameObject* DemoScene::FindActorBody(const std::string& actorId) const
 {
-	for (const std::unique_ptr<Actor>& actor : m_actors) if (actor->id == actorId) return actor->body;
+	for (const std::unique_ptr<Actor>& actor : m_actors) if (actor->Id() == actorId) return actor->Body();
 	return nullptr;
 }
 
 ArenaCollider DemoScene::ArenaColliderOf(const Actor& actor) const
 {
 	ArenaCollider body;
-	const int radius = actor.stats.Find("bodyRadius"), height = actor.stats.Find("bodyHeight");
+	const int radius = actor.Stats().Find("bodyRadius"), height = actor.Stats().Find("bodyHeight");
 	if (radius < 0 || height < 0)
-		Debug::Log(Debug::ToWideString(("DemoScene: actor \"" + actor.id + "\" has no bodyRadius / bodyHeight stats: its body is " +
+		Debug::Log(Debug::ToWideString(("DemoScene: actor \"" + actor.Id() + "\" has no bodyRadius / bodyHeight stats: its body is " +
 			std::to_string(body.radius) + " x " + std::to_string(body.height) + " m\n").c_str()));
-	if (radius >= 0) body.radius = actor.stats.Value(radius);
-	if (height >= 0) body.height = actor.stats.Value(height);
+	if (radius >= 0) body.radius = actor.Stats().Value(radius);
+	if (height >= 0) body.height = actor.Stats().Value(height);
 	const float lowest = m_tune.stage.stepHeight + ArenaCollisionTuning::kMinBodyAboveStep;
 	if (body.height < lowest)
 	{
-		Debug::Log(Debug::ToWideString(("DemoScene: actor \"" + actor.id + "\" bodyHeight is below the stage's step + 0.1 m: raised to " +
+		Debug::Log(Debug::ToWideString(("DemoScene: actor \"" + actor.Id() + "\" bodyHeight is below the stage's step + 0.1 m: raised to " +
 			std::to_string(lowest) + " m so walls still stop it\n").c_str()));
 		body.height = lowest;
 	}

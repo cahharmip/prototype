@@ -84,90 +84,149 @@ public:
 	Actor(const Actor&) = delete;
 	Actor& operator=(const Actor&) = delete;
 
-	std::string id;
-	std::string name;
-	std::string file;
-
-	std::vector<EffectDef> effectDefs;
-	std::vector<SignalDecl> signalDecls;
-	ActorStats stats;
-	EffectSet effects;
-	SignalBoard signals;
-	InputActionSet input;
-	BehaviorDef behaviorDef;
-	Behavior behavior;
-	std::vector<HitRule> hitRules;
-	std::vector<RequireTag> staggerConditions;
-	std::vector<DamageReaction> damageReactions;
-	std::vector<RequireTag> counterBoxConditions;
-	ModeSet modes;
-
-	GameObject* body = nullptr;
-	SignalBoard* directorInbox = nullptr;
-	std::function<void(Actor&)> beforeBehavior;
-	std::function<void(Actor&)> controller;
-	std::function<float(float)> bodyTime;
-
-	void Wire()
-	{
-		effects.SetDefs(&effectDefs);
-		stats.SetEffects(&effects);
-		behavior.Bind(this, &behaviorDef);
-	}
 	struct HitClass
 	{
 		std::string hitType;
 		bool staggerable = true;
 	};
+	struct BodyHooks
+	{
+		std::function<void(Actor&)> beforeBehavior;
+		std::function<float(float)> bodyTime;
+	};
+
+	const std::string& Id() const { return m_id; }
+	const std::string& Name() const { return m_name; }
+	const std::string& File() const { return m_file; }
+
+	ActorStats& Stats() { return m_stats; }
+	const ActorStats& Stats() const { return m_stats; }
+	EffectSet& Effects() { return m_effects; }
+	const EffectSet& Effects() const { return m_effects; }
+	InputActionSet& Input() { return m_input; }
+	const InputActionSet& Input() const { return m_input; }
+	ModeSet& Modes() { return m_modes; }
+	const ModeSet& Modes() const { return m_modes; }
+
+	const SignalBoard& Signals() const { return m_signals; }
+	const SignalBoard& OpenSignals()
+	{
+		m_signals.BeginTick();
+		return m_signals;
+	}
+	int FindSignalDecl(const std::string& signalId) const
+	{
+		for (size_t i = 0; i < m_signalDecls.size(); ++i) if (m_signalDecls[i].id == signalId) return (int)i;
+		return -1;
+	}
+	Signal MakeSignal(int decl, const SignalPayload& payload = {}) const { return m_signalDecls[decl].Make(payload); }
+	void Post(const Signal& signal) { m_signals.Post(signal); }
+	void PostToDirector(const Signal& signal) { if (m_directorInbox != nullptr) m_directorInbox->Post(signal); }
+
+	const StateDef* CurrentState() const { return m_behavior.Current(); }
+	const StateDef* PreviousState() const { return m_behavior.Previous(); }
+	bool CurrentParamOn(const std::string& paramId) const { return m_behavior.CurrentParamOn(paramId); }
+	bool RowsHold(const std::vector<RequireTag>& rows) const { return m_behavior.AllTrue(rows); }
+	void StartBehavior() { m_behavior.Start(); }
+	void BindTasks(std::vector<std::string>& problems) { m_behavior.BindTasks(problems); }
+	void TraceBehavior(std::string* sink)
+	{
+		m_behavior.SetTrace(true);
+		m_behavior.SetTraceSink(sink);
+	}
+
 	HitClass ClassifyHit(const IncomingHit& hit)
 	{
-		behavior.SetIncomingHit(&hit);
+		m_behavior.SetIncomingHit(&hit);
 		HitClass result;
-		for (const HitRule& rule : hitRules)
+		for (const HitRule& rule : m_hitRules)
 		{
-			if (!behavior.AllTrue(rule.when)) continue;
+			if (!m_behavior.AllTrue(rule.when)) continue;
 			result.hitType = rule.hitType;
 			break;
 		}
-		result.staggerable = behavior.AllTrue(staggerConditions);
-		behavior.SetIncomingHit(nullptr);
+		result.staggerable = m_behavior.AllTrue(m_staggerConditions);
+		m_behavior.SetIncomingHit(nullptr);
 		return result;
 	}
+	bool HasCounterBoxRule() const { return !m_counterBoxConditions.empty(); }
+	bool CounterBoxOn() const { return m_behavior.AllTrue(m_counterBoxConditions); }
+	const std::vector<DamageReaction>& DamageReactionRules() const { return m_damageReactions; }
 
-	int FindSignalDecl(const std::string& signalId) const
+	GameObject* Body() const { return m_body; }
+	void AttachBody(GameObject* body, BodyHooks hooks)
 	{
-		for (size_t i = 0; i < signalDecls.size(); ++i) if (signalDecls[i].id == signalId) return (int)i;
-		return -1;
+		m_body = body;
+		m_hooks = std::move(hooks);
 	}
+	void DetachBody()
+	{
+		m_hooks = {};
+		m_controller = nullptr;
+	}
+	void SetController(std::function<void(Actor&)> controller) { m_controller = std::move(controller); }
+	void SetDirectorInbox(SignalBoard* inbox) { m_directorInbox = inbox; }
 
 	void Tick(const InputManager* inputSource, bool ownerFrozen, const ClockSteps& steps, float deltaTime)
 	{
-		if (bodyTime) deltaTime = bodyTime(deltaTime);
-		if (controller) controller(*this);
-		else if (behaviorDef.isReadInput && inputSource != nullptr) input.Read(*inputSource);
-		else input.ClearThisTick();
-		if (beforeBehavior) beforeBehavior(*this);
-		input.TickBuffer(ownerFrozen);
-		m_stacksBefore.resize(effectDefs.size());
-		for (size_t i = 0; i < effectDefs.size(); ++i) m_stacksBefore[i] = effects.Stacks((int)i);
-		signals.BeginTick();
-		behavior.Tick(deltaTime);
-		signals.EndTick(steps);
-		effects.Tick(steps);
+		if (m_hooks.bodyTime) deltaTime = m_hooks.bodyTime(deltaTime);
+		if (m_controller) m_controller(*this);
+		else if (m_behaviorDef.isReadInput && inputSource != nullptr) m_input.Read(*inputSource);
+		else m_input.ClearThisTick();
+		if (m_hooks.beforeBehavior) m_hooks.beforeBehavior(*this);
+		m_input.TickBuffer(ownerFrozen);
+		m_stacksBefore.resize(m_effectDefs.size());
+		for (size_t i = 0; i < m_effectDefs.size(); ++i) m_stacksBefore[i] = m_effects.Stacks((int)i);
+		m_signals.BeginTick();
+		m_behavior.Tick(deltaTime);
+		m_signals.EndTick(steps);
+		m_effects.Tick(steps);
 		AnnounceEffectChanges(m_stacksBefore);
 	}
 
 private:
+	friend class Behavior;
+	friend struct ActorFileLoader;
+
+	void Wire()
+	{
+		m_effects.SetDefs(&m_effectDefs);
+		m_stats.SetEffects(&m_effects);
+		m_behavior.Bind(this, &m_behaviorDef);
+	}
 	void AnnounceEffectChanges(const std::vector<int>& stacksBefore)
 	{
-		if (directorInbox == nullptr) return;
-		for (size_t i = 0; i < effectDefs.size(); ++i)
+		if (m_directorInbox == nullptr) return;
+		for (size_t i = 0; i < m_effectDefs.size(); ++i)
 		{
-			const int now = effects.Stacks((int)i);
-			if (effectDefs[i].announce.empty() || now == stacksBefore[i]) continue;
-			const int decl = FindSignalDecl(effectDefs[i].announce);
-			if (decl >= 0) directorInbox->Post(signalDecls[decl].Make({ body, nullptr, {}, (float)now }));
+			const int now = m_effects.Stacks((int)i);
+			if (m_effectDefs[i].announce.empty() || now == stacksBefore[i]) continue;
+			const int decl = FindSignalDecl(m_effectDefs[i].announce);
+			if (decl >= 0) m_directorInbox->Post(m_signalDecls[decl].Make({ m_body, nullptr, {}, (float)now }));
 		}
 	}
+
+	std::string m_id;
+	std::string m_name;
+	std::string m_file;
+
+	std::vector<EffectDef> m_effectDefs;
+	std::vector<SignalDecl> m_signalDecls;
+	ActorStats m_stats;
+	EffectSet m_effects;
+	SignalBoard m_signals;
+	InputActionSet m_input;
+	BehaviorDef m_behaviorDef;
+	Behavior m_behavior;
+	std::vector<HitRule> m_hitRules;
+	std::vector<RequireTag> m_staggerConditions;
+	std::vector<DamageReaction> m_damageReactions;
+	std::vector<RequireTag> m_counterBoxConditions;
+	ModeSet m_modes;
+
+	GameObject* m_body = nullptr;
+	SignalBoard* m_directorInbox = nullptr;
+	BodyHooks m_hooks;
+	std::function<void(Actor&)> m_controller;
 	std::vector<int> m_stacksBefore;
 };

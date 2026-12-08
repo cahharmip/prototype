@@ -21,7 +21,7 @@ namespace
 		{
 			m_body = TaskTuning::BodyOf(actor);
 			if (m_body == nullptr) return;
-			m_timeline = m_timelines.Add(*m_body, actor.id, m_tuning.file, "counter." + m_tuning.file, "timeline", problems);
+			m_timeline = m_timelines.Add(*m_body, actor.Id(), m_tuning.file, "counter." + m_tuning.file, "timeline", problems);
 		}
 
 		void Enter(TaskContext&) override
