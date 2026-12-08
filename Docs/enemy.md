@@ -66,7 +66,8 @@ state's rows ask for (`current: canRoar` …); the four reactions take it from a
   after the lock: `NeckTwist`, numbers in its file's `neckTwist` section (bone, axis, share, return speed).
 - **What its body asks its state** is the current state's bool params (on the `fight` group, off by default):
   `reactionClip` (dead, hurt, countered: the bend eases with the clip), `timeUnderFury` (hurt, phaseBreak: its parts
-  get time under a Fury hold), `attackBoxesOff` (phaseBreak), `roaring` (roaring: the scene's roar shake). Its state's
+  get time under a Fury hold), `attackBoxesOff` (phaseBreak). The roaring state posts the signal "Roared" to the Director on
+  enter; director.json's `enemy_roared` row shakes the camera (D-209). Its state's
   name for the logs and the Director's `victimState` is the behavior state's `name`. There is no C++ state enum.
 - **Its numbers are its file's, edited in the editor's Actor tab, Settings card (D-200):** `tracking` (turn per tick,
   wind-up yaw offset), `controller` (attack range, cooldown, run-in distance), `neckTwist`, `holds`, `groundSlam`,

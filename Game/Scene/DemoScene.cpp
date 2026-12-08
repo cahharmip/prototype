@@ -219,6 +219,7 @@ void DemoScene::ConnectEnemy()
 	if (!m_lookDev) m_enemyPtr->SetTarget(m_playerBody);
 	m_enemyPtr->SetParticles(&m_particles);
 	m_enemyPtr->SetDirectorInbox(&m_director.Inbox());
+	if (m_enemyActor != nullptr) m_enemyActor->directorInbox = &m_director.Inbox();
 }
 
 void DemoScene::InitDirector()
@@ -257,7 +258,6 @@ void DemoScene::StartFlow()
 	m_flow = Flow::Playing;
 	m_flowTime = 0.0f;
 	m_pendingScene.clear();
-	m_enemyWasRoaring = false;
 	if (!Headless::Active() && m_playIntro && !m_lookDev && m_playerBody != nullptr && m_enemyPtr != nullptr && m_cutscenes.Has("intro"))
 	{
 		m_cutscenes.Play("intro");
@@ -308,10 +308,6 @@ void DemoScene::UpdateBodies(float realDeltaTime)
 
 void DemoScene::UpdateCamera(float realDeltaTime)
 {
-	bool roaring = m_enemyPtr != nullptr && m_enemyPtr->IsRoaring();
-	if (roaring && !m_enemyWasRoaring && m_flow == Flow::Playing)
-		m_main_camera->Shake(2.0f, m_fightRoarShakeAmplitude, 0.6f, m_roarShakeRampIn);
-	m_enemyWasRoaring = roaring;
 	m_main_camera->SetEnemyBody(m_enemyArenaCollider.radius, m_enemyArenaCollider.height);
 	m_main_camera->SetAspect(m_height > 0 ? (float)m_width / (float)m_height : 1.0f);
 	m_main_camera->Update(realDeltaTime);
@@ -833,8 +829,6 @@ void DemoScene::DrawDebugUI()
 		if (ImGui::Button("Reload cutscenes")) m_cutscenes.Load();
 		ImGui::SameLine();
 		if (ImGui::Button("Replay intro")) m_pendingScene = "DemoScene";
-		ImGui::SliderFloat("Fight roar shake amplitude", &m_fightRoarShakeAmplitude, 0.0f, 0.5f);
-		ImGui::SliderFloat("Fight roar shake ramp-in", &m_roarShakeRampIn, 0.0f, 1.0f);
 	}
 	if (ImGui::CollapsingHeader("Feedback layers: slow-mo, hurt flash (screen_fx.json)"))
 	{

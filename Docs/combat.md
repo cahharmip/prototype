@@ -139,7 +139,7 @@ matching row decides; rows marked `also` play on top and never decide. Row order
 |---|---|---|
 | time | `time.HitStop`, `time.WorldSlow`, `time.WorldNormal` | TimelinePlaylist freeze, `GameTime` |
 | sequence | `sequence.Counter`, `sequence.PerfectDodge` | the Director's own slow-mo runs |
-| camera | `camera.Shake`, `camera.Kick`, `camera.KickSideways`, `camera.Frame`, `camera.Release` | `MainCamera` |
+| camera | `camera.Shake` (seconds, amplitude, sustain, rampIn), `camera.Kick`, `camera.KickSideways`, `camera.Frame`, `camera.Release` | `MainCamera` |
 | cutscene | `cutscene.Play` (a `.cutscene` by name; the `phase_line` row plays `phase2`) | `CutscenePlayer` ([cutscene.md](cutscene.md)) |
 | motion | `motion.Pushback` | `HitMotion` on the victim |
 | look | `sparks.Burst`, `sparks.KneePressure`, `vfx.PlayHit`, `vfx.PlaySplash`, `vfx.PlayAtEvent`, `vfx.PlayAtSource`, `aura.Follow`, `screenFx.Play`, `screenFx.PlayHurtFlash`, `screenFx.Stop` | `HitSparks`, `VfxLibrary`, `BodyAura`, `ScreenFx` |

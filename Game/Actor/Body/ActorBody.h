@@ -164,7 +164,6 @@ public:
 	void EnterPhaseBreak(const std::string& timeline);
 	void HoldPhaseBreakPose(const std::string& timeline);
 	bool IsTimelineFinished() const;
-	bool IsRoaring() const { return StateParamOn("roaring"); }
 	bool AtPhaseLine() const { return m_phases.AtPhaseLine(IsDead()); }
 	void StartNextPhase();
 	int Phase() const { return m_phases.Phase(); }

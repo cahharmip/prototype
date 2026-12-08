@@ -167,6 +167,12 @@
       "name": "A counter's hold let go: the knockback starts",
       "lifetime": "tick",
       "clock": "world"
+    },
+    {
+      "id": "Roared",
+      "name": "It starts a roar (the Director's enemy_roared row shakes the camera)",
+      "lifetime": "tick",
+      "clock": "world"
     }
   ],
   "hitRules": [
@@ -265,12 +271,6 @@
               {
                 "id": "attackBoxesOff",
                 "name": "Its attack boxes stay off",
-                "type": "bool",
-                "default": false
-              },
-              {
-                "id": "roaring",
-                "name": "It roars (the scene shakes the camera when this starts)",
                 "type": "bool",
                 "default": false
               }
@@ -489,12 +489,6 @@
             "task": "EnemyRoar",
             "params": [
               {
-                "id": "roaring",
-                "name": "It roars (the scene shakes the camera when this starts)",
-                "type": "bool",
-                "default": true
-              },
-              {
                 "id": "canIdle",
                 "name": "Idle may follow",
                 "type": "bool",
@@ -516,6 +510,9 @@
                 "input": "roar",
                 "is": "pressed"
               }
+            ],
+            "onEnter": [
+              { "do": "Post", "signal": "Roared", "to": "director" }
             ],
             "tuning": {
               "timeline": "roar_once"

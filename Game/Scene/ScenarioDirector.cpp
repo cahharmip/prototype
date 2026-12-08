@@ -42,7 +42,7 @@ namespace
 		{ "sequence.Counter", { "knockbackDistance", "knockbackSeconds" }, {}, true, false },
 		{ "sequence.PerfectDodge", {}, {}, true, false },
 		{ "motion.Pushback", { "distance", "sideDistance", "seconds" }, {}, true, false },
-		{ "camera.Shake", { "seconds", "amplitude" }, {}, true, true },
+		{ "camera.Shake", { "seconds", "amplitude", "sustain", "rampIn" }, {}, true, true },
 		{ "camera.KickSideways", { "amount", "sideSign" }, {}, true, false },
 		{ "camera.Kick", {}, { "kick" }, true, true },
 		{ "camera.Frame", {}, { "profile" }, true, true },
@@ -530,7 +530,7 @@ void ScenarioDirector::PlayAction(const DirectorAction& action, Context& ctx)
 		const float distance = action.Num("distance") + (action.Num("sideDistance") - action.Num("distance")) * sideways;
 		motion->PlayPushback(push, distance, action.Num("seconds"), delay);
 	}
-	else if (name == "camera.Shake") { if (m_camera) m_camera->Shake(action.Num("seconds"), action.Num("amplitude")); }
+	else if (name == "camera.Shake") { if (m_camera) m_camera->Shake(action.Num("seconds"), action.Num("amplitude"), action.Num("sustain"), action.Num("rampIn")); }
 	else if (name == "camera.Kick") { if (m_camera) m_camera->Kick(action.Text("kick")); }
 	else if (name == "camera.Frame") { if (m_camera) m_camera->Frame(action.Text("profile"), ctx.attacker); }
 	else if (name == "camera.Release") { if (m_camera) m_camera->ReleaseFraming(action.Text("profile")); }

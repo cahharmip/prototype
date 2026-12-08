@@ -69,9 +69,6 @@ protected:
 	bool m_playIntro = true;
 	DirectX::XMFLOAT3 m_playerSpawnPoint{ 0.0f, 0.0f, 0.0f };
 	DirectX::XMFLOAT3 m_enemySpawnPoint{ 5.0f, 0.0f, 5.0f };
-	bool m_enemyWasRoaring = false;
-	float m_fightRoarShakeAmplitude = 0.07f;
-	float m_roarShakeRampIn = 0.25f;
 	void ChangeFlow(Flow next) { m_flow = next; m_flowTime = 0.0f; }
 	void DrawHud();
 	void DrawDebugUI();

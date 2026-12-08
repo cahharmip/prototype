@@ -11,7 +11,7 @@
         { "action": "motion.Pushback", "distance": 0.1, "sideDistance": 0.1, "seconds": 0.15 },
         { "action": "sparks.Burst", "count": 20, "speed": 8.0, "speedMinShare": 0.4, "spread": 0.8, "length": 0.2 },
         { "action": "vfx.PlayHit", "weight": "Medium" },
-        { "action": "camera.Shake", "seconds": 0.2, "amplitude": 0.0 },
+        { "action": "camera.Shake", "seconds": 0.2, "amplitude": 0.0, "sustain": 0.0, "rampIn": 0.0 },
         { "action": "camera.KickSideways", "amount": 0.06, "sideSign": 1.0 },
         { "action": "camera.Kick", "kick": "hitLanded" },
         { "action": "sound.Play", "file": "hit.wav" }
@@ -25,7 +25,7 @@
         { "action": "motion.Pushback", "distance": 0.2, "sideDistance": 0.2, "seconds": 0.15 },
         { "action": "sparks.Burst", "count": 20, "speed": 8.0, "speedMinShare": 0.4, "spread": 0.8, "length": 0.2 },
         { "action": "vfx.PlayHit", "weight": "Medium" },
-        { "action": "camera.Shake", "seconds": 0.2, "amplitude": 0.1 },
+        { "action": "camera.Shake", "seconds": 0.2, "amplitude": 0.1, "sustain": 0.0, "rampIn": 0.0 },
         { "action": "sound.Play", "file": "hit.wav" }
       ]
     },
@@ -44,7 +44,14 @@
       "when": { "victimActor": "enemy", "damage": "died" },
       "do": [
         { "action": "time.HitStop", "frames": 18 },
-        { "action": "camera.Shake", "seconds": 0.4, "amplitude": 0.3 }
+        { "action": "camera.Shake", "seconds": 0.4, "amplitude": 0.3, "sustain": 0.0, "rampIn": 0.0 }
+      ]
+    },
+    {
+      "id": "enemy_roared", "name": "The enemy starts a roar: a long, slowly rising shake",
+      "when": { "signal": "Roared" },
+      "do": [
+        { "action": "camera.Shake", "seconds": 2.0, "amplitude": 0.07, "sustain": 0.6, "rampIn": 0.25 }
       ]
     },
     {
@@ -116,7 +123,7 @@
       "do": [
         { "action": "vfx.PlayAtSource", "effect": "rage_burst", "offsetY": 1.0 },
         { "action": "time.HitStop", "frames": 10 },
-        { "action": "camera.Shake", "seconds": 0.35, "amplitude": 0.3 },
+        { "action": "camera.Shake", "seconds": 0.35, "amplitude": 0.3, "sustain": 0.0, "rampIn": 0.0 },
         { "action": "screenFx.Play", "profile": "rage", "length": "untilStop" },
         { "action": "sound.Play", "file": "counter_hit.wav" }
       ]
