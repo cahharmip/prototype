@@ -17,7 +17,7 @@
       { "type": "cameraShot", "anchor": "enemySpawnPoint", "forward": -4.5, "right": 1.8, "height": 0.4, "look": "enemy", "lookHeight": 2.2, "blendSeconds": 0.35 }
     ] },
     { "id": "roar", "until": { "clipDone": "enemy" }, "bars": [
-      { "type": "actorClip", "actor": "enemy", "timeline": "roar_once", "letGo": true },
+      { "type": "actorClip", "actor": "enemy", "timeline": "roar_once" },
       { "type": "fov", "degrees": 42.0, "seconds": 0.5 },
       { "type": "shake", "seconds": 2.0, "amplitude": 0.12, "sustain": 0.75, "rampIn": 0.25 }
     ] }

@@ -11,7 +11,9 @@ namespace
 		}
 		void Enter(TaskContext&) override
 		{
-			m_enemy->EnterPhaseBreak(m_tuning.timeline);
+			m_actor->SetTarget(nullptr);
+			m_enemy->EndFuryFreeze();
+			m_enemy->PlayStateTimeline(m_tuning.timeline, true);
 		}
 
 	private:

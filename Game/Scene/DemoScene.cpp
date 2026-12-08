@@ -385,7 +385,7 @@ void DemoScene::UpdateFlow(float deltaTime)
 		{
 			ChangeFlow(Flow::Cutscene);
 		}
-		else if (m_enemyPtr != nullptr && m_enemyPtr->AtPhaseLine())
+		else if (m_enemyPtr != nullptr && m_enemyPtr->GetActor()->AtPhaseLine())
 		{
 		}
 		else if (m_enemyPtr != nullptr && m_enemyPtr->IsDead())

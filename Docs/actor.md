@@ -28,12 +28,14 @@ classDiagram
     -m_behaviorDef, m_behavior, m_signalDecls, m_effectDefs
     -m_hitRules, m_staggerConditions, m_damageReactions, m_counterBoxConditions
     -m_body, m_directorInbox, m_hooks, m_controller
+    -m_phase, m_phaseCount
     +GetId() GetName() GetFile()
     +GetStats() GetInput() GetEffects() const GetModes() const ChooseMode(mode, option)
     +GetSignals() OpenSignals() Post(signal) PostToDirector(signal) FindSignalDecl(id) MakeSignal(decl, payload)
     +GetCurrentState() GetPreviousState() CurrentParamOn(id) RowsHold(rows)
     +StartBehavior() BindTasks(problems) TraceBehavior(sink)
     +ClassifyHit(IncomingHit) HitClass
+    +IsDead() GetPhasesLeft() AtPhaseLine() StartNextPhase()
     +HasCounterBoxRule() CounterBoxOn() GetDamageReactionRules()
     +GetBody() AttachBody(body, hooks) DetachBody() SetController(f) SetDirectorInbox(inbox)
     +Tick(input, frozen, steps, dt)

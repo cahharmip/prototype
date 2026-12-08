@@ -90,9 +90,10 @@ state's rows ask for (`current: canRoar` …); the four reactions take it from a
 - **Its slam** (`Game/Actor/Body/GroundSlam.h`): its file's `groundSlam` names the box (`slam`) whose opening meets
   the ground: the Director hears `SlamLanded` there and a dust ring rolls out as wide as that box; the cutscene's
   landing dust is the same call. Every number of the dust is in that section.
-- **Its phases** (`Game/Actor/Body/BodyPhases.h`): its file's `phases` (count, the break clip's hold frame); at its
-  phase line it plays the break clip, holds at `breakHoldFrame` until a cutscene lets go; the cutscene plays its clips on
-  it and starts the next phase.
+- **Its phases** (on its `Actor`, read by `Actor::FileLoader`): its file's `phases.list`, one entry per phase. HP 0
+  before the last phase is its phase line (`Actor::AtPhaseLine`). Its `phaseBreak` state's Task clears its target, ends
+  a Fury freeze and plays `phase_break.timeline` (the hurt clip's first 11 frames and its bend; a finished timeline
+  stays on its last frame). The cutscene plays its clips on it and starts the next phase (`Actor::StartNextPhase`).
 - **Its attacks** (`Game/Actor/Body/AttackSet.h`): every timeline file in its folder that its states don't play,
   loaded into its playlist by name (a refused file is a one-frame stand-in), with the Director's steps on them
   (`EnemyAttackEvents`). While it runs, `enemy_attack_test.json` sets how often the files' save times are checked (a
@@ -168,16 +169,6 @@ classDiagram
   }
   Component <|-- AttackSet
   ActorBody *-- AttackSet : component when its file has state timelines (its attack timelines)
-  class BodyPhases {
-    Read(actorFile)
-    GetPhasesLeft()
-    AtPhaseLine(isDead)
-    EnterBreak(playlist, timeline)
-    HoldBreakPose(playlist, timeline)
-    PlayCutsceneClip(playlist, timeline, letGo)
-    StartNext(playlist)
-  }
-  ActorBody *-- BodyPhases : its phases
   Component <|-- GroundSlam
   ActorBody *-- GroundSlam : component, its file's groundSlam
   ActorBody *-- DamageReactions : its file's damageReactions
@@ -216,10 +207,10 @@ sequenceDiagram
 
 ## Phases (its actor file's `phases`)
 
-HP 0 before the last phase is not death: the enemy enters its "PhaseBreak" state (hits stop counting, attack boxes off, the hurt
-clip held at `phases.breakHoldFrame`). The Director's `phase_line` row plays `phase2.cutscene`
+HP 0 before the last phase is not death: the enemy enters its "PhaseBreak" state (hits stop counting, attack boxes off,
+`phase_break.timeline` held on its last frame). The Director's `phase_line` row plays `phase2.cutscene`
 ([cutscene.md](cutscene.md)), whose end state refills its HP (`StatusResolver::RefillHp`) and calls
-`ActorBody::StartNextPhase`; HP 0 in the last phase is `Dead`. `phases.list` holds one entry per phase (2 today).
+`Actor::StartNextPhase` (the next phase, its AI's cooldown restarted); HP 0 in the last phase is `Dead`. `phases.list` holds one entry per phase (2 today).
 
 ```mermaid
 sequenceDiagram
@@ -229,10 +220,10 @@ sequenceDiagram
   participant C as CutscenePlayer
   S->>D: damage event died + phaseEnded (GetPhasesLeft() > 0)
   D->>C: phase_line row: cutscene.Play("phase2")
-  E->>E: PhaseBreak (hurt clip, held)
+  E->>E: PhaseBreak (phase_break timeline, held on its last frame)
   C->>E: break: both placed on their spots, a cut (1.0 s)
   C->>E: burst: rage aura, rage_burst, dust, low front shot (0.5 s)
-  C->>E: roar: actorClip roar_once letGo, FOV push, shake (until the roar ends)
+  C->>E: roar: actorClip roar_once, FOV push, shake (until the roar ends)
   C->>S: end: nextPhase (RefillHp, then StartNextPhase), target the player, camera back
 ```
 

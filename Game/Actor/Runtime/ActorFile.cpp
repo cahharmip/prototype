@@ -15,6 +15,12 @@ Actor::Actor() = default;
 Actor::~Actor() = default;
 void Actor::SetAi(std::unique_ptr<EnemyAIController> ai) { m_ai = std::move(ai); }
 
+void Actor::StartNextPhase()
+{
+	++m_phase;
+	if (m_ai != nullptr) m_ai->RestartCooldown();
+}
+
 namespace
 {
 	struct Reader
@@ -601,6 +607,7 @@ struct Actor::FileLoader
 			if (!d.announce.empty() && actor.FindSignalDecl(d.announce) < 0)
 				r.Bad("effect " + d.id, "\"announce\": \"" + d.announce + "\" is not one of the file's \"signals\"");
 
+		ReadPhases(root);
 		ReadModes(root);
 		ReadBehavior(root);
 		ReadHitRules(root);
@@ -702,6 +709,26 @@ struct Actor::FileLoader
 		}
 		if (actor.m_behaviorDef.layers.empty()) return;
 		for (DamageReaction& reaction : actor.m_damageReactions) { BindCurrentRows(reaction.when); BindCurrentRows(reaction.replayConditions); }
+	}
+
+	void ReadPhases(const json& root)
+	{
+		const auto phases = root.find("phases");
+		if (phases == root.end()) return;
+		if (!phases->is_object()) { r.Bad("phases", "must be an object"); return; }
+		const json* list = r.Array(*phases, "list", "phases", true);
+		if (list == nullptr) return;
+		if (list->empty()) { r.Bad("phases", "\"list\" needs at least one phase"); return; }
+		for (size_t i = 0; i < list->size(); ++i)
+		{
+			const std::string where = "phases.list[" + std::to_string(i) + "]";
+			const json& entry = (*list)[i];
+			if (!entry.is_object()) { r.Bad(where, "must be an object"); continue; }
+			std::string id, name;
+			r.Str(entry, "id", id, where);
+			r.Str(entry, "name", name, where);
+		}
+		actor.m_phaseCount = (int)list->size();
 	}
 
 	void ReadStaggerConditions(const json& root)

@@ -175,14 +175,12 @@ namespace
 		bool Read(DataReader& bar) override
 		{
 			bar.Text("timeline", m_timeline);
-			bar.Flag("letGo", m_letGo);
 			if (m_timeline.empty()) { bar.GetProblems().Warn(bar.GetWhere() + ": no \"timeline\" (one of the actor's timelines): the bar is left out"); return false; }
 			return ReadName(bar, "actor", m_actor, { "enemy" });
 		}
-		void Start(CutsceneStage& stage) override { if (stage.enemy != nullptr) stage.enemy->PlayCutsceneTimeline(m_timeline, m_letGo); }
+		void Start(CutsceneStage& stage) override { if (stage.enemy != nullptr) stage.enemy->PlayStateTimeline(m_timeline, true); }
 	private:
 		std::string m_actor, m_timeline;
-		bool m_letGo = false;
 	};
 
 	class FallBar : public ICutsceneBar
@@ -251,7 +249,7 @@ namespace
 		{
 			if (stage.enemy == nullptr) return;
 			if (stage.status != nullptr) stage.status->RefillHp(stage.enemy);
-			stage.enemy->StartNextPhase();
+			stage.enemy->GetActor()->StartNextPhase();
 		}
 	private:
 		std::string m_actor;

@@ -143,7 +143,7 @@ flowchart TB
 
 | File | What it holds | Read by | Written by |
 |---|---|---|---|
-| `Actors/*.actor.json` | body, stats, reactions (push, bone bend), phases, holds, neck twist, tracking, controller and ground slam (the enemy), effects, signals, input actions, behavior states, hit rules, stagger rows, counter box rows, damage reactions | `ActorFile`, `ActorSpawner`, `Enemy` (phases), `NeckTwist`, `TimelineFreezes`, `GroundSlam`, `TargetMoves`, `EnemyAIController` | Actor tab (Settings card: those sections and every state's Task tuning) |
+| `Actors/*.actor.json` | body, stats, reactions (push, bone bend), phases, holds, neck twist, tracking, controller and ground slam (the enemy), effects, signals, input actions, behavior states, hit rules, stagger rows, counter box rows, damage reactions | `ActorFile`, `ActorSpawner`, `NeckTwist`, `TimelineFreezes`, `GroundSlam`, `TargetMoves`, `EnemyAIController` | Actor tab (Settings card: those sections and every state's Task tuning) |
 | `Timelines/<actor>/*.timeline` | clips + bars of one move | `TimelineFile` (Tasks, `ActorBody`) | Timeline tab |
 | `Cutscenes/*.cutscene` | steps + bars, end state, release, skip (the intro, the phase change) (**DataFile**) | `CutscenePlayer` | by hand |
 | `Tuning/status.json` | attack rows, hit type rows, Rage gains, damage signals | `StatusResolver` | by hand |

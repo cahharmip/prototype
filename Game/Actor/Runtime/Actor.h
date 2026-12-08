@@ -105,6 +105,12 @@ public:
 
 	ActorStats& GetStats() { return m_stats; }
 	const ActorStats& GetStats() const { return m_stats; }
+	static constexpr const char* kHpStat = "hp";
+	bool IsDead() const { return m_stats.ValueOr(kHpStat, 1.0f) <= 0.0f; }
+
+	int GetPhasesLeft() const { return m_phaseCount > m_phase ? m_phaseCount - m_phase : 0; }
+	bool AtPhaseLine() const { return IsDead() && GetPhasesLeft() > 0; }
+	void StartNextPhase();
 	const EffectSet& GetEffects() const { return m_effects; }
 	InputActionSet& GetInput() { return m_input; }
 	const InputActionSet& GetInput() const { return m_input; }
@@ -242,5 +248,7 @@ private:
 	GameObject* m_target = nullptr;
 	std::string m_pendingAttack = "attack";
 	float m_strafeSide = 1.0f;
+	int m_phase = 1;
+	int m_phaseCount = 1;
 	std::vector<int> m_stacksBefore;
 };

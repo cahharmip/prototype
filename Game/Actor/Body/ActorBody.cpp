@@ -348,14 +348,14 @@ void ActorBody::BeforeBehavior(Actor& actor)
 	}
 	m_motor->ReadMove(m_moveAction >= 0 ? actor.GetInput().Axis(m_moveAction) : InputAxisValue{});
 	if (m_lockOnAction >= 0 && actor.GetInput().PressedNow(m_lockOnAction)) m_motor->ToggleLockOn();
-	const bool holds[] = { IsDead(), m_phases.GetPhasesLeft() > 0, m_counterReleased };
+	const bool holds[] = { IsDead(), actor.GetPhasesLeft() > 0, m_counterReleased };
 	for (size_t i = 0; i < m_bodySignals.size() && i < std::size(holds); ++i)
 		if (holds[i] && m_bodySignals[i] >= 0) actor.Post(actor.MakeSignal(m_bodySignals[i]));
 }
 
 bool ActorBody::IsDead() const
 {
-	return m_actor != nullptr && m_actor->GetStats().ValueOr(kHpStat, 1.0f) <= 0.0f;
+	return m_actor != nullptr && m_actor->IsDead();
 }
 
 HitResult ActorBody::ClassifyHit(const std::vector<HitInfo>& hits)

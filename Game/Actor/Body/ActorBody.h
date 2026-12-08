@@ -12,7 +12,6 @@
 #include "../Runtime/Motion.h"
 #include "AttackBoxes.h"
 #include "AttackSet.h"
-#include "BodyPhases.h"
 #include "BodyReactionSet.h"
 #include "GroundSlam.h"
 #include "TimelineFreezes.h"
@@ -125,7 +124,7 @@ public:
 	const char* GetStateName() const override;
 	const char* GetActorId() const override;
 	DirectX::XMFLOAT3 GetBodyCenter() const override;
-	int GetPhasesLeft() const override { return m_phases.GetPhasesLeft(); }
+	int GetPhasesLeft() const override { return m_actor != nullptr ? m_actor->GetPhasesLeft() : 0; }
 	void EndCounterFreeze() override;
 	void FreezeForFury() override;
 	void EndFuryFreeze() override;
@@ -139,7 +138,6 @@ public:
 	bool SaveMaterials() { return m_materials != nullptr && SaveMaterialSet(*m_materials); }
 	bool MaterialFileLoaded() const { return m_materials != nullptr && m_materials->loaded; }
 
-	static constexpr const char* kHpStat = "hp";
 	bool IsDead() const;
 
 	const EnemyAttackEvents::Names& GetDirectorEventNames() const { return m_directorEventNames; }
@@ -155,12 +153,7 @@ public:
 	void EndPendingAttack();
 	void AnnounceRoar() { PostToDirector("EnemyRoar", ""); }
 	void ClearCounterRelease() { m_counterReleased = false; }
-	void EnterPhaseBreak(const std::string& timeline);
 	bool IsTimelineFinished() const;
-	bool AtPhaseLine() const { return m_phases.AtPhaseLine(IsDead()); }
-	void StartNextPhase();
-	int GetPhase() const { return m_phases.GetPhase(); }
-	void PlayCutsceneTimeline(const std::string& name, bool letGo);
 	void EmitLandingDust();
 	void ForceNextAttack(const std::string& timeline) { if (m_actor != nullptr && m_actor->HasAi()) m_actor->GetAi().ForceNextAttack(timeline); }
 	void CycleRepeatAttack();
@@ -230,7 +223,6 @@ private:
 	TimelineFreezes* m_freezes = nullptr;
 	BaseCollider* m_slamHitbox = nullptr;
 	int m_slamIndex = -1;
-	BodyPhases m_phases;
 	bool m_hasTracking = false;
 	TargetMoves::Tracking m_tracking;
 	bool m_hasReactions = false;

@@ -118,7 +118,6 @@ void ActorBody::LoadParts(const std::string& actorFile, std::vector<std::string>
 				problems.push_back("controller: it picks the attack \"" + name + "\", there is no " + ActorTimelines::PathOf(actorId, name));
 	}
 
-	m_phases.Read(actorFile);
 	m_hasTracking = root.is_object() && root.contains("tracking");
 	if (m_hasTracking) m_tracking = TargetMoves::ReadTracking(actorFile);
 	if (root.is_object() && root.contains("neckTwist")) AddComponent<NeckTwist>()->Read(actorFile);
@@ -234,7 +233,7 @@ void ActorBody::ReadDamageSignals()
 	if (m_actor == nullptr || m_actor->GetDamageReactionRules().empty()) return;
 	const SignalBoard& board = m_actor->OpenSignals();
 	const std::wstring who = Debug::ToWideString(m_actor->GetId().c_str());
-	const int hp = m_actor->GetStats().Find(kHpStat);
+	const int hp = m_actor->GetStats().Find(Actor::kHpStat);
 	if (const Signal* damaged = board.Find(StatusResolver::kDamaged); damaged != nullptr && hp >= 0)
 		Debug::Log(who + L" : HP " + std::to_wstring((int)m_actor->GetStats().Value(hp)) + L"/" + std::to_wstring((int)m_actor->GetStats().Max(hp)) +
 			L" (-" + std::to_wstring((int)damaged->payload.value) + L")\n");
@@ -321,22 +320,8 @@ void ActorBody::EndPendingAttack()
 	PostToDirector("EnemyAttackEnded", m_actor->GetPendingAttack());
 }
 
-void ActorBody::EnterPhaseBreak(const std::string& timeline)
-{
-	if (m_actor != nullptr) m_actor->SetTarget(nullptr);
-	EndFuryFreeze();
-	m_phases.EnterBreak(*m_playlist, timeline);
-}
-
 bool ActorBody::IsTimelineFinished() const { return m_playlist->IsCurrentFinished(); }
-void ActorBody::PlayCutsceneTimeline(const std::string& name, bool letGo) { m_phases.PlayCutsceneClip(*m_playlist, name, letGo); }
 void ActorBody::EmitLandingDust() { EmitSlamRing(transform->GetPosition()); }
-
-void ActorBody::StartNextPhase()
-{
-	m_phases.StartNext(*m_playlist);
-	if (m_actor != nullptr && m_actor->HasAi()) m_actor->GetAi().RestartCooldown();
-}
 
 void ActorBody::EndCounterFreeze()
 {
@@ -430,7 +415,7 @@ const char* ActorBody::GetHeadlessStateName() const
 	return state != nullptr ? state->name.c_str() : "Idle";
 }
 
-int ActorBody::GetHeadlessHp() const { return m_actor != nullptr ? (int)m_actor->GetStats().ValueOr(kHpStat, 0.0f) : 0; }
+int ActorBody::GetHeadlessHp() const { return m_actor != nullptr ? (int)m_actor->GetStats().ValueOr(Actor::kHpStat, 0.0f) : 0; }
 int ActorBody::GetHeadlessStagger() const { return m_actor != nullptr ? (int)m_actor->GetStats().ValueOr("stagger", 0.0f) : 0; }
 float ActorBody::GetHeadlessFrame() const { return m_playlist->CurrentFrame(); }
 
