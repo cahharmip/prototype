@@ -8,7 +8,10 @@ public:
 	static float CurveScale() { return s_curve; }
 	static float ScaleOf(const void* owner)
 	{
-		for (const void* o : s_offCurve) if (o == owner && owner != nullptr) return 1.0f;
+		for (const void* o : s_offCurve)
+		{
+			if (o == owner && owner != nullptr) return 1.0f;
+		}
 		return s_curve;
 	}
 	static void SetTimeScale(float scale) { s_curve = scale; s_offCurve.clear(); }
