@@ -6,7 +6,7 @@
 
 class StatWriteKey
 {
-	friend class StatusResolver;
+public:
 	StatWriteKey() = default;
 };
 
