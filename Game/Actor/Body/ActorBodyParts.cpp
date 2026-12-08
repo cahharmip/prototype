@@ -328,7 +328,6 @@ void ActorBody::EnterPhaseBreak(const std::string& timeline)
 	m_phases.EnterBreak(*m_playlist, timeline);
 }
 
-void ActorBody::HoldPhaseBreakPose(const std::string& timeline) { m_phases.HoldBreakPose(*m_playlist, timeline); }
 bool ActorBody::IsTimelineFinished() const { return m_playlist->IsCurrentFinished(); }
 void ActorBody::PlayCutsceneTimeline(const std::string& name, bool letGo) { m_phases.PlayCutsceneClip(*m_playlist, name, letGo); }
 void ActorBody::EmitLandingDust() { EmitSlamRing(transform->GetPosition()); }

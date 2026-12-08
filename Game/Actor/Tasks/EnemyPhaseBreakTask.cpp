@@ -13,10 +13,6 @@ namespace
 		{
 			m_enemy->EnterPhaseBreak(m_tuning.timeline);
 		}
-		void Update(TaskContext& ctx) override
-		{
-			m_enemy->HoldPhaseBreakPose(m_tuning.timeline);
-		}
 
 	private:
 		struct Tuning

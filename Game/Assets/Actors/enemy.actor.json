@@ -90,7 +90,6 @@
     }
   },
   "phases": {
-    "breakHoldFrame": 10,
     "list": [
       { "id": "phase1", "name": "Phase 1: HP 0 is its phase line (the phase2 cutscene), not death" },
       { "id": "phase2", "name": "Phase 2: back at full HP; HP 0 is its death" }
@@ -101,7 +100,7 @@
   "tracking": { "degreesPerFrame": 6, "windUpYawOffset": 45.6 },
   "controller": { "attackRange": 4, "cooldownSeconds": 1, "runInDistance": 2.5 },
   "timelines": {
-    "states": ["idle", "death", "hurt", "countered", "run", "strafe_left", "strafe_right", "roar_once"],
+    "states": ["idle", "death", "hurt", "phase_break", "countered", "run", "strafe_left", "strafe_right", "roar_once"],
     "held": [{ "id": "intro_hold", "from": "roar_once" }]
   },
   "groundSlam": {
@@ -342,7 +341,7 @@
               }
             ],
             "tuning": {
-              "timeline": "hurt"
+              "timeline": "phase_break"
             }
           },
           {

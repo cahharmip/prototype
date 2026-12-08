@@ -156,7 +156,6 @@ public:
 	void AnnounceRoar() { PostToDirector("EnemyRoar", ""); }
 	void ClearCounterRelease() { m_counterReleased = false; }
 	void EnterPhaseBreak(const std::string& timeline);
-	void HoldPhaseBreakPose(const std::string& timeline);
 	bool IsTimelineFinished() const;
 	bool AtPhaseLine() const { return m_phases.AtPhaseLine(IsDead()); }
 	void StartNextPhase();

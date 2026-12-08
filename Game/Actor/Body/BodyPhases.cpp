@@ -18,7 +18,6 @@ void BodyPhases::Read(const std::string& actorFile)
 	DataProblems problems;
 	{
 		DataReader section(root["phases"], "phases", problems);
-		section.Number("breakHoldFrame", m_breakHoldFrame, 0.0f, 600.0f);
 		int listed = 0;
 		for (DataReader& phase : section.Items("list"))
 		{
@@ -36,12 +35,6 @@ void BodyPhases::Read(const std::string& actorFile)
 void BodyPhases::EnterBreak(TimelinePlaylist& playlist, const std::string& timeline) const
 {
 	playlist.Play(timeline, true);
-}
-
-void BodyPhases::HoldBreakPose(TimelinePlaylist& playlist, const std::string& timeline) const
-{
-	if (playlist.IsCurrent(timeline) && !playlist.IsFrozen() && playlist.CurrentFrame() >= m_breakHoldFrame)
-		playlist.Freeze(kHeldForever);
 }
 
 void BodyPhases::PlayCutsceneClip(TimelinePlaylist& playlist, const std::string& timeline, bool letGo) const
