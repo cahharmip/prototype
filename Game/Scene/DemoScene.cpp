@@ -275,6 +275,7 @@ void DemoScene::Update(uint64_t deltaTime)
 	UpdateTestTools();
 	const float gameDeltaTime = realDeltaTime * GameTime::GetTimeScale();
 	UpdateBehaviors(realDeltaTime);
+	ApplyDecidedMoves();
 	UpdateBodies(realDeltaTime);
 	ResolveArenaWalls();
 	UpdateCamera(realDeltaTime);
@@ -298,6 +299,12 @@ void DemoScene::UpdateTestTools()
 	if (m_lookDev) UpdateLookDev();
 	if (InputManager::Get().IsKeyPressed(VK_F1)) ImGuiLayer::Get().ToggleDebug();
 	if (const int key = m_enemyPtr != nullptr ? m_enemyPtr->RepeatAttackKey() : -1; key >= 0 && InputManager::Get().IsKeyPressed(key)) m_enemyPtr->CycleRepeatAttack();
+}
+
+void DemoScene::ApplyDecidedMoves()
+{
+	for (const std::unique_ptr<ActorRuntime>& actor : m_actors)
+		if (ActorBody* body = dynamic_cast<ActorBody*>(actor->body)) body->Motor()->ApplyDecided();
 }
 
 void DemoScene::UpdateBodies(float realDeltaTime)

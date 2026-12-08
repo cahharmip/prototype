@@ -54,6 +54,7 @@ protected:
 	void InitHud();
 	void StartFlow();
 	void UpdateTestTools();
+	void ApplyDecidedMoves();
 	void UpdateBodies(float realDeltaTime);
 	void UpdateCamera(float realDeltaTime);
 	void FadeBodiesNearCamera();

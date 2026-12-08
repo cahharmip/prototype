@@ -206,6 +206,6 @@ classDiagram
   MotionTurner <|.. ActorBody : with a tracking section: its own turn, wind-up twist, neck
 ```
 
-- `BodyMotor`: what a body can do in any state: read the stick on screen, hold a lock-on target, turn. Tasks call it.
+- `BodyMotor`: what a body can do in any state: read the stick on screen, hold a lock-on target, move and turn. Tasks call it; while its actor decides it holds the move (`BeginDecide` … `ApplyDecided`, RF-12).
 - `MotionMemory`: the state of every registered motion of one body (ids that share a key share a state).
 - `MotionTurner`: how a body turns for a motion; only a body with those numbers offers it (today the enemy).

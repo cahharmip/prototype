@@ -64,7 +64,8 @@ sequenceDiagram
   participant SR as StatusResolver
   participant SD as ScenarioDirector
   D->>D: UpdateTestTools: headless forced attack, look-dev, F1, repeat-attack key
-  D->>A: UpdateBehaviors: input → behavior → Task
+  D->>A: UpdateBehaviors: input → behavior → Task (nothing moves: Tasks hand moves / turns to their BodyMotor)
+  D->>B: ApplyDecidedMoves: every body takes the move its Tasks decided
   D->>B: UpdateBodies: objects step on their GameTime channel
   D->>D: ResolveArenaWalls: body push, arena walls
   D->>C: UpdateCamera

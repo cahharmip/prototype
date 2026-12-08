@@ -57,8 +57,10 @@ state's rows ask for (`current: canRoar` …); the four reactions take it from a
 - **Who presses what:** its AI controller presses `engage` (held while it has a target), `roar`, `approach` and
   `strike` every tick (see Decisions below). Its body posts `Down`, `PhaseLeft` and `CounterReleased` on its own
   board every tick they hold (tick lifetime); "Staggered" is posted by its damage reactions (below).
-- **Where it steps:** in `UpdateBehaviors`, with the player, before any body updates (RF-4c-8b): both read the other's
-  position from last tick. Its body's damage reactions run first, in `BeforeBehavior`. Its body then updates its
+- **Where it steps:** in `UpdateBehaviors`, with the player, before any body updates (RF-4c-8b). Nothing moves while
+  they decide (RF-12): a Task moves and turns its body through its `BodyMotor` (`MoveTo`, `TurnTo`, its own pose from
+  `Position`, `Yaw`), and `ApplyDecidedMoves` moves every body after all have decided, so both read the other's position
+  from last tick. While a Fury holds it, its behavior gets no time (`ActorRuntime::bodyTime`, the freezes' `BodyTime`). Its body's damage reactions run first, in `BeforeBehavior`. Its body then updates its
   components in the order they were added, so its colliders follow this tick's pose.
 - The Attacking state is two leaves (an OR is two states): after a run-in, or after a roar. Both are named Attacking.
 - **Its moves** (run forward, strafe round the target, turn toward it at most `Track deg/frame`) are `TargetMoves`
