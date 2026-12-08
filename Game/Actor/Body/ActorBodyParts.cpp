@@ -108,8 +108,8 @@ void ActorBody::LoadParts(const std::string& actorFile, std::vector<std::string>
 
 	if (root.is_object() && root.contains("controller"))
 	{
-		m_controller = std::make_unique<EnemyAIController>();
-		m_controller->ReadTuning(actorFile);
+		m_loadedAi = std::make_unique<EnemyAIController>();
+		m_loadedAi->ReadTuning(actorFile);
 		std::vector<std::string> picked = EnemyAIController::GetCycleAttacks();
 		for (const std::string& name : EnemyAIController::GetRunInAttacks())
 			if (std::find(picked.begin(), picked.end(), name) == picked.end()) picked.push_back(name);
@@ -182,12 +182,12 @@ bool ActorBody::BindParts(std::vector<std::string>& problems)
 	for (const char* id : kBodySignals)
 	{
 		m_bodySignals.push_back(actor.FindSignalDecl(id));
-		if (m_controller != nullptr && m_bodySignals.back() < 0) problems.push_back(std::string("signals: no \"") + id + "\" (its body posts it for its behavior's rows)");
+		if (actor.HasAi() && m_bodySignals.back() < 0) problems.push_back(std::string("signals: no \"") + id + "\" (its body posts it for its behavior's rows)");
 	}
-	if (m_controller != nullptr)
+	if (actor.HasAi())
 	{
-		m_controller->BindActions(actor.GetInput(), problems);
-		actor.SetController([this](Actor& self) { m_controller->PressActions(self.GetInput(), m_target != nullptr, GetDistanceToTarget()); });
+		actor.GetAi().BindActions(actor.GetInput(), problems);
+		actor.SetController([this](Actor& self) { self.GetAi().PressActions(self.GetInput(), self.GetTarget() != nullptr, GetDistanceToTarget()); });
 		for (const char* id : { "hp", "stagger", "staggerMax" })
 			if (actor.GetStats().Find(id) < 0) problems.push_back(std::string("stats: no \"") + id + "\" (its stagger gauge and HP)");
 	}
@@ -283,7 +283,7 @@ bool ActorBody::IsStateTimeline(const std::string& name) const
 
 std::string ActorBody::GetAttackTag() const
 {
-	if (m_controller != nullptr && m_actor != nullptr) return m_actor->GetId() + "." + m_pendingAttack;
+	if (m_actor != nullptr && m_actor->HasAi()) return m_actor->GetId() + "." + m_actor->GetPendingAttack();
 	return m_attackTag;
 }
 
@@ -297,31 +297,33 @@ void ActorBody::RunTowardTarget(float deltaTime, float speed)
 
 void ActorBody::StartStrafe(float side, const std::string& timeline)
 {
-	m_strafeSign = side;
+	if (m_actor != nullptr) m_actor->SetStrafeSide(side);
 	m_playlist->Play(timeline);
 }
 
 void ActorBody::StrafeStep(float deltaTime, float speed)
 {
-	if (m_target != nullptr) TargetMoves::Orbit(*m_motor, *m_target, m_strafeSign * speed * deltaTime);
+	GameObject* target = m_actor != nullptr ? m_actor->GetTarget() : nullptr;
+	if (target != nullptr) TargetMoves::Orbit(*m_motor, *target, m_actor->GetStrafeSide() * speed * deltaTime);
 	TurnTowardTarget(m_tracking.degreesPerFrame);
 }
 
 void ActorBody::StartPendingAttack()
 {
 	m_attackBoxes.NewAttack();
-	if (AttackSet* attackSet = GetComponent<AttackSet>()) attackSet->UseReloaded(m_pendingAttack);
-	m_playlist->Play(m_pendingAttack);
+	const std::string& pendingAttack = m_actor->GetPendingAttack();
+	if (AttackSet* attackSet = GetComponent<AttackSet>()) attackSet->UseReloaded(pendingAttack);
+	m_playlist->Play(pendingAttack);
 }
 
 void ActorBody::EndPendingAttack()
 {
-	PostToDirector("EnemyAttackEnded", m_pendingAttack);
+	PostToDirector("EnemyAttackEnded", m_actor->GetPendingAttack());
 }
 
 void ActorBody::EnterPhaseBreak(const std::string& timeline)
 {
-	m_target = nullptr;
+	if (m_actor != nullptr) m_actor->SetTarget(nullptr);
 	EndFuryFreeze();
 	m_phases.EnterBreak(*m_playlist, timeline);
 }
@@ -334,7 +336,7 @@ void ActorBody::EmitLandingDust() { EmitSlamRing(transform->GetPosition()); }
 void ActorBody::StartNextPhase()
 {
 	m_phases.StartNext(*m_playlist);
-	if (m_controller != nullptr) m_controller->RestartCooldown();
+	if (m_actor != nullptr && m_actor->HasAi()) m_actor->GetAi().RestartCooldown();
 }
 
 void ActorBody::EndCounterFreeze()
@@ -349,7 +351,7 @@ void ActorBody::EndFuryFreeze() { m_freezes->EndFuryFreeze(*m_playlist); }
 void ActorBody::CycleRepeatAttack()
 {
 	AttackSet* attackSet = GetComponent<AttackSet>();
-	if (m_controller != nullptr && attackSet != nullptr) m_controller->SetRepeatAttack(attackSet->CycleRepeat());
+	if (m_actor != nullptr && m_actor->HasAi() && attackSet != nullptr) m_actor->GetAi().SetRepeatAttack(attackSet->CycleRepeat());
 }
 
 void ActorBody::EmitSlamRing(DirectX::XMFLOAT3 center)
@@ -373,7 +375,7 @@ void ActorBody::PostToDirector(const char* id, const std::string& name)
 	e.lifetime = SignalLifetime::Tick;
 	e.clock = DurationClock::World;
 	e.payload.source = this;
-	e.payload.other = m_target;
+	e.payload.other = m_actor->GetTarget();
 	e.payload.position = transform->GetPosition();
 	e.payload.name = name;
 	m_actor->PostToDirector(e);
@@ -381,19 +383,21 @@ void ActorBody::PostToDirector(const char* id, const std::string& name)
 
 void ActorBody::TurnTowardTarget(float maxDegrees, float yawOffset)
 {
-	if (m_target != nullptr) TargetMoves::TurnToward(*m_motor, *m_target, maxDegrees, yawOffset);
+	GameObject* target = m_actor != nullptr ? m_actor->GetTarget() : nullptr;
+	if (target != nullptr) TargetMoves::TurnToward(*m_motor, *target, maxDegrees, yawOffset);
 }
 
 float ActorBody::GetDistanceToTarget() const
 {
-	return m_target != nullptr ? TargetMoves::Distance(*m_motor, *m_target) : FLT_MAX;
+	GameObject* target = m_actor != nullptr ? m_actor->GetTarget() : nullptr;
+	return target != nullptr ? TargetMoves::Distance(*m_motor, *target) : FLT_MAX;
 }
 
 void ActorBody::DrawTuningUI()
 {
-	if (m_controller != nullptr)
+	if (m_actor != nullptr && m_actor->HasAi())
 	{
-		EnemyAIController::Tuning& aiTuning = m_controller->GetTuning();
+		EnemyAIController::Tuning& aiTuning = m_actor->GetAi().GetTuning();
 		ImGui::SeparatorText("Attacks");
 		const char* attackItems[] = { "cycle", "swipe", "pattern 1 (punch, hook, thrust)", "pattern 2 (punch, hook, swipe)", "pattern 3 (sequence + slam)" };
 		int forced = aiTuning.forcedAttack + 1;

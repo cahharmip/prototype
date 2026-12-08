@@ -327,6 +327,7 @@ void ActorBody::AttachActor(Actor* actor)
 		Debug::Log(L"ActorBody: \"" + Debug::ToWideString(m_def.moveAction.c_str()) + L"\" is not an axis input action of " + Debug::ToWideString(actor->GetId().c_str()) + L": it never moves\n");
 	if (!m_def.lockOnAction.empty() && m_lockOnAction < 0)
 		Debug::Log(L"ActorBody: no input action \"" + Debug::ToWideString(m_def.lockOnAction.c_str()) + L"\" on " + Debug::ToWideString(actor->GetId().c_str()) + L": lock-on never toggles\n");
+	if (m_loadedAi != nullptr) actor->SetAi(std::move(m_loadedAi));
 	Actor::BodyHooks hooks;
 	hooks.beforeBehavior = [this](Actor& self) { BeforeBehavior(self); };
 	hooks.bodyTime = [this](float deltaTime) { return m_freezes->BodyTime(deltaTime, m_freezes->IsFuryFrozen() && StateParamOn("timeUnderFury")); };
@@ -436,7 +437,11 @@ bool ActorBody::HasClip(const std::string& id) const
 
 GameObject* ActorBody::GetCurrentTarget() const { return m_motor != nullptr ? m_motor->GetLockTarget() : nullptr; }
 
-const GameObject* ActorBody::GetMotionTarget() const { return m_target != nullptr ? m_target : GetCurrentTarget(); }
+const GameObject* ActorBody::GetMotionTarget() const
+{
+	GameObject* target = m_actor != nullptr ? m_actor->GetTarget() : nullptr;
+	return target != nullptr ? target : GetCurrentTarget();
+}
 
 TimelineFile::Bindings ActorBody::GetFileBindings()
 {

@@ -237,7 +237,7 @@ namespace
 		}
 		void Start(CutsceneStage& stage) override
 		{
-			if (stage.enemy != nullptr) stage.enemy->SetTarget(m_target == "player" ? stage.player : nullptr);
+			if (stage.enemy != nullptr && stage.enemy->GetActor() != nullptr) stage.enemy->GetActor()->SetTarget(m_target == "player" ? stage.player : nullptr);
 		}
 	private:
 		std::string m_actor, m_target;

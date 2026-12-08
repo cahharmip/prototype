@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 
+class EnemyAIController;
 class GameObject;
 class InputManager;
 
@@ -80,7 +81,8 @@ struct DamageReaction
 class Actor
 {
 public:
-	Actor() = default;
+	Actor();
+	~Actor();
 	Actor(const Actor&) = delete;
 	Actor& operator=(const Actor&) = delete;
 
@@ -164,6 +166,16 @@ public:
 		m_controller = nullptr;
 	}
 	void SetController(std::function<void(Actor&)> controller) { m_controller = std::move(controller); }
+	void SetAi(std::unique_ptr<EnemyAIController> ai);
+	bool HasAi() const { return m_ai != nullptr; }
+	EnemyAIController& GetAi() { return *m_ai; }
+
+	GameObject* GetTarget() const { return m_target; }
+	void SetTarget(GameObject* target) { m_target = target; }
+	const std::string& GetPendingAttack() const { return m_pendingAttack; }
+	void SetPendingAttack(const std::string& name) { m_pendingAttack = name; }
+	float GetStrafeSide() const { return m_strafeSide; }
+	void SetStrafeSide(float side) { m_strafeSide = side; }
 	void SetDirectorInbox(SignalBoard* inbox) { m_directorInbox = inbox; }
 
 	void Tick(const InputManager* inputSource, bool ownerFrozen, const ClockSteps& steps, float deltaTime)
@@ -227,5 +239,9 @@ private:
 	SignalBoard* m_directorInbox = nullptr;
 	BodyHooks m_hooks;
 	std::function<void(Actor&)> m_controller;
+	std::unique_ptr<EnemyAIController> m_ai;
+	GameObject* m_target = nullptr;
+	std::string m_pendingAttack = "attack";
+	float m_strafeSide = 1.0f;
 	std::vector<int> m_stacksBefore;
 };

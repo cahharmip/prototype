@@ -8,8 +8,9 @@ class EnemyTask : public Task
 public:
 	void Bind(Actor& actor, std::vector<std::string>& problems) override
 	{
+		m_actor = &actor;
 		m_enemy = dynamic_cast<ActorBody*>(actor.GetBody());
-		if (m_enemy == nullptr || !m_enemy->HasController())
+		if (m_enemy == nullptr || !actor.HasAi())
 		{
 			problems.push_back("its body has no \"controller\" (its AI), the only kind of body this Task drives");
 			m_enemy = nullptr;
@@ -26,6 +27,7 @@ protected:
 		if (TaskTuning::Text(tuning, key, out, problems)) m_namedTimelines.push_back({ key, out });
 	}
 
+	Actor* m_actor = nullptr;
 	ActorBody* m_enemy = nullptr;
 
 private:

@@ -221,7 +221,7 @@ ActorBody::VfxPlayer DemoScene::VfxPlayer()
 void DemoScene::ConnectEnemy()
 {
 	if (m_enemyPtr == nullptr) return;
-	if (!m_lookDev) m_enemyPtr->SetTarget(m_playerBody);
+	if (!m_lookDev) m_enemyPtr->GetActor()->SetTarget(m_playerBody);
 }
 
 void DemoScene::InitDirector()
@@ -379,7 +379,7 @@ void DemoScene::UpdateFlow(float deltaTime)
 		{
 			m_cutscenes.Stop();
 			ChangeFlow(Flow::PlayerDown);
-			if (m_enemyPtr != nullptr) m_enemyPtr->SetTarget(nullptr);
+			if (m_enemyPtr != nullptr) m_enemyPtr->GetActor()->SetTarget(nullptr);
 		}
 		else if (m_cutscenes.IsPlaying())
 		{

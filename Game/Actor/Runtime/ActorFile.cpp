@@ -1,5 +1,6 @@
 #include "ActorFile.h"
 #include "RenamedIds.h"
+#include "../../GameObject/EnemyAIController.h"
 #include "../../../Engine/Library/nlohmann/json.hpp"
 #include "../../../Engine/pch.h"
 #include <algorithm>
@@ -9,6 +10,10 @@
 #include <sstream>
 
 using nlohmann::json;
+
+Actor::Actor() = default;
+Actor::~Actor() = default;
+void Actor::SetAi(std::unique_ptr<EnemyAIController> ai) { m_ai = std::move(ai); }
 
 namespace
 {

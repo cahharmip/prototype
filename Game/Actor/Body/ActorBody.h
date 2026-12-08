@@ -6,6 +6,7 @@
 #include "../../GameObject/IHitReceiver.h"
 #include "../../GameObject/HitReaction.h"
 #include "../../GameObject/EnemyAIController.h"
+#include "../Runtime/Actor.h"
 #include "../../Timeline/TimelineFile.h"
 #include "../../Timeline/EnemyAttackEvents.h"
 #include "../Runtime/Motion.h"
@@ -141,11 +142,8 @@ public:
 	static constexpr const char* kHpStat = "hp";
 	bool IsDead() const;
 
-	void SetTarget(GameObject* target) { m_target = target; }
 	const EnemyAttackEvents::Names& GetDirectorEventNames() const { return m_directorEventNames; }
 	std::vector<std::string> GetRefusedAttacks();
-	bool HasController() const { return m_controller != nullptr; }
-	EnemyAIController& GetAi() { return *m_controller; }
 	bool StateParamOn(const char* paramId) const;
 	bool IsStateTimeline(const std::string& name) const;
 	void PlayStateTimeline(const std::string& name, bool restart);
@@ -153,7 +151,6 @@ public:
 	void RunTowardTarget(float deltaTime, float speed);
 	void StartStrafe(float side, const std::string& timeline);
 	void StrafeStep(float deltaTime, float speed);
-	void SetPendingAttack(const std::string& name) { m_pendingAttack = name; }
 	void StartPendingAttack();
 	void EndPendingAttack();
 	void AnnounceRoar() { PostToDirector("EnemyRoar", ""); }
@@ -166,7 +163,7 @@ public:
 	int GetPhase() const { return m_phases.GetPhase(); }
 	void PlayCutsceneTimeline(const std::string& name, bool letGo);
 	void EmitLandingDust();
-	void ForceNextAttack(const std::string& timeline) { if (m_controller) m_controller->ForceNextAttack(timeline); }
+	void ForceNextAttack(const std::string& timeline) { if (m_actor != nullptr && m_actor->HasAi()) m_actor->GetAi().ForceNextAttack(timeline); }
 	void CycleRepeatAttack();
 	int GetRepeatAttackKey();
 	void DrawTuningUI();
@@ -224,7 +221,7 @@ private:
 	std::unordered_map<const GameObject*, uint32_t> m_lastHitAttackId;
 	MotionMemory m_motionMemory;
 
-	std::unique_ptr<EnemyAIController> m_controller;
+	std::unique_ptr<EnemyAIController> m_loadedAi;
 	std::vector<std::string> m_stateTimelines;
 	std::vector<std::pair<std::string, std::string>> m_heldTimelines;
 	std::vector<std::string> m_attackNames;
@@ -244,7 +241,4 @@ private:
 	std::vector<int> m_bodySignals;
 	bool m_counterReleased = false;
 
-	GameObject* m_target = nullptr;
-	std::string m_pendingAttack = "attack";
-	float m_strafeSign = 1.0f;
 };

@@ -14,12 +14,12 @@ namespace
 		}
 		void Enter(TaskContext&) override
 		{
-			const float side = m_enemy->GetAi().PickStrafeSide();
+			const float side = m_actor->GetAi().PickStrafeSide();
 			m_enemy->StartStrafe(side, side > 0.0f ? m_tuning.right : m_tuning.left);
 		}
 		void Update(TaskContext& ctx) override
 		{
-			m_enemy->GetAi().RunCooldown(ctx.deltaTime);
+			m_actor->GetAi().RunCooldown(ctx.deltaTime);
 			m_enemy->StrafeStep(ctx.deltaTime, m_tuning.flip ? -m_tuning.speed : m_tuning.speed);
 		}
 

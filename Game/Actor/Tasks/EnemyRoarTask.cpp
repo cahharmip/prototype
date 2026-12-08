@@ -11,7 +11,7 @@ namespace
 		}
 		void Enter(TaskContext&) override
 		{
-			m_enemy->SetPendingAttack(m_enemy->GetAi().PickCycleAttack());
+			m_actor->SetPendingAttack(m_actor->GetAi().PickCycleAttack());
 			m_enemy->PlayStateTimeline(m_tuning.timeline, true);
 			m_enemy->AnnounceRoar();
 		}

@@ -12,7 +12,7 @@ namespace
 		}
 		void Enter(TaskContext&) override
 		{
-			m_enemy->SetPendingAttack(m_enemy->GetAi().PickRunInAttack());
+			m_actor->SetPendingAttack(m_actor->GetAi().PickRunInAttack());
 			m_enemy->PlayStateTimeline(m_tuning.timeline, false);
 		}
 		void Update(TaskContext& ctx) override
