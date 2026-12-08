@@ -1,6 +1,7 @@
 #include "BodyMotor.h"
 #include "../../../Engine/Core/GameObject.h"
 #include "../../../Engine/Component/CameraComponent.h"
+#include "../../GameObject/ArenaMover.h"
 #include <cmath>
 
 void BodyMotor::ReadMove(InputAxisValue axis)
@@ -10,7 +11,7 @@ void BodyMotor::ReadMove(InputAxisValue axis)
 		m_moveDir = m_scriptedMove;
 		return;
 	}
-	const float yawDeg = m_camera != nullptr ? m_camera->m_yaw : owner->transform->GetRotation().y;
+	const float yawDeg = m_camera != nullptr ? m_camera->m_yaw : Yaw();
 	const float camYawRad = DirectX::XMConvertToRadians(yawDeg);
 	const DirectX::XMFLOAT3 camForward{ sinf(camYawRad), 0.0f, cosf(camYawRad) };
 	const DirectX::XMFLOAT3 camRight{ -cosf(camYawRad), 0.0f, sinf(camYawRad) };
@@ -29,7 +30,7 @@ void BodyMotor::ReadMove(InputAxisValue axis)
 
 DirectX::XMFLOAT2 BodyMotor::LocalMoveDir() const
 {
-	const float yawRad = DirectX::XMConvertToRadians(owner->transform->GetRotation().y);
+	const float yawRad = DirectX::XMConvertToRadians(Yaw());
 	const DirectX::XMFLOAT3& d = m_moveDir;
 	const float right = d.x * -cosf(yawRad) + d.z * sinf(yawRad);
 	const float forward = d.x * sinf(yawRad) + d.z * cosf(yawRad);
@@ -39,20 +40,18 @@ DirectX::XMFLOAT2 BodyMotor::LocalMoveDir() const
 void BodyMotor::TurnToward(float targetYawDeg, float deltaTime, float speed)
 {
 	using namespace DirectX;
-	XMFLOAT3 rot = owner->transform->GetRotation();
 	const float t = 1.0f - expf(-speed * deltaTime);
-	const XMVECTOR from = XMQuaternionRotationRollPitchYaw(0.0f, XMConvertToRadians(rot.y), 0.0f);
+	const XMVECTOR from = XMQuaternionRotationRollPitchYaw(0.0f, XMConvertToRadians(Yaw()), 0.0f);
 	const XMVECTOR to = XMQuaternionRotationRollPitchYaw(0.0f, XMConvertToRadians(targetYawDeg), 0.0f);
 	XMFLOAT4 q;
 	XMStoreFloat4(&q, XMQuaternionSlerp(from, to, t));
-	rot.y = XMConvertToDegrees(2.0f * atan2f(q.y, q.w));
-	owner->transform->SetRotation(rot);
+	TurnTo(XMConvertToDegrees(2.0f * atan2f(q.y, q.w)));
 }
 
 void BodyMotor::TurnTowardLockTarget(float deltaTime, float speed)
 {
 	if (!m_lockedOn || m_lockTarget == nullptr) return;
-	const DirectX::XMFLOAT3 pos = owner->transform->GetPosition();
+	const DirectX::XMFLOAT3 pos = Position();
 	const DirectX::XMFLOAT3 targetPos = m_lockTarget->transform->GetPosition();
 	TurnToward(DirectX::XMConvertToDegrees(atan2f(targetPos.x - pos.x, targetPos.z - pos.z)), deltaTime, speed);
 }
@@ -60,9 +59,58 @@ void BodyMotor::TurnTowardLockTarget(float deltaTime, float speed)
 float BodyMotor::DistanceToLockTarget() const
 {
 	if (m_lockTarget == nullptr) return 0.0f;
-	const DirectX::XMFLOAT3 pos = owner->transform->GetPosition();
+	const DirectX::XMFLOAT3 pos = Position();
 	const DirectX::XMFLOAT3 targetPos = m_lockTarget->transform->GetPosition();
 	const float dx = targetPos.x - pos.x;
 	const float dz = targetPos.z - pos.z;
 	return sqrtf(dx * dx + dz * dz);
+}
+
+void BodyMotor::BeginDecide()
+{
+	m_deciding = true;
+	m_decidedPosition = owner->transform->GetPosition();
+	m_decidedYaw = owner->transform->GetRotation().y;
+}
+
+void BodyMotor::MoveTo(const DirectX::XMFLOAT3& wanted)
+{
+	if (!m_deciding)
+	{
+		ArenaMover::Move(owner, wanted);
+		return;
+	}
+	m_decidedPosition = ArenaMover::Resolve(owner, m_decidedPosition, wanted);
+}
+
+void BodyMotor::TurnTo(float yawDegrees)
+{
+	if (m_deciding)
+	{
+		m_decidedYaw = yawDegrees;
+		return;
+	}
+	DirectX::XMFLOAT3 rot = owner->transform->GetRotation();
+	rot.y = yawDegrees;
+	owner->transform->SetRotation(rot);
+}
+
+DirectX::XMFLOAT3 BodyMotor::Position() const
+{
+	return m_deciding ? m_decidedPosition : owner->transform->GetPosition();
+}
+
+float BodyMotor::Yaw() const
+{
+	return m_deciding ? m_decidedYaw : owner->transform->GetRotation().y;
+}
+
+void BodyMotor::ApplyDecided()
+{
+	if (!m_deciding) return;
+	m_deciding = false;
+	owner->transform->SetPosition(m_decidedPosition);
+	DirectX::XMFLOAT3 rot = owner->transform->GetRotation();
+	rot.y = m_decidedYaw;
+	owner->transform->SetRotation(rot);
 }

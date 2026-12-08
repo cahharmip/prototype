@@ -202,6 +202,7 @@ bool ActorBody::BindParts(std::vector<std::string>& problems)
 
 void ActorBody::Update(float deltaTime)
 {
+	m_motor->ApplyDecided();
 	const bool getsTimeUnderFury = m_freezes.IsFuryFrozen() && StateParamOn("timeUnderFury");
 	const bool attackBoxesOff = StateParamOn("attackBoxesOff");
 	GameObject::Update(m_freezes.BodyTime(deltaTime, getsTimeUnderFury));
@@ -290,7 +291,7 @@ void ActorBody::PlayStateTimeline(const std::string& name, bool restart) { m_pla
 void ActorBody::RunTowardTarget(float deltaTime, float speed)
 {
 	TurnTowardTarget(m_tracking.degreesPerFrame);
-	TargetMoves::MoveForward(*this, speed * deltaTime);
+	TargetMoves::MoveForward(*m_motor, speed * deltaTime);
 }
 
 void ActorBody::StartStrafe(float side, const std::string& timeline)
@@ -301,7 +302,7 @@ void ActorBody::StartStrafe(float side, const std::string& timeline)
 
 void ActorBody::StrafeStep(float deltaTime, float speed)
 {
-	if (m_target != nullptr) TargetMoves::Orbit(*this, *m_target, m_strafeSign * speed * deltaTime);
+	if (m_target != nullptr) TargetMoves::Orbit(*m_motor, *m_target, m_strafeSign * speed * deltaTime);
 	TurnTowardTarget(m_tracking.degreesPerFrame);
 }
 
@@ -377,12 +378,12 @@ void ActorBody::PostToDirector(const char* id, const std::string& name)
 
 void ActorBody::TurnTowardTarget(float maxDegrees, float yawOffset)
 {
-	if (m_target != nullptr) TargetMoves::TurnToward(*this, *m_target, maxDegrees, yawOffset);
+	if (m_target != nullptr) TargetMoves::TurnToward(*m_motor, *m_target, maxDegrees, yawOffset);
 }
 
 float ActorBody::DistanceToTarget() const
 {
-	return m_target != nullptr ? TargetMoves::Distance(*this, *m_target) : FLT_MAX;
+	return m_target != nullptr ? TargetMoves::Distance(*m_motor, *m_target) : FLT_MAX;
 }
 
 void ActorBody::DrawTuningUI()

@@ -330,10 +330,12 @@ void ActorBody::AttachActor(ActorRuntime* actor)
 	if (!m_def.lockOnAction.empty() && m_lockOnAction < 0)
 		Debug::Log(L"ActorBody: no input action \"" + Debug::ToWideString(m_def.lockOnAction.c_str()) + L"\" on " + Debug::ToWideString(actor->id.c_str()) + L": lock-on never toggles\n");
 	actor->beforeBehavior = [this](ActorRuntime& a) { BeforeBehavior(a); };
+	actor->bodyTime = [this](float deltaTime) { return m_freezes.BodyTime(deltaTime, m_freezes.IsFuryFrozen() && StateParamOn("timeUnderFury")); };
 }
 
 void ActorBody::BeforeBehavior(ActorRuntime& actor)
 {
+	m_motor->BeginDecide();
 	ReadDamageSignals();
 	if (m_motor->IsScripted())
 	{

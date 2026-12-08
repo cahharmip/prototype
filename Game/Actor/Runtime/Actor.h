@@ -106,6 +106,7 @@ public:
 	SignalBoard* directorInbox = nullptr;
 	std::function<void(ActorRuntime&)> beforeBehavior;
 	std::function<void(ActorRuntime&)> controller;
+	std::function<float(float)> bodyTime;
 
 	void Wire()
 	{
@@ -141,6 +142,7 @@ public:
 
 	void Tick(const InputManager* inputSource, bool ownerFrozen, const ClockSteps& steps, float deltaTime)
 	{
+		if (bodyTime) deltaTime = bodyTime(deltaTime);
 		if (controller) controller(*this);
 		else if (behaviorDef.isReadInput && inputSource != nullptr) input.Read(*inputSource);
 		else input.ClearThisTick();

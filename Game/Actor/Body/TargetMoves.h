@@ -2,13 +2,14 @@
 #include <string>
 
 class GameObject;
+class BodyMotor;
 
 namespace TargetMoves
 {
-	void MoveForward(GameObject& body, float distance);
-	void Orbit(GameObject& body, const GameObject& target, float arcLength);
-	void TurnToward(GameObject& body, const GameObject& target, float maxDegrees, float yawOffset);
-	float Distance(const GameObject& body, const GameObject& target);
+	void MoveForward(BodyMotor& body, float distance);
+	void Orbit(BodyMotor& body, const GameObject& target, float arcLength);
+	void TurnToward(BodyMotor& body, const GameObject& target, float maxDegrees, float yawOffset);
+	float Distance(const BodyMotor& body, const GameObject& target);
 
 	struct Tracking
 	{

@@ -22,9 +22,12 @@ public:
 		m_body = body;
 	}
 	static bool Move(GameObject* who, const DirectX::XMFLOAT3& wanted);
+	static DirectX::XMFLOAT3 Resolve(GameObject* who, const DirectX::XMFLOAT3& from, const DirectX::XMFLOAT3& wanted);
 
 private:
 	bool MoveTo(const DirectX::XMFLOAT3& wanted);
+	bool Slide(DirectX::XMFLOAT3& feet, const DirectX::XMFLOAT3& wanted) const;
+	mutable bool m_lastSlideChanged = false;
 	const StaticCollisionMesh* m_arenaMesh = nullptr;
 	const ArenaCollisionTuning* m_tuning = nullptr;
 	const ArenaCollider* m_body = nullptr;

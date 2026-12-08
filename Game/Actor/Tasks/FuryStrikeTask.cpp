@@ -1,7 +1,6 @@
 #include "TaskTuning.h"
 #include "TaskTimelines.h"
 #include "../Body/BodyMotor.h"
-#include "../../GameObject/ArenaMover.h"
 #include "../../../Engine/Component/TimelinePlaylist.h"
 #include <cfloat>
 #include <cmath>
@@ -95,9 +94,9 @@ namespace
 
 		void StepIn()
 		{
-			const BodyMotor* motor = m_body->Motor();
+			BodyMotor* motor = m_body->Motor();
 			if (m_memory.stepFramesLeft <= 0 || motor->LockTarget() == nullptr) return;
-			DirectX::XMFLOAT3 pos = m_body->transform->GetPosition();
+			DirectX::XMFLOAT3 pos = motor->Position();
 			const DirectX::XMFLOAT3 targetPos = motor->LockTarget()->transform->GetPosition();
 			const float dx = targetPos.x - pos.x;
 			const float dz = targetPos.z - pos.z;
@@ -107,7 +106,7 @@ namespace
 			--m_memory.stepFramesLeft;
 			pos.x += dx / distance * step;
 			pos.z += dz / distance * step;
-			ArenaMover::Move(m_body, pos);
+			motor->MoveTo(pos);
 		}
 
 		struct Tuning

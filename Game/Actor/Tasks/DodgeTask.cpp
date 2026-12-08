@@ -1,6 +1,5 @@
 #include "TaskTuning.h"
 #include "../Body/BodyMotor.h"
-#include "../../GameObject/ArenaMover.h"
 #include "../../../Engine/Component/TimelinePlaylist.h"
 #include "../../../Engine/Component/BaseCollider.h"
 #include "../../../Engine/Component/AnimationTimelineTrack.h"
@@ -108,9 +107,7 @@ namespace
 			m_memory.direction = motor->IsMoveHeld() ? motor->MoveDir() : NoStickDirection();
 			if (m_tuning.bodyFacesClip)
 			{
-				DirectX::XMFLOAT3 rot = m_body->transform->GetRotation();
-				rot.y = DirectX::XMConvertToDegrees(atan2f(-m_memory.direction.z, m_memory.direction.x));
-				m_body->transform->SetRotation(rot);
+				m_body->Motor()->TurnTo(DirectX::XMConvertToDegrees(atan2f(-m_memory.direction.z, m_memory.direction.x)));
 			}
 			const int stacks = m_stackEffect >= 0 ? ctx.actor.effects.Stacks(m_stackEffect) : 0;
 			const int level = (std::min)(stacks, (int)m_tuning.hurtboxOffStartPerStack.size());
@@ -135,16 +132,16 @@ namespace
 			const float eased = 1.0f - (1.0f - k) * (1.0f - k);
 			const float step = (eased - m_memory.eased) * m_tuning.distance;
 			m_memory.eased = eased;
-			DirectX::XMFLOAT3 pos = m_body->transform->GetPosition();
+			DirectX::XMFLOAT3 pos = m_body->Motor()->Position();
 			pos.x += m_memory.direction.x * step;
 			pos.z += m_memory.direction.z * step;
-			ArenaMover::Move(m_body, pos);
+			m_body->Motor()->MoveTo(pos);
 		}
 
 		DirectX::XMFLOAT3 NoStickDirection() const
 		{
-			const DirectX::XMFLOAT3 pos = m_body->transform->GetPosition();
-			const float yawRad = DirectX::XMConvertToRadians(m_body->transform->GetRotation().y);
+			const DirectX::XMFLOAT3 pos = m_body->Motor()->Position();
+			const float yawRad = DirectX::XMConvertToRadians(m_body->Motor()->Yaw());
 			if (!m_tuning.noStickBackstep) return { cosf(yawRad), 0.0f, -sinf(yawRad) };
 			DirectX::XMFLOAT3 away{ -sinf(yawRad), 0.0f, -cosf(yawRad) };
 			if (const GameObject* target = m_body->Motor()->LockTarget())

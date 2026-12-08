@@ -29,6 +29,13 @@ public:
 	void TurnTowardLockTarget(float deltaTime, float speed);
 	float DistanceToLockTarget() const;
 
+	void BeginDecide();
+	void MoveTo(const DirectX::XMFLOAT3& wanted);
+	void TurnTo(float yawDegrees);
+	DirectX::XMFLOAT3 Position() const;
+	float Yaw() const;
+	void ApplyDecided();
+
 private:
 	const CameraComponent* m_camera = nullptr;
 	GameObject* m_lockTarget = nullptr;
@@ -36,4 +43,7 @@ private:
 	bool m_scripted = false;
 	DirectX::XMFLOAT3 m_scriptedMove{ 0.0f, 0.0f, 0.0f };
 	DirectX::XMFLOAT3 m_moveDir{ 0.0f, 0.0f, 0.0f };
+	bool m_deciding = false;
+	DirectX::XMFLOAT3 m_decidedPosition{ 0.0f, 0.0f, 0.0f };
+	float m_decidedYaw = 0.0f;
 };

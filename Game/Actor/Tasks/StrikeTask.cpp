@@ -1,7 +1,6 @@
 #include "TaskTuning.h"
 #include "TaskTimelines.h"
 #include "../Body/BodyMotor.h"
-#include "../../GameObject/ArenaMover.h"
 #include "../../../Engine/Component/TimelinePlaylist.h"
 #include <cfloat>
 #include <cmath>
@@ -100,13 +99,13 @@ namespace
 		{
 			const BodyMotor* motor = m_body->Motor();
 			if (!m_tuning.hasLeap || motor->LockTarget() == nullptr) return false;
-			const DirectX::XMFLOAT3 pos = m_body->transform->GetPosition();
+			const DirectX::XMFLOAT3 pos = motor->Position();
 			const DirectX::XMFLOAT3 targetPos = motor->LockTarget()->transform->GetPosition();
 			const float dx = targetPos.x - pos.x;
 			const float dz = targetPos.z - pos.z;
 			const float distance = sqrtf(dx * dx + dz * dz);
 			if (distance < FLT_EPSILON) return false;
-			const float yawRad = DirectX::XMConvertToRadians(m_body->transform->GetRotation().y);
+			const float yawRad = DirectX::XMConvertToRadians(motor->Yaw());
 			const float facingDot = (sinf(yawRad) * dx + cosf(yawRad) * dz) / distance;
 			const bool aimed = motor->IsLockedOn() || facingDot > m_tuning.aimDot;
 			return aimed && distance > m_tuning.strikeRange + m_tuning.stepInMax && distance <= m_tuning.leapRangeMax;
@@ -117,13 +116,13 @@ namespace
 			m_memory.stepFramesLeft = 0;
 			const BodyMotor* motor = m_body->Motor();
 			if (motor->LockTarget() == nullptr) return;
-			const DirectX::XMFLOAT3 pos = m_body->transform->GetPosition();
+			const DirectX::XMFLOAT3 pos = motor->Position();
 			const DirectX::XMFLOAT3 targetPos = motor->LockTarget()->transform->GetPosition();
 			const float dx = targetPos.x - pos.x;
 			const float dz = targetPos.z - pos.z;
 			const float distance = sqrtf(dx * dx + dz * dz);
 			if (distance < FLT_EPSILON) return;
-			const float yawRad = DirectX::XMConvertToRadians(m_body->transform->GetRotation().y);
+			const float yawRad = DirectX::XMConvertToRadians(motor->Yaw());
 			const float facingDot = (sinf(yawRad) * dx + cosf(yawRad) * dz) / distance;
 			const bool aimed = motor->IsLockedOn() || facingDot > m_tuning.aimDot;
 			if (!aimed || fabsf(distance - m_tuning.strikeRange) > m_tuning.stepInMax) return;
@@ -132,9 +131,9 @@ namespace
 
 		void UpdateStrikeStep()
 		{
-			const BodyMotor* motor = m_body->Motor();
+			BodyMotor* motor = m_body->Motor();
 			if (m_memory.stepFramesLeft <= 0 || motor->LockTarget() == nullptr) return;
-			DirectX::XMFLOAT3 pos = m_body->transform->GetPosition();
+			DirectX::XMFLOAT3 pos = motor->Position();
 			const DirectX::XMFLOAT3 targetPos = motor->LockTarget()->transform->GetPosition();
 			const float dx = targetPos.x - pos.x;
 			const float dz = targetPos.z - pos.z;
@@ -144,7 +143,7 @@ namespace
 			--m_memory.stepFramesLeft;
 			pos.x += dx / distance * step;
 			pos.z += dz / distance * step;
-			ArenaMover::Move(m_body, pos);
+			motor->MoveTo(pos);
 		}
 
 		struct Tuning

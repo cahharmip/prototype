@@ -1,6 +1,5 @@
 #include "TaskTuning.h"
 #include "../Body/BodyMotor.h"
-#include "../../GameObject/ArenaMover.h"
 #include "../../../Engine/Component/TimelinePlaylist.h"
 #include "../../../Engine/Component/BlendSpaceTrack.h"
 #include "../../../Engine/Core/ResourceManager.h"
@@ -78,10 +77,10 @@ namespace
 			m_strafeTrack->SetTargetSpeed(speed);
 			const float step = speed * ctx.deltaTime;
 			const DirectX::XMFLOAT3 dir = motor->MoveDir();
-			DirectX::XMFLOAT3 pos = m_body->transform->GetPosition();
+			DirectX::XMFLOAT3 pos = motor->Position();
 			pos.x += dir.x * step;
 			pos.z += dir.z * step;
-			ArenaMover::Move(m_body, pos);
+			motor->MoveTo(pos);
 			if (motor->UseStrafe()) motor->TurnTowardLockTarget(ctx.deltaTime, m_tuning.turnSpeed);
 			else motor->TurnToward(DirectX::XMConvertToDegrees(atan2f(dir.x, dir.z)), ctx.deltaTime, m_tuning.turnSpeed);
 		}
