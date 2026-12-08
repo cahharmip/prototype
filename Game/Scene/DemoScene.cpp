@@ -28,10 +28,10 @@
 #include <cmath>
 
 static std::string s_headlessWhyNot;
-static std::string HeadlessPlayerJson(GameObject* body, const std::vector<std::unique_ptr<ActorRuntime>>& actors)
+static std::string HeadlessPlayerJson(GameObject* body, const std::vector<std::unique_ptr<Actor>>& actors)
 {
 	if (body == nullptr) return "null";
-	const ActorRuntime* a = nullptr;
+	const Actor* a = nullptr;
 	for (const auto& x : actors) if (x->body == body) a = x.get();
 	const DirectX::XMFLOAT3 pp = body->transform->GetPosition();
 	const TimelinePlaylist* tl = body->GetComponent<TimelinePlaylist>();
@@ -303,7 +303,7 @@ void DemoScene::UpdateTestTools()
 
 void DemoScene::ApplyDecidedMoves()
 {
-	for (const std::unique_ptr<ActorRuntime>& actor : m_actors)
+	for (const std::unique_ptr<Actor>& actor : m_actors)
 		if (ActorBody* body = dynamic_cast<ActorBody*>(actor->body)) body->Motor()->ApplyDecided();
 }
 
@@ -910,7 +910,7 @@ void DemoScene::Dispose()
 void DemoScene::UpdateBehaviors(float realDeltaTime)
 {
 	const float world = GameTime::CurveScale();
-	for (std::unique_ptr<ActorRuntime>& actor : m_actors)
+	for (std::unique_ptr<Actor>& actor : m_actors)
 	{
 		GameTime::Scope scope(actor->body);
 		const float scale = GameTime::GetTimeScale();
@@ -930,11 +930,11 @@ float DemoScene::PlayerHpRatio() const
 
 GameObject* DemoScene::FindActorBody(const std::string& actorId) const
 {
-	for (const std::unique_ptr<ActorRuntime>& actor : m_actors) if (actor->id == actorId) return actor->body;
+	for (const std::unique_ptr<Actor>& actor : m_actors) if (actor->id == actorId) return actor->body;
 	return nullptr;
 }
 
-ArenaCollider DemoScene::ArenaColliderOf(const ActorRuntime& actor) const
+ArenaCollider DemoScene::ArenaColliderOf(const Actor& actor) const
 {
 	ArenaCollider body;
 	const int radius = actor.stats.Find("bodyRadius"), height = actor.stats.Find("bodyHeight");

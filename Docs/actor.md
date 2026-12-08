@@ -11,7 +11,7 @@ A refused file is listed on the title screen with every problem (`TitleScene`, `
 ```mermaid
 flowchart LR
   File["*.actor.json"] --> Loader["ActorFile<br/>strict load, one refusal per file"]
-  Loader --> Runtime["ActorRuntime<br/>brain side: rows, states, numbers"]
+  Loader --> Runtime["Actor<br/>brain side: rows, states, numbers"]
   Loader --> Body["ActorBody<br/>body side: model, colliders, clips"]
   Body --> Tasks["each state's Task binds to the body"]
   Cast["ActorSpawner"] --> Loader
@@ -22,7 +22,7 @@ flowchart LR
 
 ```mermaid
 classDiagram
-  class ActorRuntime {
+  class Actor {
     id, name, file
     ActorStats stats
     EffectSet effects
@@ -90,19 +90,19 @@ classDiagram
     GameObject + IHitReceiver + IAttacker + MotionOwner
     colliders, clips, timelines
   }
-  ActorRuntime *-- Behavior
-  ActorRuntime *-- BehaviorDef
+  Actor *-- Behavior
+  Actor *-- BehaviorDef
   BehaviorDef *-- LayerDef
   LayerDef *-- StateDef
   StateDef o-- Task
   TaskRegistry ..> Task : creates by id
-  ActorRuntime --> ActorBody : body
-  ActorRuntime *-- ActorStats
-  ActorRuntime *-- EffectSet
-  ActorRuntime *-- SignalBoard
-  ActorRuntime *-- InputActionSet
-  ActorRuntime ..> HitClass : ClassifyHit returns
-  ActorRuntime ..> IncomingHit : the hit rows see it during ClassifyHit
+  Actor --> ActorBody : body
+  Actor *-- ActorStats
+  Actor *-- EffectSet
+  Actor *-- SignalBoard
+  Actor *-- InputActionSet
+  Actor ..> HitClass : ClassifyHit returns
+  Actor ..> IncomingHit : the hit rows see it during ClassifyHit
 ```
 
 - **Require tags** (`RequireTag`: input, stat, effect, signal, current param, mode, hit) are the only conditions. A

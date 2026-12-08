@@ -4,7 +4,7 @@
 #include <string>
 #include <vector>
 
-class ActorRuntime;
+class Actor;
 class SignalBoard;
 
 class DamageReactions
@@ -19,11 +19,11 @@ public:
 		std::function<bool()> isDead;
 	};
 
-	void Bind(ActorRuntime& actor, const Body& body, std::vector<std::string>& problems);
+	void Bind(Actor& actor, const Body& body, std::vector<std::string>& problems);
 	void Run(const SignalBoard& board);
 
 private:
-	ActorRuntime* m_actor = nullptr;
+	Actor* m_actor = nullptr;
 	Body m_body;
 	std::vector<int> m_kinds;
 };

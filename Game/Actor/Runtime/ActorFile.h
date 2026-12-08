@@ -11,9 +11,9 @@ struct ActorLoadContext
 	bool startBehavior = true;
 };
 
-std::unique_ptr<ActorRuntime> LoadActorText(const std::string& text, const std::string& fileLabel, const ActorLoadContext& ctx,
+std::unique_ptr<Actor> LoadActorText(const std::string& text, const std::string& fileLabel, const ActorLoadContext& ctx,
 	std::vector<std::string>& problems);
-std::unique_ptr<ActorRuntime> LoadActorFile(const std::string& path, const ActorLoadContext& ctx, std::vector<std::string>& problems);
+std::unique_ptr<Actor> LoadActorFile(const std::string& path, const ActorLoadContext& ctx, std::vector<std::string>& problems);
 
 struct RefusedActorFile
 {
@@ -24,5 +24,5 @@ struct RefusedActorFile
 };
 void LogRefusedActor(const RefusedActorFile& refused);
 
-std::vector<std::unique_ptr<ActorRuntime>> LoadActorFolder(const std::string& folder, const ActorLoadContext& ctx,
+std::vector<std::unique_ptr<Actor>> LoadActorFolder(const std::string& folder, const ActorLoadContext& ctx,
 	std::vector<RefusedActorFile>* refused = nullptr);

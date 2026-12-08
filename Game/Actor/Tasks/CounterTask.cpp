@@ -17,7 +17,7 @@ namespace
 			TaskTuning::Swing(tuning, "side", m_tuning.side, problems);
 		}
 
-		void Bind(ActorRuntime& actor, std::vector<std::string>& problems) override
+		void Bind(Actor& actor, std::vector<std::string>& problems) override
 		{
 			m_body = TaskTuning::BodyOf(actor);
 			if (m_body == nullptr) return;

@@ -38,7 +38,7 @@ namespace
 			}
 		}
 
-		void Bind(ActorRuntime& actor, std::vector<std::string>& problems) override
+		void Bind(Actor& actor, std::vector<std::string>& problems) override
 		{
 			m_body = TaskTuning::BodyOf(actor);
 			m_actor = &actor;
@@ -107,7 +107,7 @@ namespace
 			std::vector<Sample> strafe;
 		} m_tuning;
 		ActorBody* m_body = nullptr;
-		ActorRuntime* m_actor = nullptr;
+		Actor* m_actor = nullptr;
 		int m_speedSlot = -1;
 		BlendSpaceTrack* m_strafeTrack = nullptr;
 	};

@@ -2,7 +2,7 @@
 #include "../Runtime/Actor.h"
 #include "../../../Engine/pch.h"
 
-void DamageReactions::Bind(ActorRuntime& actor, const Body& body, std::vector<std::string>& problems)
+void DamageReactions::Bind(Actor& actor, const Body& body, std::vector<std::string>& problems)
 {
 	m_actor = &actor;
 	m_body = body;

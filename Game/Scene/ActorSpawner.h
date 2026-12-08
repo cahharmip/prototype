@@ -14,11 +14,11 @@ struct ActorSpawner
 
 	struct Member
 	{
-		std::unique_ptr<ActorRuntime> actor;
+		std::unique_ptr<Actor> actor;
 		std::unique_ptr<ActorBody> body;
 	};
 	std::vector<Member> members;
-	std::unique_ptr<ActorRuntime> enemyActor;
+	std::unique_ptr<Actor> enemyActor;
 	std::unique_ptr<ActorBody> enemy;
 	std::vector<RefusedActorFile> refused;
 

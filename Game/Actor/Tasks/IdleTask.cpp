@@ -12,7 +12,7 @@ namespace
 			TaskTuning::Text(tuning, "timeline", m_tuning.timeline, problems);
 			TaskTuning::Num(tuning, "turnSpeed", m_tuning.turnSpeed, problems);
 		}
-		void Bind(ActorRuntime& actor, std::vector<std::string>& problems) override
+		void Bind(Actor& actor, std::vector<std::string>& problems) override
 		{
 			m_body = TaskTuning::BodyOf(actor);
 			if (m_body != nullptr && !m_body->Playlist()->Has(m_tuning.timeline))

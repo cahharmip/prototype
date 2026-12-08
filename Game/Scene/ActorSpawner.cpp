@@ -17,8 +17,8 @@ void ActorSpawner::Run(ID3D11Device* device, const std::vector<std::string>& ext
 	ActorLoadContext ctx;
 	ctx.externalSignals = externalSignals;
 	ctx.startBehavior = false;
-	std::vector<std::unique_ptr<ActorRuntime>> actors = LoadActorFolder(kActorsFolder, ctx, &refused);
-	for (std::unique_ptr<ActorRuntime>& actor : actors)
+	std::vector<std::unique_ptr<Actor>> actors = LoadActorFolder(kActorsFolder, ctx, &refused);
+	for (std::unique_ptr<Actor>& actor : actors)
 	{
 		if (actor->id == kEnemyActorId) { enemyActor = std::move(actor); continue; }
 		RefusedActorFile refusal(actor->file);

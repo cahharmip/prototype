@@ -25,7 +25,7 @@ namespace
 	};
 	LabelLook s_look;
 
-	std::string Key(const ActorRuntime& a, const ModeDecl& m) { return a.id + "/" + m.id; }
+	std::string Key(const Actor& a, const ModeDecl& m) { return a.id + "/" + m.id; }
 	std::wstring Wide(const std::string& s) { return Debug::ToWideString(s.c_str()); }
 	std::string Narrow(const std::wstring& s)
 	{
@@ -35,7 +35,7 @@ namespace
 		return out;
 	}
 
-	void Log(const ActorRuntime& a, int mode, const wchar_t* why)
+	void Log(const Actor& a, int mode, const wchar_t* why)
 	{
 		const ModeDecl& m = a.modes.Decls()[mode];
 		Debug::Log(L"Mode " + Wide(a.id) + L"." + Wide(m.id) + L" = " + Wide(a.modes.Chosen(mode).id) + L" (" + why + L")\n");
@@ -83,7 +83,7 @@ namespace
 	}
 }
 
-std::wstring TesterModes::Apply(std::vector<std::unique_ptr<ActorRuntime>>& actors)
+std::wstring TesterModes::Apply(std::vector<std::unique_ptr<Actor>>& actors)
 {
 	LoadLook();
 	std::wstring problems;
@@ -128,7 +128,7 @@ std::wstring TesterModes::Apply(std::vector<std::unique_ptr<ActorRuntime>>& acto
 	return problems;
 }
 
-void TesterModes::Switch(ActorRuntime& actor, int mode, int option)
+void TesterModes::Switch(Actor& actor, int mode, int option)
 {
 	if (mode < 0 || mode >= (int)actor.modes.Decls().size()) return;
 	const ModeDecl& m = actor.modes.Decls()[mode];
@@ -140,7 +140,7 @@ void TesterModes::Switch(ActorRuntime& actor, int mode, int option)
 		Headless::WriteLine("{\"modes\":{\"" + actor.id + "." + m.id + "\":\"" + m.options[option].id + "\"},\"fromTick\":" + std::to_string(Headless::Tick()) + "}");
 }
 
-void TesterModes::DrawPanel(std::vector<std::unique_ptr<ActorRuntime>>& actors)
+void TesterModes::DrawPanel(std::vector<std::unique_ptr<Actor>>& actors)
 {
 	bool any = false;
 	for (const auto& a : actors) any |= !a->modes.Decls().empty();
@@ -160,7 +160,7 @@ void TesterModes::DrawPanel(std::vector<std::unique_ptr<ActorRuntime>>& actors)
 		}
 }
 
-void TesterModes::DrawLabel(ImDrawList* dl, ImFont* font, const ImVec2& barTopLeft, const std::vector<std::unique_ptr<ActorRuntime>>& actors)
+void TesterModes::DrawLabel(ImDrawList* dl, ImFont* font, const ImVec2& barTopLeft, const std::vector<std::unique_ptr<Actor>>& actors)
 {
 	if (!s_look.ok || ImGuiLayer::Get().IsDebugVisible()) return;
 	float y = barTopLeft.y - s_look.gapAboveBar;

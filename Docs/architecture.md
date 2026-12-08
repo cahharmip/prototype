@@ -57,7 +57,7 @@ flowchart LR
 ```mermaid
 sequenceDiagram
   participant D as DemoScene
-  participant A as ActorRuntime (each actor)
+  participant A as Actor (each actor)
   participant B as bodies (GameTime channels)
   participant C as MainCamera
   participant ER as EventResolver

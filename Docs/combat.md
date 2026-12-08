@@ -15,7 +15,7 @@ flowchart LR
 
 ## Hit types and priority
 
-- `EventResolver` asks each victim to classify its own hit, the same call for every actor (`ActorRuntime::ClassifyHit`,
+- `EventResolver` asks each victim to classify its own hit, the same call for every actor (`Actor::ClassifyHit`,
   RF-4c-3). The victim's `hitRules` (actor file) are checked top down and the first one that holds wins: the player's
   armor → `Absorbed`, its dodge window → `PerfectDodge`; the enemy's `{ "hit": "counterMove" }` + its `attacking`
   param → `Counter`. Otherwise `Normal`. The victim's `staggerConditions` rows say whether the hit adds stagger (the enemy:

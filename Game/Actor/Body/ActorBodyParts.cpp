@@ -173,7 +173,7 @@ bool ActorBody::BindParts(std::vector<std::string>& problems)
 {
 	const size_t before = problems.size();
 	if (m_actor == nullptr) return true;
-	ActorRuntime& actor = *m_actor;
+	Actor& actor = *m_actor;
 	m_bodySignals.clear();
 	for (const char* id : kBodySignals)
 	{
@@ -183,7 +183,7 @@ bool ActorBody::BindParts(std::vector<std::string>& problems)
 	if (m_controller != nullptr)
 	{
 		m_controller->BindActions(actor.input, problems);
-		actor.controller = [this](ActorRuntime& self) { m_controller->PressActions(self.input, m_target != nullptr, DistanceToTarget()); };
+		actor.controller = [this](Actor& self) { m_controller->PressActions(self.input, m_target != nullptr, DistanceToTarget()); };
 		for (const char* id : { "hp", "stagger", "staggerMax" })
 			if (actor.stats.Find(id) < 0) problems.push_back(std::string("stats: no \"") + id + "\" (its stagger gauge and HP)");
 	}

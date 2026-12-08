@@ -88,7 +88,7 @@ namespace
 	struct Loader
 	{
 		Reader r;
-		ActorRuntime& actor;
+		Actor& actor;
 		const ActorLoadContext& ctx;
 		bool hitRowsAllowed = false;
 
@@ -700,13 +700,13 @@ namespace
 	};
 }
 
-std::unique_ptr<ActorRuntime> LoadActorText(const std::string& text, const std::string& fileLabel, const ActorLoadContext& ctx,
+std::unique_ptr<Actor> LoadActorText(const std::string& text, const std::string& fileLabel, const ActorLoadContext& ctx,
 	std::vector<std::string>& problems)
 {
 	json root = json::parse(text, nullptr, false);
 	if (root.is_discarded()) { problems.push_back("not valid JSON"); return nullptr; }
 	RenamedIds::Check(root, problems);
-	auto actor = std::make_unique<ActorRuntime>();
+	auto actor = std::make_unique<Actor>();
 	actor->file = fileLabel;
 	actor->Wire();
 	Loader loader{ Reader{ problems }, *actor, ctx };
@@ -716,7 +716,7 @@ std::unique_ptr<ActorRuntime> LoadActorText(const std::string& text, const std::
 	return actor;
 }
 
-std::unique_ptr<ActorRuntime> LoadActorFile(const std::string& path, const ActorLoadContext& ctx, std::vector<std::string>& problems)
+std::unique_ptr<Actor> LoadActorFile(const std::string& path, const ActorLoadContext& ctx, std::vector<std::string>& problems)
 {
 	std::ifstream f(path, std::ios::binary);
 	if (!f) { problems.push_back("cannot open the file"); return nullptr; }
@@ -743,10 +743,10 @@ void LogRefusedActor(const RefusedActorFile& refused)
 	Debug::Log(msg);
 }
 
-std::vector<std::unique_ptr<ActorRuntime>> LoadActorFolder(const std::string& folder, const ActorLoadContext& ctx,
+std::vector<std::unique_ptr<Actor>> LoadActorFolder(const std::string& folder, const ActorLoadContext& ctx,
 	std::vector<RefusedActorFile>* refused)
 {
-	std::vector<std::unique_ptr<ActorRuntime>> actors;
+	std::vector<std::unique_ptr<Actor>> actors;
 	std::error_code ec;
 	std::vector<std::filesystem::path> files;
 	if (std::filesystem::is_directory(folder, ec))
@@ -759,7 +759,7 @@ std::vector<std::unique_ptr<ActorRuntime>> LoadActorFolder(const std::string& fo
 	for (const std::filesystem::path& p : files)
 	{
 		RefusedActorFile refusal(p);
-		std::unique_ptr<ActorRuntime> actor = LoadActorFile(p.string(), ctx, refusal.problems);
+		std::unique_ptr<Actor> actor = LoadActorFile(p.string(), ctx, refusal.problems);
 		if (!actor)
 		{
 			LogRefusedActor(refusal);

@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-class ActorRuntime;
+class Actor;
 
 struct RequireTag
 {
@@ -90,7 +90,7 @@ struct BehaviorDef
 class Behavior
 {
 public:
-	void Bind(ActorRuntime* actor, BehaviorDef* def) { m_actor = actor; m_def = def; }
+	void Bind(Actor* actor, BehaviorDef* def) { m_actor = actor; m_def = def; }
 	void BindTasks(std::vector<std::string>& problems);
 	bool Start();
 	void Tick(float deltaTime);
@@ -123,7 +123,7 @@ private:
 	void RunActions(const std::vector<DataAction>& actions);
 	void Trace(const StateDef& candidate, const std::string& why) const;
 
-	ActorRuntime* m_actor = nullptr;
+	Actor* m_actor = nullptr;
 	BehaviorDef* m_def = nullptr;
 	ParamTable m_instance;
 	int m_current = -1;

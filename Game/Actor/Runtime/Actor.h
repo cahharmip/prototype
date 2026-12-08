@@ -77,12 +77,12 @@ struct DamageReaction
 	std::vector<RequireTag> replayConditions;
 };
 
-class ActorRuntime
+class Actor
 {
 public:
-	ActorRuntime() = default;
-	ActorRuntime(const ActorRuntime&) = delete;
-	ActorRuntime& operator=(const ActorRuntime&) = delete;
+	Actor() = default;
+	Actor(const Actor&) = delete;
+	Actor& operator=(const Actor&) = delete;
 
 	std::string id;
 	std::string name;
@@ -104,8 +104,8 @@ public:
 
 	GameObject* body = nullptr;
 	SignalBoard* directorInbox = nullptr;
-	std::function<void(ActorRuntime&)> beforeBehavior;
-	std::function<void(ActorRuntime&)> controller;
+	std::function<void(Actor&)> beforeBehavior;
+	std::function<void(Actor&)> controller;
 	std::function<float(float)> bodyTime;
 
 	void Wire()

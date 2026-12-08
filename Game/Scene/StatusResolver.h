@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-class ActorRuntime;
+class Actor;
 class EventBus;
 
 struct DamageEvent
@@ -29,9 +29,9 @@ public:
 	bool Load(const std::string& path);
 	bool IsLoaded() const { return m_loaded; }
 	void SetEventBus(EventBus* bus) { m_eventBus = bus; }
-	bool CheckActors(const std::vector<std::unique_ptr<ActorRuntime>>& actors);
+	bool CheckActors(const std::vector<std::unique_ptr<Actor>>& actors);
 	std::vector<DamageEvent> Resolve(const std::vector<HitResult>& hits);
-	void DecayMeters(const std::vector<std::unique_ptr<ActorRuntime>>& actors);
+	void DecayMeters(const std::vector<std::unique_ptr<Actor>>& actors);
 	void RefillHp(GameObject* body) const;
 	const std::string& RageStat() const { return m_rage.stat; }
 	const std::string& ModeEffectTag() const { return m_rage.modeEffectTag; }

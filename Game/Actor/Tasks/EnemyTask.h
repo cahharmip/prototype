@@ -6,7 +6,7 @@
 class EnemyTask : public Task
 {
 public:
-	void Bind(ActorRuntime& actor, std::vector<std::string>& problems) override
+	void Bind(Actor& actor, std::vector<std::string>& problems) override
 	{
 		m_enemy = dynamic_cast<ActorBody*>(actor.body);
 		if (m_enemy == nullptr || !m_enemy->HasController())

@@ -30,7 +30,7 @@ namespace
 				}
 		}
 
-		void Bind(ActorRuntime& actor, std::vector<std::string>& problems) override
+		void Bind(Actor& actor, std::vector<std::string>& problems) override
 		{
 			m_actor = &actor;
 			m_body = TaskTuning::BodyOf(actor);
@@ -124,7 +124,7 @@ namespace
 		} m_memory;
 		Param<bool> m_handOver;
 		TaskTimelines m_timelines;
-		ActorRuntime* m_actor = nullptr;
+		Actor* m_actor = nullptr;
 		ActorBody* m_body = nullptr;
 	};
 }

@@ -154,7 +154,7 @@ bool StatusResolver::Load(const std::string& path)
 	return true;
 }
 
-bool StatusResolver::CheckActors(const std::vector<std::unique_ptr<ActorRuntime>>& actors)
+bool StatusResolver::CheckActors(const std::vector<std::unique_ptr<Actor>>& actors)
 {
 	if (!m_loaded) return false;
 	std::vector<std::string> problems;
@@ -241,11 +241,11 @@ void StatusResolver::LogDamage(const DamageEvent& damage) const
 		(damage.died ? L", died" : L"") + L"\n");
 }
 
-void StatusResolver::DecayMeters(const std::vector<std::unique_ptr<ActorRuntime>>& actors)
+void StatusResolver::DecayMeters(const std::vector<std::unique_ptr<Actor>>& actors)
 {
 	if (!m_loaded) return;
 	const StatWriteKey key;
-	for (const std::unique_ptr<ActorRuntime>& actor : actors)
+	for (const std::unique_ptr<Actor>& actor : actors)
 	{
 		GameObject* body = actor->body;
 		if (body == nullptr) continue;

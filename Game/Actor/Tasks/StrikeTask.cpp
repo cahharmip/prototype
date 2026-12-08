@@ -39,7 +39,7 @@ namespace
 			}
 		}
 
-		void Bind(ActorRuntime& actor, std::vector<std::string>& problems) override
+		void Bind(Actor& actor, std::vector<std::string>& problems) override
 		{
 			m_actor = &actor;
 			m_body = TaskTuning::BodyOf(actor);
@@ -88,7 +88,7 @@ namespace
 		{
 			return TaskTuning::Text(s, "timeline", out.file, problems) & TaskTuning::Swing(s, "side", out.side, problems);
 		}
-		void AddTimeline(ActorRuntime& actor, Strike& s, const std::string& key, std::vector<std::string>& problems)
+		void AddTimeline(Actor& actor, Strike& s, const std::string& key, std::vector<std::string>& problems)
 		{
 			s.timeline = m_timelines.Add(*m_body, actor.id, s.file, "strike." + s.file, key, problems);
 			if (s.timeline >= 0 && TaskTimelines::FirstHitFrame(m_timelines.Doc(s.timeline)) < 0)
@@ -165,7 +165,7 @@ namespace
 		} m_memory;
 		Param<int> m_comboStep;
 		TaskTimelines m_timelines;
-		ActorRuntime* m_actor = nullptr;
+		Actor* m_actor = nullptr;
 		ActorBody* m_body = nullptr;
 	};
 }

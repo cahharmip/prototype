@@ -60,7 +60,7 @@ state's rows ask for (`current: canRoar` …); the four reactions take it from a
 - **Where it steps:** in `UpdateBehaviors`, with the player, before any body updates (RF-4c-8b). Nothing moves while
   they decide (RF-12): a Task moves and turns its body through its `BodyMotor` (`MoveTo`, `TurnTo`, its own pose from
   `Position`, `Yaw`), and `ApplyDecidedMoves` moves every body after all have decided, so both read the other's position
-  from last tick. While a Fury holds it, its behavior gets no time (`ActorRuntime::bodyTime`, the freezes' `BodyTime`). Its body's damage reactions run first, in `BeforeBehavior`. Its body then updates its
+  from last tick. While a Fury holds it, its behavior gets no time (`Actor::bodyTime`, the freezes' `BodyTime`). Its body's damage reactions run first, in `BeforeBehavior`. Its body then updates its
   components in the order they were added, so its colliders follow this tick's pose.
 - The Attacking state is two leaves (an OR is two states): after a run-in, or after a roar. Both are named Attacking.
 - **Its moves** (run forward, strafe round the target, turn toward it at most `Track deg/frame`) are `TargetMoves`
@@ -176,8 +176,8 @@ classDiagram
   ActorBody *-- BodyPhases : its phases
   ActorBody *-- GroundSlam : its file's groundSlam
   ActorBody *-- DamageReactions : its file's damageReactions
-  DamageReactions ..> ActorRuntime : reads damageReactions, rows, posts
-  ActorBody --> ActorRuntime : its behavior, input actions, board
+  DamageReactions ..> Actor : reads damageReactions, rows, posts
+  ActorBody --> Actor : its behavior, input actions, board
   Task <|-- EnemyTask
   EnemyTask <|-- EnemyIdleTask
   EnemyTask <|-- EnemyStrafeTask
@@ -255,8 +255,8 @@ Enter / pad OPTIONS skips it (and the intro) to its end state.
 
 The controller decides and never moves the body (D-177, the Pawn / Controller split). It presses the enemy's input
 actions for its behavior's rows (`PressActions`, every tick before the behavior steps), and its states' Tasks ask it
-for the picks. It is plugged in as its actor's `controller` (`ActorRuntime::controller`), so the enemy's behavior step
-is the same `ActorRuntime::Tick` as the player's; its body's posts (Down, PhaseLeft, CounterReleased) are its
+for the picks. It is plugged in as its actor's `controller` (`Actor::controller`), so the enemy's behavior step
+is the same `Actor::Tick` as the player's; its body's posts (Down, PhaseLeft, CounterReleased) are its
 `beforeBehavior`.
 
 ```mermaid

@@ -318,7 +318,7 @@ void ActorBody::PlaceOnLimb(Skeleton& skeleton, BaseCollider* box, const Collide
 	capsule->SetCenter(frame);
 }
 
-void ActorBody::AttachActor(ActorRuntime* actor)
+void ActorBody::AttachActor(Actor* actor)
 {
 	m_actor = actor;
 	if (actor == nullptr) return;
@@ -329,11 +329,11 @@ void ActorBody::AttachActor(ActorRuntime* actor)
 		Debug::Log(L"ActorBody: \"" + Debug::ToWideString(m_def.moveAction.c_str()) + L"\" is not an axis input action of " + Debug::ToWideString(actor->id.c_str()) + L": it never moves\n");
 	if (!m_def.lockOnAction.empty() && m_lockOnAction < 0)
 		Debug::Log(L"ActorBody: no input action \"" + Debug::ToWideString(m_def.lockOnAction.c_str()) + L"\" on " + Debug::ToWideString(actor->id.c_str()) + L": lock-on never toggles\n");
-	actor->beforeBehavior = [this](ActorRuntime& a) { BeforeBehavior(a); };
+	actor->beforeBehavior = [this](Actor& a) { BeforeBehavior(a); };
 	actor->bodyTime = [this](float deltaTime) { return m_freezes.BodyTime(deltaTime, m_freezes.IsFuryFrozen() && StateParamOn("timeUnderFury")); };
 }
 
-void ActorBody::BeforeBehavior(ActorRuntime& actor)
+void ActorBody::BeforeBehavior(Actor& actor)
 {
 	m_motor->BeginDecide();
 	ReadDamageSignals();
@@ -389,7 +389,7 @@ HitResult ActorBody::ClassifyHit(const std::vector<HitInfo>& hits)
 		m_hasBlow = true;
 		result.direction = push;
 	}
-	const ActorRuntime::HitClass hitClass = m_actor->ClassifyHit(IncomingHit{ hitByCounterMove });
+	const Actor::HitClass hitClass = m_actor->ClassifyHit(IncomingHit{ hitByCounterMove });
 	result.type = HitTypeOf(hitClass.hitType);
 	result.staggerable = hitClass.staggerable;
 	static const wchar_t* kNames[] = { L"None", L"Normal", L"Absorbed", L"Counter", L"PerfectDodge" };

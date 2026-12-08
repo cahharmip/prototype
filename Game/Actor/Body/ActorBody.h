@@ -24,7 +24,7 @@
 #include <string>
 #include <vector>
 
-class ActorRuntime;
+class Actor;
 class Animator;
 class BaseCollider;
 class BodyMotor;
@@ -92,9 +92,9 @@ public:
 	static bool CheckBodyText(const std::string& actorText, std::vector<std::string>& problems);
 	void Init(ID3D11Device* device) override;
 	void Assemble();
-	void AttachActor(ActorRuntime* actor);
+	void AttachActor(Actor* actor);
 	bool BindParts(std::vector<std::string>& problems);
-	ActorRuntime* Actor() const { return m_actor; }
+	Actor* GetActor() const { return m_actor; }
 	float DefaultScale() const { return m_def.scale; }
 	void Update(float deltaTime) override;
 
@@ -187,7 +187,7 @@ private:
 	void SetupColliders();
 	static void PlaceOnLimb(Skeleton& skeleton, BaseCollider* box, const ColliderDef& def);
 	HitResult ClassifyHit(const std::vector<HitInfo>& hits);
-	void BeforeBehavior(ActorRuntime& actor);
+	void BeforeBehavior(Actor& actor);
 	void LoadParts(const std::string& actorFile, std::vector<std::string>& problems);
 	void AssembleParts();
 	Timeline* LoadStateTimeline(const std::string& name);
@@ -206,7 +206,7 @@ private:
 	BodyDef m_def;
 	bool m_loaded = false;
 	std::string m_actorFile;
-	ActorRuntime* m_actor = nullptr;
+	Actor* m_actor = nullptr;
 	int m_moveAction = -1;
 	int m_lockOnAction = -1;
 

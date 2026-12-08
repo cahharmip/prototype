@@ -90,7 +90,7 @@ protected:
 	static constexpr const char* kDirectorPath = "Game/Assets/Tuning/director.json";
 	static constexpr const char* kCameraPath = "Game/Assets/Tuning/camera.json";
 	static constexpr const char* kPlayerActorId = "player";
-	std::vector<std::unique_ptr<ActorRuntime>> m_actors;
+	std::vector<std::unique_ptr<Actor>> m_actors;
 	void UpdateBehaviors(float realDeltaTime);
 	std::vector<HitResult> m_hits;
 	GameObject* m_playerBody = nullptr;
@@ -161,7 +161,7 @@ protected:
 
 	ArenaCollider m_playerArenaCollider;
 	ArenaCollider m_enemyArenaCollider;
-	ArenaCollider ArenaColliderOf(const ActorRuntime& actor) const;
+	ArenaCollider ArenaColliderOf(const Actor& actor) const;
 	struct PushTouchedArena { bool player = false, enemy = false; };
 	PushTouchedArena ResolveBodyPush(float playerShare);
 	void ResolveArenaWalls();
