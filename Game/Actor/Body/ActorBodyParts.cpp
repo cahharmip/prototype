@@ -25,8 +25,8 @@ namespace
 
 	HitReaction::Type ReactionKind(const std::string& name)
 	{
-		for (int kind = 0; kind < (int)HitReaction::Type::Count; ++kind)
-			if (name == HitReaction::KindName((HitReaction::Type)kind)) return (HitReaction::Type)kind;
+		for (int type = 0; type < (int)HitReaction::Type::Count; ++type)
+			if (name == HitReaction::KindName((HitReaction::Type)type)) return (HitReaction::Type)type;
 		return HitReaction::Type::Hurt;
 	}
 
