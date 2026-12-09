@@ -75,7 +75,7 @@ bool BodyReactionSet::Load(const std::string& actorFile)
 	return true;
 }
 
-void BodyReactionSet::Start(const BodyBlow& blow, HitReaction::Kind kind)
+void BodyReactionSet::Start(const BodyBlow& blow, HitReaction::Type kind)
 {
 	for (const std::unique_ptr<IActorBodyReaction>& reaction : reactions) reaction->Start(blow, kind);
 }
@@ -85,12 +85,12 @@ void BodyReactionSet::Apply(const BodyReactionFrame& frame)
 	for (const std::unique_ptr<IActorBodyReaction>& reaction : reactions) reaction->Apply(frame);
 }
 
-void BodyReactionSet::ApplyClip(Skeleton& skeleton, HitReaction::Kind kind, float progress)
+void BodyReactionSet::ApplyClip(Skeleton& skeleton, HitReaction::Type kind, float progress)
 {
 	for (const std::unique_ptr<IActorBodyReaction>& reaction : reactions) reaction->ApplyClip(skeleton, kind, progress);
 }
 
-int BodyReactionSet::ClipFrames(HitReaction::Kind kind) const
+int BodyReactionSet::ClipFrames(HitReaction::Type kind) const
 {
 	int frames = 1;
 	for (const std::unique_ptr<IActorBodyReaction>& reaction : reactions) frames = (std::max)(frames, reaction->ClipFrames(kind));

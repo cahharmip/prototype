@@ -12,7 +12,7 @@ class DamageReactions
 public:
 	struct Body
 	{
-		std::function<void(HitReaction::Kind kind)> startReaction;
+		std::function<void(HitReaction::Type kind)> startReaction;
 		std::function<void()> startCounterFreeze;
 		std::function<bool(const std::string& timeline)> hasTimeline;
 		std::function<void(const std::string& timeline)> replay;

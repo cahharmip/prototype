@@ -9,7 +9,7 @@ namespace
 	const char* kFromKeys[] = { "front", "back", "left", "right" };
 }
 
-const char* HitReaction::KindName(Kind kind) { return kKindKeys[(int)kind]; }
+const char* HitReaction::KindName(Type kind) { return kKindKeys[(int)kind]; }
 const char* HitReaction::FromName(From from) { return kFromKeys[(int)from]; }
 
 DirectX::XMFLOAT3 HitReaction::Push(DirectX::XMFLOAT3 attackerPos, DirectX::XMFLOAT3 victimPos, SwingSide side, float swingDegrees)

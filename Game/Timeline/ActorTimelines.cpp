@@ -106,7 +106,7 @@ std::vector<std::string> ActorTimelines::ParamsFor(const nlohmann::json& actorFi
 std::vector<std::string> ActorTimelines::GetReactionNames()
 {
 	std::vector<std::string> names;
-	for (int kind = 0; kind < (int)HitReaction::Kind::Count; ++kind) names.push_back(HitReaction::KindName((HitReaction::Kind)kind));
+	for (int kind = 0; kind < (int)HitReaction::Type::Count; ++kind) names.push_back(HitReaction::KindName((HitReaction::Type)kind));
 	return names;
 }
 

@@ -8,10 +8,10 @@ class BoneBend : public IActorBodyReaction
 {
 public:
 	void Read(DataReader& section) override;
-	void Start(const BodyBlow& blow, HitReaction::Kind kind) override;
+	void Start(const BodyBlow& blow, HitReaction::Type kind) override;
 	void Apply(const BodyReactionFrame& frame) override;
-	void ApplyClip(Skeleton& skeleton, HitReaction::Kind kind, float progress) override;
-	int ClipFrames(HitReaction::Kind kind) const override;
+	void ApplyClip(Skeleton& skeleton, HitReaction::Type kind, float progress) override;
+	int ClipFrames(HitReaction::Type kind) const override;
 	void DrawTuningUI() override;
 
 private:
@@ -23,7 +23,7 @@ private:
 		float share = 1.0f;
 		HitReaction::DegreeTable degrees;
 	};
-	void Pose(Skeleton& skeleton, HitReaction::Kind kind, float progress) const;
+	void Pose(Skeleton& skeleton, HitReaction::Type kind, float progress) const;
 	void ClearBones(Skeleton& skeleton) const;
 
 	float m_flinchSeconds = 0.25f;
@@ -31,6 +31,6 @@ private:
 	int m_hurtRiseFrames = 3;
 	int m_counteredFrames = 120;
 	std::vector<BendBone> m_bones;
-	HitReaction::Lean m_lean[(int)HitReaction::Kind::Count];
+	HitReaction::Lean m_lean[(int)HitReaction::Type::Count];
 	float m_flinchTime = -1.0f;
 };

@@ -7,7 +7,7 @@
 struct BendInput
 {
 	const HitReaction::Lean* lean = nullptr;
-	HitReaction::Kind kind = HitReaction::Kind::Flinch;
+	HitReaction::Type kind = HitReaction::Type::Flinch;
 	float degrees = 0.0f;
 	float share = 1.0f;
 	DirectX::XMVECTOR worldAxis{};

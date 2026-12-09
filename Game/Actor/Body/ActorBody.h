@@ -183,7 +183,7 @@ private:
 	void ReadDamageSignals();
 	void ApplyBodyReactions(float deltaTime);
 	void UpdateCounterBoxes();
-	void StartReaction(HitReaction::Kind kind);
+	void StartReaction(HitReaction::Type kind);
 	void EmitSlamRing(DirectX::XMFLOAT3 center);
 	float& GetSlamRadius();
 	void PostToDirector(const char* id, const std::string& name);
@@ -219,7 +219,7 @@ private:
 	std::vector<std::string> m_attackNames;
 	TimelineFile::Bindings m_timelineBindings;
 	EnemyAttackEvents::Names m_directorEventNames;
-	DamageReactions m_damageReactions;
+	DamageReactions m_damageReactions; //Use for decide what to do when get hit with some properties.
 	TimelineFreezes* m_freezes = nullptr;
 	BaseCollider* m_slamHitbox = nullptr;
 	int m_slamIndex = -1;

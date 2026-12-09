@@ -21,9 +21,9 @@ struct BodyReactionFrame
 class IActorBodyReaction : public ISectionReader
 {
 public:
-	virtual void Start(const BodyBlow& blow, HitReaction::Kind kind) = 0;
+	virtual void Start(const BodyBlow& blow, HitReaction::Type kind) = 0;
 	virtual void Apply(const BodyReactionFrame& frame) = 0;
-	virtual void ApplyClip(Skeleton& skeleton, HitReaction::Kind kind, float progress) { (void)skeleton; (void)kind; (void)progress; }
-	virtual int ClipFrames(HitReaction::Kind kind) const { (void)kind; return 0; }
+	virtual void ApplyClip(Skeleton& skeleton, HitReaction::Type kind, float progress) { (void)skeleton; (void)kind; (void)progress; }
+	virtual int ClipFrames(HitReaction::Type kind) const { (void)kind; return 0; }
 	virtual void DrawTuningUI() {}
 };

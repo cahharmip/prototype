@@ -13,8 +13,8 @@ void DamageReactions::Bind(Actor& actor, const Body& body, std::vector<std::stri
 		const std::string where = "damageReactions[" + std::to_string(i) + "]";
 		if (!entry.reaction.empty())
 		{
-			for (int kind = 0; kind < (int)HitReaction::Kind::Count; ++kind)
-				if (entry.reaction == HitReaction::KindName((HitReaction::Kind)kind)) m_kinds[i] = kind;
+			for (int kind = 0; kind < (int)HitReaction::Type::Count; ++kind)
+				if (entry.reaction == HitReaction::KindName((HitReaction::Type)kind)) m_kinds[i] = kind;
 			if (m_kinds[i] < 0) problems.push_back(where + ": unknown reaction \"" + entry.reaction + "\" (flinch, hurt, countered)");
 		}
 		if (!entry.replay.empty() && !m_body.hasTimeline(entry.replay))
@@ -37,7 +37,7 @@ void DamageReactions::Run(const SignalBoard& board)
 		}
 		if (m_kinds[i] >= 0)
 		{
-			m_body.startReaction((HitReaction::Kind)m_kinds[i]);
+			m_body.startReaction((HitReaction::Type)m_kinds[i]);
 			log += L", reaction " + Debug::ToWideString(entry.reaction.c_str());
 		}
 		if (entry.counterFreeze)

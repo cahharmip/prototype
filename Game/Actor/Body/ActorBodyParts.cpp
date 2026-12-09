@@ -23,11 +23,11 @@ namespace
 {
 	const char* kBodySignals[] = { "Down", "PhaseLeft", "CounterReleased" };
 
-	HitReaction::Kind ReactionKind(const std::string& name)
+	HitReaction::Type ReactionKind(const std::string& name)
 	{
-		for (int kind = 0; kind < (int)HitReaction::Kind::Count; ++kind)
-			if (name == HitReaction::KindName((HitReaction::Kind)kind)) return (HitReaction::Kind)kind;
-		return HitReaction::Kind::Hurt;
+		for (int kind = 0; kind < (int)HitReaction::Type::Count; ++kind)
+			if (name == HitReaction::KindName((HitReaction::Type)kind)) return (HitReaction::Type)kind;
+		return HitReaction::Type::Hurt;
 	}
 
 	nlohmann::json ReadJson(const std::string& actorFile)
@@ -193,7 +193,7 @@ bool ActorBody::BindParts(std::vector<std::string>& problems)
 	if (!actor.GetDamageReactionRules().empty())
 	{
 		DamageReactions::Body body;
-		body.startReaction = [this](HitReaction::Kind kind) { StartReaction(kind); };
+		body.startReaction = [this](HitReaction::Type kind) { StartReaction(kind); };
 		body.startCounterFreeze = [this] { m_freezes->StartCounterFreeze(*m_playlist); };
 		body.hasTimeline = [this](const std::string& timeline) { return IsStateTimeline(timeline); };
 		body.replay = [this](const std::string& timeline) { m_playlist->Play(timeline, true); };
@@ -247,7 +247,7 @@ void ActorBody::UpdateCounterBoxes()
 	SetCounterBoxes(m_colliders, m_def.colliders, !IsDead() && m_actor->CounterBoxOn());
 }
 
-void ActorBody::StartReaction(HitReaction::Kind kind)
+void ActorBody::StartReaction(HitReaction::Type kind)
 {
 	BodyBlow blow = m_lastBlow;
 	if (!m_hasBlow)
@@ -405,7 +405,7 @@ void ActorBody::DrawTuningUI()
 	if (m_hasReactions)
 	{
 		m_bodyReactions.DrawTuningUI();
-		if (ImGui::Button("Test flinch")) StartReaction(HitReaction::Kind::Flinch);
+		if (ImGui::Button("Test flinch")) StartReaction(HitReaction::Type::Flinch);
 	}
 }
 

@@ -4,14 +4,14 @@
 
 namespace HitReaction
 {
-	enum class Kind { Flinch, Hurt, Countered, Count };
+	enum class Type { Flinch, Hurt, Countered, Count };
 	enum class From { Front, Back, Left, Right, Count };
-	const char* KindName(Kind kind);
+	const char* KindName(Type kind);
 	const char* FromName(From from);
 
 	struct DegreeTable
 	{
-		float values[(int)From::Count][(int)Kind::Count] = {};
+		float values[(int)From::Count][(int)Type::Count] = {};
 	};
 
 	struct Lean
@@ -21,7 +21,7 @@ namespace HitReaction
 		float towardRight = 0.0f;
 		float towardBack = 0.0f;
 		float weight[(int)From::Count] = {};
-		float Blend(const DegreeTable& table, Kind kind) const
+		float Blend(const DegreeTable& table, Type kind) const
 		{
 			float blended = 0.0f;
 			for (int from = 0; from < (int)From::Count; ++from) blended += weight[from] * table.values[from][(int)kind];

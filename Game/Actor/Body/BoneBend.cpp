@@ -43,8 +43,8 @@ void BoneBend::Read(DataReader& section)
 		for (int from = 0; from < (int)HitReaction::From::Count; ++from)
 		{
 			DataReader row = degrees.Child(HitReaction::FromName((HitReaction::From)from));
-			for (int kind = 0; kind < (int)HitReaction::Kind::Count; ++kind)
-				row.Number(HitReaction::KindName((HitReaction::Kind)kind), bendBone.degrees.values[from][kind], 0.0f, kDegreesMax);
+			for (int kind = 0; kind < (int)HitReaction::Type::Count; ++kind)
+				row.Number(HitReaction::KindName((HitReaction::Type)kind), bendBone.degrees.values[from][kind], 0.0f, kDegreesMax);
 		}
 		if (bendBone.bone.empty()) { entry.GetProblems().Warn(entry.GetWhere() + ": \"bone\" is needed: left out"); continue; }
 		if (bendBone.role == nullptr) { entry.GetProblems().Warn(entry.GetWhere() + ".role = \"" + bendBone.roleId + "\" is no bend role (tip, twist, snap): left out"); continue; }
@@ -52,11 +52,11 @@ void BoneBend::Read(DataReader& section)
 	}
 }
 
-void BoneBend::Start(const BodyBlow& blow, HitReaction::Kind kind)
+void BoneBend::Start(const BodyBlow& blow, HitReaction::Type kind)
 {
 	const HitReaction::Lean lean = HitReaction::Read(blow.push, blow.victimYawDegrees);
 	m_lean[(int)kind] = lean;
-	if (kind == HitReaction::Kind::Flinch) m_flinchTime = 0.0f;
+	if (kind == HitReaction::Type::Flinch) m_flinchTime = 0.0f;
 	Debug::Log(L"BoneBend : " + Debug::ToWideString(HitReaction::KindName(kind)) + L" away from the hit from " +
 		Debug::ToWideString(HitReaction::FromName(lean.from)) + L"\n");
 }
@@ -77,25 +77,25 @@ void BoneBend::Apply(const BodyReactionFrame& frame)
 		ClearBones(*frame.skeleton);
 		return;
 	}
-	Pose(*frame.skeleton, HitReaction::Kind::Flinch, progress);
+	Pose(*frame.skeleton, HitReaction::Type::Flinch, progress);
 }
 
-void BoneBend::ApplyClip(Skeleton& skeleton, HitReaction::Kind kind, float progress)
+void BoneBend::ApplyClip(Skeleton& skeleton, HitReaction::Type kind, float progress)
 {
 	Pose(skeleton, kind, progress);
 }
 
-int BoneBend::ClipFrames(HitReaction::Kind kind) const
+int BoneBend::ClipFrames(HitReaction::Type kind) const
 {
-	if (kind == HitReaction::Kind::Hurt) return m_hurtFrames;
-	if (kind == HitReaction::Kind::Countered) return m_counteredFrames;
+	if (kind == HitReaction::Type::Hurt) return m_hurtFrames;
+	if (kind == HitReaction::Type::Countered) return m_counteredFrames;
 	return 0;
 }
 
-void BoneBend::Pose(Skeleton& skeleton, HitReaction::Kind kind, float progress) const
+void BoneBend::Pose(Skeleton& skeleton, HitReaction::Type kind, float progress) const
 {
 	const HitReaction::Lean& lean = m_lean[(int)kind];
-	const float rise = kind == HitReaction::Kind::Hurt && m_hurtFrames > 0 ? (float)m_hurtRiseFrames / (float)m_hurtFrames : 0.0f;
+	const float rise = kind == HitReaction::Type::Hurt && m_hurtFrames > 0 ? (float)m_hurtRiseFrames / (float)m_hurtFrames : 0.0f;
 	const float settle = progress < rise ? 0.0f : (progress - rise) / (1.0f - rise);
 	const float easedOut = progress < rise ? progress / rise : (1.0f - settle) * (1.0f - settle);
 
