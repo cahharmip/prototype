@@ -100,7 +100,7 @@
   "tracking": { "degreesPerFrame": 6, "windUpYawOffset": 45.6 },
   "controller": { "attackRange": 4, "cooldownSeconds": 1, "runInDistance": 2.5 },
   "timelines": {
-    "states": ["idle", "death", "hurt", "phase_break", "countered", "run", "strafe_left", "strafe_right", "roar_once"],
+    "states": ["idle", "death", "hurt", "countered", "run", "strafe_left", "strafe_right", "roar_once"],
     "held": [{ "id": "intro_hold", "from": "roar_once" }]
   },
   "groundSlam": {
@@ -341,7 +341,7 @@
               }
             ],
             "tuning": {
-              "timeline": "phase_break"
+              "timeline": "hurt"
             }
           },
           {
